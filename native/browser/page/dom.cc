@@ -809,13 +809,15 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
                      wait);
         return;
       }
-      // A snapshot ref names one element. Out of the page for a second, it is
-      // not coming back: fail now, so the agent takes a new snapshot instead
-      // of waiting out its whole timeout. A node moved by a re-render is back
-      // well within that second.
+      // A snapshot ref names one element. Out of the page for a quarter of a
+      // second, it is not coming back: fail now, so the agent reads the page
+      // again instead of waiting out its whole timeout. A node a re-render
+      // moves is detached for a frame or two at most; one that is replaced
+      // never returns, and the agent layer finds its replacement by reading
+      // the page again, so every moment waited here is added to that.
       if (wait.starts_with("element to be attached (the element this snapshot ref")) {
         const auto since = stale_reference_since_.try_emplace(id, Now()).first->second;
-        if (Now() - since >= 1000) {
+        if (Now() - since >= 250) {
           Complete(id, false,
                    "The element this snapshot ref named is no longer in the page; take a new "
                    "snapshot\nCall log:\n - " +

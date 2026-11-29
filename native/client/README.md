@@ -688,7 +688,13 @@ for the complete driver catalogue. `--connect 9222` attaches instead of launchin
 /absolute/path/to/suitecut-browser` selects CEF. `--connect-header Name:value`,
 `--tls-ca`, `--tls-cert` and `--tls-key` configure remote connections.
 `--profile`, repeated
-`--browser-arg` values, and `--headed` are also supported. Closing stdin retires
+`--browser-arg` values, and `--headed` are also supported. `--fps N` sets the
+SuiteCut engine's frame rate (60 by default). The engine keeps every response
+body readable after the fact through a second network agent; a host whose tools
+are fixed and leave out the `network` and `debug` groups (MCP, JSON lines with
+`--tools`, `--simple`) starts it without, which saves a few CPU-seconds over a
+session of page loads, and `--response-bodies` or `--no-response-bodies` says
+so explicitly. A named session picks its tools per command and keeps it. Closing stdin retires
 the session. MCP screenshots are image content; PDFs are embedded resources.
 Website observations and WebMCP descriptions/results are untrusted page data.
 On the tested Chrome 156 runtime, WebMCP uses the real

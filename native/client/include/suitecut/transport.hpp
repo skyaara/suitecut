@@ -32,6 +32,10 @@ struct LaunchOptions {
   int scale = 1;
   double frames_per_second = 60;
   bool headless = true;
+  // The SuiteCut engine keeps every response body readable after the fact through a second
+  // network agent. A host that will not read bodies can turn that off: each response is then
+  // handled once, and body reads that need it fail saying so.
+  bool response_bodies = true;
   std::chrono::milliseconds startup_timeout{30000};
   std::chrono::milliseconds shutdown_timeout{5000};
   // Optional caller limits; 0 (the default) means no limit. SuiteCut adds

@@ -250,6 +250,7 @@ int main(int argc, char** argv) {
   bool positional_only = false;
   std::string profiles, response = "changes", output;
   bool text_output = false;
+  int response_bodies = -1;  // -1: decided by the tools the host selected
   suitecut::control::SessionOptions session;
   Json observation{{"format", "outline"}};
   std::vector<std::string> words;
@@ -312,7 +313,15 @@ int main(int argc, char** argv) {
         options.arguments.push_back(value());
       else if (argument == "--headed")
         options.headless = false;
-      else if (argument == "--mcp")
+      else if (argument == "--no-response-bodies")
+        response_bodies = 0;
+      else if (argument == "--response-bodies")
+        response_bodies = 1;
+      else if (argument == "--fps") {
+        const auto n = Json::parse(value()).as_int();
+        if (n < 1 || n > 240) throw std::invalid_argument("Frame rate must be1..240");
+        options.frames_per_second = static_cast<double>(n);
+      } else if (argument == "--mcp")
         mcp = true;
       else if (argument == "--simple")
         simple_only = true;
@@ -369,7 +378,9 @@ int main(int argc, char** argv) {
                      "[--backend chromium|cef|firefox] [--mcp] [--simple]\n"
                      "  --connect PORT|ws://127.0.0.1:PORT/devtools/browser/ID attaches to "
                      "caller-owned Chrome\n"
-                     "  --profile PATH --browser-arg ARG --headed\n  --tls-ca PEM --tls-cert PEM "
+                     "  --profile PATH --browser-arg ARG --headed --fps N\n"
+                     "  --response-bodies|--no-response-bodies (off when the tools cannot read "
+                     "them)\n  --tls-ca PEM --tls-cert PEM "
                      "--tls-key PEM --connect-header Name:value\n  --credential-vault PATH "
                      "--credential-password-env ENV_NAME\n"
                      "JSON-lines: {\"tool\":\"observe\",\"arguments\":{}}; --simple exposes only "
@@ -424,6 +435,16 @@ int main(int argc, char** argv) {
                          : profiles.empty() ? suitecut::AgentDriver::tools()
                                             : suitecut::agent_tool_catalog(profiles);
     const bool restricted = simple_only || !profiles.empty(), modern = !profiles.empty();
+    // The engine keeps every response body readable through a second network agent, which costs
+    // every page load a few seconds of CPU over a session. Only the network and debug tools read
+    // bodies, so a host whose tools are fixed and leave those out (MCP, JSON lines with --tools,
+    // --simple) goes without. A named session picks its tools per command, so it keeps them
+    // unless told.
+    const bool reads_bodies =
+        named || profiles.empty() || profiles.find("network") != std::string::npos ||
+        profiles.find("debug") != std::string::npos || profiles.find("all") != std::string::npos;
+    options.response_bodies =
+        response_bodies < 0 ? (reads_bodies && !simple_only) : response_bodies == 1;
     if (!options.cdp_endpoint.empty() && options.backend == suitecut::BrowserBackend::cef)
       throw std::invalid_argument("--connect requires the chromium or firefox backend");
     std::shared_ptr<suitecut::CredentialVault> vault;

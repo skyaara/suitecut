@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Agent sessions cost less CPU. The engine keeps every response body readable
+  after the fact through a second network agent, so each response was parsed
+  and re-encoded twice on the browser's main thread. The engine now takes
+  `--suitecut-private-bodies=off` (`LaunchOptions::response_bodies`), and the
+  control program starts without it when its tools are fixed and cannot read
+  bodies (MCP, JSON lines with `--tools`, `--simple`, unless they select
+  `network`, `debug` or `all`); `--response-bodies` and `--no-response-bodies`
+  say so explicitly. On the benchmark's run this takes about 2 to 3.5 s off
+  the browser's main thread and 5 s or more off the whole. `--fps N` sets the
+  engine's frame rate.
+- The engine reports an element a snapshot ref named as gone after 250 ms out
+  of the page instead of 1000 ms, so acting on a control the page rebuilt
+  takes about a third of a second instead of over a second.
 - Refs are stable and actions report what changed. A ref names the same
   element in every observation until it leaves the page, and an element that
   takes the place of one a re-render removed takes over its ref when no
