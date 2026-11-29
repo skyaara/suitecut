@@ -446,8 +446,176 @@ int main() {
     }
     (void)observation_diff(previous, current, 4097);
     rejects([&] { (void)observation_diff(Json::array{}, current); });
-    std::cout
-        << "Compact observation bounds, UTF8, privacy, filtering and semantic differences passed\n";
+    {
+      using suitecut::outline_observation;
+      const auto link = [](const char* name, const char* ref, Json::array children) {
+        return Json{{"role", "link"},      {"name", name},     {"ref", ref},
+                    {"cursor", "pointer"}, {"url", "/target"}, {"children", std::move(children)}};
+      };
+      const Json page = Json::array{Json{
+          {"role", "generic"},
+          {"ref", "e1"},
+          {"children",
+           Json::array{
+               Json{{"role", "navigation"},
+                    {"name", "Repository"},
+                    {"ref", "e2"},
+                    {"children",
+                     Json::array{Json{
+                         {"role", "list"},
+                         {"ref", "e3"},
+                         {"children",
+                          Json::array{
+                              Json{{"role", "listitem"},
+                                   {"name", "Issues (40)"},
+                                   {"ref", "e4"},
+                                   {"children",
+                                    Json::array{
+                                        link("Issues (40)", "e5",
+                                             Json::array{"Issues", Json{{"role", "img"},
+                                                                        {"name", "icon"},
+                                                                        {"ref", "e6"},
+                                                                        {"cursor", "pointer"}}})}}},
+                              Json{{"role", "listitem"},
+                                   {"name", "Code"},
+                                   {"ref", "e7"},
+                                   {"children",
+                                    Json::array{link("Code", "e8", Json::array{"Code"})}}}}}}}}},
+               Json{{"role", "heading"},
+                    {"name", "Files"},
+                    {"level", 2},
+                    {"ref", "e9"},
+                    {"children", Json::array{"Files"}}},
+               "|", "  2 commits\n today ",
+               Json{{"role", "radio"}, {"name", "Wide"}, {"ref", "e10"}, {"checked", true}}, "Wide",
+               Json{{"role", "textbox"},
+                    {"name", "Password"},
+                    {"type", "password"},
+                    {"ref", "e11"},
+                    {"value", "private-password"},
+                    {"children", Json::array{"nested-password"}}},
+               Json{{"role", "textbox"},
+                    {"name", "Search"},
+                    {"ref", "e12"},
+                    {"placeholder", "Find a file"},
+                    {"value", "typed-value"}},
+               Json{{"role", "button"},
+                    {"ref", "e13"},
+                    {"states", Json{{"expanded", false}}},
+                    {"children", Json::array{"Sav\"e \xe2\x9c\x93"}}},
+               Json{{"role", "status"}, {"name", "3 results"}, {"ref", "e14"}}}}}};
+      const auto outline = outline_observation(page);
+      const std::string expected =
+          "- navigation \"Repository\"\n"
+          "  - link \"Issues (40)\" [ref=e5]\n"
+          "    - img \"icon\"\n"
+          "  - link \"Code\" [ref=e8]\n"
+          "- heading \"Files\" [level=2]\n"
+          "- text \"2 commits today\"\n"
+          "- radio \"Wide\" [ref=e10] [checked]\n"
+          "- textbox \"Password\" [ref=e11] [protected]\n"
+          "- textbox \"Search\" [ref=e12] [placeholder=\"Find a file\"]\n"
+          "- button \"Sav\\\"e \xe2\x9c\x93\" [ref=e13] [expanded=false]\n"
+          "- status \"3 results\"";
+      if (outline.at("outline").as_string() != expected)
+        throw std::runtime_error("Outline differs:\n" + outline.at("outline").as_string());
+      check(outline.at("controlCount") == Json(6) && outline.at("lineCount") == Json(11) &&
+                !outline.at("truncated").as_bool(),
+            "Outline counts are wrong");
+      check(outline.dump().find("private-password") == std::string::npos &&
+                outline.dump().find("nested-password") == std::string::npos &&
+                outline.dump().find("typed-value") == std::string::npos,
+            "Outline exposed a field's contents");
+      suitecut::OutlineOptions lean;
+      lean.interactive = true;
+      lean.urls = true;
+      const auto controls = outline_observation(page, lean).at("outline").as_string();
+      check(controls.find("- text ") == std::string::npos &&
+                controls.find("- img ") == std::string::npos &&
+                controls.find("- heading \"Files\" [level=2]") != std::string::npos &&
+                controls.find("- link \"Code\" [ref=e8] [url=\"/target\"]") != std::string::npos,
+            "Interactive outline kept text or lost a heading, control or link target");
+      suitecut::OutlineOptions find;
+      find.query = "CODE";
+      check(outline_observation(page, find).at("outline") ==
+                Json("- navigation \"Repository\"\n  - link \"Code\" [ref=e8]"),
+            "Outline query lost its match or the container around it");
+      // The outline's own words are not page content.
+      for (const auto* notation : {"ref=", "level", "expanded"}) {
+        find.query = notation;
+        check(outline_observation(page, find).at("outline") == Json(""),
+              "Outline query matched the outline's notation");
+      }
+      find.query = "find a";
+      check(outline_observation(page, find).at("outline") ==
+                Json("- textbox \"Search\" [ref=e12] [placeholder=\"Find a file\"]"),
+            "Outline query missed a placeholder");
+      find.query = "no such text";
+      check(outline_observation(page, find).at("outline") == Json("") &&
+                outline_observation(page, find).at("lineCount") == Json(0),
+            "Outline query without a match printed something");
+      suitecut::OutlineOptions limit;
+      limit.max_controls = 2;
+      auto cut = outline_observation(page, limit);
+      check(cut.at("truncated").as_bool() && cut.at("controlCount") == Json(2) &&
+                cut.at("outline").as_string().find("e10") == std::string::npos,
+            "Caller's control limit was not applied to the outline");
+      limit = {};
+      limit.max_bytes = 40;
+      cut = outline_observation(page, limit);
+      check(cut.at("truncated").as_bool() && cut.at("outline").as_string().size() <= 40 &&
+                cut.at("outline") == Json("- navigation \"Repository\""),
+            "Caller's byte limit cut a line or was exceeded");
+      // A wrapper with one line inside disappears; with two it stays and groups them.
+      const Json rows = Json::array{Json{
+          {"role", "table"},
+          {"ref", "e1"},
+          {"children", Json::array{Json{{"role", "row"},
+                                        {"name", "Ada 36"},
+                                        {"ref", "e2"},
+                                        {"children", Json::array{"Ada", control("Edit", "e3")}}},
+                                   Json{{"role", "row"},
+                                        {"name", "Grace"},
+                                        {"ref", "e4"},
+                                        {"children", Json::array{"Grace"}}}}}}};
+      check(outline_observation(rows).at("outline") ==
+                Json("- row\n  - text \"Ada\"\n  - button \"Edit\" [ref=e3]\n- text \"Grace\""),
+            "Outline kept an empty wrapper or lost a grouping row");
+      // A node with nothing inside says its text itself, and text broken up by markup is one
+      // passage; what was typed into a field is not page text.
+      const Json prose = Json::array{
+          Json{{"role", "heading"}, {"ref", "e1"}, {"level", 1}, {"text", "Example Domain"}},
+          Json{{"role", "paragraph"},
+               {"ref", "e2"},
+               {"children",
+                Json::array{"Call", Json{{"role", "code"}, {"ref", "e3"}, {"text", "useState"}},
+                            "to add state", "."}}},
+          Json{{"role", "paragraph"}, {"ref", "e4"}, {"text", "A second paragraph."}},
+          control("Save", "e5"),
+          Json{{"role", "paragraph"}, {"ref", "e6"}, {"text", "After the button."}},
+          Json{{"role", "textbox"},
+               {"name", "Code editor"},
+               {"ref", "e7"},
+               {"editable", true},
+               {"text", "typed-into-editor"}},
+          Json{{"role", "button"}, {"ref", "e8"}, {"text", "hide"}}};
+      const auto read = outline_observation(prose).at("outline").as_string();
+      if (read !=
+          "- heading \"Example Domain\" [level=1]\n"
+          "- text \"Call useState to add state.\"\n"
+          "- text \"A second paragraph.\"\n"
+          "- button \"Save\" [ref=e5]\n"
+          "- text \"After the button.\"\n"
+          "- textbox \"Code editor\" [ref=e7]\n"
+          "- button \"hide\" [ref=e8]")
+        throw std::runtime_error("Outline prose differs:\n" + read);
+      Json::array many(50000, control("Repeated"));
+      check(outline_observation(many).at("controlCount") == Json(50000),
+            "Default outline was limited");
+      rejects([] { (void)outline_observation(Json{{"role", "button"}}); });
+    }
+    std::cout << "Compact and outline observation bounds, UTF8, privacy, filtering and semantic "
+                 "differences passed\n";
     return 0;
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

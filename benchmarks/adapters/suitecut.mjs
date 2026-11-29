@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 
 import * as z from 'zod'
 
-import { ACTION_MS, message, now, play, readConfig, sleep, thrice } from './common.mjs'
+import { ACTION_MS, message, now, play, readConfig, refs, sleep, thrice } from './common.mjs'
 
 /** @typedef {import('../schema.mjs').BenchRun} BenchRun */
 /** @typedef {import('../schema.mjs').BenchSite} BenchSite */
@@ -98,11 +98,7 @@ const Reply = z.object({
   result: z.unknown(),
 })
 const Outcome = z.object({ ok: z.boolean().optional(), error: Failure.optional() })
-const Observation = z.object({
-  controls: z
-    .array(z.object({ role: z.string().optional(), name: z.string().optional(), ref: z.string() }))
-    .default([]),
-})
+const Observation = z.object({ outline: z.string() })
 
 /**
  * Sends one request and reads its reply line.
@@ -134,21 +130,18 @@ async function call(tool, args = {}) {
 }
 
 /**
- * Every control in an observation, with the short ref an action takes.
+ * Every control in an observation, with the short ref an action takes: the
+ * outline's lines of the form `- role "name" [ref=e12]`.
  * @param {string} snapshot The reply line of a snapshot.
  * @returns {Candidate[]} Its controls.
  */
 const controls = (snapshot) =>
-  Observation.parse(Reply.parse(JSON.parse(snapshot)).result).controls.map((item) => ({
-    role: item.role ?? '',
-    name: item.name ?? '',
-    ref: item.ref,
-  }))
-// What an agent reads: the compact observation, only the controls it can act
-// on with their refs plus the page's text context, as the CLI prints it.
-const compact = async () => (await call('observe', { timeoutMs: LONG_MS })).line
-// The whole page tree with its controls.
-const full = async () => (await call('observe', { format: 'full', timeoutMs: LONG_MS })).line
+  refs(Observation.parse(Reply.parse(JSON.parse(snapshot)).result).outline)
+// What an agent reads to choose a control: the outline of the page's controls,
+// headings and landmarks with their refs, as the CLI prints it.
+const compact = async () => (await call('observe', { interactive: true, timeoutMs: LONG_MS })).line
+// The outline an agent gets by default, which adds the page's text.
+const full = async () => (await call('observe', { timeoutMs: LONG_MS })).line
 /**
  * Navigates and waits for the `load` event.
  * @param {string} url Where.
