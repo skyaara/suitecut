@@ -11,7 +11,7 @@ are not source dependencies committed to Git.
 | Embedded CEF runtime      | CMake 3.21 or newer; C++20 toolchain; Ninja for the commands below; exact platform CEF SDK matching `native/browser/cef-build.json`; libyuv source pinned in the browser build guide; curl 7.88 or newer, OpenSSL 3 or newer, libpsl, ZLIB and Brotli development libraries |
 | macOS runtime             | Apple Silicon build uses the matching ARM64 CEF SDK, Apple Clang with Objective-C++, and Apple frameworks including Metal, IOSurface and VideoToolbox; Python 3 for signing                                                                                                 |
 | macOS embed kit           | The macOS runtime requirements, plus static curl, OpenSSL, libpsl and brotli built for macOS 14 by `scripts/build-embed-kit-deps-macos.py`; see [the embed kit](embedding/embed-kit-macos.md)                                                                    |
-| CEF regression suite      | Python 3.11 or newer, OpenSSL CLI, an actual CEF app, the five built C++ workflows, FFmpeg and FFprobe                                                                                                                                                                      |
+| CEF regression suite      | Python 3.11 or newer, OpenSSL CLI, an actual CEF app, the six built C++ workflows, FFmpeg and FFprobe                                                                                                                                                                      |
 
 The standalone SDK requires no CEF headers. Browser control requires
 a separately installed supported browser. Recording requires media tools; the

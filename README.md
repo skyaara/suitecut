@@ -87,7 +87,7 @@ is going.
 ## Verification
 
 Engine and client checks run under CTest in their build directories. The
-real-browser suite runs five C++ workflows, built with the client's
+real-browser suite runs six C++ workflows, built with the client's
 `client-cef-binaries` target, against an actual engine:
 
 ```sh
