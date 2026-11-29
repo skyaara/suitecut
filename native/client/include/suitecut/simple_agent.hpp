@@ -5,6 +5,9 @@
 #include <map>
 #include <string>
 #include "suitecut/agent_driver.hpp"
+#include "suitecut/observation.hpp"
+#include <utility>
+#include <vector>
 
 namespace suitecut {
 // Three synchronous tools over the existing native driver. Borrows driver;
@@ -43,6 +46,12 @@ namespace suitecut {
 // delivered=null means admission/execution cannot be inferred from an exception.
 // A sequence's delivered=false means the entire sequence was not delivered;
 // consult its per-action results for already completed and skipped actions.
+// A page that re-renders replaces the elements refs were bound to. When the engine reports that
+// a ref's element is no longer in the page (which it does before sending any input), act reads
+// the page again and, if exactly the same place on it (role, name, the named containers around
+// it and its position among nodes that share those) is still there among as many lookalikes as
+// before, acts on that element once and marks the result relocated:true. Otherwise it fails as
+// before. Refs from the observation the agent holds stay usable through such a re-read.
 // All tools default to 5000 ms, accept 1..30000 ms, and use one shared budget.
 class SimpleAgent {
  public:
@@ -63,10 +72,19 @@ class SimpleAgent {
   bool condition(const Json& arguments, Deadline deadline);
   Json resolve(const std::string& alias) const;
   void fresh(Json& result, Deadline deadline);
+  // The arguments that observe the same part of the page as the last observation did.
+  Json observed_scope() const;
+  // Reads the page again and points each ref of the observation before it at the node holding the
+  // same place now.
+  void relocate(Deadline deadline);
   Json present(Json result, const Json& arguments);
   AgentDriver& driver_;
   std::uint64_t next_alias_ = 1;
   std::map<std::string, Json> refs_;
+  // Every aliased node's place on the page, from the latest snapshot.
+  std::vector<std::pair<std::string, NodeIdentity>> identities_;
+  // Refs an agent still holds from before an internal re-read, and the refs that replaced them.
+  std::map<std::string, std::string> forward_;
   Json baseline_;
   Json baseline_scope_ = Json::object{};
   Json compact_baseline_;

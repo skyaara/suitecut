@@ -148,7 +148,9 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple, const 
                "link targets. format compact gives the same controls as JSON, and with "
                "delta:true only what changed since the last compact observation; format full "
                "gives the whole tree. mode screenshot returns an image. An action that was "
-               "delivered is not proof the page did what you wanted: look at the new outline."}}}};
+               "delivered is not proof the page did what you wanted: look at the new outline. "
+               "relocated:true on a result means the page had rebuilt the control and the action "
+               "went to the one in the same place."}}}};
   }
   if (method == "ping") return Json{{"jsonrpc", "2.0"}, {"id", id}, {"result", Json::object{}}};
   if (method == "tools/list")

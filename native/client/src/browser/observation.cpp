@@ -761,6 +761,50 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
               {"truncated", truncated}};
 }
 
+std::vector<std::pair<std::string, NodeIdentity>> node_identities(const Json& forest) {
+  if (!forest.is_array()) throw std::invalid_argument("Observation must be an array forest");
+  // FNV-1a over each part and a separator, so ("ab", "c") and ("a", "bc") differ.
+  const auto mix = [](std::uint64_t hash, std::string_view part) {
+    for (const auto c : part) hash = (hash ^ static_cast<unsigned char>(c)) * 1099511628211ull;
+    return (hash ^ 0x1f) * 1099511628211ull;
+  };
+  struct Frame {
+    const Json::array* nodes;
+    std::size_t index = 0;
+    std::uint64_t context = 14695981039346656037ull;
+  };
+  std::vector<Frame> frames{{&forest.as_array()}};
+  std::vector<std::pair<std::string, NodeIdentity>> result;
+  std::map<std::uint64_t, std::size_t> seen;
+  while (!frames.empty()) {
+    auto& top = frames.back();
+    if (top.index == top.nodes->size()) {
+      frames.pop_back();
+      continue;
+    }
+    const auto context = top.context;
+    const auto& node = top.nodes->at(top.index++);
+    if (!node.is_object()) continue;
+    const auto role = text(node, "role");
+    const bool hidden = password(node);
+    auto name = squeezed(text(node, "name"));
+    if (name.empty() && !hidden && !field_like(node)) name = squeezed(text(node, "text"));
+    if (name.empty() && !hidden) name = squeezed(text(node, "placeholder"));
+    if (const auto ref = text(node, "ref"); !ref.empty()) {
+      const auto key = mix(mix(context, role), name);
+      result.emplace_back(std::string(ref), NodeIdentity{key, seen[key]++});
+    }
+    const auto children = field(node, "children");
+    if (hidden || !children || !children->is_array() || children->as_array().empty()) continue;
+    // Only a name its author gave places what is inside a container; a row's name is its content,
+    // which may change (a relative date, a count) while the controls in it stay the same.
+    const bool places = container(role) && !named_by_content(role) && !text(node, "name").empty();
+    frames.push_back(
+        {&children->as_array(), 0, places ? mix(mix(context, role), text(node, "name")) : context});
+  }
+  return result;
+}
+
 Json observation_diff(const Json& previous, const Json& current, std::size_t max_changes) {
   Chains chains;
   const auto before_seen = checked(previous, chains), after_seen = checked(current, chains);
