@@ -255,9 +255,9 @@ int main(int argc, char** argv) {
   // this executable, unless --ffmpeg/--ffprobe or a call names another.
   std::string ffmpeg, ffprobe;
   try {
-    const auto bin = suitecut::examples::executable_directory(argv[0]);
-    ffmpeg = suitecut::examples::bundled_tool(bin, "ffmpeg");
-    ffprobe = suitecut::examples::bundled_tool(bin, "ffprobe");
+    const auto bin = suitecut::control::executable_directory(argv[0]);
+    ffmpeg = suitecut::control::bundled_tool(bin, "ffmpeg");
+    ffprobe = suitecut::control::bundled_tool(bin, "ffprobe");
     for (int i = 1; i < argc; ++i) {
       const std::string argument = argv[i];
       auto value = [&]() -> std::string {

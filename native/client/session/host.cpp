@@ -112,6 +112,9 @@ Host::Host(HostOptions options)
     tools_.insert(name);
     catalog_.as_array().push_back(tool);
   }
+  // The code tool runs scripts over a caller's other tools. It is not in
+  // catalog_: what it describes depends on which tools the caller has.
+  if (options_.code) tools_.insert("code");
   pump_ = std::thread([this] { Pump(); });
 }
 
@@ -127,6 +130,7 @@ void Host::Close() {
     for (auto& [owner, agent] : owners_) {
       (void)owner;
       std::lock_guard lock(agent->mutex);
+      agent->code.reset();
       agent->simple.reset();
       agent->driver.reset();
     }
@@ -170,6 +174,8 @@ std::set<std::string> Host::ToolsIn(const std::string& groups) const {
     const auto& name = tool.at("name").as_string();
     if (tools_.contains(name)) out.insert(name);
   }
+  // Whatever the groups, a script reaches no tool they leave out.
+  if (tools_.contains("code")) out.insert("code");
   return out;
 }
 
@@ -177,6 +183,8 @@ Json Host::Catalog(const std::set<std::string>& allowed) const {
   Json::array out;
   for (const auto& tool : catalog_.as_array())
     if (allowed.contains(tool.at("name").as_string())) out.push_back(tool);
+  // Its description carries the tools above as the API its scripts call.
+  if (allowed.contains("code") && tools_.contains("code")) out.push_back(code_tool(Json(out)));
   return out;
 }
 
@@ -191,14 +199,17 @@ Host::OwnerAgent& Host::AgentOf(const std::string& owner) {
     slot->driver = std::make_unique<AgentDriver>(*browser_);
     slot->driver->set_profile_contexts(
         [this](const std::string& profile) -> const Context& { return SavedContext(profile); });
+    slot->driver->set_media_tools(options_.ffmpeg, options_.ffprobe);
     slot->simple = std::make_unique<SimpleAgent>(*slot->driver);
+    slot->code = std::make_unique<CodeRunner>(*browser_);
   }
   return *slot;
 }
 
 Host::CallResult Host::Agent(const std::string& owner, int page, const std::string& tool,
                              const Json& arguments, Claim claim,
-                             std::optional<std::uint64_t> expected) {
+                             std::optional<std::uint64_t> expected,
+                             const std::set<std::string>* allowed) {
   auto& agent = AgentOf(owner);
   // One call at a time per owner: its driver keeps one active page and one
   // set of refs. Viewer input and navigation never wait for it.
@@ -225,7 +236,34 @@ Host::CallResult Host::Agent(const std::string& owner, int page, const std::stri
   }
   agent.driver->call("pages", Json{{"action", "switch"}, {"pageId", page}});
   CallResult out;
-  out.result = Run(agent, tool, arguments);
+  if (tool == "code") {
+    // One script, many calls, all on this tab and under this owner's lock.
+    // Each call asks again whose tab it is: a person who takes it stops the
+    // script's next call, though not the one already in the engine.
+    const auto& reach = allowed ? *allowed : tools_;
+    out.result = agent.code->run(arguments, [&](const std::string& name, const Json& input) {
+      if (name == "code" || !reach.contains(name))
+        throw Refused(tools_.contains(name) ? "forbidden" : "unknown_tool",
+                      tools_.contains(name) ? "This connection's grant does not include " + name
+                                            : "Not a session tool: " + name);
+      {
+        std::lock_guard lock(state_);
+        const auto found = tabs_.find(page);
+        if (found == tabs_.end()) throw Refused("unknown_page", "The tab closed during the run");
+        if (found->second.control == Control::human)
+          throw Refused("human_in_control",
+                        "The person took this tab during the run; its remaining calls were not "
+                        "made");
+        if (claim == Claim::before && found->second.generation != held)
+          throw Refused("stale_generation",
+                        "The tab's control changed during the run; its remaining calls were not "
+                        "made");
+      }
+      return Run(agent, name, input);
+    });
+  } else {
+    out.result = Run(agent, tool, arguments);
+  }
   std::lock_guard lock(state_);
   const auto found = tabs_.find(page);
   if (claim == Claim::after) {
@@ -378,7 +416,8 @@ const Context& Host::SavedContext(const std::string& profile) {
   std::lock_guard lock(saved_mutex_);
   auto found = saved_contexts_.find(profile);
   if (found == saved_contexts_.end())
-    found = saved_contexts_.emplace(profile, browser_->new_context(Json{{"profile", profile}})).first;
+    found =
+        saved_contexts_.emplace(profile, browser_->new_context(Json{{"profile", profile}})).first;
   return found->second;
 }
 

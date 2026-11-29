@@ -5,7 +5,9 @@ add_executable(suitecut-native-chromium chromium.cpp)
 add_executable(suitecut-native-agent agent.cpp)
 add_executable(suitecut-native-command raw.c)
 add_executable(suitecut-native-read-window read_window.cpp)
-# The session socket code lives with the session service (../session).
+# The session socket code lives with the session service (../session), and so
+# does the lookup of a runtime's bundled media tools.
+target_include_directories(suitecut-native-record PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../session")
 target_link_libraries(suitecut-native-control PRIVATE suitecut_session_socket OpenSSL::Crypto)
 # The MCP server reports the project version, set once in ../CMakeLists.txt.
 target_compile_definitions(suitecut-native-control PRIVATE SUITECUT_VERSION="${PROJECT_VERSION}")

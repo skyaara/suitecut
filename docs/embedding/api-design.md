@@ -431,6 +431,23 @@ built behaviour is what the rest of Part 2 now says:
   `pid`. `pidVersion` waits until the engine reports one.
 - **Grants.** `--grants required` applies to agents: a host is the same
   user's app and needs no grant. `session.grant` defaults to `["core"]`.
+- **Code mode.** `code` is a tool like the others: `agent.call` with
+  `tool:"code"` and `arguments:{code, timeoutMs?}` runs a script that calls
+  the caller's own tools as `await browser.NAME(args)` on that tab, and
+  returns `{ok, result, logs, calls, durationMs}` as the tool's result
+  (see [code mode](../../native/client/README.md#code-mode)). Every
+  connection with tools has it, whatever its grant's groups, and a script
+  reaches no tool the grant leaves out; `pages`, `events` and `profiles` stay
+  the session's. `agent.catalog` lists `code` last, its description carrying
+  the caller's tools as a TypeScript API, and `hello` lists `agent.code`.
+  Each call of a script asks again whose tab it is: once a person has taken
+  the tab, the script's next call is refused and the run ends, with
+  `controlLost` on the reply. A script holds its owner's call lock for the
+  whole run. `--code off` leaves the tool out; protocol 0 has it as
+  `request.tool:"code"`.
+- **Recording helpers.** The `recording` tool uses the `ffmpeg` and `ffprobe`
+  beside `suitecut-session` when they are there, else `--ffmpeg FILE` and
+  `--ffprobe FILE`, else `/usr/bin`; a call's own `ffmpegPath` wins.
 - **Results.** `agent.call` returns `{result, generation, controlLost?}`.
   `agent.catalog` returns `{tools}`. `view.attach` takes
   `sink:{kind:"mach-bootstrap", name}` and returns `{view, engine:{pid}}`.
@@ -1037,7 +1054,7 @@ connections get the stricter rules below.
 | `input.ime.commit` | host | `view`, `text`, `replacement?` | `{}` |
 | `input.ime.cancel` | host | `view` | `{}` |
 | `input.edit` | host | `view`, `command:copy\|cut\|paste\|undo\|redo\|selectAll\|delete` | `{}` |
-| `agent.call` | any | `page`, `tool`, `arguments`, `expectGeneration?` | the tool's result, plus `controlLost` if the tab was taken meanwhile |
+| `agent.call` | any | `page`, `tool`, `arguments`, `expectGeneration?` | the tool's result, plus `controlLost` if the tab was taken meanwhile; `tool:"code"` runs a script over the caller's tools |
 | `agent.catalog` | any | – | the tools the role and grant allow |
 | `events.next` | any | `cursor`, `timeoutMs` (0 to 25000) | `{events:[Event], cursor}` |
 | `prompt.answer` | host; agent per policy | `prompt`, the answer fields | `{answered:true}` |

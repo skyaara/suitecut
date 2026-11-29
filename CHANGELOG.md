@@ -13,9 +13,12 @@
   not in the website, not among the agent's pages, and with nothing embedded
   in the SDK. A failed tool call throws in the script; a run past `timeoutMs`
   is stopped, a stuck script included. In C++: `CodeRunner`, `code_tool` and
-  `code_api` in `suitecut/code_mode.hpp`. Checked on SuiteCut's engine and on
-  Google Chrome; not run on Firefox, and not offered by the session service
-  yet. See [the client README](native/client/README.md#code-mode).
+  `code_api` in `suitecut/code_mode.hpp`. The session service has it as the
+  tool `code` of `agent.call`, over the tools a caller's grant allows; a
+  script stops at its next call once a person takes the tab, and
+  `--code off` leaves it out. Checked on SuiteCut's engine and on Google
+  Chrome; not run on Firefox. See
+  [the client README](native/client/README.md#code-mode).
 - The `recording` agent tool records on SuiteCut's own engine. Its fields were
   external Chromium's, which the engine refused, so an agent could only record
   an engine page through the raw `command` tool or `suitecut-native-record`.
@@ -23,8 +26,8 @@
   engine `width`, `height`, `audio` (the page's sound) and `maxFileBytes`,
   with `pause` and `resume`; it keeps the engine's recording ID, so `stop`
   needs no argument. A field the browser in use does not take is refused by
-  name. `suitecut-native-control` uses the FFmpeg and ffprobe a full runtime
-  bundles beside it, or `--ffmpeg`/`--ffprobe`
+  name. `suitecut-native-control` and `suitecut-session` use the FFmpeg and
+  ffprobe a full runtime bundles beside them, or `--ffmpeg`/`--ffprobe`
   (`AgentDriver::set_media_tools` in C++). See
   [the client README](native/client/README.md#credentials-image-comparison-and-capture-artifacts).
 - Agent observations are an outline by default. `observe` in the CLI and MCP

@@ -21,6 +21,10 @@
 //                subscribed it is held and reported, as the engine does
 //   download     start a download; it is reported created at once
 //   anything else answers 42
+// A code-mode script page (expressions that name __suitecutRun) is played, not
+// run: code that reads `SCRIPT [{"tool":...,"arguments":{...}}, ...]` asks
+// for those tool calls in order and returns their results as an array; a call
+// that is refused ends it with that refusal as its error.
 // Contexts: `create` makes one, with `profile` a saved profile's (checked as
 // the engine checks its name; refused when <profile>/no-saved-profiles
 // exists, as an engine launched without a persistent profile refuses, and
@@ -75,6 +79,63 @@
 
 using suitecut::Json;
 namespace {
+// The page's side of a code-mode run, as the runner sees it.
+struct Script {
+  Json::array calls, results;
+  std::size_t next = 0;
+  bool failed = false;
+  std::string failure;
+  // A JSON string literal that starts at `from` in `text`, decoded.
+  static std::string literal(const std::string& text, std::size_t from) {
+    std::size_t end = from + 1;
+    while (end < text.size() && text[end] != '"') end += text[end] == '\\' ? 2 : 1;
+    return Json::parse(text.substr(from, end - from + 1)).as_string();
+  }
+  Json step(const std::string& expression) {
+    const auto text = [](const std::string& value) {
+      return Json{{"type", "string"}, {"value", value}};
+    };
+    if (expression.find(".next()") != std::string::npos) {
+      if (failed)
+        return text(Json{{"done", Json{{"ok", false}, {"error", failure}, {"logs", Json::array{}}}}}
+                        .dump());
+      if (next < calls.size()) {
+        auto call = calls[next++];
+        call["id"] = static_cast<std::int64_t>(next);
+        return text(Json{{"call", std::move(call)}}.dump());
+      }
+      return text(Json{{"done", Json{{"ok", true},
+                                     {"value", results},
+                                     {"logs", Json::array{"ran " + std::to_string(next)}}}}}
+                      .dump());
+    }
+    if (const auto at = expression.find(".settle("); at != std::string::npos) {
+      const bool ok = expression.compare(expression.find(',', at) + 1, 4, "true") == 0;
+      const auto quote = expression.find('"', at);
+      const auto answer = quote == std::string::npos ? std::string() : literal(expression, quote);
+      if (ok)
+        results.push_back(answer.empty() ? Json{} : Json::parse(answer));
+      else {
+        failed = true;
+        failure = answer;
+      }
+      return Json{{"type", "boolean"}, {"value", true}};
+    }
+    if (expression.find(".logs()") != std::string::npos) return text("[]");
+    // A new run: the code is the last argument of the function it is built as.
+    const std::string before = "'console', ";
+    const auto code = literal(expression, expression.find(before) + before.size());
+    *this = Script{};
+    if (code.starts_with("SCRIPT "))
+      calls = Json::parse(code.substr(7)).as_array();
+    else {
+      failed = true;
+      failure = "SyntaxError: not a SCRIPT";
+    }
+    return Json{{"type", "boolean"}, {"value", true}};
+  }
+};
+
 #ifdef __APPLE__
 struct FrameMessage {
   mach_msg_header_t header;
@@ -210,9 +271,16 @@ std::string cookie_error(const Json& cookie) {
   if (!cookie.is_object() || !cookie.contains("name") || !cookie.at("name").is_string() ||
       !cookie.contains("value") || !cookie.at("value").is_string())
     return "Cookie name and value must be strings";
-  static const std::set<std::string> fields{"name",   "value",    "url",     "domain",
-                                            "path",   "expires",  "httpOnly", "secure",
-                                            "sameSite", "partitionKey",
+  static const std::set<std::string> fields{"name",
+                                            "value",
+                                            "url",
+                                            "domain",
+                                            "path",
+                                            "expires",
+                                            "httpOnly",
+                                            "secure",
+                                            "sameSite",
+                                            "partitionKey",
                                             "partitionKeyHasCrossSiteAncestor"};
   for (const auto& [key, value] : cookie.as_object()) {
     if (!fields.contains(key)) return "Unsupported native cookie attribute: " + key;
@@ -268,6 +336,7 @@ int main(int argc, char** argv) {
     ready(1);
     int next_page = 1;
     std::map<int, std::string> titles{{1, ""}};
+    std::map<int, Script> scripts;
     int next_context = 1;
     std::map<int, std::string> context_jar{{1, "default"}};  // context -> its cookie jar
     std::map<int, int> page_context{{1, 1}};
@@ -505,6 +574,9 @@ int main(int argc, char** argv) {
         if (request.at("method").as_string() == "Runtime.evaluate" &&
             params.at("expression").as_string() == "document.title")
           result = Json{{"result", Json{{"type", "string"}, {"value", titles[page]}}}};
+      } else if (command == "evaluate" &&
+                 request.at("expression").as_string().find("__suitecutRun") != std::string::npos) {
+        result = Json{{"result", scripts[page].step(request.at("expression").as_string())}};
       } else if (command == "evaluate") {
         const auto expression = request.at("expression").as_string();
         if (expression.starts_with("slow:")) {

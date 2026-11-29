@@ -7,9 +7,10 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace suitecut::examples {
+namespace suitecut::control {
 // The directory this executable runs from. A full runtime keeps FFmpeg and
-// ffprobe beside its executables.
+// ffprobe beside its executables; the control and session programs and the
+// recorder look for them there.
 inline std::filesystem::path executable_directory(const char* argument) {
   std::error_code error;
 #ifdef __linux__
@@ -34,4 +35,4 @@ inline std::string bundled_tool(const std::filesystem::path& bin, const char* na
   return !bin.empty() && std::filesystem::is_regular_file(bundled, error) ? bundled.string()
                                                                           : std::string{};
 }
-}  // namespace suitecut::examples
+}  // namespace suitecut::control

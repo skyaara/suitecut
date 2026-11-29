@@ -316,6 +316,106 @@ void grants(Service& service) {
   host.call("tabs.close", Json{{"page", page}});
 }
 
+// Code mode: the code tool runs a script over the caller's own tools. The
+// fake engine plays the script page: `SCRIPT [calls]` asks for those calls in
+// order and returns their results.
+Json script(Json::array calls) { return Json{{"code", "SCRIPT " + Json(std::move(calls)).dump()}}; }
+Json step(const char* tool, Json arguments) {
+  return Json{{"tool", tool}, {"arguments", std::move(arguments)}};
+}
+void code_mode(Service& service) {
+  const std::string owner = "scripting";
+  Client host(service, Client::host(owner));
+  std::set<std::string> capabilities;
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    capabilities.insert(name.as_string());
+  check(capabilities.contains("agent.code"), "hello offers agent.code");
+  const auto token = host.result("session.grant", Json{{"tools", Json::array{Json("core")}}})
+                         .at("grant")
+                         .as_string();
+  Client agent(service, Client::agent(owner, token));
+  std::string api;
+  const auto catalog = agent.result("agent.catalog");
+  for (const auto& tool : catalog.at("tools").as_array())
+    if (tool.at("name") == Json("code")) api = tool.at("description").as_string();
+  check(api.find("  navigate(") != std::string::npos && api.find("  act(") != std::string::npos,
+        "the code tool's description is the API of the caller's tools");
+  check(api.find("  evaluate(") == std::string::npos && api.find("  pages(") == std::string::npos &&
+            api.find("  code(") == std::string::npos,
+        "and of nothing outside the grant, the session's own tools or itself");
+
+  const int page = page_of(agent.result("tabs.open"));
+  const auto run = [&](Client& client, int tab, Json::array calls) {
+    return client.result("agent.call",
+                         Json{{"page", tab}, {"tool", "code"}, {"arguments", script(calls)}});
+  };
+  const auto url = [&](int tab) { return tab_of(host, tab).at("url").as_string(); };
+  auto ran = run(agent, page,
+                 {step("navigate", Json{{"url", "https://first.test/"}}),
+                  step("navigate", Json{{"url", "https://second.test/"}})});
+  check(ran.at("result").at("ok") == Json(true) && ran.at("result").at("calls") == Json(2) &&
+            ran.at("result").at("result").as_array().size() == 2 &&
+            ran.at("result").at("logs") == Json(Json::array{Json("ran 2")}),
+        "a script's calls run in order and its value and logs come back: " + ran.dump());
+  check(eventually([&] { return url(page) == "https://second.test/"; }, 2000ms) &&
+            control(tab_of(host, page)) == "agent" && !ran.contains("controlLost"),
+        "the calls reached the tab, which is the agent's");
+
+  ran = run(agent, page,
+            {step("evaluate", Json{{"expression", "1"}}),
+             step("navigate", Json{{"url", "https://third.test/"}})});
+  check(ran.at("result").at("ok") == Json(false) &&
+            ran.at("result").at("error").as_string().find("grant does not include evaluate") !=
+                std::string::npos,
+        "a script cannot call a tool outside its grant: " + ran.dump());
+  check(url(page) == "https://second.test/", "and the run ends there");
+  for (const auto& [tool, why] : std::map<std::string, std::string>{{"pages", "Not a session tool"},
+                                                                    {"code", "another run"}}) {
+    ran = run(agent, page, {step(tool.c_str(), Json::object{})});
+    check(ran.at("result").at("ok") == Json(false) &&
+              ran.at("result").at("error").as_string().find(why) != std::string::npos,
+          "a script cannot call " + tool + ": " + ran.dump());
+  }
+  check(code(agent.call("agent.call", Json{{"page", page}, {"tool", "code"}})) == "failed",
+        "code needs its code");
+
+  // A person who takes the tab stops the script's next call.
+  Client driver(service, Client::agent(owner));
+  const int own = page_of(driver.result("tabs.open", Json{{"url", "https://taken.test/"}}));
+  std::thread taker([&] {
+    std::this_thread::sleep_for(300ms);
+    Client person(service, Client::host(owner));
+    person.call("tabs.take", Json{{"page", own}});
+  });
+  const auto lost = run(driver, own,
+                        {step("evaluate", Json{{"expression", "slow:1000"}}),
+                         step("navigate", Json{{"url", "https://after.test/"}})});
+  taker.join();
+  check(lost.at("controlLost") == Json(true) && lost.at("result").at("ok") == Json(false) &&
+            lost.at("result").at("error").as_string().find("person took this tab") !=
+                std::string::npos,
+        "a person taking the tab ends the script at its next call: " + lost.dump());
+  check(url(own) == "https://taken.test/", "which never reaches the tab");
+  host.call("tabs.close", Json{{"page", page}});
+  host.call("tabs.close", Json{{"page", own}});
+}
+
+void code_off() {
+  Service service(binary, engine, "no-code", {"--code", "off"});
+  require(ok(service.start()), "start a service without code mode");
+  Client host(service, Client::host("plain"));
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    check(name != Json("agent.code"), "with --code off, hello does not offer agent.code");
+  const auto catalog = host.result("agent.catalog");
+  for (const auto& tool : catalog.at("tools").as_array())
+    check(tool.at("name") != Json("code"), "nor does the catalogue");
+  const int page = page_of(host.result("tabs.open"));
+  check(code(host.call("agent.call",
+                       Json{{"page", page}, {"tool", "code"}, {"arguments", script({})}})) ==
+            "unknown_tool",
+        "and code is not a tool");
+}
+
 void events(Service& service) {
   const std::string owner = "eventful";
   Client host(service, Client::host(owner));
@@ -1187,6 +1287,8 @@ int main(int argc, char** argv) {
       control_rules(service);
       std::cerr << "-- grants\n";
       grants(service);
+      std::cerr << "-- code_mode\n";
+      code_mode(service);
       std::cerr << "-- events\n";
       events(service);
       std::cerr << "-- reader_resync\n";
@@ -1202,6 +1304,8 @@ int main(int argc, char** argv) {
     close_and_protocol0_off();
     std::cerr << "-- grants_required\n";
     grants_required();
+    std::cerr << "-- code_off\n";
+    code_off();
     std::cerr << "-- engine_exit\n";
     engine_exit();
   } catch (const std::exception& error) {

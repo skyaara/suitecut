@@ -291,9 +291,14 @@ runner:
   are used and is not a security sandbox. Website text in results is
   untrusted data; a script should never evaluate it.
 
-Checked on SuiteCut's engine and on Google Chrome (macOS); the Firefox backend
-goes through the same calls but has not been run. The session service does not
-offer code mode yet.
+The session service offers the same tool: `agent.call` with `tool:"code"`
+runs a script on one tab over the tools the caller's grant allows, and stops
+at its next call once a person takes the tab (see
+[the session protocol](../../docs/embedding/api-design.md)).
+
+Checked on SuiteCut's engine, through `suitecut-native-control` and through a
+running `suitecut-session`, and on Google Chrome (macOS); the Firefox backend
+goes through the same calls but has not been run.
 
 ## Build and install
 
@@ -730,7 +735,7 @@ being gone leaves it reachable for another try. When a call names no
 `/usr/bin/ffprobe`. `suitecut-native-control` sets them at startup to the
 `ffmpeg` and `ffprobe` beside it, which a full runtime bundles, or to
 `--ffmpeg FILE` and `--ffprobe FILE`; a named session keeps the ones its `open`
-started with.
+started with. `suitecut-session` does the same for its agents.
 
 In C++, `Page::start_recording/stop_recording/recording_status/
 cancel_recording` are the external Chromium recorder, and
