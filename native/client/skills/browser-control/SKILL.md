@@ -37,7 +37,15 @@ host supplies reasoning; the executable performs native browser operations.
    `call recording '{"fields":{"action":"stop"}}'`. The reply names the file.
    On the SuiteCut engine `"audio":true` adds the page's sound; the file must
    not exist yet and one page records one video at a time.
-9. Confirm a visible task outcome. Delivered input is not proof of task success.
+9. For many steps whose shape is already known (the same action over a list,
+   paging until something appears, collecting values), write one script:
+   `--session NAME code 'SCRIPT'`, or `code -` with the script on standard
+   input. It is an async function body; each tool is `await browser.NAME(args)`
+   (`api` lists them as TypeScript), `sleep(ms)` waits, and only the returned
+   JSON value and `console.log` lines come back, as `{ok, result, logs, calls}`.
+   A failed tool call throws. After a run that failed or timed out, take a
+   snapshot before repeating anything: its earlier calls stay done.
+10. Confirm a visible task outcome. Delivered input is not proof of task success.
    End with `--session NAME close`; idle sessions also retire automatically.
 
 Commands are literal argument vectors. If invoking through a shell, quote text
