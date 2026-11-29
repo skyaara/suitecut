@@ -458,17 +458,21 @@ int main(int argc, char** argv) {
     //
     // This thread keeps the schedule by the wall clock, and the pipeline
     // releases a frame at the latest 100 ms after it arrives, with whatever
-    // successors have arrived by then. If this thread is held up about 50 ms
-    // while it sends frames 21 to 31 (the lagged ones and those that undo the
-    // lag), the evidence comes too late and the pipeline rightly keeps the
-    // lag; a busy CI runner can deschedule a thread that long. A hold-up
-    // anywhere else is harmless, even at 120 ms. So an attempt that fell more
-    // than 20 ms behind among frames 21 to 31 is not the case under test: its
-    // recording must still succeed, and it runs again. An attempt that kept
-    // that part of the schedule must pass every check.
-    constexpr int kWindowFirst = 21, kWindowLast = 31;
-    constexpr double kScheduleSlackMs = 20;
+    // successors have arrived by then. Frame 30 is 4 ms late, under half a
+    // slot, so the lag is undone only if frame 30 arrives within 100 ms of
+    // frame 20; the full 43 ms correction needs frame 31 within 100 ms of
+    // frame 21. On schedule those gaps are 67 and 40 ms. A busy runner can
+    // hold this thread up long enough to stretch one past 100 ms, and then
+    // the pipeline rightly keeps the lag. Lateness alone is harmless: frames
+    // that are all late together keep their gaps. So an attempt whose gap
+    // came within 5 ms of 100 ms is not the case under test: its recording
+    // must still succeed, and it runs again. Any other attempt must pass
+    // every check.
+    constexpr double kGapLimitMs = 95;
     constexpr int kAttempts = 10;
+    const auto ms = [](Clock::duration value) {
+      return std::chrono::duration<double, std::milli>(value).count();
+    };
     for (int attempt = 1;; ++attempt) {
       const auto name = "lookahead-burst-" + std::to_string(attempt) + ".webm";
       auto o = options(name.c_str());
@@ -478,28 +482,29 @@ int main(int argc, char** argv) {
       pipeline.Frame(Frame(true), 100);
       started.Wait();
       const auto began = Clock::now();
-      double behind_ms = 0;
+      // Bounds on each frame's arrival: just before and just after the call.
+      std::vector<Clock::time_point> sending(60), sent(60);
       for (int i = 1; i < 60; ++i) {
         double delay = 0;
         if (i == 20) delay = 21;
         if (i >= 21 && i <= 30) delay = 43.0 * (31 - i) / 10;
         const double elapsed = i * 1000.0 / 120 + delay;
-        const auto due = began + std::chrono::microseconds(static_cast<int64_t>(elapsed * 1000));
-        std::this_thread::sleep_until(due);
+        std::this_thread::sleep_until(
+            began + std::chrono::microseconds(static_cast<int64_t>(elapsed * 1000)));
+        sending[i] = Clock::now();
         pipeline.Frame(Frame(i % 2), 100 + elapsed);
-        if (i >= kWindowFirst && i <= kWindowLast)
-          behind_ms = std::max(
-              behind_ms, std::chrono::duration<double, std::milli>(Clock::now() - due).count());
+        sent[i] = Clock::now();
       }
+      const double gap = std::max(ms(sent[30] - sending[20]), ms(sent[31] - sending[21]));
       pipeline.Stop(600, Clock::now() + std::chrono::seconds(15));
       pipeline.Join();
       const auto result = pipeline.Snapshot();
       CheckSuccess(result);
       assert(result.input_frames == 60 && result.capture_lookahead_ms == 100);
       assert(DecodedFrames(argv[1], o.output_path) == result.output_frames);
-      if (behind_ms > kScheduleSlackMs) {
-        std::cerr << "lookahead-burst: attempt " << attempt << " fell " << behind_ms
-                  << " ms behind while sending the lagged frames; running it again\n";
+      if (gap > kGapLimitMs) {
+        std::cerr << "lookahead-burst: attempt " << attempt << " sent the frames that undo the lag "
+                  << gap << " ms after the lagged ones; running it again\n";
         if (attempt == kAttempts) {
           std::cerr
               << "lookahead-burst: no attempt kept its schedule; is the machine overloaded?\n";
