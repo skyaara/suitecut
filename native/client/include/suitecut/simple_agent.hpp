@@ -13,18 +13,23 @@ namespace suitecut {
 // monotonic and never rebound; observing again retires all previous aliases.
 // Browser acknowledgements and optional UI predicates are not task grades.
 // observe({boxes?,depth?,frame?|framePath?,mode?:snapshot|frames|dialogs|screenshot,
-//          options?:screenshotOptions,scope?:CSS,format?:full|compact,query?,delta?,
-//          maxControls?,maxTextBytes?,timeoutMs?}); maxControls/maxTextBytes are optional
-// caller limits (absent or 0: no limit).
-// Full (default) returns {ok,snapshot,controls,url,title}. Compact returns
-// controls with allowed actions plus separate non-actionable context.
+//          options?:screenshotOptions,scope?:CSS,format?:full|outline|compact,query?,delta?,
+//          interactive?,urls?,maxControls?,maxTextBytes?,timeoutMs?}); maxControls/maxTextBytes
+// are optional caller limits (absent or 0: no limit).
+// Full (default) returns {ok,snapshot,controls,url,title}. Outline returns
+// {ok,outline,controlCount,truncated,url,title,revision}: the page as indented text in
+// reading order for a model, one line per control, heading, landmark and text (see
+// outline_observation); interactive leaves out text, urls adds link targets and query
+// keeps matching lines with their containers. Compact returns the controls as JSON
+// with allowed actions plus separate non-actionable context.
+// A snapshot the engine refuses because a frame is loading is read again within the deadline.
 // Compact deltas return semantic changes and a CURRENT refIndex, or reset:true
 // with controls when their page/scope/budget differs from the last compact call.
 // A semantic match does not establish physical node identity or reuse old refs.
 // Screenshot mode returns {ok,mimeType,base64,bytes}; other modes wrap their data.
 // act({action,ref?,value?,key?,values?,event?,x?,y?,button?,deltaX?,deltaY?,steps?,
 //      source?,target?,from?:{x,y},to?:{x,y},options?,expect?:waitCondition,
-//      response?:full|compact|delta|none,timeoutMs?}) or
+//      response?:full|outline|compact|delta|none,timeoutMs?}) or
 // act({actions:[individualUIActions...],timeoutMs?}) executes known actions,
 // stops on failure and observes once. No evaluate, selector or raw command action.
 // wait({ref?,state?,text?,url?,changed?,timeoutMs?}) polls visible UI evidence.

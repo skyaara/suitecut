@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Agent observations are an outline by default. `observe` in the CLI and MCP
+  (`format: "outline"` elsewhere) returns the page as indented text in reading
+  order, one line per control, heading, landmark and piece of text, such as
+  `- link "Issues (40)" [ref=e35]`, instead of the compact format's JSON tables.
+  On the benchmark's pages it is two to five times smaller and also carries the
+  page's paragraphs; `interactive` leaves text out (four to six times smaller),
+  `query` keeps matching lines with their containers and `urls` adds link
+  targets. `act` and `wait` return it too (`response: "outline"`). MCP sends
+  the outline as a text block of its own and the CLI prints it after the reply
+  with `--text`. The compact format, its deltas and the full tree are unchanged
+  and one option away; the session protocol still defaults to compact. See
+  [the client README](native/client/README.md#simple-agent-tools).
+- `observe` reads again, within its deadline, when the engine refuses a
+  snapshot because a frame is loading or being replaced, instead of failing.
 - Saved profiles and cookie import in the session. A context the engine
   creates with `profile` keeps its cookies and site data in a folder of its
   own under the persistent profile (`SuiteCut-<name>`), across
