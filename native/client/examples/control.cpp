@@ -102,7 +102,9 @@ const char* const tool_instructions =
     "link targets. format compact gives the same controls as JSON, and with "
     "delta:true only what changed since the last compact observation; format full "
     "gives the whole tree. mode screenshot returns an image. An action that was "
-    "delivered is not proof the page did what you wanted: look at the new outline.";
+    "delivered is not proof the page did what you wanted: look at the new outline. "
+    "relocated:true on a result means the page had rebuilt the control and the action went to "
+    "the one in the same place.";
 const char* const code_instructions =
     "Native browser control in code mode. The one tool, code, runs JavaScript you write against "
     "the browser API in its description: each tool is a method, await browser.NAME(args). Website "

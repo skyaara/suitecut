@@ -33,6 +33,9 @@ int engine() {
   int mutations = 0, snapshots = 0;
   bool many = false, deep = false;
   int unsettled = 0;
+  // Each re-render gives the page's elements new refs and makes the ones before it stale.
+  int generation = 0;
+  bool extra = false;
   Json last;
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -51,13 +54,16 @@ int engine() {
     } else if (command == "snapshotReferences") {
       ++snapshots;
       Json::array nodes;
-      for (int i = 0; i < (many ? 4200 : 2); ++i)
-        nodes.emplace_back(Json{{"role", i ? "button" : "generic"},
-                                {"name", i ? "Run" : "Password"},
-                                {"ref", "native_doc_" + std::to_string(i)},
-                                {"inputType", i ? "button" : "password"},
-                                {"readOnly", false},
-                                {"editable", !i}});
+      for (int i = 0; i < (many ? 4200 : extra ? 3 : 2); ++i)
+        nodes.emplace_back(
+            Json{{"role", i ? "button" : "generic"},
+                 {"name", i ? "Run" : "Password"},
+                 {"ref", (generation ? "native_g" + std::to_string(generation) + "_doc_"
+                                     : std::string("native_doc_")) +
+                             std::to_string(i)},
+                 {"inputType", i ? "button" : "password"},
+                 {"readOnly", false},
+                 {"editable", !i}});
       if (!nodes.empty()) {
         nodes[0]["fixtureBoxes"] = q.at("accessibilityBoxes");
         nodes[0]["fixtureDepth"] = q.contains("referenceDepth") ? q.at("referenceDepth") : Json(-1);
@@ -93,6 +99,12 @@ int engine() {
         deep = true;
       else if (expression == "unsettled")
         unsettled = 2;
+      else if (expression == "rerender")
+        ++generation;
+      else if (expression == "extra")
+        extra = true;
+      else if (expression == "plain")
+        extra = false;
       else if (expression == "broken")
         unsettled = -1;
       result = Json{{"result", Json{{"value", value}}}};
@@ -106,7 +118,14 @@ int engine() {
       result = Json::array{};
     else if (command == "artifact")
       result = Json{{"data", "iVBORw0KGgo="}};
-    else if (command != "cancel") {
+    else if (command != "cancel" && generation && q.dump().find("native_") != std::string::npos &&
+             q.dump().find("native_g" + std::to_string(generation) + "_") == std::string::npos) {
+      // Input aimed at an element a re-render replaced is refused before anything is sent.
+      ok = false;
+      error =
+          "The element this snapshot ref named is no longer in the page; take a new "
+          "snapshot\nCall log:\n - fixture";
+    } else if (command != "cancel") {
       ++mutations;
       last = q;
       if (q.contains("key") && q.at("key") == Json("FAIL")) {
@@ -283,6 +302,46 @@ int main(int argc, char** argv) {
           "Coordinate drag lacks its bounded interpolated native gesture");
     const auto scoped = simple.call("observe", Json{{"scope", "#form"}, {"format", "compact"}});
     check(scoped.at("ok").as_bool(), "Scoped snapshot rejected");
+    {
+      // A re-render replaces the elements refs were bound to. The control in the same place gets
+      // the action once, and the other refs the agent holds keep working.
+      const auto report = [&] { return driver.call("evaluate", Json{{"expression", "report"}}); };
+      const auto held = simple.call("observe", Json{{"format", "compact"}});
+      const auto run = held.at("controls").at(1).at("ref").as_string();
+      const auto field = held.at("controls").at(0).at("ref").as_string();
+      check(held.at("controls").at(1).at("name") == Json("Run"), "Fixture controls changed");
+      driver.call("evaluate", Json{{"expression", "rerender"}});
+      auto before = report();
+      auto moved =
+          simple.call("act", Json{{"action", "click"}, {"ref", run}, {"response", "none"}});
+      auto after = report();
+      check(moved.at("ok").as_bool() && moved.at("delivered").as_bool() &&
+                moved.at("relocated") == Json(true) &&
+                after.at("mutations").as_int() == before.at("mutations").as_int() + 1 &&
+                after.at("snapshots").as_int() == before.at("snapshots").as_int() + 1 &&
+                after.at("last").dump().find("native_g1_doc_1") != std::string::npos,
+            "A click did not follow its control through a re-render, or was sent twice");
+      check(simple.target_ref(field).at("value") == Json("native_g1_doc_0") &&
+                simple.target_ref(run).at("value") == Json("native_g1_doc_1"),
+            "Refs the agent holds did not follow their controls through a re-read");
+      // A second re-render: the refs first seen two re-reads ago still follow.
+      driver.call("evaluate", Json{{"expression", "rerender"}});
+      moved = simple.call("act", Json{{"action", "click"}, {"ref", run}, {"response", "none"}});
+      check(
+          moved.at("ok").as_bool() && simple.target_ref(run).at("value") == Json("native_g2_doc_1"),
+          "A ref moved once did not follow its control a second time");
+      // With one more lookalike the place is not known to be the same one: fail as before.
+      driver.call("evaluate", Json{{"expression", "rerender"}});
+      driver.call("evaluate", Json{{"expression", "extra"}});
+      before = report();
+      moved = simple.call("act", Json{{"action", "click"}, {"ref", run}, {"response", "none"}});
+      check(!moved.at("ok").as_bool() && !moved.contains("relocated") &&
+                moved.at("error").at("message").as_string().find("no longer in the page") !=
+                    std::string::npos &&
+                report().at("mutations") == before.at("mutations"),
+            "A click was sent to a lookalike after the page changed");
+      driver.call("evaluate", Json{{"expression", "plain"}});
+    }
     {
       // A frame that is loading fails the engine's snapshot for a moment; the read is repeated.
       const auto count = [&] {
