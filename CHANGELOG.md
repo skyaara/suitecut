@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The `recording` agent tool records on SuiteCut's own engine. Its fields were
+  external Chromium's, which the engine refused, so an agent could only record
+  an engine page through the raw `command` tool or `suitecut-native-record`.
+  The tool now takes one set of fields on both: `path` and `fps`, and on the
+  engine `width`, `height`, `audio` (the page's sound) and `maxFileBytes`,
+  with `pause` and `resume`; it keeps the engine's recording ID, so `stop`
+  needs no argument. A field the browser in use does not take is refused by
+  name. `suitecut-native-control` uses the FFmpeg and ffprobe a full runtime
+  bundles beside it, or `--ffmpeg`/`--ffprobe`
+  (`AgentDriver::set_media_tools` in C++). See
+  [the client README](native/client/README.md#credentials-image-comparison-and-capture-artifacts).
 - Agent observations are an outline by default. `observe` in the CLI and MCP
   (`format: "outline"` elsewhere) returns the page as indented text in reading
   order, one line per control, heading, landmark and piece of text, such as
