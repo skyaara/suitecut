@@ -1,13 +1,14 @@
 # CEF real-browser regression suite
 
 This suite runs the actual embedded CEF executable through suitecut's C++ SDK.
-Its cases are the five C++ workflows listed in `tests/cef/manifests/cpp.json`;
+Its cases are the six C++ workflows listed in `tests/cef/manifests/cpp.json`;
 a standard-library Python supervisor schedules them, enforces deadlines and
 checks their evidence. The workflows own their local fixtures and fresh browser
 profiles. They do not use public websites, external accounts, CAPTCHA solvers,
 fingerprint patches, or third-party uptime as a release gate.
 
-**The full suite runs locally; CI runs only its harness unit tests
+**The full suite runs locally; CI runs its harness unit tests and one case,
+`cpp.saved-profiles`, against the engine it builds on Linux and macOS
 ([CI and releases](ci.md)). A failing regression is a failure, including shutdown.**
 
 ## Run locally
@@ -35,7 +36,8 @@ cmake --build .suitecut/cef-regression-client --parallel 2 --target \
   suitecut-native-cross_browser_features \
   suitecut-native-cef_artifact_workflows \
   suitecut-native-cef_restricted_bootstrap \
-  suitecut-native-cef_media_workflows
+  suitecut-native-cef_media_workflows \
+  suitecut-native-cef_saved_profiles
 python3 tests/cef --list
 python3 tests/cef \
   --engine /absolute/path/to/suitecut-browser \
@@ -45,7 +47,7 @@ python3 tests/cef \
   --workers 2 --seed 23
 ```
 
-The `client-cef-binaries` target builds the same five binaries. `--engine` and
+The `client-cef-binaries` target builds the same six binaries. `--engine` and
 `--client-build` are required for every run, and a selected case whose binary
 is missing fails before anything starts.
 
@@ -64,6 +66,7 @@ not a substitute for building the chosen binaries from the intended source.
 | `cpp.features-network`     | `suitecut-native-cross_browser_features`  | The HTTP feature workflow: downloads, emulation, HAR, network and storage      |
 | `cpp.artifact-workflows`   | `suitecut-native-cef_artifact_workflows`  | Screenshot, PDF, frame and popup artifacts                                     |
 | `cpp.decoded-media`        | `suitecut-native-cef_media_workflows`     | Media playback and recording, decoded with FFmpeg and FFprobe                  |
+| `cpp.saved-profiles`       | `suitecut-native-cef_saved_profiles`      | Saved profiles: storage kept across a relaunch and apart from other profiles; the refusal rules |
 
 Each case declares its report file, success predicates and minimum assertion
 inventory in the manifest; see [the evidence contract](../tests/cef/CONTRIBUTING.md#evidence-contract).

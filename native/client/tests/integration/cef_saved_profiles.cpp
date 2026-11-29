@@ -8,7 +8,13 @@
 // folder that is a link, and saved profiles on a launch with no persistent
 // profile.
 //
+// This is the case cpp.saved-profiles of tests/cef, which CI runs on Linux
+// and macOS. Its manifest entry asks for the 28 checks every volume gives;
+// two more run only where the volume ignores case.
+//
 // usage: suitecut-native-cef_saved_profiles ENGINE OUT_DIR
+// Writes OUT_DIR/results.json; OUT_DIR/run holds the profiles and stays
+// only when a check fails.
 #include "suitecut/browser.hpp"
 #include "posix_fixture.hpp"
 #include <arpa/inet.h>
@@ -102,9 +108,14 @@ suitecut::Browser launch(const std::string& engine, const std::string& profile) 
   suitecut::LaunchOptions options;
   options.executable = engine;
   options.profile = profile;
-  // The engine's own test keychain: a persistent profile otherwise asks the
-  // login Keychain for its Safe Storage key, which can prompt.
+  // A persistent profile otherwise asks the system for its Safe Storage key,
+  // which can prompt: the login Keychain on macOS, a desktop's keyring on
+  // Linux. Chromium's test keychain and its plain store never ask.
+#if defined(__APPLE__)
   options.arguments = {"--use-mock-keychain"};
+#else
+  options.arguments = {"--password-store=basic"};
+#endif
   options.width = 640;
   options.height = 480;
   return suitecut::Browser::launch(options);
@@ -225,6 +236,12 @@ int main(int argc, char** argv) {
     report["ok"] = true;
   } catch (const std::exception& error) {
     report["error"] = error.what();
+  }
+  // The profiles are evidence only of a failure. A passing run leaves its
+  // report alone, so tests/cef keeps no browser profile per attempt.
+  if (report.at("ok") == Json(true)) {
+    std::error_code ignored;
+    fs::remove_all(root, ignored);
   }
   std::ofstream(out / "results.json") << report.dump() << '\n';
   std::cout << report.dump() << '\n';

@@ -4,7 +4,7 @@ Three GitHub Actions workflows live in `.github/workflows/`.
 
 | Workflow      | Runs on                                              | What it does                                                                                                                                 |
 | ------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`      | every push to `main` or `native`, every pull request | Site and tooling checks; the client SDK in Release and ASan/UBSan on Linux x64 and macOS arm64; the CEF engine and its native checks on both |
+| `ci.yml`      | every push to `main` or `native`, every pull request | Site and tooling checks; the client SDK in Release and ASan/UBSan on Linux x64 and macOS arm64; the CEF engine, its native checks and one real-browser regression case on both |
 | `release.yml` | a pushed `native-v*` tag, or by hand                 | Builds, signs, notarizes, verifies and packages every archive; a tag also creates a **draft** pre-release                                    |
 | `site.yml`    | a push to `main` that changes the site               | Builds the site and deploys it to the Cloudflare Pages project `suitecut`                                                                    |
 
@@ -24,10 +24,14 @@ Runners are GitHub's `ubuntu-24.04` (x64) and `macos-26` (arm64).
   macOS uses the official `macosarm64Official` SDK and the static libraries from
   `scripts/build-embed-kit-deps-macos.py`, cached by their pin.
   `scripts/fetch-cef-sdk.py` downloads the SDK and checks it against
-  `native/browser/cef-build.json`.
+  `native/browser/cef-build.json`. The job then builds the client's
+  `suitecut-native-cef_saved_profiles` and runs the regression case
+  `cpp.saved-profiles` against that engine through `python3 tests/cef`, so
+  saved profiles are checked in a launched browser on both systems. A failed
+  run keeps its evidence directory as an artifact.
 
-The CEF regression suite (gate 5) and recording checks stay local: they need
-more time and steadier timing than hosted runners give.
+The rest of the CEF regression suite (gate 5) and the recording checks stay
+local: they need more time and steadier timing than hosted runners give.
 
 ## Releasing
 

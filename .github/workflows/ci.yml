@@ -1,6 +1,7 @@
 # Checks every push and pull request on Linux x64 and macOS arm64:
 # the website and tooling, the C++ client SDK (Release and ASan/UBSan) and the
-# CEF engine with its native checks. Nothing here signs or publishes.
+# CEF engine with its native checks and one real-browser regression case.
+# Nothing here signs or publishes.
 name: CI
 
 on:
@@ -138,6 +139,8 @@ jobs:
       LIBYUV_ROOT: ${{ github.workspace }}/.suitecut/ci/libyuv
       KIT_DEPS: ${{ github.workspace }}/.suitecut/ci/kit-deps
       BUILD: ${{ github.workspace }}/.suitecut/ci/engine
+      CLIENT_BUILD: ${{ github.workspace }}/.suitecut/ci/engine-client
+      REGRESSIONS: ${{ github.workspace }}/.suitecut/ci/cef-regressions
     steps:
       - uses: actions/checkout@v5
       - name: Install build and runtime dependencies (Linux)
@@ -217,10 +220,47 @@ jobs:
           else
             ctest --test-dir "$BUILD" -j2 --output-on-failure
           fi
+      # One case of the real-browser suite (docs/cef-regressions.md) launches
+      # the engine built above. The rest of that suite stays local.
+      - name: Build the saved-profiles regression case
+        run: |
+          extra=()
+          if [ "$RUNNER_OS" = macOS ]; then
+            extra=("-DOPENSSL_ROOT_DIR=$(brew --prefix openssl@3)")
+          fi
+          cmake -S native/client -B "$CLIENT_BUILD" -DCMAKE_BUILD_TYPE=Release \
+            -DSUITECUT_CLIENT_BUILD_TESTS=ON "${extra[@]}"
+          cmake --build "$CLIENT_BUILD" --parallel 3 --target suitecut-native-cef_saved_profiles
+      # tests/cef needs Python 3.11 or newer.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Saved-profiles regression case
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            engine=$BUILD/suitecut-browser
+            display=(xvfb-run -a -s "-screen 0 1920x1080x24")
+          else
+            engine=$BUILD/suitecut-browser.app/Contents/MacOS/suitecut-browser
+            display=()
+          fi
+          "${display[@]}" python3 tests/cef --engine "$engine" --client-build "$CLIENT_BUILD" \
+            --case cpp.saved-profiles --output "$REGRESSIONS"
       - name: Keep test logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: engine-${{ matrix.name }}-logs
           path: ${{ env.BUILD }}/Testing/Temporary
+          if-no-files-found: ignore
+      # Not work/, which links to the checkout, nor a failed run's profiles.
+      - name: Keep the regression evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.name }}-saved-profiles
+          path: |
+            ${{ env.REGRESSIONS }}
+            !${{ env.REGRESSIONS }}/**/work/**
+            !${{ env.REGRESSIONS }}/**/artifacts/run/**
           if-no-files-found: ignore

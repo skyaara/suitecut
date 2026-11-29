@@ -21,7 +21,8 @@ if(BUILD_TESTING)
       endif()
     endforeach()
     foreach(binary IN ITEMS native-client-real-browser suitecut-native-cross_browser_features
-        suitecut-native-cef_artifact_workflows suitecut-native-cef_restricted_bootstrap suitecut-native-cef_media_workflows)
+        suitecut-native-cef_artifact_workflows suitecut-native-cef_restricted_bootstrap suitecut-native-cef_media_workflows
+        suitecut-native-cef_saved_profiles)
       if(NOT EXISTS "${SUITECUT_CLIENT_BUILD}/${binary}")
         message(FATAL_ERROR "Missing C++ workflow: ${SUITECUT_CLIENT_BUILD}/${binary}; build client-cef-binaries")
       endif()

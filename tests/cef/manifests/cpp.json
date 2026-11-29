@@ -142,5 +142,28 @@
       ]
     },
     "requires": ["ffmpeg", "ffprobe"]
+  },
+  {
+    "id": "cpp.saved-profiles",
+    "binary": "suitecut-native-cef_saved_profiles",
+    "timeout": 120,
+    "tags": ["profiles", "storage", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 28
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
   }
 ]
