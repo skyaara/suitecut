@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "media/media_pipeline.h"
 #include <cassert>
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
@@ -454,31 +455,64 @@ int main(int argc, char** argv) {
   {
     // All images arrive, but two delayed callbacks accumulate 43 ms of lag,
     // then recover in a burst. Future evidence must undo arrival jitter.
-    auto o = options("lookahead-burst.webm");
-    o.frames_per_second = o.capture_frames_per_second = 120;
-    Started started;
-    MediaPipeline pipeline(o, {}, [&](double timestamp) { started.Signal(timestamp); });
-    pipeline.Frame(Frame(true), 100);
-    started.Wait();
-    const auto began = Clock::now();
-    for (int i = 1; i < 60; ++i) {
-      double delay = 0;
-      if (i == 20) delay = 21;
-      if (i >= 21 && i <= 30) delay = 43.0 * (31 - i) / 10;
-      const double elapsed = i * 1000.0 / 120 + delay;
-      std::this_thread::sleep_until(
-          began + std::chrono::microseconds(static_cast<int64_t>(elapsed * 1000)));
-      pipeline.Frame(Frame(i % 2), 100 + elapsed);
+    //
+    // This thread keeps the schedule by the wall clock, and the pipeline
+    // releases a frame at the latest 100 ms after it arrives, with whatever
+    // successors have arrived by then. If this thread is held up about 50 ms
+    // while it sends frames 21 to 31 (the lagged ones and those that undo the
+    // lag), the evidence comes too late and the pipeline rightly keeps the
+    // lag; a busy CI runner can deschedule a thread that long. A hold-up
+    // anywhere else is harmless, even at 120 ms. So an attempt that fell more
+    // than 20 ms behind among frames 21 to 31 is not the case under test: its
+    // recording must still succeed, and it runs again. An attempt that kept
+    // that part of the schedule must pass every check.
+    constexpr int kWindowFirst = 21, kWindowLast = 31;
+    constexpr double kScheduleSlackMs = 20;
+    constexpr int kAttempts = 10;
+    for (int attempt = 1;; ++attempt) {
+      const auto name = "lookahead-burst-" + std::to_string(attempt) + ".webm";
+      auto o = options(name.c_str());
+      o.frames_per_second = o.capture_frames_per_second = 120;
+      Started started;
+      MediaPipeline pipeline(o, {}, [&](double timestamp) { started.Signal(timestamp); });
+      pipeline.Frame(Frame(true), 100);
+      started.Wait();
+      const auto began = Clock::now();
+      double behind_ms = 0;
+      for (int i = 1; i < 60; ++i) {
+        double delay = 0;
+        if (i == 20) delay = 21;
+        if (i >= 21 && i <= 30) delay = 43.0 * (31 - i) / 10;
+        const double elapsed = i * 1000.0 / 120 + delay;
+        const auto due = began + std::chrono::microseconds(static_cast<int64_t>(elapsed * 1000));
+        std::this_thread::sleep_until(due);
+        pipeline.Frame(Frame(i % 2), 100 + elapsed);
+        if (i >= kWindowFirst && i <= kWindowLast)
+          behind_ms = std::max(
+              behind_ms, std::chrono::duration<double, std::milli>(Clock::now() - due).count());
+      }
+      pipeline.Stop(600, Clock::now() + std::chrono::seconds(15));
+      pipeline.Join();
+      const auto result = pipeline.Snapshot();
+      CheckSuccess(result);
+      assert(result.input_frames == 60 && result.capture_lookahead_ms == 100);
+      assert(DecodedFrames(argv[1], o.output_path) == result.output_frames);
+      if (behind_ms > kScheduleSlackMs) {
+        std::cerr << "lookahead-burst: attempt " << attempt << " fell " << behind_ms
+                  << " ms behind while sending the lagged frames; running it again\n";
+        if (attempt == kAttempts) {
+          std::cerr
+              << "lookahead-burst: no attempt kept its schedule; is the machine overloaded?\n";
+          assert(false);
+        }
+        continue;
+      }
+      assert(result.output_frames == 60);
+      assert(result.held_frames == 0 && result.coalesced_frames == 0 &&
+             result.superseded_frames == 0);
+      assert(result.max_timestamp_correction_ms > 40);
+      break;
     }
-    pipeline.Stop(600, Clock::now() + std::chrono::seconds(15));
-    pipeline.Join();
-    const auto result = pipeline.Snapshot();
-    CheckSuccess(result);
-    assert(result.input_frames == 60 && result.output_frames == 60);
-    assert(result.held_frames == 0 && result.coalesced_frames == 0 &&
-           result.superseded_frames == 0);
-    assert(result.max_timestamp_correction_ms > 40 && result.capture_lookahead_ms == 100);
-    assert(DecodedFrames(argv[1], o.output_path) == 60);
   }
   {
     auto o = options("lookahead-subslot-phase.webm");
