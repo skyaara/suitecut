@@ -1014,6 +1014,12 @@ Context Browser::new_context(Json options, Timeout timeout) const {
   const auto reply = context_call(transport_, "create", std::move(options), timeout);
   return Context(transport_, resource_id(reply, "contextId"));
 }
+void Browser::add_default_cookies(Json cookies, Timeout timeout) const {
+  live(transport_, 1);
+  if (!cookies.is_array()) throw std::invalid_argument("Native cookies must be an array");
+  context_call(transport_, "addCookies", Json{{"contextId", 1}, {"cookies", std::move(cookies)}},
+               timeout);
+}
 Json Browser::ready() const {
   live(transport_, 1);
   return Json::parse(transport_->ready().header);

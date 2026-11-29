@@ -169,6 +169,34 @@ Json error1(const Json& id, const std::string& code, const std::string& message)
               {"error", Json{{"code", code}, {"message", message}, {"retryable", code == "busy"}}}};
 }
 
+// The storage a request names: `profile` is "default", a saved profile's
+// name, or "incognito" (also `incognito: true`). Neither field: none.
+std::optional<Storage> storage_in(const Json& params) {
+  const bool incognito_flag = params.contains("incognito");
+  if (incognito_flag && !params.at("incognito").is_bool())
+    throw Refused("invalid_request", "incognito is true or false");
+  const bool incognito = incognito_flag && params.at("incognito").as_bool();
+  if (!params.contains("profile")) {
+    if (incognito) return Storage{Storage::Kind::incognito, ""};
+    return incognito_flag ? std::optional<Storage>(Storage{}) : std::nullopt;
+  }
+  if (!params.at("profile").is_string())
+    throw Refused("invalid_profile", "profile is a saved profile's name, default or incognito");
+  const auto name = params.at("profile").as_string();
+  Storage storage;
+  if (name == "incognito")
+    storage.kind = Storage::Kind::incognito;
+  else if (name != "default") {
+    if (!saved_profile_name(name))
+      throw Refused("invalid_profile",
+                    "A saved profile's name is 1 to 64 of [A-Za-z0-9_-], not default or incognito");
+    storage = Storage{Storage::Kind::saved, name};
+  }
+  if (incognito_flag && incognito != (storage.kind == Storage::Kind::incognito))
+    throw Refused("invalid_profile", "profile and incognito disagree");
+  return storage;
+}
+
 void host_only(const Connection& connection, const std::string& op) {
   if (connection.role != Role::host) throw Refused("forbidden", "An agent may not use " + op);
 }
@@ -386,6 +414,14 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
         throw Refused("not_granted", "An agent in this session needs a grant from its host");
       }
       bound.tools = host_.ToolsIn(bound.groups);
+      // Where the owner's tabs keep their data. A granted agent can't choose:
+      // it uses the profile its owner's host chose.
+      std::optional<Storage> storage;
+      if (params.contains("profile") || params.contains("incognito")) {
+        if (bound.grant)
+          throw Refused("forbidden", "A granted agent uses the profile its host chose");
+        storage = storage_in(params);
+      }
       if (params.contains("accept") && params.at("accept").is_object() &&
           params.at("accept").contains("maxMessageBytes")) {
         const auto& limit = params.at("accept").at("maxMessageBytes");
@@ -406,6 +442,7 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
           if (capability.as_string() == "prompts") bound.prompts = true;
         }
       }
+      host_.BindStorage(owner, storage);
       bound.protocol = 1;
       bound.greeted = true;
       Json::array capabilities{"tabs",       "views",  "input.pointer", "input.key",
@@ -434,6 +471,7 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
                {"runtime", Json{{"cef", host_.EngineVersion()}}},
                {"session", options_.session},
                {"owner", owner},
+               {"profile", host_.StorageOf(owner).Wire()},
                {"role", role == "agent" || bound.grant ? "agent" : "host"},
                {"tools", std::move(groups)},
                {"engine", std::move(engine)},
@@ -506,6 +544,14 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       if (!host_.Revoke(owner, params.at("grant").as_string()))
         throw Refused("not_granted", "No such grant for this owner");
       result = Json{{"revoked", true}};
+    } else if (op == "cookies.import") {
+      // A person bringing logins over from another browser. Never an agent:
+      // it would plant sessions in a profile other owners share.
+      host_only(connection, op);
+      if (!params.contains("cookies")) throw Refused("invalid_request", "Name the cookies");
+      const auto storage = storage_in(params);
+      if (!storage) throw Refused("invalid_request", "Name the profile to import into");
+      result = host_.ImportCookies(*storage, params.at("cookies"));
     } else if (op == "tabs.list") {
       result = host_.List(owner);
     } else if (op == "tabs.open") {

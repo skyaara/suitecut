@@ -8,8 +8,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <limits>
+#include <system_error>
 #include <utility>
+#include "include/cef_command_line.h"
 #include "include/cef_cookie.h"
 #include "include/cef_frame.h"
 #include "include/cef_request_context_handler.h"
@@ -54,6 +57,78 @@ struct CookieInput {
   std::string url;
   CefCookie cookie;
 };
+// A context's `profile` names a saved profile: a folder of its own in the
+// engine's persistent profile, kept across launches like the default
+// context's. Chrome makes a disk profile only for a folder directly in its
+// user data folder (any deeper, CEF quietly keeps the context in memory),
+// so the folder is `SuiteCut-<name>` there, a name none of Chrome's own
+// folders has. The name is a short token, so no caller reaches outside.
+// One context at a time has a saved profile open (see SavedProfileOpen).
+// Without `profile`, |path| stays empty and the context is off the record,
+// as before.
+constexpr const char* kSavedProfilePrefix = "SuiteCut-";
+bool SavedProfileName(const std::string& name) {
+  if (name.empty() || name.size() > 64) return false;
+  for (const unsigned char c : name)
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
+          c == '_'))
+      return false;
+  return true;
+}
+bool ProfilePath(Dict params, std::string& path, std::string& error) {
+  if (!params->HasKey("profile")) return true;
+  if (params->GetType("profile") != VTYPE_STRING) {
+    error = "Native context profile must be a string";
+    return false;
+  }
+  const auto name = params->GetString("profile").ToString();
+  if (!SavedProfileName(name)) {
+    error = "Native context profile must be 1 to 64 letters, digits, '-' or '_'";
+    return false;
+  }
+  // The launch's profile folder (CEF's root_cache_path), as main.cc reads
+  // it: the global context's own cache path is its `Default` child, and a
+  // saved profile goes beside that, not inside it.
+  const auto command = CefCommandLine::GetGlobalCommandLine();
+  if (!command || command->GetSwitchValue("suitecut-persistent-profile") != "1") {
+    error = "Saved profiles need an engine launched with a persistent profile";
+    return false;
+  }
+  std::error_code resolved;
+  const auto root = std::filesystem::canonical(
+      command->GetSwitchValue("suitecut-profile").ToString(), resolved);
+  if (resolved || !root.is_absolute()) {
+    error = "Saved profiles need an engine launched with a persistent profile";
+    return false;
+  }
+  const auto folder = root / (kSavedProfilePrefix + name);
+  std::error_code made;
+  // A link in its place would put the profile somewhere else.
+  if (std::filesystem::is_symlink(std::filesystem::symlink_status(folder, made))) {
+    error = "The saved profile's folder is a link";
+    return false;
+  }
+  made.clear();
+  std::filesystem::create_directory(folder, made);
+  if (!made)
+    std::filesystem::permissions(folder, std::filesystem::perms::owner_all,
+                                 std::filesystem::perm_options::replace, made);
+  if (made || !std::filesystem::is_directory(folder, made) || made) {
+    error = "Could not prepare the saved profile's folder";
+    return false;
+  }
+  // On a volume that ignores case (macOS by default), a name differing only
+  // in case is the same folder, and two contexts would open one Chrome
+  // profile under two paths. The folder keeps the spelling it was made
+  // with; any other is refused.
+  const auto real = std::filesystem::canonical(folder, made);
+  if (made || real.filename() != folder.filename()) {
+    error = "A saved profile with this name in other letter case exists";
+    return false;
+  }
+  path = folder.string();
+  return true;
+}
 bool ParseCookie(Dict value, CookieInput& input, std::string& error) {
   if (!value || value->GetType("name") != VTYPE_STRING || value->GetType("value") != VTYPE_STRING) {
     error = "Cookie name and value must be strings";
@@ -921,8 +996,18 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
       reply(false, nullptr, settings_error);
       return true;
     }
+    std::string profile_path;
+    if (!ProfilePath(params, profile_path, settings_error)) {
+      reply(false, nullptr, settings_error);
+      return true;
+    }
+    if (!profile_path.empty() && SavedProfileOpen(profile_path)) {
+      reply(false, nullptr, "The saved profile is open in another context; use that one");
+      return true;
+    }
     CefRequestContextSettings settings;
-    settings.persist_session_cookies = false;
+    CefString(&settings.cache_path) = profile_path;
+    settings.persist_session_cookies = !profile_path.empty();
     if (native_settings.locale) CefString(&settings.accept_language_list) = *native_settings.locale;
     CefRefPtr<SuiteCutContextRequestPolicy> request_policy = new SuiteCutContextRequestPolicy(
         std::make_shared<const suitecut::ContextSettings>(native_settings));
@@ -935,6 +1020,7 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     Context context;
     context.cef = cef;
     context.request_policy = request_policy;
+    context.saved_profile = profile_path;
     context.accept_downloads =
         params->HasKey("acceptDownloads") ? params->GetBool("acceptDownloads") : true;
     if (params->HasKey("permissions")) context.permissions["*"] = 0;
@@ -989,15 +1075,26 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
       reply(false, nullptr, "Native context identifiers exhausted or browser closing");
       return true;
     }
-    // Empty cache_path selects an independent off-the-record storage partition.
+    // Empty cache_path selects an independent off-the-record storage partition;
+    // a saved profile's folder keeps its storage (see ProfilePath).
     suitecut::ContextSettings native_settings;
     std::string settings_error;
     if (!suitecut::ContextSettings::Parse(params, native_settings, settings_error)) {
       reply(false, nullptr, settings_error);
       return true;
     }
+    std::string profile_path;
+    if (!ProfilePath(params, profile_path, settings_error)) {
+      reply(false, nullptr, settings_error);
+      return true;
+    }
+    if (!profile_path.empty() && SavedProfileOpen(profile_path)) {
+      reply(false, nullptr, "The saved profile is open in another context; use that one");
+      return true;
+    }
     CefRequestContextSettings settings;
-    settings.persist_session_cookies = false;
+    CefString(&settings.cache_path) = profile_path;
+    settings.persist_session_cookies = !profile_path.empty();
     if (native_settings.locale) CefString(&settings.accept_language_list) = *native_settings.locale;
     CefRefPtr<SuiteCutContextRequestPolicy> request_policy = new SuiteCutContextRequestPolicy(
         std::make_shared<const suitecut::ContextSettings>(native_settings));
@@ -1010,6 +1107,7 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     Context context;
     context.cef = cef;
     context.request_policy = request_policy;
+    context.saved_profile = profile_path;
     context.accept_downloads =
         params->HasKey("acceptDownloads") ? params->GetBool("acceptDownloads") : true;
     if (params->HasKey("permissions")) context.permissions["*"] = 0;

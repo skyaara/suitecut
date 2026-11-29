@@ -2,6 +2,8 @@
 // See host.hpp. Moved from examples/shared_session.cpp; protocol 0's
 // behaviour is unchanged (tests/unit/shared_session_test.cpp pins it).
 #include "host.hpp"
+#include <algorithm>
+#include <cctype>
 
 #include "suitecut/agent_tools.hpp"
 
@@ -64,6 +66,29 @@ bool safe_token(const std::string& value, std::size_t maximum) {
   return true;
 }
 
+std::string Storage::Wire() const {
+  switch (kind) {
+    case Kind::standard:
+      return "default";
+    case Kind::incognito:
+      return "incognito";
+    case Kind::saved:
+      return name;
+  }
+  return "default";
+}
+
+bool saved_profile_name(const std::string& value) {
+  if (value.empty() || value.size() > 64) return false;
+  for (const unsigned char c : value)
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
+          c == '_'))
+      return false;
+  std::string lower;
+  for (const unsigned char c : value) lower.push_back(static_cast<char>(std::tolower(c)));
+  return lower != "default" && lower != "incognito";
+}
+
 Host::Host(HostOptions options)
     : options_(std::move(options)),
       browser_(std::make_unique<Browser>(Browser::launch(options_.launch))),
@@ -106,6 +131,10 @@ void Host::Close() {
       agent->driver.reset();
     }
     owners_.clear();
+  }
+  {
+    std::lock_guard lock(saved_mutex_);
+    saved_contexts_.clear();
   }
   if (browser_) browser_->close();
   // With the engine gone, a download still being saved fails at once.
@@ -160,6 +189,8 @@ Host::OwnerAgent& Host::AgentOf(const std::string& owner) {
     // another's. Browser and Transport are safe to share between threads.
     slot = std::make_unique<OwnerAgent>();
     slot->driver = std::make_unique<AgentDriver>(*browser_);
+    slot->driver->set_profile_contexts(
+        [this](const std::string& profile) -> const Context& { return SavedContext(profile); });
     slot->simple = std::make_unique<SimpleAgent>(*slot->driver);
   }
   return *slot;
@@ -255,6 +286,104 @@ std::string Host::CheckedUrl(const Json& value) const {
   throw Refused("invalid_url", "Only " + names + " URLs open in the shared browser");
 }
 
+void Host::BindStorage(const std::string& owner, const std::optional<Storage>& requested) {
+  if (!requested) return;
+  std::lock_guard lock(state_);
+  const auto bound = storage_.find(owner);
+  const auto current = bound == storage_.end() ? Storage{} : bound->second;
+  if (current == *requested) return;
+  const char* in_use = "This owner's tabs are open in another profile; close them first";
+  if (opening_.contains(owner)) throw Refused("profile_in_use", in_use);
+  for (const auto& [page, tab] : tabs_)
+    if (tab.owner == owner) throw Refused("profile_in_use", in_use);
+  storage_[owner] = *requested;
+}
+
+Storage Host::StorageOf(const std::string& owner) {
+  std::lock_guard lock(state_);
+  const auto found = storage_.find(owner);
+  return found == storage_.end() ? Storage{} : found->second;
+}
+
+Json Host::ImportCookies(const Storage& storage, const Json& cookies) {
+  if (storage.kind == Storage::Kind::incognito)
+    throw Refused("invalid_request", "Cookies are imported into a saved or the default profile");
+  if (!cookies.is_array()) throw Refused("invalid_request", "cookies is a list");
+  const auto& list = cookies.as_array();
+  if (list.size() > kImportCookieLimit)
+    throw Refused("too_large", "An import holds at most 20000 cookies");
+  for (const auto& cookie : list)
+    if (!cookie.is_object()) throw Refused("invalid_request", "Each cookie is an object");
+  Live();
+  std::lock_guard imports(import_mutex_);
+  // A call fails at once when the engine dies, but the pump notices only on
+  // its next poll (every 250 ms): give it that long before calling a failure
+  // a refusal.
+  const auto died = [&] {
+    for (int wait = 0; wait < 8 && !engine_lost_; ++wait)
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    return engine_lost_.load();
+  };
+  const auto exited = [] {
+    return Refused("engine_exited",
+                   "The shared browser closed during the import; some cookies may have been "
+                   "added");
+  };
+  const Context* saved = nullptr;
+  if (storage.kind == Storage::Kind::saved) {
+    try {
+      saved = &SavedContext(storage.name);
+    } catch (const std::exception& error) {
+      if (died()) throw exited();
+      throw Refused("profile_unavailable", error.what());
+    }
+  }
+  const auto add = [&](Json batch) {
+    if (saved)
+      saved->add_cookies(std::move(batch));
+    else
+      browser_->add_default_cookies(std::move(batch));
+  };
+  // The engine takes or refuses a batch whole, so a refused batch is tried
+  // cookie by cookie: one bad cookie costs only itself.
+  std::size_t imported = 0, refused = 0;
+  for (std::size_t begin = 0; begin < list.size(); begin += kImportBatch) {
+    const auto end = std::min(list.size(), begin + kImportBatch);
+    Json::array batch(list.begin() + static_cast<std::ptrdiff_t>(begin),
+                      list.begin() + static_cast<std::ptrdiff_t>(end));
+    try {
+      add(Json(batch));
+      imported += batch.size();
+      continue;
+    } catch (const Refused&) {
+      throw;
+    } catch (const std::exception&) {
+      if (died()) throw exited();
+    }
+    for (auto& cookie : batch) {
+      try {
+        add(Json(Json::array{std::move(cookie)}));
+        ++imported;
+      } catch (const std::exception&) {
+        if (!Alive()) throw exited();
+        ++refused;
+      }
+    }
+  }
+  if (refused && died()) throw exited();
+  return Json{{"imported", static_cast<std::int64_t>(imported)},
+              {"refused", static_cast<std::int64_t>(refused)},
+              {"profile", storage.Wire()}};
+}
+
+const Context& Host::SavedContext(const std::string& profile) {
+  std::lock_guard lock(saved_mutex_);
+  auto found = saved_contexts_.find(profile);
+  if (found == saved_contexts_.end())
+    found = saved_contexts_.emplace(profile, browser_->new_context(Json{{"profile", profile}})).first;
+  return found->second;
+}
+
 Json Host::Open(const std::string& owner, Control control, const std::optional<std::string>& url) {
   auto& agent = AgentOf(owner);
   int page = 0;
@@ -262,11 +391,37 @@ Json Host::Open(const std::string& owner, Control control, const std::optional<s
     std::lock_guard calls(agent.mutex);
     if (!agent.driver) throw Refused("engine_exited", "The shared browser is closing");
     SyncPages(owner, agent);
-    const auto created = agent.driver->call("pages", Json{{"action", "new"}});
+    // The profile is read and the tab counted as opening in one step: a
+    // hello can't move the owner to another profile until the tab is in.
+    Storage storage;
+    {
+      std::lock_guard lock(state_);
+      if (const auto found = storage_.find(owner); found != storage_.end()) storage = found->second;
+      ++opening_[owner];
+    }
+    struct Opening {
+      Host& host;
+      const std::string& owner;
+      ~Opening() {
+        std::lock_guard lock(host.state_);
+        if (--host.opening_[owner] <= 0) host.opening_.erase(owner);
+      }
+    } opening{*this, owner};
+    Json request{{"action", "new"}};
+    if (storage.kind == Storage::Kind::saved) request["profile"] = storage.name;
+    if (storage.kind == Storage::Kind::incognito) request["incognito"] = true;
+    Json created;
+    try {
+      created = agent.driver->call("pages", request);
+    } catch (const std::exception& error) {
+      if (storage.kind != Storage::Kind::saved || !Alive()) throw;
+      throw Refused("profile_unavailable", error.what());
+    }
     page = static_cast<int>(created.at("pageId").as_int());
     std::lock_guard lock(state_);
     auto& tab = tabs_[page];
     tab.owner = owner;
+    tab.storage = storage;
     tab.control = control;
     Changed();
     EmitTab(page, tab);
@@ -875,6 +1030,7 @@ Json Host::TabJson(int page, const Tab& tab, const std::string& title) const {
            {"url", tab.url},
            {"title", title},
            {"control", control_name(tab.control)},
+           {"profile", tab.storage.Wire()},
            {"generation", static_cast<std::int64_t>(tab.generation)}};
   // Protocol 1 only; protocol 0 replies leave these out.
   if (tab.opener) out["opener"] = tab.opener;
@@ -985,7 +1141,14 @@ void Host::SyncPages(const std::string& owner, OwnerAgent& agent) {
   for (const int id : gone) agent.driver->forget_page(id);
   for (const int id : pending) {
     try {
-      agent.driver->call("pages", Json{{"action", "adopt"}, {"pageId", id}});
+      int opener = 0;
+      {
+        std::lock_guard lock(state_);
+        if (const auto found = tabs_.find(id); found != tabs_.end()) opener = found->second.opener;
+      }
+      Json adopt{{"action", "adopt"}, {"pageId", id}};
+      if (opener) adopt["opener"] = opener;
+      agent.driver->call("pages", adopt);
     } catch (...) {
       std::lock_guard lock(state_);
       if (tabs_.erase(id)) {
@@ -1059,6 +1222,7 @@ void Host::Pump() {
           // driving the opener when it opened.
           Tab tab;
           tab.owner = found->second.owner;
+          tab.storage = found->second.storage;
           tab.control = found->second.control;
           tab.adopted = false;
           tab.opener = opener;

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Saved profiles and cookie import in the session. A context the engine
+  creates with `profile` keeps its cookies and site data in a folder of its
+  own under the persistent profile (`SuiteCut-<name>`), across
+  launches. A session `hello` binds an owner's tabs to the default profile,
+  a saved one or incognito (an off-the-record context that goes with the
+  owner's last incognito tab); popups keep their opener's. A host can
+  `cookies.import` cookies into the default or a saved profile, and only the
+  cookies the engine refuses are lost. See
+  [the session protocol](docs/embedding/api-design.md).
+
 ## 0.1.1 alpha (native) — 2026-11-24
 
 Published as the GitHub pre-release

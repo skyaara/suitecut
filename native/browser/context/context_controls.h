@@ -162,6 +162,8 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     SuiteCutInitScripts init_scripts;
     SuiteCutContextBindings bindings;
     bool init_scheme_registered = false;
+    // A saved profile's folder, empty for any other context.
+    std::string saved_profile;
     int owned_page = 0;
     std::map<std::string, uint32_t> permissions, media_permissions;
     std::vector<Reply> close_replies;
@@ -173,6 +175,14 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     std::map<std::string, std::map<cef_content_setting_types_t, cef_content_setting_values_t>>
         applied_settings;
   };
+  // Whether a context (closing or not) has the saved profile at |path| open.
+  // A Chrome profile keeps one init scheme handler, so a second context on
+  // it would take the first's and leave the first's new pages unready.
+  bool SavedProfileOpen(const std::string& path) const {
+    for (const auto& [id, context] : contexts_)
+      if (context.saved_profile == path) return true;
+    return false;
+  }
   Dict InitScriptSnapshot(int context_id) const;
   Dict BindingConfig(const SuiteCutContextBindings::Entry& entry) const;
   bool RefreshInitSnapshot(int context, int owner = 0);

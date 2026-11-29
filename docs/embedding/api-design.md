@@ -1017,6 +1017,7 @@ connections get the stricter rules below.
 | `session.status` | any | – | `{pid, session, idleTimeoutMs, protocols:[0,1]}` |
 | `session.close` | host | – | `{closed:true}`; all owners' tabs close, as `_session_close` does today |
 | `session.grant`, `session.revoke` | host | above | `{grant}` / `{revoked:true}` |
+| `cookies.import` | host | `profile` (`default` or a saved profile's name), `cookies` (at most 20000, each as `addCookies` takes one) | `{imported, refused, profile}`; never echoes a cookie |
 | `tabs.list` | any | – | `{tabs:[Tab], cursor}` |
 | `tabs.open` | any | `url?`, `by?` (host only: `human`\|`agent`) | `Tab` |
 | `tabs.close` | host; agent on its tabs | `page` | `{closed:true}` |
@@ -1041,9 +1042,41 @@ connections get the stricter rules below.
 | `events.next` | any | `cursor`, `timeoutMs` (0 to 25000) | `{events:[Event], cursor}` |
 | `prompt.answer` | host; agent per policy | `prompt`, the answer fields | `{answered:true}` |
 
-`Tab` is `{page, url, title, control, generation}` as today. With the
+`Tab` is `{page, url, title, control, profile, generation}`. With the
 capabilities `tab.loading` and `tab.history` it adds
 `loading, canGoBack, canGoForward`, and with `tab.favicon`, `favicon`.
+
+**Profiles** (2026-11-29). Where an owner's tabs keep cookies and site data:
+
+- `default`: the engine's own profile, the `--profile` folder.
+- A saved profile by name: 1 to 64 of `[A-Za-z0-9_-]`, never `default` or
+  `incognito` in any case. The engine keeps it in
+  `<profile>/SuiteCut-<name>` (0700), across launches, as a CEF request
+  context with that cache path: Chrome makes disk profiles only directly in
+  its user data folder. One context at a time has a saved profile open, so
+  the session keeps one per profile and every owner's tabs and every import
+  use it. The engine refuses a name outside the rule, a second context on
+  an open profile, a name that differs only in case from a folder already
+  there (on a volume that ignores case), a folder that is a link, and saved
+  profiles on an engine launched without a persistent profile
+  (`profile_unavailable` from the session).
+- `incognito`: one off-the-record context per owner, closed with that
+  owner's last incognito tab (popups count), so the next one starts empty.
+
+`hello` takes `profile` (one of the three) or `incognito: true`. Naming one
+binds the owner; naming none keeps the owner's (the default to begin with).
+Changing it while the owner has a tab open is `profile_in_use`: a tab's
+profile is fixed when it opens, and a popup has its opener's. A granted
+agent can't name one (`forbidden`); it uses its host's. Bad names and
+contradictions (`profile:"Work", incognito:true`) are `invalid_profile`.
+The reply carries the owner's `profile`.
+
+`cookies.import` is a person bringing logins over from another browser,
+so it is host only. The session sends them to the engine 500 at a time; the
+engine takes or refuses a batch whole, so a refused batch is retried one
+cookie at a time and only the bad cookies are counted as `refused`. An
+engine that dies mid-import is `engine_exited`, and some cookies may have
+been added. Imports run one at a time.
 
 **Views.**
 

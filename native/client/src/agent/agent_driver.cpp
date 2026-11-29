@@ -192,6 +192,9 @@ AgentDriver::AgentDriver(Browser& browser) : browser_(browser), transport_(brows
     attached_ = ready.at("capabilities").at("attached").as_bool();
   pages_.emplace(1, browser.main_page());
 }
+void AgentDriver::set_profile_contexts(ProfileContexts contexts) {
+  shared_profiles_ = std::move(contexts);
+}
 AgentDriver::~AgentDriver() {
   for (const auto& [id, unused] : pending_) {
     (void)unused;
@@ -217,7 +220,18 @@ void AgentDriver::forget_page(int id) {
     }
     contexts_.erase(context);
   }
+  DropIncognitoPage(id);
   if (active_ == id) active_ = 1;
+}
+void AgentDriver::DropIncognitoPage(int id) {
+  // Its last page gone, an incognito context goes too, and with it what
+  // those pages stored: the next incognito page starts empty.
+  if (!incognito_pages_.erase(id) || !incognito_pages_.empty() || !incognito_) return;
+  try {
+    incognito_->close();
+  } catch (...) {
+  }
+  incognito_.reset();
 }
 void AgentDriver::set_credential_vault(std::shared_ptr<CredentialVault> vault) {
   vault_ = std::move(vault);
@@ -353,8 +367,14 @@ Json AgentDriver::tools() {
   out.push_back(tool("pages",
                      "List, create, switch or close pages. Launched Chrome shares its default "
                      "context; attached Chrome creates SDK-owned isolated contexts to preserve "
-                     "caller ownership. Page IDs remain stable within this driver.",
-                     Json{{"action", str}, {"pageId", number}, {"url", str}}));
+                     "caller ownership. On SuiteCut's engine a new page can open in a saved "
+                     "profile (profile) or incognito. Page IDs remain stable within this driver.",
+                     Json{{"action", str},
+                          {"pageId", number},
+                          {"url", str},
+                          {"profile", str},
+                          {"incognito", boolean},
+                          {"opener", number}}));
   out.push_back(
       tool("diff",
            "Compare the current semantic snapshot with this page's last baseline; first call "
@@ -969,6 +989,41 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
   if (name == "pages") {
     const auto action = text(args, "action", "list");
     if (action == "new") {
+      // Where the page keeps its cookies and storage: the default profile,
+      // a saved one by name, or incognito. The engine checks the name.
+      const bool incognito = args.contains("incognito") && args.at("incognito").as_bool();
+      const auto profile = args.contains("profile") ? args.at("profile").as_string() : "";
+      if (incognito && !profile.empty())
+        throw std::invalid_argument("Choose a saved profile or incognito, not both");
+      if ((incognito || !profile.empty()) && attached_)
+        throw std::invalid_argument("Saved and incognito profiles need SuiteCut's own engine");
+      if (incognito) {
+        if (!incognito_) incognito_.emplace(browser_.new_context());
+        auto created = incognito_->new_page();
+        const int id = created.id();
+        incognito_pages_.insert(id);
+        if (args.contains("url")) created.navigate(args.at("url").as_string());
+        pages_.emplace(id, std::move(created));
+        active_ = id;
+        return Json{{"pageId", id}, {"isolatedContext", true}};
+      }
+      if (!profile.empty()) {
+        const Context* context = nullptr;
+        if (shared_profiles_) {
+          context = &shared_profiles_(profile);
+        } else {
+          auto found = profiles_.find(profile);
+          if (found == profiles_.end())
+            found = profiles_.emplace(profile, browser_.new_context(Json{{"profile", profile}})).first;
+          context = &found->second;
+        }
+        auto created = context->new_page();
+        const int id = created.id();
+        if (args.contains("url")) created.navigate(args.at("url").as_string());
+        pages_.emplace(id, std::move(created));
+        active_ = id;
+        return Json{{"pageId", id}, {"isolatedContext", false}};
+      }
       std::optional<Context> context;
       if (attached_) context.emplace(browser_.new_context());
       auto created = context ? context->new_page() : browser_.new_page();
@@ -986,6 +1041,11 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
         throw std::invalid_argument("Invalid page ID");
       const int id = static_cast<int>(requested);
       if (!pages_.contains(id)) pages_.emplace(id, browser_.page(id));
+      // A popup lives in its opener's context; one from an incognito page
+      // keeps that context open until it closes too.
+      if (args.contains("opener") && args.at("opener").is_integer() &&
+          incognito_pages_.contains(static_cast<int>(args.at("opener").as_int())))
+        incognito_pages_.insert(id);
       return Json{{"pageId", id}};
     }
     if (action == "switch" || action == "close") {
@@ -1006,6 +1066,7 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
           pages_.at(id).close();
         pages_.erase(id);
         snapshots_.erase(id);
+        DropIncognitoPage(id);
         if (active_ == id) active_ = 1;
       }
     } else if (action != "list")

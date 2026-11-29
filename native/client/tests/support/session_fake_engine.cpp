@@ -20,6 +20,17 @@
 //                subscribed it is held and reported, as the engine does
 //   download     start a download; it is reported created at once
 //   anything else answers 42
+// Contexts: `create` makes one, with `profile` a saved profile's (checked as
+// the engine checks its name; refused when <profile>/no-saved-profiles
+// exists, as an engine launched without a persistent profile refuses, and
+// while another context has the profile open, as the engine refuses), else
+// off the record; a context's `newPage` takes 1.5 s while
+// <profile>/slow-new-page exists. `close` drops a context with its pages.
+// `addCookies` checks each cookie as the engine's ParseCookie does and refuses the whole
+// batch for one bad cookie; the jar it lands in (default, saved:NAME, or the
+// context's own) is written to <profile>/jar-<jar>.json, one cookie per
+// name|domain|path, last write wins. A cookie named __engine_exit__ stops the
+// engine without answering.
 // With --suitecut-host-events=1 it reports hostEvents in ready, sends host
 // packets (loading, progress, title) around each navigation, takes host
 // commands, and reports held dialogs closed when a navigation resets them.
@@ -35,13 +46,16 @@
 // times --suitecut-scale, and again after each viewport change. Each real
 // frame is followed by a forged one (2x2) from a forked child process, which
 // a receiver that checks the sender must drop.
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -182,6 +196,49 @@ void dialog_event(int page, const Json& dialog) {
 void download_event(int page, const Json& download) {
   packet(Json{{"type", "download"}, {"pageId", page}}, download.dump());
 }
+// The engine's rules for a saved profile's name and for one cookie.
+bool saved_name(const std::string& name) {
+  if (name.empty() || name.size() > 64) return false;
+  for (const unsigned char c : name)
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
+          c == '_'))
+      return false;
+  return true;
+}
+std::string cookie_error(const Json& cookie) {
+  if (!cookie.is_object() || !cookie.contains("name") || !cookie.at("name").is_string() ||
+      !cookie.contains("value") || !cookie.at("value").is_string())
+    return "Cookie name and value must be strings";
+  static const std::set<std::string> fields{"name",   "value",    "url",     "domain",
+                                            "path",   "expires",  "httpOnly", "secure",
+                                            "sameSite", "partitionKey",
+                                            "partitionKeyHasCrossSiteAncestor"};
+  for (const auto& [key, value] : cookie.as_object()) {
+    if (!fields.contains(key)) return "Unsupported native cookie attribute: " + key;
+    if ((key == "url" || key == "domain" || key == "path" || key == "sameSite") &&
+        !value.is_string())
+      return "Cookie string attribute has invalid type";
+    if ((key == "httpOnly" || key == "secure") && !value.is_bool())
+      return "Cookie boolean attribute has invalid type";
+    if (key == "expires" && !value.is_number()) return "Cookie expires must be a number";
+  }
+  const auto text = [&](const char* key) {
+    return cookie.contains(key) ? cookie.at(key).as_string() : std::string();
+  };
+  if (text("name").find_first_of(";\r\n") != std::string::npos ||
+      text("value").find_first_of(";\r\n") != std::string::npos)
+    return "Cookie attributes contain disallowed characters";
+  if (text("url").empty()) {
+    const auto domain = text("domain"), path = text("path");
+    if (domain.empty() || path.empty() || path.front() != '/' ||
+        domain.find_first_of("/\r\n;: ") != std::string::npos)
+      return "Cookie should have a url or a domain/path pair";
+  }
+  const auto same = text("sameSite");
+  if (!same.empty() && same != "Strict" && same != "Lax" && same != "None")
+    return "Invalid cookie sameSite";
+  return "";
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -210,6 +267,20 @@ int main(int argc, char** argv) {
     ready(1);
     int next_page = 1;
     std::map<int, std::string> titles{{1, ""}};
+    int next_context = 1;
+    std::map<int, std::string> context_jar{{1, "default"}};  // context -> its cookie jar
+    std::map<int, int> page_context{{1, 1}};
+    std::map<std::string, std::map<std::string, Json>> jars;  // jar -> name|domain|path -> cookie
+    auto save_jar = [&](const std::string& jar) {
+      if (profile.empty()) return;
+      Json::array cookies;
+      for (const auto& [key, cookie] : jars[jar]) {
+        (void)key;
+        cookies.push_back(cookie);
+      }
+      std::ofstream out(profile + "/jar-" + jar + ".json", std::ios::trunc);
+      out << Json(std::move(cookies)).dump();
+    };
     std::map<int, bool> subscribed;                       // dialogs held for an answer, per page
     std::map<std::string, std::pair<int, Json>> dialogs;  // held: id -> page, opened event
     int dialog_sequence = 0;
@@ -261,14 +332,96 @@ int main(int argc, char** argv) {
         const auto action = request.at("action").as_string();
         const auto& params = request.at("params");
         if (action == "newPage") {
-          child_ready = ++next_page;
-          titles[child_ready] = "";
-          result = Json{{"pageId", child_ready}, {"contextId", params.at("contextId")}};
+          const int context = static_cast<int>(params.at("contextId").as_int());
+          if (!context_jar.contains(context)) {
+            ok = false;
+            error = "Native browser context is closed or unknown";
+          } else {
+            // A page that takes a while, so a test can act while it opens.
+            if (std::filesystem::exists(profile + "/slow-new-page"))
+              std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+            child_ready = ++next_page;
+            titles[child_ready] = "";
+            page_context[child_ready] = context;
+            result = Json{{"pageId", child_ready}, {"contextId", params.at("contextId")}};
+          }
+        } else if (action == "create") {
+          if (params.contains("profile")) {
+            const auto& named = params.at("profile");
+            if (!named.is_string() || !saved_name(named.as_string())) {
+              ok = false;
+              error = "Native context profile must be 1 to 64 letters, digits, '-' or '_'";
+            } else if (std::filesystem::exists(profile + "/no-saved-profiles")) {
+              ok = false;
+              error = "Saved profiles need an engine launched with a persistent profile";
+            } else if (std::any_of(context_jar.begin(), context_jar.end(), [&](const auto& entry) {
+                         return entry.second == "saved-" + named.as_string();
+                       })) {
+              // As the engine: one context per saved profile at a time.
+              ok = false;
+              error = "The saved profile is open in another context; use that one";
+            } else {
+              context_jar[++next_context] = "saved-" + named.as_string();
+            }
+          } else {
+            ++next_context;
+            context_jar[next_context] = "otr-" + std::to_string(next_context);
+          }
+          if (ok) result = Json{{"contextId", next_context}};
+        } else if (action == "close") {
+          const int context = static_cast<int>(params.at("contextId").as_int());
+          if (context != 1 && context_jar.contains(context)) {
+            const auto jar = context_jar.at(context);
+            context_jar.erase(context);
+            // Off the record: its cookies go with it.
+            if (jar.starts_with("otr-")) jars.erase(jar);
+            for (auto it = page_context.begin(); it != page_context.end();) {
+              if (it->second != context) {
+                ++it;
+                continue;
+              }
+              if (titles.erase(it->first))
+                after.push_back(Json{{"event", "page-closed"}, {"pageId", it->first}});
+              it = page_context.erase(it);
+            }
+          }
+        } else if (action == "addCookies") {
+          const int context = static_cast<int>(params.at("contextId").as_int());
+          const auto& cookies = params.at("cookies");
+          if (!context_jar.contains(context)) {
+            ok = false;
+            error = "Native browser context is closed or unknown";
+          } else if (!cookies.is_array()) {
+            ok = false;
+            error = "Cookies must be a list";
+          } else {
+            for (const auto& cookie : cookies.as_array()) {
+              if (cookie.is_object() && cookie.contains("name") &&
+                  cookie.at("name") == Json("__engine_exit__"))
+                std::_Exit(0);
+              if (const auto refused = cookie_error(cookie); !refused.empty()) {
+                ok = false;
+                error = refused;
+                break;
+              }
+            }
+            if (ok) {
+              const auto& jar = context_jar.at(context);
+              for (const auto& cookie : cookies.as_array()) {
+                const auto text = [&](const char* key) {
+                  return cookie.contains(key) ? cookie.at(key).as_string() : std::string();
+                };
+                jars[jar][text("name") + "|" + text("domain") + "|" + text("path")] = cookie;
+              }
+              save_jar(jar);
+            }
+          }
         } else if (action == "closePage") {
           // As the engine does, a closed page is reported as page-closed.
           const int closing = static_cast<int>(params.at("pageId").as_int());
           if (titles.erase(closing))
             after.push_back(Json{{"event", "page-closed"}, {"pageId", closing}});
+          page_context.erase(closing);
         } else if (action == "pages") {
           Json::array listed;
           for (const auto& [known, unused] : titles) {
@@ -365,6 +518,7 @@ int main(int argc, char** argv) {
         if (expression == "popup") {
           const int popup = ++next_page;
           titles[popup] = "";
+          page_context[popup] = page_context.contains(page) ? page_context.at(page) : 1;
           after.push_back(Json{{"event", "page-created"}, {"pageId", popup}, {"openerId", page}});
         } else if (expression == "close-self") {
           titles.erase(page);

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <functional>
 #include <map>
+#include <set>
+#include <optional>
 #include <memory>
 #include <string>
 #include "suitecut/agent.hpp"
@@ -19,6 +22,11 @@ class AgentDriver {
   static Json tools();
   // Host-controlled vault configuration; agent tools never receive its master key.
   void set_credential_vault(std::shared_ptr<CredentialVault> vault);
+  // Where `pages new` with `profile` finds that saved profile's context. The
+  // engine allows one context per saved profile at a time, so drivers that
+  // share an engine share these; without it, the driver keeps its own.
+  using ProfileContexts = std::function<const Context&(const std::string& profile)>;
+  void set_profile_contexts(ProfileContexts contexts);
   Json call(const std::string& tool, const Json& arguments = Json::object{});
   // Serialized, page-scoped calls only. Caps the native operation and nested
   // wait/batch budget; never changes the caller's persistent page timeout.
@@ -29,10 +37,18 @@ class AgentDriver {
   void forget_page(int id);
 
  private:
+  void DropIncognitoPage(int id);
   std::shared_ptr<CredentialVault> vault_;
   Browser& browser_;
   std::shared_ptr<Transport> transport_;
   std::map<int, Context> contexts_;  // Only SDK-owned contexts for attached browsers.
+  // `pages new` with `profile` opens in that saved profile's context, one per
+  // profile, kept while the driver lives. With `incognito`, in one
+  // off-the-record context that is dropped with its last page.
+  std::map<std::string, Context> profiles_;
+  ProfileContexts shared_profiles_;
+  std::optional<Context> incognito_;
+  std::set<int> incognito_pages_;
   std::map<int, Page> pages_;
   std::map<int, Request> pending_;
   std::map<int, Json> snapshots_;
