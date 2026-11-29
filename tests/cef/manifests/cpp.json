@@ -165,5 +165,29 @@
         }
       ]
     }
+  },
+  {
+    "id": "cpp.code-mode",
+    "binary": "suitecut-native-code_mode_workflows",
+    "timeout": 120,
+    "tags": ["agent", "code-mode", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 27
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    },
+    "requires": ["ffmpeg"]
   }
 ]

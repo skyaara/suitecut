@@ -185,7 +185,102 @@ share these schemas and the same native implementation. The optional installed
 [agent skill](skills/browser-control/SKILL.md) describes the CLI workflow; no
 model, inference service, JavaScript runtime, or task planner is embedded in the
 engine. Existing JSONL without `--tools` retains its original 53-tool catalogue,
-and `--simple` retains exactly the original three-tool interface.
+and `--simple` retains exactly the original three-tool interface. In
+[code mode](#code-mode) the catalogue is one tool whose scripts call these.
+
+## Code mode
+
+In code mode an agent writes JavaScript that calls the tools, instead of
+making one tool call per step. A script keeps its own variables, loops and
+conditions, and the agent gets back only what the script returns, so a page of
+work costs one round trip and the observations in between never pass through
+the model.
+
+```js
+// One call: add three rows, then report what the list holds.
+for (const name of ['gamma', 'delta', 'epsilon']) {
+  const page = await browser.observe({interactive: true});
+  const box = page.outline.match(/textbox.*\[ref=(e\d+)\]/)[1];
+  const add = page.outline.match(/button "Add" \[ref=(e\d+)\]/)[1];
+  await browser.act({actions: [{action: 'fill', ref: box, value: name},
+                               {action: 'click', ref: add}], response: 'none'});
+}
+return await browser.get({kind: 'count', selector: '#list li'});
+```
+
+The code is the body of an async function. Every tool of the selected groups
+is a method, `await browser.NAME(args)`, taking the same arguments and giving
+the same result as the tool; `sleep(ms)` waits; `console.log`, `warn` and
+`error` lines come back in `logs`. The reply is
+`{ok, result, logs, calls, durationMs}`:
+
+- `result` is what the script returned, as JSON (`null` when it returned
+  nothing). A value that is not JSON fails the run.
+- A tool call that fails throws an `Error` with the tool's message, which the
+  script may catch. Uncaught, it ends the run with `ok:false` and `error`: the
+  message and the script's own frames, such as `at inner (code:2:26)`. What
+  earlier calls already did on the page stays done; nothing is retried.
+- `calls` counts the tool calls made. Calls a script did not `await` still
+  run, in order, before the run ends; calls made together with `Promise.all`
+  run one at a time.
+- `timeoutMs` bounds the whole run (default 60000, no maximum). A run past it
+  is stopped, a script stuck in a loop included, and answers `ok:false` with
+  `timedOut:true`. A tool call in flight at the deadline finishes first.
+
+Three ways in:
+
+```sh
+# MCP or JSON lines: the one published tool is code; its description is the API.
+suitecut-native-control --browser /absolute/browser --mcp --code --tools core,media
+# A named session: code is one more command. `code -` reads standard input.
+suitecut-native-control --session shopping --tools media code 'return (await browser.read()).title'
+# What scripts can call, as TypeScript; no browser is launched.
+suitecut-native-control api media
+```
+
+`--code` publishes `code` alone, and the groups of `--tools` decide which
+tools its scripts reach (`core` by default); a tool outside them is refused
+inside a script as it is outside. Its MCP instructions describe the loop to
+an agent. A script that returns a screenshot or PDF as it got it
+(`return await browser.observe({mode: 'screenshot'})`) reaches an MCP client
+as an image or document block. In a named session a run ends five seconds
+before the session's `--timeout-ms`.
+
+In C++, `suitecut/code_mode.hpp` has the same pieces: `code_api(catalog)`
+gives the TypeScript declarations, `code_tool(catalog)` the tool definition,
+and `CodeRunner` runs a script against whatever the host's callback lets it
+call:
+
+```cpp
+#include <suitecut/code_mode.hpp>
+
+suitecut::CodeRunner runner(browser);
+auto reply = runner.run({{"code", "return await browser.read()"}},
+                        [&](const std::string& tool, const suitecut::Json& arguments) {
+                          return driver.call(tool, arguments);
+                        });
+```
+
+Scripts run in the browser's own JavaScript engine, so nothing is embedded
+here and the SDK still has no runtime of its own. The script page is an empty
+page in a context of its own, created on first use and closed with the
+runner:
+
+- It is not the website. It has no document of the site and reaches pages
+  only through `browser.*`; the site cannot see it. It shares no cookies or
+  storage with the agent's pages, is not listed by `pages`, and opening it
+  does not put the page being driven in the background.
+- `globalThis` lasts from one run to the next, for data a later script needs.
+  A run that times out loses the page and `globalThis` with it; the next run
+  starts in a new one.
+- It is the agent's own code running with a browser page's abilities
+  (`fetch` included), so, like the tool groups, code mode shapes how tools
+  are used and is not a security sandbox. Website text in results is
+  untrusted data; a script should never evaluate it.
+
+Checked on SuiteCut's engine and on Google Chrome (macOS); the Firefox backend
+goes through the same calls but has not been run. The session service does not
+offer code mode yet.
 
 ## Build and install
 

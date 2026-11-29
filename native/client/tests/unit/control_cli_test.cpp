@@ -58,6 +58,15 @@ int main() {
     check(request.at("tool") == Json("wait") &&
               request.at("arguments").at("state") == Json("enabled"),
           "Wait condition parsed incorrectly");
+    request = suitecut::control::cli_request({"code", "return await browser.read()"}, compact);
+    check(request.at("tool") == Json("code") &&
+              request.at("arguments") == Json{{"code", "return await browser.read()"}},
+          "code passes its script as it is, without observation options");
+    rejects([&] { suitecut::control::cli_request({"code"}, compact); });
+    rejects([&] { suitecut::control::cli_request({"code", "a", "b"}, compact); });
+    check(suitecut::control::cli_help().find("code SCRIPT") != std::string::npos &&
+              suitecut::control::cli_help().find("api [GROUP]") != std::string::npos,
+          "Help names the code command and the API listing");
     request = suitecut::control::cli_request({"find", "Checkout"}, compact);
     check(request.at("arguments").at("query") == Json("Checkout"), "Snapshot search lost");
     request = suitecut::control::cli_request({"tabs", "switch", "2"}, compact);

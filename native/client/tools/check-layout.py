@@ -21,7 +21,8 @@ PUBLIC = {
     'transport': {'json.hpp', 'transport.hpp'},
     'browser': {'json.hpp', 'transport.hpp', 'browser.hpp', 'observation.hpp', 'visual.hpp'},
     'agent': {'json.hpp', 'transport.hpp', 'browser.hpp', 'agent.hpp', 'agent_driver.hpp',
-              'simple_agent.hpp', 'agent_tools.hpp', 'credentials.hpp', 'image.hpp', 'observation.hpp'},
+              'simple_agent.hpp', 'agent_tools.hpp', 'code_mode.hpp', 'credentials.hpp', 'image.hpp',
+              'observation.hpp'},
     'c_api': {'client.h', 'json.hpp', 'transport.hpp'},
     'embed': {'embed.h', 'client.h', 'json.hpp'},
 }

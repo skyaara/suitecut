@@ -3,6 +3,7 @@
 #include "suitecut/observation.hpp"
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <cctype>
 #include <vector>
 #include <limits>
@@ -262,7 +263,10 @@ Json SimpleAgent::invoke(const std::string& name, const Json& args, Deadline dea
   return driver_.call_with_timeout(name, args, remaining(deadline));
 }
 Json SimpleAgent::resolve(const std::string& alias) const {
-  const auto found = refs_.find(alias);
+  auto found = refs_.find(alias);
+  if (found == refs_.end())
+    if (const auto moved = forward_.find(alias); moved != forward_.end())
+      found = refs_.find(moved->second);
   if (found == refs_.end())
     throw std::invalid_argument("Unknown or stale ref '" + alias +
                                 "'; observe and choose a current ref");
@@ -334,6 +338,7 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
   baseline_ = strip_refs(tree);
   baseline_scope_ = fields;
   refs_.clear();
+  forward_.clear();
   Json::array controls;
   preorder(tree, [&](Json& node) {
     if (!node.is_object() || !node.contains("ref") || !node.at("ref").is_string()) return;
@@ -357,20 +362,48 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
       controls.push_back(std::move(control));
     }
   });
+  identities_ = node_identities(tree);
   Json out{{"ok", true}, {"snapshot", std::move(tree)}, {"controls", std::move(controls)}};
   // Public document metadata only; no hidden task state or grader inspection.
   out["url"] = invoke("get", Json{{"kind", "url"}}, deadline);
   out["title"] = invoke("get", Json{{"kind", "title"}}, deadline);
   return out;
 }
+Json SimpleAgent::observed_scope() const {
+  auto scope = baseline_scope_;
+  if (scope.contains("selector")) {
+    scope["scope"] = scope.at("selector");
+    scope.as_object().erase("selector");
+  }
+  return scope;
+}
+void SimpleAgent::relocate(Deadline deadline) {
+  const auto before = std::move(identities_);
+  const auto carried = std::move(forward_);
+  observe(observed_scope(), deadline);
+  // A place is the same one only among as many lookalikes as before: with one more or one fewer
+  // "Delete" button, the third is not known to be the third.
+  std::map<std::uint64_t, std::size_t> was, now;
+  std::map<std::pair<std::uint64_t, std::size_t>, const std::string*> where;
+  for (const auto& [ref, identity] : before) ++was[identity.key];
+  for (const auto& [ref, identity] : identities_) {
+    ++now[identity.key];
+    where[{identity.key, identity.ordinal}] = &ref;
+  }
+  for (const auto& [ref, identity] : before)
+    if (const auto found = where.find({identity.key, identity.ordinal});
+        found != where.end() && was[identity.key] == now[identity.key])
+      forward_[ref] = *found->second;
+  // A ref that an earlier re-read had already moved follows the node again.
+  std::map<std::string, std::string> again;
+  for (const auto& [ref, moved] : carried)
+    if (const auto found = forward_.find(moved); found != forward_.end())
+      again[ref] = found->second;
+  forward_.merge(again);
+}
 void SimpleAgent::fresh(Json& out, Deadline deadline) {
   try {
-    auto scope = baseline_scope_;
-    if (scope.contains("selector")) {
-      scope["scope"] = scope.at("selector");
-      scope.as_object().erase("selector");
-    }
-    out["observation"] = observe(scope, deadline);
+    out["observation"] = observe(observed_scope(), deadline);
     if (out.contains("error")) {
       Json::array alternatives;
       const auto& controls = out.at("observation").at("controls").as_array();
@@ -687,8 +720,31 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
         throw;
       }
       out["result"] = Json{{"steps", fields.at("steps")}};
-    } else
-      out["result"] = invoke(tool, fields, action_deadline);
+    } else {
+      try {
+        out["result"] = invoke(tool, fields, action_deadline);
+      } catch (const std::exception& error) {
+        // The engine waits for a ref's element to be in the page before it sends any input, and
+        // says so when the page has replaced that element. Nothing was sent, so nothing is
+        // repeated: the control holding the same place on the page now gets the action, once.
+        if (!targeted.contains(op) ||
+            std::string_view(error.what())
+                    .find("The element this snapshot ref named is no longer in the page") ==
+                std::string_view::npos)
+          throw;
+        const auto original = std::current_exception();
+        const auto alias = args.at("ref").as_string();
+        try {
+          relocate(action_deadline);
+        } catch (const std::exception&) {
+          std::rethrow_exception(original);
+        }
+        if (!forward_.contains(alias)) std::rethrow_exception(original);
+        fields["target"] = resolve(alias);
+        out["result"] = invoke(tool, fields, action_deadline);
+        out["relocated"] = true;
+      }
+    }
     out["ok"] = true;
     out["delivered"] = true;
     out["execution"] = "completed";

@@ -70,6 +70,17 @@ auto observation = agent.call("observe", {{"boxes", true}});
 auto result = agent.call("act", {{"action", "fill"}, {"ref", "e1"}, {"value", "Hello"}});
 ```
 
+With `--code` the server publishes one tool, `code`, and an agent drives the
+browser by writing JavaScript against the same tools
+([code mode](native/client/README.md#code-mode)):
+
+```sh
+suitecut-native-control --session demo code 'await browser.act({action: "press", key: "End"}); return (await browser.read()).title'
+```
+
+The `recording` tool (`--tools media`) records the page to WebM or MP4, with
+the page's sound on SuiteCut's engine.
+
 The [client README](native/client/README.md) covers the full C++ API, the C ABI,
 the Chrome/Chromium (CDP) and Firefox (WebDriver BiDi) backends, and installing
 with `find_package(SuiteCutClient)`.

@@ -51,7 +51,9 @@ std::string cli_help() {
          "  batch JSON_ARRAY | dialog accept [TEXT] | dialog dismiss\n"
          "  screenshot [--output FILE] | frames | tabs [new|switch|close [ARG]]\n"
          "  viewport WIDTH HEIGHT | read | get KIND [REF] | status | close\n"
-         "Discovery: help [core|network|state|debug|media|all], tools [GROUP], profiles\n"
+         "  code SCRIPT | code -   run JavaScript that calls the tools; - reads standard input\n"
+         "Discovery: help [core|network|state|debug|media|all], tools [GROUP], profiles,\n"
+         "  api [GROUP]   the tools as the TypeScript API that code scripts call\n"
          "Advanced: --tools GROUP call TOOL JSON_ARGUMENTS\n"
          "A snapshot is an outline: the page as indented text in reading order, one line per\n"
          "control, heading, landmark and text. A control's line ends in [ref=eN]; pass eN.\n"
@@ -64,7 +66,10 @@ std::string cli_help() {
          "Refs change after observations; delta refIndex lists the current refs.\n"
          "Use --response none for a known sequence to retain refs between inputs.\n"
          "Input acknowledgement is not proof of a UI effect or task completion.\n"
-         "No positional command: persistent JSONL; --mcp: MCP stdio (core default).\n";
+         "Code: the script is an async function body. await browser.NAME(args) calls a tool of\n"
+         "the --tools groups; return a JSON value. Reply: {ok, result, logs, calls}.\n"
+         "No positional command: persistent JSONL; --mcp: MCP stdio (core default);\n"
+         "--code: code mode, where the one published tool is code.\n";
 }
 Json cli_request(const std::vector<std::string>& words, Json observation,
                  const std::string& response) {
@@ -79,6 +84,10 @@ Json cli_request(const std::vector<std::string>& words, Json observation,
   if (command == "status" || command == "close") {
     arity(0, 0);
     tool = command == "status" ? "_session_status" : "_session_close";
+  } else if (command == "code") {
+    arity(1, 1);
+    tool = "code";
+    args = Json{{"code", words[1]}};
   } else if (command == "snapshot" || command == "observe" || command == "find" ||
              command == "screenshot" || command == "frames") {
     tool = "observe";

@@ -22,7 +22,8 @@ if(NOT SUITECUT_CONSUMER_C_ONLY)
   add_test(NAME installed_cpp_api COMMAND cpp_consumer)
   # Compile each public header first and alone, with no umbrella or private includes.
   foreach(header IN ITEMS client.h embed.h browser.hpp transport.hpp json.hpp credentials.hpp image.hpp
-      observation.hpp visual.hpp agent.hpp agent_driver.hpp agent_tools.hpp simple_agent.hpp)
+      observation.hpp visual.hpp agent.hpp agent_driver.hpp agent_tools.hpp simple_agent.hpp
+      code_mode.hpp)
     string(REPLACE "." "_" name "${header}")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/${name}.cpp" "#include <suitecut/${header}>\n")
     add_library(header_${name} OBJECT "${CMAKE_CURRENT_BINARY_DIR}/${name}.cpp")
