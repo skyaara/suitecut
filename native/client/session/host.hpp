@@ -37,8 +37,26 @@ struct Refused : std::runtime_error {
 enum class Control { unclaimed, agent, human };
 const char* control_name(Control);
 
+// Where an owner's tabs keep cookies and site data: the engine's default
+// profile, a saved profile by name (its own folder, kept across launches),
+// or incognito (kept only while that owner's incognito tabs are open).
+// An owner's tabs all use one, chosen by its connections' hello.
+struct Storage {
+  enum class Kind { standard, saved, incognito };
+  Kind kind = Kind::standard;
+  std::string name;  // a saved profile's, else empty
+  bool operator==(const Storage&) const = default;
+  // "default", "incognito" or the saved profile's name; those two words are
+  // never a saved profile's name.
+  std::string Wire() const;
+};
+// A saved profile's name: 1 to 64 of [A-Za-z0-9_-], and not "default" or
+// "incognito" in any case.
+bool saved_profile_name(const std::string& value);
+
 struct Tab {
   std::string owner;
+  Storage storage;  // fixed when the tab opens; a popup has its opener's
   Control control = Control::unclaimed;
   std::uint64_t generation = 1;
   std::string url = "about:blank";
@@ -60,6 +78,10 @@ struct Prompt {
   Json info;              // what prompt.opened carries
   std::string outcome;    // set once answered through the session
 };
+
+// How many of an import's cookies go to the engine at once. An import has
+// no size limit of its own.
+inline constexpr std::size_t kImportBatch = 500;
 
 // |maximum| 0 means any length.
 bool safe_token(const std::string& value, std::size_t maximum);
@@ -99,6 +121,19 @@ class Host {
   // The tool names in |groups| that this service offers.
   std::set<std::string> ToolsIn(const std::string& groups) const;
   Json Catalog(const std::set<std::string>& allowed) const;
+
+  // Which storage |owner|'s tabs use. A hello that names one binds it; one
+  // that names none leaves the owner's as it is (the default to begin with).
+  // Changing it while the owner has tabs open is refused (profile_in_use):
+  // a tab's storage can't change under it.
+  void BindStorage(const std::string& owner, const std::optional<Storage>& requested);
+  Storage StorageOf(const std::string& owner);
+  // A person's import of cookies into a profile (default or saved): adds
+  // them in batches and reports how many the engine took and refused. A
+  // cookie the engine refuses is counted, never echoed.
+  Json ImportCookies(const Storage& storage, const Json& cookies);
+  // The saved profile's context, opened on first use.
+  const Context& SavedContext(const std::string& profile);
 
   // Tabs.
   Json List(const std::string& owner);
@@ -228,9 +263,21 @@ class Host {
   std::mutex owners_mutex_;
   std::map<std::string, std::unique_ptr<OwnerAgent>> owners_;
 
+  // Imports run one at a time.
+  std::mutex import_mutex_;
+  // One context per saved profile, for every owner's tabs and for imports:
+  // the engine refuses a second while one is open. Kept while the engine
+  // lives.
+  std::mutex saved_mutex_;
+  std::map<std::string, Context> saved_contexts_;
+
   mutable std::mutex state_;
   std::condition_variable changed_;
   std::map<int, Tab> tabs_;
+  std::map<std::string, Storage> storage_;  // owner -> its tabs' storage, once bound
+  // Owners with a tab being opened: it counts as open for BindStorage, so
+  // the owner's profile can't change between choosing it and the tab.
+  std::map<std::string, int> opening_;
   std::set<int> views_;  // pages with an attached view, for view_busy
   std::uint64_t version_ = 1;
   std::map<std::string, Events> events_;

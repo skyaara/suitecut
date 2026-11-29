@@ -118,6 +118,13 @@ if(NOT WIN32 AND TARGET suitecut-shared-session)
   add_dependencies(session_protocol_test session_fake_engine suitecut-session)
   add_test(NAME session_protocol_test COMMAND session_protocol_test
     $<TARGET_FILE:suitecut-session> $<TARGET_FILE:session_fake_engine>)
+  add_executable(session_profiles_test unit/session_profiles_test.cpp)
+  target_include_directories(session_profiles_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
+  target_link_libraries(session_profiles_test PRIVATE SuiteCut::Client)
+  target_compile_options(session_profiles_test PRIVATE -UNDEBUG)
+  add_dependencies(session_profiles_test session_fake_engine suitecut-session)
+  add_test(NAME session_profiles_test COMMAND session_profiles_test
+    $<TARGET_FILE:suitecut-session> $<TARGET_FILE:session_fake_engine>)
   # embed.h, as an app uses it, against the service and the fake engine.
   add_executable(embed_test unit/embed_test.cpp)
   target_include_directories(embed_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
@@ -128,7 +135,7 @@ if(NOT WIN32 AND TARGET suitecut-shared-session)
   target_compile_options(embed_test PRIVATE -UNDEBUG)
   add_dependencies(embed_test session_fake_engine suitecut-session)
   add_test(NAME embed_test COMMAND embed_test $<TARGET_FILE:suitecut-session> $<TARGET_FILE:session_fake_engine>)
-  set_tests_properties(shared_session_test shared_session_protocol0_only_test session_protocol_test embed_test
+  set_tests_properties(shared_session_test shared_session_protocol0_only_test session_protocol_test session_profiles_test embed_test
     PROPERTIES TIMEOUT 180 LABELS "client;unit;session")
 endif()
 
@@ -136,6 +143,7 @@ set(client_integration_sources
   integration/cef_artifact_workflows.cpp
   integration/cef_media_workflows.cpp
   integration/cef_restricted_bootstrap.cpp
+  integration/cef_saved_profiles.cpp
   integration/chromium_attach.cpp
   integration/chromium_real_browser.cpp
   integration/chromium_workflows.cpp

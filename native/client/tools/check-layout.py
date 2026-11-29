@@ -27,7 +27,7 @@ PUBLIC = {
 }
 INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^">]+)[">]', re.MULTILINE)
 PUBLIC_STANDARD = {'chrono', 'concepts', 'cstddef', 'cstdint', 'future', 'functional',
-                   'initializer_list', 'map', 'memory', 'optional', 'span', 'stdexcept',
+                   'initializer_list', 'map', 'memory', 'optional', 'set', 'span', 'stdexcept',
                    'string', 'string_view', 'type_traits', 'utility', 'variant', 'vector'}
 
 

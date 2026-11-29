@@ -345,6 +345,9 @@ void popups(Service& service) {
         "the popup joins its opener's owner");
   check(control(tab_of(connection, owner, popup)) == "agent",
         "the popup is held by whoever held the opener");
+  check(!tab_of(connection, owner, popup).contains("profile") &&
+            !tab_of(connection, owner, popup).contains("opener"),
+        "a protocol 0 tab has only the fields it always had");
   check(listed(connection, "someone-else").at("tabs").as_array().empty(),
         "the popup is not another owner's");
   check(ok(connection.call(tool(owner, popup, "evaluate", Json{{"expression", "1"}}))),

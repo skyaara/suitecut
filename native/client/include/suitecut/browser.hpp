@@ -323,6 +323,9 @@ class Browser {
   Page page(int page_id) const;
   Json pages(Timeout timeout = Timeout{30000}) const;
   Context new_context(Json options = Json::object{}, Timeout timeout = Timeout{30000}) const;
+  // Adds cookies to the default context, the one pages open in without a
+  // context of their own. Same cookie fields as Context::add_cookies.
+  void add_default_cookies(Json cookies, Timeout timeout = Timeout{30000}) const;
   Json ready() const;
   std::string version() const;
   void close();
