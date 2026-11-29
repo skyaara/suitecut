@@ -48,6 +48,28 @@ const chromeArgs = (process.env.BROWSE_CHROME_ARGS ?? '').split(' ').filter(Bool
 const home = mkdtempSync(join(tmpdir(), 'suitecut-bench-browse-'))
 const profile = join(home, 'profile')
 mkdirSync(profile)
+/**
+ * Removes everything this run wrote.
+ * @returns {void}
+ */
+const discard = () => {
+  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+}
+/**
+ * Runs a step that comes before the browser starts, so that a run which
+ * cannot start (no built extension, no browse) leaves nothing behind.
+ * @template T
+ * @param {() => T} step Work that may throw.
+ * @returns {T} Its result.
+ */
+const early = (step) => {
+  try {
+    return step()
+  } catch (error) {
+    discard()
+    throw error
+  }
+}
 const env = {
   ...process.env,
   XDG_CONFIG_HOME: join(home, 'config'),
@@ -72,10 +94,12 @@ const extensionId = (key) =>
   [...createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32)]
     .map((digit) => String.fromCodePoint(97 + Number.parseInt(digit, 16)))
     .join('')
-const id = extensionId(
-  z
-    .object({ key: z.string() })
-    .parse(JSON.parse(readFileSync(join(extension, 'manifest.json'), 'utf8'))).key,
+const id = early(() =>
+  extensionId(
+    z
+      .object({ key: z.string() })
+      .parse(JSON.parse(readFileSync(join(extension, 'manifest.json'), 'utf8'))).key,
+  ),
 )
 
 /**
@@ -139,12 +163,17 @@ const devtools = (port, path, method = 'GET') =>
       .end()
   })
 
-const version = spawnSync(binary, ['version'], { encoding: 'utf8', env }).stdout.trim()
+// Without the CLI there is no output to trim; the run then fails where it first needs browse.
+const version = String(
+  spawnSync(binary, ['version'], { encoding: 'utf8', env }).stdout ?? '',
+).trim()
 /** @type {BenchRun} */
 const result = { tool: 'browse', version, sites: [], tasks: [] }
 let start = now()
 // The relay runs as this adapter's child, so its CPU and memory are counted.
 const relay = spawn(binary, ['serve'], { env, stdio: 'ignore' })
+// A program that cannot start is reported by the step that waits for it.
+relay.on('error', () => undefined)
 const browser = spawn(
   chrome,
   [
@@ -164,6 +193,7 @@ const browser = spawn(
   ],
   { stdio: 'ignore' },
 )
+browser.on('error', () => undefined)
 const Targets = z.array(z.object({ type: z.string(), url: z.string() }))
 const Status = z.object({
   relay: z.object({ endpoint: z.string() }),
@@ -293,6 +323,6 @@ try {
   browser.kill('SIGKILL')
   relay.kill('SIGKILL')
   result.closeMs = now() - start
-  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  discard()
 }
 console.log(JSON.stringify(result))
