@@ -86,18 +86,55 @@ five times smaller than the compact format while also carrying the page's
 paragraphs, which the compact format leaves out; the interactive outline is
 four to six times smaller.
 
-A page that re-renders builds new elements for the same controls, and a ref
-names one element. The engine waits for a ref's element to be in the page
-before it sends any input, and reports it when the page has replaced that
-element. `act` then reads the page again and looks for the same place on it:
-the same role and name, inside the same author-named containers, at the same
-position among the nodes that share those, and among as many such lookalikes as
-before. If that place is there, the action goes to its element, once, and the
-result carries `relocated:true`; nothing had been sent, so nothing is repeated.
-If it is not (a control was added or removed, or renamed), `act` fails as
-before and the agent chooses again from a new observation. The refs an agent
-holds from its last observation follow their controls through such a re-read,
-so a sequence sent with `response:none` goes on working.
+A ref names one element for as long as it is in the page: the same element has
+the same ref in every observation, a new element gets a new ref, and a ref whose
+element is gone is retired. So the refs an agent holds stay good across
+observations and actions.
+
+A page that re-renders builds new elements for the same controls. An element
+that takes the place of one that left takes over its ref: the same role and
+name inside the same author-named containers, with no lookalike there before
+or after, in the same document. A row's own text is not part of the place, so
+a date or a count that changes does not break it; two identical "Delete"
+buttons in one list are lookalikes, and neither inherits a ref. When the
+engine reports that a ref's element is no longer in the page, which it does
+before sending any input, `act` reads the page again and, if the ref was taken
+over, acts on that element once and marks the result `relocated:true`; nothing
+had been sent, so nothing is repeated. Otherwise it fails and the agent chooses
+again from a new observation.
+
+After an action an agent needs to know what the action did, not to read the
+page again. `act` and `wait` with `response:"changes"` (the CLI and MCP
+default), and `observe` with `delta:true`, return only that:
+
+```text
+  - banner
+-   - button "Menu" [ref=e9] [expanded=false]
++   - button "Menu" [ref=e9] [expanded]
++   - menu
++     - menuitem "Settings" [ref=e41]
+```
+
+Lines marked `+` are new, lines marked `-` are gone, and the unmarked lines
+above them are the unchanged lines they sit inside; the rest of the page is as
+the agent last read it. The reply has `format:"changes"` with `added` and
+`removed` counts, and an empty outline when nothing changed. It compares with
+the outline last read in the same form (scope, `interactive`, `urls`, `query`
+and limits); the outlines after actions keep the `interactive` and `urls` an
+observation asked for. When there is nothing to compare with, or the changes
+would be most of the page (a navigation), the reply is the whole outline with
+`reset:true`. `previousUrl` is present when the address changed. On GitHub,
+opening the branch picker reads as about 650 tokens instead of the page's
+7,300.
+
+Before reading what an action did, `act` lets the page take the input in: it
+waits until the document has been parsed, no navigation is under way, a link
+that was followed has changed the address and its content has begun to arrive,
+and nothing in the document has changed for 80 ms (800 ms at most on a page
+that never goes quiet). That is about a tenth of a second for input that
+changes nothing and as long as the navigation takes when one began, within the
+action's deadline. `response:"none"` skips both the wait and the outline, and
+`expect` replaces the wait with the caller's own condition.
 
 `observe` reads the page and every frame in it as one snapshot. While the
 document or one of its frames is loading or being replaced the engine refuses

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Refs are stable and actions report what changed. A ref names the same
+  element in every observation until it leaves the page, and an element that
+  takes the place of one a re-render removed takes over its ref when no
+  lookalike is there. `act` and `wait` default to `response: "changes"` in the
+  CLI and MCP (`observe` takes `delta: true`): only the outline lines that are
+  new (`+`) or gone (`-`), under the unchanged lines they sit inside, or the
+  whole outline with `reset: true` after a navigation. Before reading, `act`
+  lets the page take the input in (parsed document, no navigation under way,
+  80 ms without changes), so a click answered a moment later is not read as no
+  change. Opening GitHub's branch picker reads as about 650 tokens instead of
+  7,300. A failed action no longer lists alternative controls as JSON beside
+  an outline. See [the client README](native/client/README.md#simple-agent-tools).
 - Code mode. An agent can drive the browser by writing JavaScript that calls
   the tools (`await browser.act({...})`, with its own loops, conditions and
   variables) and get back only what the script returns, as

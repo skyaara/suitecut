@@ -32,7 +32,7 @@ int engine() {
   packet(Json{{"type", "ready"}, {"pageId", 1}, {"timestampMs", 1}, {"cefVersion", "simple-test"}});
   int mutations = 0, snapshots = 0;
   bool many = false, deep = false;
-  int unsettled = 0;
+  int unsettled = 0, settles = 0;
   // Each re-render gives the page's elements new refs and makes the ones before it stale.
   int generation = 0;
   bool extra = false;
@@ -93,8 +93,14 @@ int engine() {
       else if (expression == "document.title")
         value = "Fixture";
       else if (expression == "report")
-        value = Json{{"mutations", mutations}, {"snapshots", snapshots}, {"last", last}};
-      else if (expression == "many")
+        value = Json{{"mutations", mutations},
+                     {"snapshots", snapshots},
+                     {"settles", settles},
+                     {"last", last}};
+      else if (expression.find("suitecut.settle") != std::string::npos) {
+        ++settles;  // The page's own wait for input to be taken in: settled at once here.
+        value = true;
+      } else if (expression == "many")
         many = true;
       else if (expression == "deep")
         deep = true;
@@ -168,13 +174,13 @@ int main(int argc, char** argv) {
               acted.at("completion") == Json("unverified"),
           "Delivered input is not verified task completion");
     const auto current = first(acted.at("observation"));
-    check(current != old, "Aliases never rebind");
+    check(current == old, "An element that stayed in the page lost its ref");
     const auto before = driver.call("evaluate", Json{{"expression", "report"}}).at("mutations");
-    const auto stale = simple.call("act", Json{{"action", "click"}, {"ref", old}});
+    const auto stale = simple.call("act", Json{{"action", "click"}, {"ref", "e999999"}});
     check(!stale.at("ok").as_bool() && stale.at("execution") == Json("notSent"),
-          "Stale alias rejected before dispatch");
+          "Unknown ref rejected before dispatch");
     check(driver.call("evaluate", Json{{"expression", "report"}}).at("mutations") == before,
-          "Stale alias never mutates");
+          "Unknown ref never mutates");
     auto failure = simple.call("act", Json{{"action", "press"}, {"key", "FAIL"}});
     check(failure.at("execution") == Json("outcomeUnknown") && failure.at("delivered").is_null() &&
               failure.at("error").at("cause") == Json("Fixture input failed after dispatch") &&
@@ -278,10 +284,13 @@ int main(int argc, char** argv) {
     check(!delta.at("reset").as_bool() && delta.contains("refIndex") &&
               !delta.contains("controls") && delta.at("changes").at("changed").as_array().empty(),
           "Unchanged compact delta is not a bounded current-ref update");
-    check(!simple.call("act", Json{{"action", "click"}, {"ref", compact_ref}, {"response", "none"}})
-               .at("ok")
-               .as_bool(),
-          "Delta silently reuses old aliases");
+    check(
+        delta.at("refIndex").contains(compact_ref) &&
+            simple
+                .call("act", Json{{"action", "click"}, {"ref", compact_ref}, {"response", "none"}})
+                .at("ok")
+                .as_bool(),
+        "An element that stayed in the page lost its ref across a delta");
     auto double_click = simple.call("act", Json{{"action", "mouse"},
                                                 {"event", "doubleclick"},
                                                 {"x", 10},
@@ -360,6 +369,63 @@ int main(int argc, char** argv) {
             "A snapshot failure of another kind was read again");
     }
     {
+      // After an action the agent reads only what changed, and the refs it holds stay good.
+      const auto whole = simple.call("observe", Json{{"format", "outline"}});
+      const auto& text = whole.at("outline").as_string();
+      const auto run_at = text.find("- button \"Run\" [ref=");
+      check(run_at != std::string::npos, "Fixture outline lacks its button");
+      const auto run_ref = text.substr(run_at + 20, text.find(']', run_at) - run_at - 20);
+      auto pressed =
+          simple.call("act", Json{{"action", "press"}, {"key", "Tab"}, {"response", "changes"}});
+      check(pressed.at("ok").as_bool() &&
+                pressed.at("observation").at("format") == Json("changes") &&
+                pressed.at("observation").at("outline") == Json("") &&
+                pressed.at("observation").at("added") == Json(0) &&
+                !pressed.at("observation").contains("reset"),
+            "An action that changed nothing did not say so in an empty list of changes");
+      check(simple.target_ref(run_ref).at("kind") == Json("ref"),
+            "A ref did not outlive the observation after an action");
+      // Input that an observation follows lets the page take it in first: once before, to note
+      // a navigation that begins, and once after. Input that is only acknowledged does neither.
+      const auto settles = [&] {
+        return driver.call("evaluate", Json{{"expression", "report"}}).at("settles").as_int();
+      };
+      auto counted = settles();
+      simple.call("act", Json{{"action", "press"}, {"key", "Tab"}, {"response", "none"}});
+      check(settles() == counted, "Acknowledged input waited for the page");
+      driver.call("evaluate", Json{{"expression", "extra"}});
+      counted = settles();
+      pressed =
+          simple.call("act", Json{{"action", "press"}, {"key", "Tab"}, {"response", "changes"}});
+      check(settles() == counted + 2, "Observed input did not let the page take it in");
+      const auto& difference = pressed.at("observation").at("outline").as_string();
+      check(pressed.at("observation").at("format") == Json("changes") &&
+                pressed.at("observation").at("added") == Json(1) &&
+                pressed.at("observation").at("removed") == Json(0) &&
+                difference.rfind("+ - button \"Run\" [ref=", 0) == 0 &&
+                difference.find(run_ref + "]") == std::string::npos &&
+                difference.find('\n') == std::string::npos,
+            "A new control was not reported as the one change, with a ref of its own");
+      driver.call("evaluate", Json{{"expression", "plain"}});
+      const auto gone = simple.call("observe", Json{{"format", "outline"}, {"delta", true}});
+      check(gone.at("format") == Json("changes") && gone.at("removed") == Json(1) &&
+                gone.at("outline").as_string().rfind("- - button \"Run\" [ref=", 0) == 0,
+            "observe with delta did not report the control that left");
+      // Another form of the outline has nothing to be compared with: the whole of it, and reset.
+      const auto lean = simple.call(
+          "observe", Json{{"format", "outline"}, {"interactive", true}, {"delta", true}});
+      check(lean.at("format") == Json("outline") && lean.at("reset") == Json(true) &&
+                lean.at("outline").as_string().find("[ref=" + run_ref + "]") != std::string::npos,
+            "A changed form was compared with the outline before it, or lost a ref");
+      // And the outlines after actions keep the form the agent asked for.
+      pressed =
+          simple.call("act", Json{{"action", "press"}, {"key", "Tab"}, {"response", "changes"}});
+      check(pressed.at("observation").at("format") == Json("changes") &&
+                pressed.at("observation").at("outline") == Json(""),
+            "An action's outline did not keep the interactive form asked for");
+      simple.call("observe", Json{{"format", "outline"}});
+    }
+    {
       const auto outline = simple.call("observe", Json{{"format", "outline"}});
       check(outline.at("ok").as_bool() && !outline.contains("snapshot") &&
                 !outline.contains("controls") && outline.at("format") == Json("outline") &&
@@ -388,9 +454,6 @@ int main(int argc, char** argv) {
       check(!waited.contains("observation") ||
                 waited.at("observation").at("format") == Json("outline"),
             "Outline response returned another format");
-      check(
-          !simple.call("observe", Json{{"format", "outline"}, {"delta", true}}).at("ok").as_bool(),
-          "Outline delta was accepted");
       check(!simple.call("observe", Json{{"format", "compact"}, {"interactive", true}})
                  .at("ok")
                  .as_bool(),

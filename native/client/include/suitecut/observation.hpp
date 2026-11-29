@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -56,6 +57,14 @@ struct OutlineOptions {
 // sits in is not repeated. Field values are never printed and nothing inside a password field is
 // read. Returns {"outline": text, "controlCount", "lineCount", "truncated"}.
 Json outline_observation(const Json& forest, const OutlineOptions& options = {});
+
+// What changed between two outlines of the same page, for a model that has already read the
+// first: the lines that are new marked "+ ", the lines that are gone marked "- ", and above each
+// of them the unchanged lines it sits inside, marked with two spaces, so a change is read in its
+// place. Everything else is left out. A ref names the same element in both outlines, so a
+// control whose state changed shows as one line gone and one new with the same ref. Returns
+// {"outline": text, "added", "removed"}; the text is empty when nothing changed.
+Json outline_changes(std::string_view before, std::string_view after);
 
 // The place a node holds on a page, for finding it again after the page replaced its element: a
 // re-render builds new elements for the same controls. `key` combines the node's role, its name

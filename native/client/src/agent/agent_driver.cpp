@@ -640,7 +640,8 @@ Json AgentDriver::call_with_timeout(const std::string& name, const Json& args, T
                                                "uncheck",        "select",
                                                "press",          "scroll_into_view",
                                                "insert_text",    "mouse",
-                                               "keyboard",       "drag"};
+                                               "keyboard",       "drag",
+                                               "evaluate"};
   if (std::find(scoped.begin(), scoped.end(), name) == scoped.end())
     throw std::invalid_argument("Bounded agent call requires a supported page-scoped tool");
   const auto deadline = std::chrono::steady_clock::now() + timeout;

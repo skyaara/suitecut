@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include "suitecut/agent_driver.hpp"
 #include "suitecut/observation.hpp"
@@ -12,8 +13,9 @@
 namespace suitecut {
 // Three synchronous tools over the existing native driver. Borrows driver;
 // host serializes calls and destroys this wrapper before its driver/browser.
-// Only refs from the latest semantic observation are accepted. Aliases are
-// monotonic and never rebound; observing again retires all previous aliases.
+// A ref names one element for as long as it is in the page: the same element has the same
+// ref in every observation, a new element gets a new ref (the counter only goes up), and a
+// ref whose element is gone is retired. Only refs in the latest observation are accepted.
 // Browser acknowledgements and optional UI predicates are not task grades.
 // observe({boxes?,depth?,frame?|framePath?,mode?:snapshot|frames|dialogs|screenshot,
 //          options?:screenshotOptions,scope?:CSS,format?:full|outline|compact,query?,delta?,
@@ -23,7 +25,11 @@ namespace suitecut {
 // {ok,outline,controlCount,truncated,url,title,revision}: the page as indented text in
 // reading order for a model, one line per control, heading, landmark and text (see
 // outline_observation); interactive leaves out text, urls adds link targets and query
-// keeps matching lines with their containers. Compact returns the controls as JSON
+// keeps matching lines with their containers. With delta:true (response:changes on act and
+// wait) the reply is format:"changes": only the lines that are new ("+ ") or gone ("- ") since
+// the outline last read in the same form, each under the unchanged lines it sits inside, with
+// added/removed counts; when most of the page changed it is the whole outline and reset:true.
+// previousUrl is present when the address changed. Compact returns the controls as JSON
 // with allowed actions plus separate non-actionable context.
 // A snapshot the engine refuses because a frame is loading is read again within the deadline.
 // Compact deltas return semantic changes and a CURRENT refIndex, or reset:true
@@ -32,7 +38,7 @@ namespace suitecut {
 // Screenshot mode returns {ok,mimeType,base64,bytes}; other modes wrap their data.
 // act({action,ref?,value?,key?,values?,event?,x?,y?,button?,deltaX?,deltaY?,steps?,
 //      source?,target?,from?:{x,y},to?:{x,y},options?,expect?:waitCondition,
-//      response?:full|outline|compact|delta|none,timeoutMs?}) or
+//      response?:full|outline|changes|compact|delta|none,timeoutMs?}) or
 // act({actions:[individualUIActions...],timeoutMs?}) executes known actions,
 // stops on failure and observes once. No evaluate, selector or raw command action.
 // wait({ref?,state?,text?,url?,changed?,timeoutMs?}) polls visible UI evidence.
@@ -46,12 +52,12 @@ namespace suitecut {
 // delivered=null means admission/execution cannot be inferred from an exception.
 // A sequence's delivered=false means the entire sequence was not delivered;
 // consult its per-action results for already completed and skipped actions.
-// A page that re-renders replaces the elements refs were bound to. When the engine reports that
-// a ref's element is no longer in the page (which it does before sending any input), act reads
-// the page again and, if exactly the same place on it (role, name, the named containers around
-// it and its position among nodes that share those) is still there among as many lookalikes as
-// before, acts on that element once and marks the result relocated:true. Otherwise it fails as
-// before. Refs from the observation the agent holds stay usable through such a re-read.
+// A page that re-renders builds new elements for the same controls. An element that takes the
+// place of one that left (the same role and name inside the same author-named containers, with
+// no lookalike there before or after, in the same document) takes over its ref. When the
+// engine reports that a ref's element is no longer in the page, which it does before sending
+// any input, act reads the page again and, if the ref was taken over, acts on that element
+// once and marks the result relocated:true. Otherwise it fails and the agent chooses again.
 // All tools default to 5000 ms, accept 1..30000 ms, and use one shared budget.
 class SimpleAgent {
  public:
@@ -72,19 +78,29 @@ class SimpleAgent {
   bool condition(const Json& arguments, Deadline deadline);
   Json resolve(const std::string& alias) const;
   void fresh(Json& result, Deadline deadline);
+  // Before and after input that an observation follows: see settle in the source.
+  void arm(Deadline deadline);
+  void settle(bool link, Deadline deadline);
   // The arguments that observe the same part of the page as the last observation did.
   Json observed_scope() const;
-  // Reads the page again and points each ref of the observation before it at the node holding the
-  // same place now.
-  void relocate(Deadline deadline);
   Json present(Json result, const Json& arguments);
   AgentDriver& driver_;
   std::uint64_t next_alias_ = 1;
   std::map<std::string, Json> refs_;
-  // Every aliased node's place on the page, from the latest snapshot.
-  std::vector<std::pair<std::string, NodeIdentity>> identities_;
-  // Refs an agent still holds from before an internal re-read, and the refs that replaced them.
-  std::map<std::string, std::string> forward_;
+  // From the latest snapshot: the ref given to each element the engine named, and each ref's
+  // place on the page.
+  std::map<std::string, std::string> bound_;
+  std::map<std::string, NodeIdentity> placed_;
+  std::string observed_url_;
+  // Refs of links that lead to another address: a click on one is given time to get there.
+  std::set<std::string> links_;
+  // The outline the agent last read, the form it was read in, and the options an observation
+  // asked for, which the outlines after actions keep.
+  std::string outline_shown_;
+  Json outline_form_;
+  std::string outline_url_;
+  bool outlined_ = false;
+  Json outline_options_ = Json::object{};
   Json baseline_;
   Json baseline_scope_ = Json::object{};
   Json compact_baseline_;
