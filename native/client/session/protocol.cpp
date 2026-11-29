@@ -204,7 +204,7 @@ void host_only(const Connection& connection, const std::string& op) {
 // Protocol 0 replies keep the tab fields they always had.
 void strip_tab0(Json& tab) {
   if (!tab.is_object()) return;
-  for (const auto* key : {"opener", "loading", "canGoBack", "canGoForward"})
+  for (const auto* key : {"opener", "loading", "canGoBack", "canGoForward", "profile"})
     tab.as_object().erase(key);
 }
 Json strip0(Json result) {

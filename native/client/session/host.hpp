@@ -79,8 +79,8 @@ struct Prompt {
   std::string outcome;    // set once answered through the session
 };
 
-// An import's cap, and how many cookies go to the engine at once.
-inline constexpr std::size_t kImportCookieLimit = 20000;
+// How many of an import's cookies go to the engine at once. An import has
+// no size limit of its own.
 inline constexpr std::size_t kImportBatch = 500;
 
 // |maximum| 0 means any length.

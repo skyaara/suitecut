@@ -4,7 +4,7 @@
 // binds it and every way that can be wrong, owners sharing one saved
 // profile's context, popups keeping their opener's
 // profile, incognito storage going with its last tab, and a person's cookie
-// import with bad, duplicate, oversized and partly refused input, an engine
+// import with bad, duplicate, large and partly refused input, an engine
 // that can't keep saved profiles, and one that dies mid-import. It runs the
 // service against the session fake engine; nothing here is a browser.
 //
@@ -280,7 +280,30 @@ void incognito(Service& service) {
                          Json{{"profile", "incognito"}, {"cookies", Json::array{cookie("a")}}})) ==
             "invalid_request",
         "cookies aren't imported into incognito");
-  client.call("tabs.close", Json{{"page", fresh}});
+  // A page that opens a popup and closes itself in one step: the popup is
+  // all that is left in the context, and keeps it.
+  const auto contexts_before = context_actions(service, "create").size();
+  const auto closes_before = closes();
+  client.call("agent.call", Json{{"page", fresh},
+                                 {"tool", "evaluate"},
+                                 {"arguments", Json{{"expression", "popup-close-self"}}}});
+  check(eventually(
+            [&] {
+              const auto left = tabs_of(client);
+              return left.size() == 1 && page_of(left.front()) != fresh;
+            },
+            10s),
+        "a page that opens a popup and closes leaves the popup");
+  const int orphan = page_of(tabs_of(client).front());
+  const int beside = page_of(client.result("tabs.open"));
+  check(closes() == closes_before, "the popup keeps the context its opener left");
+  check(tab_of(client, orphan).at("profile") == Json("incognito"), "and is still open in it");
+  check(context_actions(service, "create").size() == contexts_before,
+        "the owner's next incognito tab joins that context");
+  client.call("tabs.close", Json{{"page", beside}});
+  client.call("tabs.close", Json{{"page", orphan}});
+  check(eventually([&] { return closes() == closes_before + 1; }, 10s),
+        "which goes with the popup, its last tab");
 }
 
 void import_cookies(Service& service) {
@@ -384,15 +407,14 @@ void import_cookies(Service& service) {
   check(none.at("imported") == Json(0) && none.at("refused") == Json(3),
         "an import where every cookie is bad adds nothing and says so");
 
-  // The cap.
-  Json::array huge(20001, cookie("bulk"));
-  check(code(host.call("cookies.import", Json{{"profile", "Huge"}, {"cookies", Json(huge)}})) ==
-            "too_large",
-        "more than 20000 cookies is refused whole");
-  check(jar(service, "saved-Huge").empty(), "and none of them is added");
-  Json::array most(20000, cookie("bulk"));
-  check(ok(host.call("cookies.import", Json{{"profile", "Huge"}, {"cookies", Json(most)}})),
-        "20000 is allowed");
+  // An import has no size limit of its own: a large one goes in batches.
+  Json::array huge;
+  for (int i = 0; i < 20001; ++i) huge.push_back(cookie("bulk" + std::to_string(i)));
+  const auto bulk =
+      host.result("cookies.import", Json{{"profile", "Huge"}, {"cookies", Json(huge)}});
+  check(bulk.at("imported") == Json(20001) && bulk.at("refused") == Json(0),
+        "a large import is taken whole");
+  check(jar(service, "saved-Huge").size() == 20001, "and every cookie arrives");
 }
 
 void no_saved_profiles() {

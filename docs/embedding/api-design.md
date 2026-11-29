@@ -1017,7 +1017,7 @@ connections get the stricter rules below.
 | `session.status` | any | – | `{pid, session, idleTimeoutMs, protocols:[0,1]}` |
 | `session.close` | host | – | `{closed:true}`; all owners' tabs close, as `_session_close` does today |
 | `session.grant`, `session.revoke` | host | above | `{grant}` / `{revoked:true}` |
-| `cookies.import` | host | `profile` (`default` or a saved profile's name), `cookies` (at most 20000, each as `addCookies` takes one) | `{imported, refused, profile}`; never echoes a cookie |
+| `cookies.import` | host | `profile` (`default` or a saved profile's name), `cookies` (each as `addCookies` takes one) | `{imported, refused, profile}`; never echoes a cookie |
 | `tabs.list` | any | – | `{tabs:[Tab], cursor}` |
 | `tabs.open` | any | `url?`, `by?` (host only: `human`\|`agent`) | `Tab` |
 | `tabs.close` | host; agent on its tabs | `page` | `{closed:true}` |

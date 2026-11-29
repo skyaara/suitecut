@@ -310,8 +310,6 @@ Json Host::ImportCookies(const Storage& storage, const Json& cookies) {
     throw Refused("invalid_request", "Cookies are imported into a saved or the default profile");
   if (!cookies.is_array()) throw Refused("invalid_request", "cookies is a list");
   const auto& list = cookies.as_array();
-  if (list.size() > kImportCookieLimit)
-    throw Refused("too_large", "An import holds at most 20000 cookies");
   for (const auto& cookie : list)
     if (!cookie.is_object()) throw Refused("invalid_request", "Each cookie is an object");
   Live();
@@ -1138,7 +1136,9 @@ void Host::SyncPages(const std::string& owner, OwnerAgent& agent) {
         tab.adopted = true;
       }
   }
-  for (const int id : gone) agent.driver->forget_page(id);
+  // Popups are adopted before closed pages are forgotten: an incognito page
+  // that opened a popup and then closed is what keeps the popup's context
+  // open, until the popup is counted in it.
   for (const int id : pending) {
     try {
       int opener = 0;
@@ -1158,6 +1158,7 @@ void Host::SyncPages(const std::string& owner, OwnerAgent& agent) {
       }
     }
   }
+  for (const int id : gone) agent.driver->forget_page(id);
 }
 
 // Engine events that change tabs: navigations, popups and closed pages.

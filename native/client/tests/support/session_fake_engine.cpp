@@ -8,6 +8,7 @@
 //   slow:N       answer after N milliseconds, without blocking other commands
 //   popup        open a popup: a page-created event whose opener is this page
 //   close-self   report this page closed, as if the page called window.close()
+//   popup-close-self  open a popup, then close this page, in one step
 //   exit         stop the engine without answering
 //   dialog:TYPE:MESSAGE  open a JavaScript dialog (alert, confirm, prompt or
 //                beforeunload); while the page's dialogs are subscribed it is
@@ -515,11 +516,16 @@ int main(int argc, char** argv) {
           continue;
         }
         if (expression == "exit") std::_Exit(0);
-        if (expression == "popup") {
+        if (expression == "popup" || expression == "popup-close-self") {
           const int popup = ++next_page;
           titles[popup] = "";
           page_context[popup] = page_context.contains(page) ? page_context.at(page) : 1;
           after.push_back(Json{{"event", "page-created"}, {"pageId", popup}, {"openerId", page}});
+          if (expression == "popup-close-self") {
+            titles.erase(page);
+            page_context.erase(page);
+            after.push_back(Json{{"event", "page-closed"}, {"pageId", page}});
+          }
         } else if (expression == "close-self") {
           titles.erase(page);
           after.push_back(Json{{"event", "page-closed"}, {"pageId", page}});

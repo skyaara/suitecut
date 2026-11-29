@@ -4,7 +4,7 @@
 // of the same persistent profile; one context at a time has it, and one
 // opened again after the first closed has its data; pages open in it;
 // the default profile, another saved profile and an off-the-record context
-// see none of it; the folder is 0700; and the engine refuses bad names, a
+// see none of it, and a cookie added to the default profile stays there; the folder is 0700; and the engine refuses bad names, a
 // folder that is a link, and saved profiles on a launch with no persistent
 // profile.
 //
@@ -184,6 +184,16 @@ int main(int argc, char** argv) {
       check(refused([&] { browser.new_context(Json{{"profile", "Linked"}}); }),
             "the engine refuses a profile folder that is a link");
       check(fs::is_empty(elsewhere), "and writes nothing where the link points");
+      // The default profile takes cookies of its own, as an import into it adds them.
+      browser.add_default_cookies(Json::array{Json{{"name", "default-only"},
+                                                   {"value", "1"},
+                                                   {"domain", "saved.test"},
+                                                   {"path", "/"},
+                                                   {"expires", 4102444800.0}}});
+      check(names(default_cookies(browser)) == std::set<std::string>{"default-only"},
+            "a cookie added to the default profile is there");
+      check(names(work.cookies()) == std::set<std::string>{"kept", "session"},
+            "and not in the saved profile");
       browser.close();
     }
     check(fs::exists(profile / "SuiteCut-Work" / "Cookies"),
@@ -198,7 +208,8 @@ int main(int argc, char** argv) {
       page.navigate(server.Url());
       check(page.evaluate("localStorage.getItem('napdock')") == Json("kept"),
             "and its localStorage");
-      check(names(default_cookies(browser)).empty(), "the default profile still has none");
+      check(names(default_cookies(browser)) == std::set<std::string>{"default-only"},
+            "the default profile has its own cookie and none of the saved profile's");
       auto home = browser.new_context(Json{{"profile", "Home"}});
       check(names(home.cookies()).empty(), "nor does the other saved profile");
       browser.close();
