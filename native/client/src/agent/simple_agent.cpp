@@ -318,23 +318,24 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
   const bool frame = args.contains("frame") || args.contains("framePath");
   for (const auto* name : {"frame", "framePath"})
     if (args.contains(name)) fields[name] = args.at(name);
-  // The engine reads the page and every frame in it as one snapshot, and refuses the whole of it
-  // while one frame is loading or being replaced. Reading changes nothing on the page, so it is
-  // read again until that settles or the deadline comes.
-  Json tree;
-  for (;;) {
-    try {
-      tree = invoke(frame ? "frame_snapshot" : "snapshot", fields, deadline);
-      break;
-    } catch (const std::exception& error) {
-      const std::string_view what = error.what();
-      const bool unsettled =
-          what.find("aggregate snapshot frame context unavailable") != std::string_view::npos ||
-          what.find("aggregate snapshot frame document changed") != std::string_view::npos;
-      if (!unsettled || Clock::now() + Timeout{200} >= deadline) throw;
-      std::this_thread::sleep_for(Timeout{100});
+  // The engine refuses a read while the document or one of its frames is loading or being
+  // replaced: a snapshot covers the page and every frame in it, and one unsettled frame fails the
+  // whole of it. Reading changes nothing on the page, so it is read again until that settles or
+  // the deadline comes.
+  const auto read = [&](const char* name, const Json& arguments) {
+    for (;;) {
+      try {
+        return invoke(name, arguments, deadline);
+      } catch (const std::exception& error) {
+        const std::string_view what = error.what();
+        const bool unsettled = what.find("document changed") != std::string_view::npos ||
+                               what.find("frame context unavailable") != std::string_view::npos;
+        if (!unsettled || Clock::now() + Timeout{200} >= deadline) throw;
+        std::this_thread::sleep_for(Timeout{100});
+      }
     }
-  }
+  };
+  auto tree = read(frame ? "frame_snapshot" : "snapshot", fields);
   baseline_ = strip_refs(tree);
   baseline_scope_ = fields;
   refs_.clear();
@@ -365,8 +366,8 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
   identities_ = node_identities(tree);
   Json out{{"ok", true}, {"snapshot", std::move(tree)}, {"controls", std::move(controls)}};
   // Public document metadata only; no hidden task state or grader inspection.
-  out["url"] = invoke("get", Json{{"kind", "url"}}, deadline);
-  out["title"] = invoke("get", Json{{"kind", "title"}}, deadline);
+  out["url"] = read("get", Json{{"kind", "url"}});
+  out["title"] = read("get", Json{{"kind", "title"}});
   return out;
 }
 Json SimpleAgent::observed_scope() const {

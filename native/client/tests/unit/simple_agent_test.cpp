@@ -48,8 +48,9 @@ int engine() {
       ++snapshots;
       ok = false;
       // A negative count stands for a failure that reading again cannot cure.
-      error = unsettled > 0 ? "Native aggregate snapshot frame document changed"
-                            : "Native aggregate snapshot merge unavailable";
+      error = unsettled > 1    ? "Native aggregate snapshot frame context unavailable"
+              : unsettled == 1 ? "Native query document changed during builtin selection"
+                               : "Native aggregate snapshot merge unavailable";
       unsettled -= unsettled > 0 ? 1 : -1;
     } else if (command == "snapshotReferences") {
       ++snapshots;

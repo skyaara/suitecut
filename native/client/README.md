@@ -99,9 +99,9 @@ before and the agent chooses again from a new observation. The refs an agent
 holds from its last observation follow their controls through such a re-read,
 so a sequence sent with `response:none` goes on working.
 
-`observe` reads the page and every frame in it as one snapshot. While a frame
-is loading or being replaced the engine refuses that snapshot; `observe` reads
-again until it settles or the deadline comes.
+`observe` reads the page and every frame in it as one snapshot. While the
+document or one of its frames is loading or being replaced the engine refuses
+the read; `observe` reads again until it settles or the deadline comes.
 
 `observe({"format":"compact"})` returns the same controls as JSON, for a
 program rather than a model: interactive controls with
