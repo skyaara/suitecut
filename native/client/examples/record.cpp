@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "suitecut/browser.hpp"
+#include "bundled_tools.hpp"
 #include <cmath>
 #include <filesystem>
 #include <limits>
@@ -7,9 +8,6 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#endif
 
 namespace {
 using suitecut::Json;
@@ -29,30 +27,15 @@ double number(const std::string& input, double low, double high, bool whole) {
     throw std::invalid_argument("Numeric option is outside its supported range");
   return value.as_double();
 }
-std::filesystem::path executable_directory(const char* argument) {
-  std::error_code error;
-#ifdef __linux__
-  const auto executable = std::filesystem::canonical("/proc/self/exe", error);
-  if (!error) return executable.parent_path();
-#elif defined(__APPLE__)
-  uint32_t size = 0;
-  _NSGetExecutablePath(nullptr, &size);
-  std::string path(size, '\0');
-  if (_NSGetExecutablePath(path.data(), &size) == 0)
-    return std::filesystem::canonical(path.c_str()).parent_path();
-#endif
-  return std::filesystem::canonical(argument).parent_path();
-}
 std::string tool(const std::filesystem::path& bin, const char* name) {
-  const auto bundled = bin / name;
-  return std::filesystem::is_regular_file(bundled) ? bundled.string()
-                                                   : std::string("/usr/bin/") + name;
+  const auto bundled = suitecut::examples::bundled_tool(bin, name);
+  return bundled.empty() ? std::string("/usr/bin/") + name : bundled;
 }
 }  // namespace
 
 int main(int argc, char** argv) {
   try {
-    const auto bin = executable_directory(argv[0]);
+    const auto bin = suitecut::examples::executable_directory(argv[0]);
     suitecut::LaunchOptions options;
     options.executable =
         (bin / "../libexec/suitecut/cef/suitecut-browser").lexically_normal().string();

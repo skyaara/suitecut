@@ -59,6 +59,7 @@ std::string cli_help() {
          "Output: one JSON line; --text prints the outline after it as plain text.\n"
          "  --response outline|compact|delta|full|none; --output FILE saves exclusively.\n"
          "Sessions: --idle-ms MS (default600000), --timeout-ms MS, --session-dir DIR.\n"
+         "Recording (--tools media): --ffmpeg FILE, --ffprobe FILE; default beside this program.\n"
          "An idle owned session closes automatically. close retires its browser.\n"
          "Refs change after observations; delta refIndex lists the current refs.\n"
          "Use --response none for a known sequence to retain refs between inputs.\n"

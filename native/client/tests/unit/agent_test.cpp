@@ -29,8 +29,18 @@ void packet(Json header, const Json& result = {}) {
   std::cout.write(payload.data(), static_cast<std::streamsize>(payload.size())).flush();
 }
 int engine() {
-  packet(Json{{"type", "ready"}, {"pageId", 1}, {"cefVersion", "agent-test"}, {"timestampMs", 1}});
+  packet(Json{{"type", "ready"},
+              {"pageId", 1},
+              {"cefVersion", "agent-test"},
+              {"timestampMs", 1},
+              {"captureWidth", 1280},
+              {"captureHeight", 720}});
   std::size_t mutations = 0;
+  // The engine's recorder: one per page, named by an ID its later actions carry.
+  Json recording_request;
+  std::string recording;
+  int recordings = 0;
+  bool stop_refused = false;
   std::string input, url;
   bool slow_readback = false, slow_observation = false, refused = false;
   std::int64_t script_runs = 0;
@@ -72,6 +82,8 @@ int engine() {
         error = "Execution context was destroyed.";
       } else if (expression == "scriptRuns()") {
         result = Json{{"result", Json{{"value", script_runs}}}};
+      } else if (expression == "recordingRequest()") {
+        result = Json{{"result", Json{{"value", recording_request}}}};
       } else {
         check(expression == "location.href", "Only fixed URL readback is allowed");
         result = Json{{"result", Json{{"value", url}}}};
@@ -86,6 +98,30 @@ int engine() {
         error = "Read failed with read-error-secret";
       } else
         result = input;
+    } else if (command == "recording") {
+      recording_request = request;
+      const auto& action = request.at("action").as_string();
+      if (action == "start") {
+        recording = "recording-" + std::to_string(++recordings);
+        result = Json{
+            {"id", recording}, {"phase", "recording"}, {"outputPath", request.at("outputPath")}};
+      } else if (!request.contains("recordingId") ||
+                 request.at("recordingId").as_string() != recording || recording.empty()) {
+        ok = false;
+        error = "Unknown native recording for this page";
+      } else if (action == "stop" && !stop_refused) {
+        stop_refused = true;  // Still recording: the caller may try again.
+        ok = false;
+        error = "Native recording finalization deadline exceeded";
+      } else {
+        result = Json{{"id", recording},
+                      {"phase", action == "stop"     ? "complete"
+                                : action == "cancel" ? "failed"
+                                : action == "pause"  ? "paused"
+                                                     : "recording"},
+                      {"outputPath", "/recordings/out.webm"}};
+        if (action == "stop" || action == "cancel") recording.clear();
+      }
     } else if (command != "cancel") {
       ++mutations;
       if (command == "navigateFrame") url = request.at("url").as_string();
@@ -153,6 +189,85 @@ int main(int argc, char** argv) {
           "A script lost while running reports that it was not rerun");
     check(driver.call("evaluate", Json{{"expression", "scriptRuns()"}}).as_int() == 3,
           "Only the refused script runs twice");
+    // The recording tool speaks one vocabulary; for SuiteCut's engine the
+    // driver renames its fields and carries the recording's ID.
+    const auto record = [&](Json fields) {
+      return driver.call("recording", Json{{"fields", std::move(fields)}});
+    };
+    const auto sent = [&] {
+      return driver.call("evaluate", Json{{"expression", "recordingRequest()"}});
+    };
+    const auto refused = [&](Json fields, const char* reason) {
+      const auto before = sent();
+      try {
+        record(std::move(fields));
+      } catch (const std::exception& error) {
+        return std::string(error.what()).find(reason) != std::string::npos && sent() == before;
+      }
+      return false;
+    };
+    check(record(Json{{"action", "status"}}) == Json{{"phase", "idle"}} && sent().is_null(),
+          "Status without a recording is idle and asks the engine nothing");
+    check(refused(Json{{"action", "stop"}}, "no active recording"),
+          "Stop without a recording fails before dispatch");
+    check(refused(Json{{"action", "start"}}, "requires path"), "Start needs a path");
+    for (const char* external : {"quality", "maxWidth", "maxHeight", "maxDurationMs"})
+      check(refused(Json{{"action", "start"}, {"path", "/recordings/out.webm"}, {external, 10}},
+                    external),
+            "A field only external Chromium takes is refused by name");
+    check(refused(Json{{"action", "start"}, {"path", "/recordings/out.webm"}, {"outputPath", "x"}},
+                  "Unknown agent argument"),
+          "An unpublished field is refused");
+    auto started = record(Json{{"action", "start"}, {"path", "/recordings/out.webm"}});
+    auto request = sent();
+    check(started.at("id") == Json("recording-1") &&
+              started.at("path") == Json("/recordings/out.webm") &&
+              request.at("outputPath") == Json("/recordings/out.webm") &&
+              request.at("framesPerSecond") == Json(30) && request.at("width") == Json(1280) &&
+              request.at("height") == Json(720) && request.at("audio") == Json(false) &&
+              request.at("ffmpegPath") == Json("/usr/bin/ffmpeg") && !request.contains("path") &&
+              !request.contains("fps") && !request.contains("maxFileBytes"),
+          "Start is renamed for the engine, at its capture size and the default FFmpeg");
+    check(record(Json{{"action", "pause"}}).at("phase") == Json("paused") &&
+              sent().at("recordingId") == Json("recording-1") &&
+              record(Json{{"action", "resume"}}).at("phase") == Json("recording") &&
+              record(Json{{"action", "status"}}).at("path") == Json("/recordings/out.webm"),
+          "Later actions carry the recording's ID");
+    check(refused(Json{{"action", "stop"}, {"path", "/recordings/other.webm"}}, "no other fields"),
+          "Stop takes no fields of its own");
+    bool unfinished = false;
+    try {
+      record(Json{{"action", "stop"}});
+    } catch (const std::exception&) {
+      unfinished = true;
+    }
+    check(unfinished && record(Json{{"action", "status"}}).at("phase") == Json("recording"),
+          "A stop that fails leaves the recording reachable");
+    check(record(Json{{"action", "stop"}}).at("phase") == Json("complete") &&
+              record(Json{{"action", "status"}}) == Json{{"phase", "idle"}},
+          "Stop finishes the recording and forgets its ID");
+    driver.set_media_tools("/bundle/bin/ffmpeg", "/bundle/bin/ffprobe");
+    record(Json{{"action", "start"},
+                {"path", "/recordings/sound.mp4"},
+                {"fps", 59.94},
+                {"width", 1920},
+                {"height", 1080},
+                {"audio", true},
+                {"maxFileBytes", 1000000}});
+    request = sent();
+    check(request.at("framesPerSecond") == Json(59.94) && request.at("width") == Json(1920) &&
+              request.at("height") == Json(1080) && request.at("audio") == Json(true) &&
+              request.at("maxFileBytes") == Json(1000000) &&
+              request.at("ffmpegPath") == Json("/bundle/bin/ffmpeg") &&
+              !request.contains("ffprobePath"),
+          "Size, rate, sound and quota reach the engine, with the host's FFmpeg");
+    check(record(Json{{"action", "cancel"}}).at("phase") == Json("failed") &&
+              refused(Json{{"action", "cancel"}}, "no active recording"),
+          "Cancel abandons the recording");
+    record(Json{
+        {"action", "start"}, {"path", "/recordings/own.webm"}, {"ffmpegPath", "/opt/own/ffmpeg"}});
+    check(sent().at("ffmpegPath") == Json("/opt/own/ffmpeg"), "A call's own FFmpeg wins");
+    record(Json{{"action", "stop"}});
     suitecut::AgentBatchOptions no_observe;
     no_observe.final_observation = false;
     const Json invalid =

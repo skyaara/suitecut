@@ -48,7 +48,10 @@ options object. When omitted it retains `/usr/bin/ffmpeg` and `/usr/bin/ffprobe`
 CEF uses the existing `Page::command("recording", ...)` protocol, with explicit
 `ffmpegPath`, `outputPath`, dimensions, cadence, audio flag and returned recording
 ID. The native recorder is a complete example of both paths. Firefox recording
-is not supplied.
+is not supplied. An agent records through the `recording` tool of the `media`
+group (`bin/suitecut --session demo --tools media call recording
+'{"fields":{"action":"start","path":"/tmp/demo.webm","audio":true}}'`, then
+`"action":"stop"`), which uses the bundled FFmpeg.
 
 ## Build the archive
 
