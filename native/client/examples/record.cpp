@@ -28,14 +28,14 @@ double number(const std::string& input, double low, double high, bool whole) {
   return value.as_double();
 }
 std::string tool(const std::filesystem::path& bin, const char* name) {
-  const auto bundled = suitecut::examples::bundled_tool(bin, name);
+  const auto bundled = suitecut::control::bundled_tool(bin, name);
   return bundled.empty() ? std::string("/usr/bin/") + name : bundled;
 }
 }  // namespace
 
 int main(int argc, char** argv) {
   try {
-    const auto bin = suitecut::examples::executable_directory(argv[0]);
+    const auto bin = suitecut::control::executable_directory(argv[0]);
     suitecut::LaunchOptions options;
     options.executable =
         (bin / "../libexec/suitecut/cef/suitecut-browser").lexically_normal().string();

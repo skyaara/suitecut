@@ -9,8 +9,8 @@
   engine `width`, `height`, `audio` (the page's sound) and `maxFileBytes`,
   with `pause` and `resume`; it keeps the engine's recording ID, so `stop`
   needs no argument. A field the browser in use does not take is refused by
-  name. `suitecut-native-control` uses the FFmpeg and ffprobe a full runtime
-  bundles beside it, or `--ffmpeg`/`--ffprobe`
+  name. `suitecut-native-control` and `suitecut-session` use the FFmpeg and
+  ffprobe a full runtime bundles beside them, or `--ffmpeg`/`--ffprobe`
   (`AgentDriver::set_media_tools` in C++). See
   [the client README](native/client/README.md#credentials-image-comparison-and-capture-artifacts).
 - Agent observations are an outline by default. `observe` in the CLI and MCP

@@ -599,8 +599,9 @@ fields:
 
 `start` takes `path` and optionally `fps` (default 30) and `ffmpegPath`;
 `stop` finishes the file and returns its details, `cancel` abandons it and
-`status` reports progress, or `{"phase":"idle"}` when the page has no
-recording. A page records one video at a time. What else `start` takes depends
+`status` reports progress; when the page has no recording it answers
+`{"phase":"idle"}` on SuiteCut's engine and, on external Chromium,
+`{"state":"idle"}` or the last finished recording's details. A page records one video at a time. What else `start` takes depends
 on the browser, and a field the browser in use does not take is refused by
 name:
 
@@ -622,7 +623,7 @@ being gone leaves it reachable for another try. When a call names no
 `/usr/bin/ffprobe`. `suitecut-native-control` sets them at startup to the
 `ffmpeg` and `ffprobe` beside it, which a full runtime bundles, or to
 `--ffmpeg FILE` and `--ffprobe FILE`; a named session keeps the ones its `open`
-started with.
+started with. `suitecut-session` does the same for its agents.
 
 In C++, `Page::start_recording/stop_recording/recording_status/
 cancel_recording` are the external Chromium recorder, and

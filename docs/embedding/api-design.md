@@ -431,6 +431,9 @@ built behaviour is what the rest of Part 2 now says:
   `pid`. `pidVersion` waits until the engine reports one.
 - **Grants.** `--grants required` applies to agents: a host is the same
   user's app and needs no grant. `session.grant` defaults to `["core"]`.
+- **Recording helpers.** The `recording` tool uses the `ffmpeg` and `ffprobe`
+  beside `suitecut-session` when they are there, else `--ffmpeg FILE` and
+  `--ffprobe FILE`, else `/usr/bin`; a call's own `ffmpegPath` wins.
 - **Results.** `agent.call` returns `{result, generation, controlLost?}`.
   `agent.catalog` returns `{tools}`. `view.attach` takes
   `sink:{kind:"mach-bootstrap", name}` and returns `{view, engine:{pid}}`.
