@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Runs the whole benchmark:
-//   node benchmarks/run.mjs [--rounds 3] [--tools suitecut,agent-browser,browser-use]
+//   node benchmarks/run.mjs [--rounds 3] [--tools suitecut,agent-browser,browser-use,browse]
 //     [--sites news.ycombinator.com,...] [--tasks hn-open-comments,...] [--out DIR]
 // --sites and --tasks run a subset (hosts and task names; empty for none); by default all run.
 // Each round starts every tool cold (new browser, new profile) and rotates the
@@ -57,6 +57,9 @@ const adapters = {
   suitecut: ['node', [join(here, 'adapters/suitecut.mjs')]],
   'agent-browser': ['node', [join(here, 'adapters/agent-browser.mjs')]],
   'browser-use': [python, ['-I', join(here, 'adapters/browser_use.py')]],
+  // Not in the default --tools: it needs a Chromium that loads unpacked
+  // extensions and a built browse extension (see README.md).
+  browse: ['node', [join(here, 'adapters/browse.mjs')]],
 }
 const tools = values.tools.split(',').filter((tool) => tool in adapters)
 mkdirSync(join(out, 'snapshots'), { recursive: true })
@@ -118,6 +121,27 @@ const environment = {
     process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     ['--version'],
   ),
+  browse: tools.includes('browse') ? quiet(process.env.BROWSE ?? 'browse', ['version']) : undefined,
+  browseChrome: tools.includes('browse')
+    ? quiet(process.env.BROWSE_CHROME ?? process.env.CHROME ?? '', ['--version'])
+    : undefined,
+}
+/**
+ * A process's CPU time from /proc on Linux, where `ps` rounds each process
+ * down to a whole second and so loses most of a short-lived helper's time.
+ * @param {number} pid The process.
+ * @returns {number | undefined} Seconds of user and system time; nothing on other systems.
+ */
+const ticks = (pid) => {
+  if (process.platform !== 'linux') return undefined
+  // Fields 14 and 15 of /proc/PID/stat, counted after the command in brackets,
+  // are user and system time in clock ticks: 100 a second on Linux.
+  const fields = quietRead(`/proc/${String(pid)}/stat`)
+    ?.split(') ')
+    .at(-1)
+    ?.split(' ')
+  const time = Number(fields?.[11]) + Number(fields?.[12])
+  return Number.isFinite(time) ? time / 100 : undefined
 }
 /**
  * Every process with its parent, resident memory (KiB), CPU time (s) and command.
@@ -132,10 +156,11 @@ const processes = () =>
       if (!match) return []
       const [, pid, ppid, rss, days, hours, minutes, seconds, command] = match
       const cpu =
+        ticks(Number(pid)) ??
         Number(days ?? 0) * 86400 +
-        Number(hours ?? 0) * 3600 +
-        Number(minutes) * 60 +
-        Number(seconds)
+          Number(hours ?? 0) * 3600 +
+          Number(minutes) * 60 +
+          Number(seconds)
       return [
         { pid: Number(pid), ppid: Number(ppid), rss: Number(rss), cpu, command: command ?? '' },
       ]

@@ -1,8 +1,9 @@
 # Benchmarks
 
-suitecut against [agent-browser](https://github.com/vercel-labs/agent-browser) and
-[browser-use](https://github.com/browser-use/browser-use), on the same public pages and the
-same tasks, with one command. Every script is here; nothing is measured anywhere else.
+suitecut against [agent-browser](https://github.com/vercel-labs/agent-browser),
+[browser-use](https://github.com/browser-use/browser-use) and, optionally,
+[browse](https://github.com/anomalyco/browse), on the same public pages and the same tasks,
+with one command. Every script is here; nothing is measured anywhere else.
 
 ```bash
 node benchmarks/run.mjs --rounds 3
@@ -34,6 +35,9 @@ use the median call.
   - browser-use: `get_browser_state_summary()` and `dom_state.llm_representation()`, the
     text it sends its model. By default it leaves out elements more than 1000 px outside the
     viewport, so it is not a whole-page snapshot.
+  - browse: `snapshot`, the compact outline it gives agents by default. It keeps to `<main>`
+    when the page has one and stops after 80 lines, so it is not a whole-page snapshot
+    either; `snapshot --mode aria`, the whole ARIA tree, is measured too.
 - **Screenshot**: a viewport PNG.
 
 **Tasks** ([`tasks.mjs`](tasks.mjs)): eleven read-only flows. Six are one or two steps, such
@@ -83,6 +87,16 @@ choices are made for every tool. What is measured is what the browser layer cost
   observation scoped to `<head>` (a few milliseconds), because `get url` has no deadline and
   can stop answering after a key press that navigates. A suitecut navigation or snapshot gets
   30 s, the longest deadline the native tools accept; the other tools use their own defaults.
+- browse ([anomalyco/browse](https://github.com/anomalyco/browse), the browser tool of
+  OpenCode) is optional: `--tools suitecut,agent-browser,browser-use,browse`. It drives a
+  Chromium through an extension, so its adapter starts a relay with its own data folders
+  and a headless Chromium with a new profile and the unpacked extension, then pairs them
+  as `browse install` does. Launch time includes that pairing, which a person does once.
+  Each command starts the browse CLI, as for agent-browser. browse paces its input like a
+  person by default; the adapter turns that off (`OPENCODE_BROWSER_HUMAN_INPUT=0`) because
+  the other tools send input at once, and `BROWSE_HUMAN_INPUT=1` measures the default.
+- On Linux, CPU time is read from `/proc`, because `ps` there rounds every process down to
+  a whole second.
 - Real sites change from minute to minute and network time varies. Compare tools within one
   run and look at `load1` (the machine's load average) in `results.json`.
 
@@ -107,7 +121,25 @@ npm install -g agent-browser && agent-browser install
 ```
 
 ```bash
-python3 -m venv .venv-bench && .venv-bench/bin/pip install browser-use
+python3 -m venv .venv-bench && .venv-bench/bin/pip install 'browser-use==0.13.14'
+```
+
+browser-use 1.0 removed the event classes the adapter drives it with, so the adapter needs
+a 0.13 release until it is ported.
+
+browse needs its CLI, a Chromium that accepts `--load-extension` (Chromium or Chrome for
+Testing; branded Chrome refuses it) and the extension built from its source:
+
+```bash
+npm install -g @opencode/browse
+```
+
+```bash
+git clone --depth 1 --branch v0.1.5 https://github.com/anomalyco/browse .suitecut/browse-src
+```
+
+```bash
+(cd .suitecut/browse-src && bun install --frozen-lockfile && bun run build)
 ```
 
 Environment variables:
@@ -119,7 +151,13 @@ Environment variables:
 | `AGENT_BROWSER`      | `agent-browser` on `PATH`                                                        |
 | `BROWSER_USE_PYTHON` | `python3` (use the venv's `python`)                                              |
 | `CHROME`             | `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` (for browser-use) |
+| `BROWSE`             | `browse` on `PATH`                                                               |
+| `BROWSE_CHROME`      | `CHROME`, else `/Applications/Chromium.app/Contents/MacOS/Chromium`              |
+| `BROWSE_EXTENSION`   | `browse-extension` (use `.suitecut/browse-src/dist`)                             |
+| `BROWSE_CHROME_ARGS` | none (extra Chromium switches, such as `--no-sandbox` in a container)            |
+| `BROWSE_HUMAN_INPUT` | `0` (`1` keeps browse's human-like input)                                        |
 
+On Linux the engine is the executable itself: `SUITECUT_BROWSER=.suitecut/native-build/suitecut-browser`.
 The suitecut defaults are relative to the repository root. `--tools suitecut,agent-browser`
 runs a subset of tools, `--sites news.ycombinator.com,github.com` a subset of pages (by host)
 and `--tasks hn-open-comments,github-hops` a subset of tasks (by name; an empty value runs
