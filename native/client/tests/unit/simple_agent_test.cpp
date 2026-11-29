@@ -335,6 +335,12 @@ int main(int argc, char** argv) {
                  .at("ok")
                  .as_bool(),
             "interactive was accepted outside the outline format");
+      check(
+          simple
+              .call("observe", Json{{"format", "compact"}, {"interactive", false}, {"urls", false}})
+              .at("ok")
+              .as_bool(),
+          "interactive:false and urls:false ask for nothing and suit any format");
     }
     const auto searched =
         simple.call("observe", Json{{"format", "compact"}, {"query", "RUN"}, {"maxTextBytes", 24}});

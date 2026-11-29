@@ -911,10 +911,9 @@ Json SimpleAgent::call(const std::string& tool, const Json& args) {
                 "Query requires compact or outline format");
       }
       for (const auto* key : {"interactive", "urls"})
-        if (presentation.contains(key)) {
-          presentation.at(key).as_bool();
-          require(format == "outline", "interactive and urls require outline format");
-        }
+        if (presentation.contains(key))
+          require(!presentation.at(key).as_bool() || format == "outline",
+                  "interactive and urls require outline format");
       for (const auto* key :
            {"format", "query", "delta", "interactive", "urls", "maxControls", "maxTextBytes"})
         prepared.as_object().erase(key);
