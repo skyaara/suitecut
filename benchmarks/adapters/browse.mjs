@@ -32,6 +32,15 @@ const chrome =
   process.env.CHROME ??
   '/Applications/Chromium.app/Contents/MacOS/Chromium'
 const extension = resolve(process.env.BROWSE_EXTENSION ?? 'browse-extension')
+/**
+ * Options for the snapshot an agent reads, as JSON. The default snapshot keeps
+ * to <main> and stops after 80 lines, and its notes tell the agent how to see
+ * more; BROWSE_SNAPSHOT='{"interactive":true,"within":"body","maxItems":200}'
+ * reads every control on the page at once, as agent-browser's `snapshot -i` does.
+ */
+const snapshotOptions = z
+  .record(z.string(), z.unknown())
+  .parse(JSON.parse(process.env.BROWSE_SNAPSHOT ?? '{}'))
 /** Extra Chromium switches, such as --no-sandbox in a container. */
 const chromeArgs = (process.env.BROWSE_CHROME_ARGS ?? '').split(' ').filter(Boolean)
 
@@ -236,7 +245,7 @@ try {
       await sleep(1500)
       // What an agent reads by default: the compact outline, scoped to <main>
       // when the page has one and capped at 80 lines.
-      const snapshot = await thrice(() => Promise.resolve(call('snapshot')))
+      const snapshot = await thrice(() => Promise.resolve(call('snapshot', snapshotOptions)))
       site.snapshot = { ms: snapshot.ms, all: snapshot.all, chars: snapshot.last.length }
       writeFileSync(`${config.out}-${site.host}.snapshot.txt`, snapshot.last)
       // The whole page: Playwright's ARIA tree in AI mode.
@@ -260,7 +269,7 @@ try {
     result.tasks.push(
       await play(task, {
         goto: (url) => Promise.resolve(goto(url)),
-        snapshot: () => Promise.resolve(call('snapshot')),
+        snapshot: () => Promise.resolve(call('snapshot', snapshotOptions)),
         candidates: refs,
         click: (ref) => Promise.resolve(void call('click', { ref, timeout: ACTION_MS })),
         fill: (ref, text) =>

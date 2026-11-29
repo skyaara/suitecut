@@ -156,6 +156,14 @@ Environment variables:
 | `BROWSE_EXTENSION`   | `browse-extension` (use `.suitecut/browse-src/dist`)                             |
 | `BROWSE_CHROME_ARGS` | none (extra Chromium switches, such as `--no-sandbox` in a container)            |
 | `BROWSE_HUMAN_INPUT` | `0` (`1` keeps browse's human-like input)                                        |
+| `BROWSE_SNAPSHOT`    | `{}` (snapshot options as JSON; see below)                                       |
+
+browse's default snapshot leaves out controls outside `<main>` and past its 80 lines, and
+tells the agent how to ask for more. The harness reads one snapshot per step, so with the
+default a task whose target is not in that outline fails.
+`BROWSE_SNAPSHOT='{"interactive":true,"within":"body","maxItems":200}'` reads the controls of
+the whole page in one snapshot, as agent-browser's `snapshot -i` does; run both to see the
+range.
 
 On Linux the engine is the executable itself: `SUITECUT_BROWSER=.suitecut/native-build/suitecut-browser`.
 The suitecut defaults are relative to the repository root. `--tools suitecut,agent-browser`
