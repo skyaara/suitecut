@@ -832,10 +832,13 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
         // The engine waits for a ref's element to be in the page before it sends any input, and
         // says so when the page has replaced that element. Nothing was sent, so nothing is
         // repeated: the control holding the same place on the page now gets the action, once.
+        // (The Chromium and Firefox backends say it in their own words, at once.)
+        const std::string_view what = error.what();
         if (!targeted.contains(op) ||
-            std::string_view(error.what())
-                    .find("The element this snapshot ref named is no longer in the page") ==
-                std::string_view::npos)
+            (what.find("The element this snapshot ref named is no longer in the page") ==
+                 std::string_view::npos &&
+             what.find("Native snapshot reference is stale or unavailable") ==
+                 std::string_view::npos))
           throw;
         const auto original = std::current_exception();
         const auto alias = args.at("ref").as_string();

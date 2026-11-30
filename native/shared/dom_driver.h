@@ -12,13 +12,15 @@ inline std::string SuiteCutDOMDriverSource() {
   return std::string("(()=>{const query=(") + kSuiteCutDomQuery + ");const snapshot=(" +
          kSuiteCutDOMSemanticSnapshot + ");const jsonFormat=(" + kSuiteCutNativeAriaJSON +
          ");const yamlFormat=(" + kSuiteCutNativeAriaFormatter + R"JS();
-  let owner=document, ticket=0, refs=new Map(), identities=new WeakMap(), nextIdentity=0, dragSource=null;
-  // Refs are s<ticket>e<index>, as the formatters and the reference engine require. Every snapshot draws a fresh
-  // random 40-bit ticket, so a ref kept from another document, or minted by another frame's driver, misses here
-  // instead of naming an unrelated element. Only the latest snapshot's refs resolve, and its ticket differs from the
-  // one before it, so a ref from that snapshot is stale rather than naming whatever now holds its index.
+  let owner=document, ticket=0, refs=new Map(), tokens=new WeakMap(), serial=0, identities=new WeakMap(), nextIdentity=0, dragSource=null;
+  // Refs are s<ticket>e<number>, as the formatters and the reference engine require. An element keeps the ref it was
+  // first given for as long as it lives, as the SuiteCut engine's refs do, so what an agent holds stays good from one
+  // snapshot to the next. The ticket is the fresh random 40-bit one of the snapshot that first saw the element, so a
+  // ref kept from another document, or minted by another frame's driver, misses here instead of naming an unrelated
+  // element; the number is never used twice, so a ref cannot come to name whatever replaced its element. Only refs
+  // of elements in the latest snapshot resolve.
   const draw=()=>{const [high,low]=crypto.getRandomValues(new Uint32Array(2));return (high&0xff)*0x100000000+low+1;};
-  const reset=()=>{if(owner!==document){owner=document;ticket=0;refs.clear();identities=new WeakMap();nextIdentity=0;}};
+  const reset=()=>{if(owner!==document){owner=document;ticket=0;refs.clear();tokens=new WeakMap();serial=0;identities=new WeakMap();nextIdentity=0;}};
   const parent=e=>e.assignedSlot||e.parentElement||(e.parentNode?.nodeType===11&&e.parentNode.host)||null;
   const reference=(root,token)=>{
     reset();if(typeof token!=='string'||!/^s[1-9][0-9]*e(?:0|[1-9][0-9]*)$/.test(token))throw new Error('Invalid native snapshot reference token');
@@ -108,7 +110,7 @@ inline std::string SuiteCutDOMDriverSource() {
     if(request.referenceDepth!==undefined&&(!Number.isInteger(request.referenceDepth)||request.referenceDepth<0))throw new Error('Invalid native reference snapshot depth');
     const captured=snapshot(scope,query,{ai:true,boxes:request.accessibilityBoxes===true,captureReferences:true});
     const newRefs=new Map(),previous=ticket;do ticket=draw();while(ticket===previous);
-    for(const [node,index] of captured.entries){const token='s'+ticket+'e'+index;node.ref=token;newRefs.set(token,new WeakRef(captured.elements[index]));}
+    for(const [node,index] of captured.entries){const element=captured.elements[index];let token=tokens.get(element);if(!token){token='s'+ticket+'e'+serial++;tokens.set(element,token);}node.ref=token;newRefs.set(token,new WeakRef(element));}
     refs=newRefs;
     const opts={mode:'ai',boxes:request.accessibilityBoxes===true};if(request.referenceDepth!==undefined)opts.depth=request.referenceDepth;
     if(request.referenceFormat==='json')return {ready:true,value:{snapshotJSON:JSON.stringify(jsonFormat(captured.forest,opts))}};

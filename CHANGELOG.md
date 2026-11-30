@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Refs are stable on installed Chrome and Firefox too. The shared in-page
+  driver gave every element a new ref on each snapshot; an element now keeps
+  the ref it was first given for as long as it lives, as the SuiteCut engine's
+  do. On Chrome, opening GitHub's branch picker reads as 2.6 KB of changes
+  instead of 10.4 KB, and a click on a control the page rebuilt is relocated
+  there as well.
 - Agent sessions cost less CPU. The engine keeps every response body readable
   after the fact through a second network agent, so each response was parsed
   and re-encoded twice on the browser's main thread. The engine now takes
