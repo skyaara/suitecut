@@ -450,13 +450,16 @@ void ReferenceFramesNext(const std::shared_ptr<SnapshotReferenceFrameBatch>& bat
   const auto edge = batch->edges[batch->next++];
   // A child that never gets a usable document, or whose renderer is busy,
   // gets a share of the time left; the rest of the page is still captured.
+  // The share is two seconds at most: a caller that allows the whole snapshot
+  // thirty seconds is not offering ten of them to one advertisement's frame,
+  // and a page with a few such frames would otherwise use up the deadline.
   const auto seq = ++batch->edge_seq;
   batch->active_edge = true;
   batch->active_parent = edge.parent;
   batch->active = 0;
   const auto operation = operations_.Get(batch->owner);
   const double left = operation && operation->deadline_ms ? operation->deadline_ms - Now() : 30000;
-  ReferenceFramesWatch(batch, seq, Now() + std::max(1000.0, left / 3));
+  ReferenceFramesWatch(batch, seq, Now() + std::clamp(left / 3, 1000.0, 2000.0));
   ReferenceFramesDescribe(batch, seq, edge);
 }
 // Short ticks rather than one timer for the whole share: CEF holds a delayed

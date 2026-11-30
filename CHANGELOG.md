@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A snapshot no longer waits ten seconds on one frame. The engine gave a
+  child frame that did not answer a third of the time left, which is ten
+  seconds of a thirty-second deadline; on pages with advertisement frames a
+  snapshot stalled for that long, and a few such frames used up the deadline.
+  The share is now two seconds at most. On BBC News the slowest of 90
+  snapshots took 2.3 s instead of 10 s.
 - Refs are stable on installed Chrome and Firefox too. The shared in-page
   driver gave every element a new ref on each snapshot; an element now keeps
   the ref it was first given for as long as it lives, as the SuiteCut engine's
