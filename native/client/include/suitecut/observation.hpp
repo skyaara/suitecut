@@ -2,7 +2,10 @@
 #pragma once
 #include "suitecut/json.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace suitecut {
 struct ObservationOptions {
@@ -53,6 +56,19 @@ struct OutlineOptions {
 // sits in is not repeated. Field values are never printed and nothing inside a password field is
 // read. Returns {"outline": text, "controlCount", "lineCount", "truncated"}.
 Json outline_observation(const Json& forest, const OutlineOptions& options = {});
+
+// The place a node holds on a page, for finding it again after the page replaced its element: a
+// re-render builds new elements for the same controls. `key` combines the node's role, its name
+// (for a nameless one its own text or placeholder) and the roles and names of the author-named
+// containers around it; `ordinal` counts the nodes before it that share the key.
+struct NodeIdentity {
+  std::uint64_t key = 0;
+  std::size_t ordinal = 0;
+};
+// Every node of the forest that has a ref, in page order, with its identity. Two observations of
+// a page that says the same thing give each node the same identity, whatever elements carry it.
+// Nothing inside a password field is read, and a field's value is not part of its identity.
+std::vector<std::pair<std::string, NodeIdentity>> node_identities(const Json& forest);
 
 // Stateless comparison of compact_observation outputs. Reference/box changes
 // alone are ignored. Unique semantic identities survive reordering; a unique

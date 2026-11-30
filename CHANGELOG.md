@@ -27,6 +27,13 @@
   [the client README](native/client/README.md#simple-agent-tools).
 - `observe` reads again, within its deadline, when the engine refuses a
   snapshot because a frame is loading or being replaced, instead of failing.
+- A ref survives a re-render. When the engine reports that a ref's element is
+  no longer in the page, which it does before sending any input, `act` reads
+  the page again and acts once on the control in the same place (role, name,
+  named containers and position among as many lookalikes as before), marking
+  the result `relocated:true`. A page that changed more than that still fails
+  as before. Refs held from the last observation follow their controls through
+  the re-read.
 - Saved profiles and cookie import in the session. A context the engine
   creates with `profile` keeps its cookies and site data in a folder of its
   own under the persistent profile (`SuiteCut-<name>`), across

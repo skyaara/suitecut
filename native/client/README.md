@@ -86,6 +86,19 @@ five times smaller than the compact format while also carrying the page's
 paragraphs, which the compact format leaves out; the interactive outline is
 four to six times smaller.
 
+A page that re-renders builds new elements for the same controls, and a ref
+names one element. The engine waits for a ref's element to be in the page
+before it sends any input, and reports it when the page has replaced that
+element. `act` then reads the page again and looks for the same place on it:
+the same role and name, inside the same author-named containers, at the same
+position among the nodes that share those, and among as many such lookalikes as
+before. If that place is there, the action goes to its element, once, and the
+result carries `relocated:true`; nothing had been sent, so nothing is repeated.
+If it is not (a control was added or removed, or renamed), `act` fails as
+before and the agent chooses again from a new observation. The refs an agent
+holds from its last observation follow their controls through such a re-read,
+so a sequence sent with `response:none` goes on working.
+
 `observe` reads the page and every frame in it as one snapshot. While a frame
 is loading or being replaced the engine refuses that snapshot; `observe` reads
 again until it settles or the deadline comes.

@@ -609,6 +609,52 @@ int main() {
           "- textbox \"Code editor\" [ref=e7]\n"
           "- button \"hide\" [ref=e8]")
         throw std::runtime_error("Outline prose differs:\n" + read);
+      // A node's identity is its place on the page, not the element that carries it.
+      const auto listed = [](const char* prefix, const char* row_name, bool another) {
+        const auto ref = [&](int n) { return std::string(prefix) + std::to_string(n); };
+        Json::array rows{Json{{"role", "row"},
+                              {"name", row_name},
+                              {"ref", ref(2)},
+                              {"children", Json::array{control("Delete", ref(3).c_str()),
+                                                       control("Open", ref(4).c_str())}}},
+                         Json{{"role", "row"},
+                              {"name", "second"},
+                              {"ref", ref(5)},
+                              {"children", Json::array{control("Delete", ref(6).c_str())}}}};
+        if (another) rows.push_back(control("Delete", ref(7).c_str()));
+        return Json::array{
+            Json{{"role", "table"}, {"name", "Files"}, {"ref", ref(1)}, {"children", rows}},
+            Json{{"role", "table"},
+                 {"name", "Other"},
+                 {"ref", ref(8)},
+                 {"children", Json::array{control("Delete", ref(9).c_str())}}}};
+      };
+      const auto place = [](const std::vector<std::pair<std::string, suitecut::NodeIdentity>>& all,
+                            const char* ref) {
+        for (const auto& [name, identity] : all)
+          if (name == ref) return identity;
+        throw std::runtime_error("Identity lacks a ref");
+      };
+      const auto first = suitecut::node_identities(listed("a", "2 hours ago", false));
+      const auto again = suitecut::node_identities(listed("b", "3 hours ago", false));
+      check(first.size() == 8 && place(first, "a3").key == place(again, "b3").key &&
+                place(first, "a6").key == place(first, "a3").key &&
+                place(first, "a3").ordinal == 0 && place(again, "b6").ordinal == 1 &&
+                place(first, "a4").key != place(first, "a3").key &&
+                place(first, "a9").key != place(first, "a3").key && place(first, "a9").ordinal == 0,
+            "A node's identity depends on its element, ignores its container, or follows a "
+            "row's changing text");
+      check(place(suitecut::node_identities(listed("c", "now", true)), "c7").ordinal == 2,
+            "Lookalikes are not counted in page order");
+      const auto secret = suitecut::node_identities(Json::array{
+          Json{{"role", "textbox"},
+               {"name", "Password"},
+               {"type", "password"},
+               {"ref", "p1"},
+               {"children", Json::array{Json{{"role", "generic"}, {"ref", "p2"}}}}}});
+      check(secret.size() == 1 && secret[0].first == "p1",
+            "A password field's contents were given identities");
+      rejects([] { (void)suitecut::node_identities(Json{{"role", "button"}}); });
       Json::array many(50000, control("Repeated"));
       check(outline_observation(many).at("controlCount") == Json(50000),
             "Default outline was limited");
