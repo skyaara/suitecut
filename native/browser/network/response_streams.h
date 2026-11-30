@@ -57,6 +57,7 @@ class NativeResponseStreams {
     Entry entry;
     entry.token = token;
     entry.deadline = deadline;
+    expiry_.emplace(deadline, Expiry{key, token});
     entries_.emplace(key, std::move(entry));
     ++global_entries_;
     physical_.emplace(token, PhysicalState{key, session, deadline});
@@ -190,6 +191,7 @@ class NativeResponseStreams {
     if (entries_.contains(next)) return false;
     auto entry = entries_.extract(old);
     const auto token = entry.mapped().token;
+    expiry_.emplace(entry.mapped().deadline, Expiry{next, token});
     std::string key(next);
     entry.key().swap(key);
     entries_.insert(std::move(entry));
@@ -219,11 +221,17 @@ class NativeResponseStreams {
       } else
         ++it;
   }
+  // Runs 100 times a second and on every image request: retire what is due
+  // from the deadline index instead of scanning every entry each time.
   void Tick(double now) {
-    std::vector<std::string> expired;
-    for (const auto& [key, entry] : entries_)
-      if (now >= entry.deadline) expired.push_back(key);
-    for (const auto& key : expired) Erase(key);
+    while (!expiry_.empty() && now >= expiry_.begin()->first) {
+      const auto due = expiry_.extract(expiry_.begin());
+      const auto found = entries_.find(due.mapped().key);
+      // An entry erased early, moved to another key or made again since
+      // leaves this node stale; only the entry it was made for goes.
+      if (found != entries_.end() && found->second.token == due.mapped().token)
+        Erase(due.mapped().key);
+    }
   }
   void Close() {
     if (closed_) return;
@@ -233,6 +241,7 @@ class NativeResponseStreams {
     physical_.clear();
     global_entries_ -= entries_.size();
     entries_.clear();
+    expiry_.clear();
     global_bytes_ -= bytes_;
     bytes_ = 0;
   }
@@ -288,6 +297,12 @@ class NativeResponseStreams {
   uint64_t serial_ = 0;
   size_t bytes_ = 0;
   std::map<std::string, Entry> entries_;
+  struct Expiry {
+    std::string key;
+    uint64_t token;
+  };
+  // Each entry's deadline; nodes for entries already gone are skipped when due.
+  std::multimap<double, Expiry> expiry_;
   std::map<uint64_t, PhysicalState> physical_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
   inline static size_t global_physical_ = 0, global_entries_ = 0, global_bytes_ = 0;

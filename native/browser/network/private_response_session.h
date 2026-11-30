@@ -2,6 +2,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <functional>
 #include <limits>
 #include <map>
@@ -218,6 +219,7 @@ class NativePrivateResponseSession {
     }
     global_records_ -= records_.size();
     records_.clear();
+    expiry_.clear();
     global_receipts_ -= pending_.size();
     global_waiting_ -= waiting_.size();
     auto calls = std::move(pending_);
@@ -301,13 +303,17 @@ class NativePrivateResponseSession {
            record.primary.loader == record.other.loader &&
            record.primary.frame == record.other.frame && record.primary.type == record.other.type;
   }
+  // Runs on every observed network event. Every record gets the same fixed
+  // lifetime when it is created, so creation order is expiry order: retire
+  // from the front of that order instead of scanning every record each time.
   void SweepMetadata(double now) {
-    std::vector<std::string> expired;
-    for (const auto& [key, record] : records_)
-      if (now >= record.deadline) expired.push_back(key);
-    for (const auto& key : expired) {
-      records_.erase(key);
-      --global_records_;
+    while (!expiry_.empty() && now >= expiry_.front().first) {
+      const auto found = records_.find(expiry_.front().second);
+      if (found != records_.end() && found->second.deadline == expiry_.front().first) {
+        records_.erase(found);
+        --global_records_;
+      }
+      expiry_.pop_front();
     }
   }
   void Observe(const std::string& method, Dict params, bool other) {
@@ -330,6 +336,7 @@ class NativePrivateResponseSession {
       if (found == records_.end()) {
         Record record;
         record.deadline = now_() + 30000;
+        expiry_.emplace_back(record.deadline, request);
         found = records_.emplace(request, std::move(record)).first;
         ++global_records_;
       }
@@ -476,6 +483,8 @@ class NativePrivateResponseSession {
   std::string target_, session_, detach_error_;
   Ready ready_;
   std::map<std::string, Record> records_;
+  // (deadline, request) in creation order, which is deadline order.
+  std::deque<std::pair<double, std::string>> expiry_;
   std::map<int, Call> pending_;
   std::map<int, Wait> waiting_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
