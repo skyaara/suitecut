@@ -37,8 +37,8 @@ auto ready = agent.call("wait", {{"text", "Saved"}, {"timeoutMs", 2000}});
 ```
 
 `act` returns a fresh observation, including after an ordinary action error when
-time permits. Each semantic observation replaces the short refs; old refs are
-rejected. `act.actions` executes a list of already known UI actions in order,
+time permits. A short ref names one element until it leaves the page; a ref
+whose element is gone is rejected. `act.actions` executes a list of already known UI actions in order,
 stops on failure, and observes once. `wait` accepts rendered text, a URL, a ref
 state, or a change from the previous observation. Calls share one deadline,
 defaulting to five seconds and capped at 30 seconds; mutations are never retried.
@@ -162,16 +162,16 @@ password values are also redacted by the underlying observation projection.
 with the previous compact observation of the same page, scope and limits. A
 compatible delta returns `changes` and a current `refIndex`, and matches a
 nameless control by its `label`; the first call or
-a scope change returns `reset:true` with controls. Every snapshot still retires
-old refs. A similar-looking node is never assigned an old ref. Diffs flag
-ambiguity and suppress removals when their input was incomplete.
+a scope change returns `reset:true` with controls. Refs follow the rules
+above: an element keeps its ref, and a similar-looking node takes over a ref
+only in the one case described there. Diffs flag ambiguity and suppress
+removals when their input was incomplete.
 
-`act` and `wait` accept `response:full|outline|compact|delta|none`, and the same
-`maxControls`/`maxTextBytes` as `observe` for the outline, compact or delta
-observation they return (other responses refuse them). The
-C++ API keeps its existing full default. `none` avoids the post-action snapshot and its browser
-round trips; refs remain usable for a known sequence until a later snapshot or
-navigation. Inspect the UI before treating an acknowledgement as success. A
+`act` and `wait` accept `response:full|outline|changes|compact|delta|none`, and
+the same `maxControls`/`maxTextBytes` as `observe` for the outline, changes,
+compact or delta observation they return (other responses refuse them). The
+C++ API keeps its existing full default. `none` avoids the wait for the page,
+the post-action snapshot and their browser round trips. Inspect the UI before treating an acknowledgement as success. A
 coordinate drag accepts `from:{x,y}`, `to:{x,y}`, and `steps` (default 20, at
 least 1); mouse `event:doubleclick` is also supported.
 

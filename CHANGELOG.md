@@ -2,18 +2,47 @@
 
 ## Unreleased
 
-- A snapshot no longer waits ten seconds on one frame. The engine gave a
-  child frame that did not answer a third of the time left, which is ten
-  seconds of a thirty-second deadline; on pages with advertisement frames a
-  snapshot stalled for that long, and a few such frames used up the deadline.
-  The share is now two seconds at most. On BBC News the slowest of 90
-  snapshots took 2.3 s instead of 10 s.
-- Refs are stable on installed Chrome and Firefox too. The shared in-page
-  driver gave every element a new ref on each snapshot; an element now keeps
-  the ref it was first given for as long as it lives, as the SuiteCut engine's
-  do. On Chrome, opening GitHub's branch picker reads as 2.6 KB of changes
-  instead of 10.4 KB, and a click on a control the page rebuilt is relocated
-  there as well.
+- Agent observations are an outline by default. `observe` in the CLI and MCP
+  (`format: "outline"` elsewhere) returns the page as indented text in reading
+  order, one line per control, heading, landmark and piece of text, such as
+  `- link "Issues (40)" [ref=e35]`, instead of the compact format's JSON tables.
+  On the benchmark's pages it is two to five times smaller and also carries the
+  page's paragraphs; `interactive` leaves text out (four to six times smaller),
+  `query` keeps matching lines with their containers and `urls` adds link
+  targets. MCP sends the outline as a text block of its own and the CLI prints
+  it after the reply with `--text`. The compact format, its deltas and the full
+  tree are unchanged and one option away; the session protocol still defaults
+  to compact. See
+  [the client README](native/client/README.md#simple-agent-tools).
+- Refs are stable. A ref names the same element in every observation until
+  that element leaves the page, on SuiteCut's engine and on installed Chrome
+  and Firefox, so the refs an agent holds stay good. A page that re-renders
+  builds new elements for the same controls: an element that takes the place
+  of one that left (the same role and name inside the same author-named
+  containers, with no lookalike there, in the same document) takes over its
+  ref. When a ref's element is gone at the moment of an action, which the
+  browser reports before sending any input, `act` reads the page again and,
+  if the ref was taken over, acts on that element once and marks the result
+  `relocated:true`; otherwise it fails and the agent chooses again. The
+  engine reports such an element after 250 ms out of the page instead of
+  1000 ms, so the whole takes about a third of a second.
+- Actions report what changed. `act` and `wait` default to
+  `response: "changes"` in the CLI and MCP, and `observe` takes `delta: true`:
+  the reply holds only the outline lines that are new (`+`) or gone (`-`),
+  under the unchanged lines they sit inside, or the whole outline with
+  `reset: true` after a navigation; `previousUrl` says when the address
+  changed. Opening GitHub's branch picker reads as about 650 tokens instead
+  of the page's 7,300. Before reading, `act` lets the page take the input in
+  (a parsed document, no navigation under way, 80 ms without changes), so a
+  click answered a moment later is not read as no change; `response: "none"`
+  skips the wait and the outline. A failed action no longer lists
+  alternative controls as JSON beside an outline.
+- Observations hold up on busy pages. `observe` reads again, within its
+  deadline, when the engine refuses a read because the document or one of its
+  frames is loading or being replaced. A child frame that does not answer gets
+  two seconds of a snapshot at most, where it got a third of the time left:
+  on BBC News one advertisement frame stalled a snapshot for ten seconds of a
+  thirty-second deadline, and the slowest of 90 snapshots now takes 2.3 s.
 - Agent sessions cost less CPU. The engine keeps every response body readable
   after the fact through a second network agent, so each response was parsed
   and re-encoded twice on the browser's main thread. The engine now takes
@@ -21,24 +50,9 @@
   control program starts without it when its tools are fixed and cannot read
   bodies (MCP, JSON lines with `--tools`, `--simple`, unless they select
   `network`, `debug` or `all`); `--response-bodies` and `--no-response-bodies`
-  say so explicitly. On the benchmark's run this takes about 2 to 3.5 s off
-  the browser's main thread and 5 s or more off the whole. `--fps N` sets the
-  engine's frame rate.
-- The engine reports an element a snapshot ref named as gone after 250 ms out
-  of the page instead of 1000 ms, so acting on a control the page rebuilt
-  takes about a third of a second instead of over a second.
-- Refs are stable and actions report what changed. A ref names the same
-  element in every observation until it leaves the page, and an element that
-  takes the place of one a re-render removed takes over its ref when no
-  lookalike is there. `act` and `wait` default to `response: "changes"` in the
-  CLI and MCP (`observe` takes `delta: true`): only the outline lines that are
-  new (`+`) or gone (`-`), under the unchanged lines they sit inside, or the
-  whole outline with `reset: true` after a navigation. Before reading, `act`
-  lets the page take the input in (parsed document, no navigation under way,
-  80 ms without changes), so a click answered a moment later is not read as no
-  change. Opening GitHub's branch picker reads as about 650 tokens instead of
-  7,300. A failed action no longer lists alternative controls as JSON beside
-  an outline. See [the client README](native/client/README.md#simple-agent-tools).
+  say so explicitly. Over the benchmark's pages and tasks this takes about 2
+  to 3.5 s off the browser's main thread. `--fps N` sets the engine's frame
+  rate.
 - Code mode. An agent can drive the browser by writing JavaScript that calls
   the tools (`await browser.act({...})`, with its own loops, conditions and
   variables) and get back only what the script returns, as
@@ -67,27 +81,6 @@
   ffprobe a full runtime bundles beside them, or `--ffmpeg`/`--ffprobe`
   (`AgentDriver::set_media_tools` in C++). See
   [the client README](native/client/README.md#credentials-image-comparison-and-capture-artifacts).
-- Agent observations are an outline by default. `observe` in the CLI and MCP
-  (`format: "outline"` elsewhere) returns the page as indented text in reading
-  order, one line per control, heading, landmark and piece of text, such as
-  `- link "Issues (40)" [ref=e35]`, instead of the compact format's JSON tables.
-  On the benchmark's pages it is two to five times smaller and also carries the
-  page's paragraphs; `interactive` leaves text out (four to six times smaller),
-  `query` keeps matching lines with their containers and `urls` adds link
-  targets. `act` and `wait` return it too (`response: "outline"`). MCP sends
-  the outline as a text block of its own and the CLI prints it after the reply
-  with `--text`. The compact format, its deltas and the full tree are unchanged
-  and one option away; the session protocol still defaults to compact. See
-  [the client README](native/client/README.md#simple-agent-tools).
-- `observe` reads again, within its deadline, when the engine refuses a
-  snapshot because a frame is loading or being replaced, instead of failing.
-- A ref survives a re-render. When the engine reports that a ref's element is
-  no longer in the page, which it does before sending any input, `act` reads
-  the page again and acts once on the control in the same place (role, name,
-  named containers and position among as many lookalikes as before), marking
-  the result `relocated:true`. A page that changed more than that still fails
-  as before. Refs held from the last observation follow their controls through
-  the re-read.
 - Saved profiles and cookie import in the session. A context the engine
   creates with `profile` keeps its cookies and site data in a folder of its
   own under the persistent profile (`SuiteCut-<name>`), across

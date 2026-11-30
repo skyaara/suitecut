@@ -34,7 +34,7 @@ namespace suitecut {
 // A snapshot the engine refuses because a frame is loading is read again within the deadline.
 // Compact deltas return semantic changes and a CURRENT refIndex, or reset:true
 // with controls when their page/scope/budget differs from the last compact call.
-// A semantic match does not establish physical node identity or reuse old refs.
+// A compact delta matches nodes by meaning to describe a change; it gives no ref to a node.
 // Screenshot mode returns {ok,mimeType,base64,bytes}; other modes wrap their data.
 // act({action,ref?,value?,key?,values?,event?,x?,y?,button?,deltaX?,deltaY?,steps?,
 //      source?,target?,from?:{x,y},to?:{x,y},options?,expect?:waitCondition,
@@ -43,8 +43,8 @@ namespace suitecut {
 // stops on failure and observes once. No evaluate, selector or raw command action.
 // wait({ref?,state?,text?,url?,changed?,timeoutMs?}) polls visible UI evidence.
 // Both act/wait return a fresh observation if their one deadline permits, unless
-// response:none explicitly skips it. That mode retains refs until another
-// snapshot, navigation or page switch; detached nodes still fail in the backend.
+// response:none explicitly skips it, along with the wait for the page to take the input in.
+// Detached nodes still fail in the backend.
 // Coordinate drag interpolates 20 steps by default (any positive int); ref drag uses
 // the native locator gesture. Mouse event:doubleclick sends clickCount:2.
 // act result: {ok,delivered:true|false|null,execution:completed|partial|notSent|outcomeUnknown,
