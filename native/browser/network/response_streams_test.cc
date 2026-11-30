@@ -158,8 +158,11 @@ int main() {
   assert(expiry.Start("", "remade", "Image", 400));
   for (auto& ack : expiry_acks) ack(true, R"({"bufferedData":""})");
   assert(expiry.entries() == 4);
+  // The clock stays at 1, so only Tick can make this finished body unreadable.
+  expiry.Finished("", "early", true);
+  assert(expiry.Body("", "early").has_value());
   expiry.Tick(99);
-  assert(expiry.entries() == 4);
+  assert(expiry.entries() == 4 && expiry.Body("", "early").has_value());
   expiry.Tick(100);
   assert(expiry.entries() == 3 && !expiry.Body("", "early").has_value());
   expiry.Tick(199);

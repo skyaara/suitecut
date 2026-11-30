@@ -53,10 +53,12 @@
   say so explicitly. Over the benchmark's pages and tasks this takes about 2
   to 3.5 s off the browser's main thread. `--fps N` sets the engine's frame
   rate.
-- Pages that make many requests load faster. With response bodies kept, the
-  engine looked through every request of the last 30 seconds on each network
-  event to drop the expired ones, so the work grew with the square of the
-  request count; it now drops them from the front of a deadline queue. Image
+- Sessions that keep response bodies (named CLI and JSON lines sessions) load
+  pages that make many requests faster; sessions without them, such as MCP and
+  `--simple`, are unchanged. With response bodies kept, the engine looked
+  through every request of the last 30 seconds on each network event to drop
+  the expired ones, so the work grew with the square of the request count; it
+  now drops them from the front of a deadline queue. Image
   body streams do the same on each tick and each new image. The engine also no
   longer writes each DevTools event's parameters back to text and parses them
   again before handling it, skips events it does not handle at all, and writes
