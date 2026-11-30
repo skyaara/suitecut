@@ -79,6 +79,15 @@ auto Source::ContextWorkerNetworkEvent(Dict event) -> bool {
 }
 
 auto Source::NativeStartPrivateResponseSession() -> void {
+  // The private session is a second Network agent that keeps every response body readable after
+  // the fact. A host that will not read bodies (an agent session without the network tools) can
+  // leave it out: each response is then reported once, not twice, and nothing buffers it. Body
+  // reads that need the session say that it is off.
+  if (CefCommandLine::GetGlobalCommandLine()->GetSwitchValue("suitecut-private-bodies") == "off") {
+    private_response_ready_ = true;
+    private_response_error_ = "Private body session is off (--suitecut-private-bodies=off)";
+    return;
+  }
   private_response_ = std::make_unique<suitecut::NativePrivateResponseSession>(
       [this](const std::string& method, Dict params, double deadline,
              suitecut::NativePrivateResponseSession::Reply done) {

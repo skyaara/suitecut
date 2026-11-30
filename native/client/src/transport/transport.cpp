@@ -585,6 +585,7 @@ struct Transport::Impl {
       args.push_back(options.width % 2 || options.height % 2 ? "--suitecut-pixel-format=bgra"
                                                              : "--suitecut-pixel-format=i420");
       args.push_back("--suitecut-frame-transport=on-demand");
+      if (!options.response_bodies) args.push_back("--suitecut-private-bodies=off");
       args.push_back(std::string("--suitecut-headless=") + (options.headless ? "1" : "0"));
       args.push_back("--suitecut-profile=" + profile);
       if (!owned_profile) args.push_back("--suitecut-persistent-profile=1");

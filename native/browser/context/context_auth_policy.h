@@ -24,7 +24,12 @@ inline NativeNetworkAuthentication::Provider NativeContextAuthentication(
                                     : config->http_credentials_all);
   // An empty credential set is an explicit native denial policy. Disabling
   // Fetch here delegates challenges to Chromium's interactive auth UI, which
-  // has no valid modal host in our windowless browser.
+  // has no valid modal host in our windowless browser. CEF's own callback
+  // (GetAuthCredentials, then Cancel) is no substitute: with it alone a
+  // challenged image, fetch, frame or worker request never completes, so the
+  // page never loads, and a challenged document becomes
+  // net::ERR_INVALID_AUTH_CREDENTIALS instead of its 401 body (CEF 156). The
+  // price is that every request is paused and resumed from the UI thread.
   if (!desired) return {};
   return [config = std::move(config), snapshot = std::move(snapshot),
           desired = std::move(desired)](NativeNetworkAuthentication::Dict input) {

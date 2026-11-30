@@ -655,6 +655,69 @@ int main() {
       check(secret.size() == 1 && secret[0].first == "p1",
             "A password field's contents were given identities");
       rejects([] { (void)suitecut::node_identities(Json{{"role", "button"}}); });
+      // Only what changed between two outlines, each change under the lines it sits inside.
+      {
+        using suitecut::outline_changes;
+        const std::string was =
+            "- banner\n"
+            "  - button \"Menu\" [ref=e1] [expanded=false]\n"
+            "  - link \"Home\" [ref=e2]\n"
+            "- main\n"
+            "  - heading \"Files\" [level=2]\n"
+            "  - list\n"
+            "    - link \"a.txt\" [ref=e3]\n"
+            "    - link \"b.txt\" [ref=e4]\n"
+            "- contentinfo\n"
+            "  - link \"Terms\" [ref=e5]";
+        const std::string now =
+            "- banner\n"
+            "  - button \"Menu\" [ref=e1] [expanded]\n"
+            "  - menu\n"
+            "    - menuitem \"Settings\" [ref=e6]\n"
+            "  - link \"Home\" [ref=e2]\n"
+            "- main\n"
+            "  - heading \"Files\" [level=2]\n"
+            "  - list\n"
+            "    - link \"a.txt\" [ref=e3]\n"
+            "- contentinfo\n"
+            "  - link \"Terms\" [ref=e5]";
+        const auto changed = outline_changes(was, now);
+        const std::string expected =
+            "  - banner\n"
+            "-   - button \"Menu\" [ref=e1] [expanded=false]\n"
+            "+   - button \"Menu\" [ref=e1] [expanded]\n"
+            "+   - menu\n"
+            "+     - menuitem \"Settings\" [ref=e6]\n"
+            "  - main\n"
+            "    - list\n"
+            "-     - link \"b.txt\" [ref=e4]";
+        if (changed.at("outline").as_string() != expected)
+          throw std::runtime_error("Outline changes differ:\n" + changed.at("outline").as_string());
+        check(changed.at("added") == Json(3) && changed.at("removed") == Json(2),
+              "Outline changes are miscounted");
+        const auto same = outline_changes(now, now);
+        check(same.at("outline") == Json("") && same.at("added") == Json(0) &&
+                  same.at("removed") == Json(0),
+              "Identical outlines reported a change");
+        check(outline_changes("", now).at("added") == Json(11) &&
+                  outline_changes(now, "").at("removed") == Json(11),
+              "An empty outline is not all new or all gone");
+        // Too many lines for one table: split at the lines that occur once on each side.
+        std::string large, edited;
+        for (int i = 0; i < 6000; ++i) {
+          const auto line =
+              "- link \"item " + std::to_string(i) + "\" [ref=e" + std::to_string(i) + "]\n";
+          large += line;
+          if (i != 10 && i != 5000) edited += line;
+          if (i == 3000) edited += "- text \"inserted\"\n";
+        }
+        const auto wide = outline_changes(large, edited);
+        check(wide.at("added") == Json(1) && wide.at("removed") == Json(2) &&
+                  wide.at("outline") == Json("- - link \"item 10\" [ref=e10]\n"
+                                             "+ - text \"inserted\"\n"
+                                             "- - link \"item 5000\" [ref=e5000]"),
+              "A large outline's changes were not found exactly");
+      }
       Json::array many(50000, control("Repeated"));
       check(outline_observation(many).at("controlCount") == Json(50000),
             "Default outline was limited");

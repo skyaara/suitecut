@@ -91,16 +91,19 @@ const char* const tool_instructions =
     "indented text in reading order with one line per control, heading, landmark and "
     "piece of text, such as - link \"Issues\" [ref=e35] [expanded=false]. Indentation "
     "is containment; only controls have a ref; states follow in brackets. Pass a ref "
-    "to act (click, fill with value, press with key, check, select). Every observation "
-    "retires the refs before it, and act and wait return a new outline, so always use "
-    "refs from the newest one.\n"
+    "to act (click, fill with value, press with key, check, select). A ref names the same "
+    "element in every observation until that element leaves the page, so the refs you hold "
+    "stay good. act and wait return what changed: lines marked + are new, lines marked - are "
+    "gone, and the unmarked lines above them show where; the rest of the page is as you last "
+    "read it. When most of the page changed (a navigation) they return the whole outline "
+    "with reset:true.\n"
     "To read less: observe with query keeps the lines containing a text and their "
     "containers; scope reads one CSS subtree; interactive:true leaves out page text; "
-    "act with response:none skips the outline when the next steps are already known, "
+    "act with response:none returns no outline when the next steps are already known, "
     "and actions:[...] runs them in one call. maxControls and maxTextBytes cut the "
     "outline only when you set them; truncated:true says it was cut. urls:true adds "
-    "link targets. format compact gives the same controls as JSON, and with "
-    "delta:true only what changed since the last compact observation; format full "
+    "link targets. observe with delta:true returns only the changes too. format compact "
+    "gives the same controls as JSON; format full "
     "gives the whole tree. mode screenshot returns an image. An action that was "
     "delivered is not proof the page did what you wanted: look at the new outline. "
     "relocated:true on a result means the page had rebuilt the control and the action went to "
@@ -114,8 +117,10 @@ const char* const code_instructions =
     "not return or console.log never reaches you. browser.observe() gives the page as an "
     "outline: indented text in reading order, one line per control, heading, landmark and piece "
     "of text, such as - link \"Issues\" [ref=e35]. Pass a line's ref to browser.act({action: "
-    "'click', ref: 'e35'}). Every observation retires the refs before it, and act and wait "
-    "return a new outline, so take refs from the newest one. For data rather than reading, use "
+    "'click', ref: 'e35'}). A ref names the same element until it leaves the page. act and wait "
+    "return what changed in the outline (+ new lines, - gone lines, under the unmarked lines "
+    "they sit inside), or the whole outline with reset:true after a navigation. For data rather "
+    "than reading, use "
     "browser.get, browser.read or browser.observe({format: 'compact'}), which returns controls "
     "as JSON.\n"
     "A tool call that fails throws. An action that was delivered is not proof the page did what "
@@ -141,12 +146,10 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
     auto prepared = args;
     if (name == "observe" || name == "act" || name == "wait") {
       if (modern) {
-        // Agents read the outline unless they ask otherwise; a delta is a compact one.
-        const bool delta = prepared.contains("delta") && prepared.at("delta").is_bool() &&
-                           prepared.at("delta").as_bool();
-        if (name == "observe" && !prepared.contains("format"))
-          prepared["format"] = delta ? "compact" : "outline";
-        if (name != "observe" && !prepared.contains("response")) prepared["response"] = "outline";
+        // Agents read the outline unless they ask otherwise, and after an action only what
+        // changed in it.
+        if (name == "observe" && !prepared.contains("format")) prepared["format"] = "outline";
+        if (name != "observe" && !prepared.contains("response")) prepared["response"] = "changes";
       }
       return simple.call(name, prepared);
     }
@@ -245,8 +248,9 @@ int main(int argc, char** argv) {
   bool simple_only = false;
   bool code_mode = false;
   bool positional_only = false;
-  std::string profiles, response = "outline", output;
+  std::string profiles, response = "changes", output;
   bool text_output = false;
+  int response_bodies = -1;  // -1: decided by the tools the host selected
   suitecut::control::SessionOptions session;
   Json observation{{"format", "outline"}};
   std::vector<std::string> words;
@@ -309,7 +313,15 @@ int main(int argc, char** argv) {
         options.arguments.push_back(value());
       else if (argument == "--headed")
         options.headless = false;
-      else if (argument == "--mcp")
+      else if (argument == "--no-response-bodies")
+        response_bodies = 0;
+      else if (argument == "--response-bodies")
+        response_bodies = 1;
+      else if (argument == "--fps") {
+        const auto n = Json::parse(value()).as_int();
+        if (n < 1 || n > 240) throw std::invalid_argument("Frame rate must be1..240");
+        options.frames_per_second = static_cast<double>(n);
+      } else if (argument == "--mcp")
         mcp = true;
       else if (argument == "--simple")
         simple_only = true;
@@ -344,11 +356,9 @@ int main(int argc, char** argv) {
         observation["interactive"] = true;
       else if (argument == "--urls")
         observation["urls"] = true;
-      else if (argument == "--delta") {
-        // A delta compares compact observations.
+      else if (argument == "--delta")
         observation["delta"] = true;
-        observation["format"] = "compact";
-      } else if (argument == "--boxes")
+      else if (argument == "--boxes")
         observation["boxes"] = true;
       else if (argument == "--scope")
         observation["scope"] = value();
@@ -368,7 +378,9 @@ int main(int argc, char** argv) {
                      "[--backend chromium|cef|firefox] [--mcp] [--simple]\n"
                      "  --connect PORT|ws://127.0.0.1:PORT/devtools/browser/ID attaches to "
                      "caller-owned Chrome\n"
-                     "  --profile PATH --browser-arg ARG --headed\n  --tls-ca PEM --tls-cert PEM "
+                     "  --profile PATH --browser-arg ARG --headed --fps N\n"
+                     "  --response-bodies|--no-response-bodies (off when the tools cannot read "
+                     "them)\n  --tls-ca PEM --tls-cert PEM "
                      "--tls-key PEM --connect-header Name:value\n  --credential-vault PATH "
                      "--credential-password-env ENV_NAME\n"
                      "JSON-lines: {\"tool\":\"observe\",\"arguments\":{}}; --simple exposes only "
@@ -381,8 +393,8 @@ int main(int argc, char** argv) {
       else
         words.push_back(argument);
     }
-    if (response != "outline" && response != "compact" && response != "full" &&
-        response != "delta" && response != "none")
+    if (response != "outline" && response != "changes" && response != "compact" &&
+        response != "full" && response != "delta" && response != "none")
       throw std::invalid_argument("Invalid response policy");
     if (simple_only && !profiles.empty()) throw std::invalid_argument("Choose --simple or --tools");
     if (simple_only && code_mode) throw std::invalid_argument("Choose --simple or --code");
@@ -423,6 +435,16 @@ int main(int argc, char** argv) {
                          : profiles.empty() ? suitecut::AgentDriver::tools()
                                             : suitecut::agent_tool_catalog(profiles);
     const bool restricted = simple_only || !profiles.empty(), modern = !profiles.empty();
+    // The engine keeps every response body readable through a second network agent, which costs
+    // every page load a few seconds of CPU over a session. Only the network and debug tools read
+    // bodies, so a host whose tools are fixed and leave those out (MCP, JSON lines with --tools,
+    // --simple) goes without. A named session picks its tools per command, so it keeps them
+    // unless told.
+    const bool reads_bodies =
+        named || profiles.empty() || profiles.find("network") != std::string::npos ||
+        profiles.find("debug") != std::string::npos || profiles.find("all") != std::string::npos;
+    options.response_bodies =
+        response_bodies < 0 ? (reads_bodies && !simple_only) : response_bodies == 1;
     if (!options.cdp_endpoint.empty() && options.backend == suitecut::BrowserBackend::cef)
       throw std::invalid_argument("--connect requires the chromium or firefox backend");
     std::shared_ptr<suitecut::CredentialVault> vault;

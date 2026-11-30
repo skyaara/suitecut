@@ -37,8 +37,8 @@ auto ready = agent.call("wait", {{"text", "Saved"}, {"timeoutMs", 2000}});
 ```
 
 `act` returns a fresh observation, including after an ordinary action error when
-time permits. Each semantic observation replaces the short refs; old refs are
-rejected. `act.actions` executes a list of already known UI actions in order,
+time permits. A short ref names one element until it leaves the page; a ref
+whose element is gone is rejected. `act.actions` executes a list of already known UI actions in order,
 stops on failure, and observes once. `wait` accepts rendered text, a URL, a ref
 state, or a change from the previous observation. Calls share one deadline,
 defaulting to five seconds and capped at 30 seconds; mutations are never retried.
@@ -86,22 +86,59 @@ five times smaller than the compact format while also carrying the page's
 paragraphs, which the compact format leaves out; the interactive outline is
 four to six times smaller.
 
-A page that re-renders builds new elements for the same controls, and a ref
-names one element. The engine waits for a ref's element to be in the page
-before it sends any input, and reports it when the page has replaced that
-element. `act` then reads the page again and looks for the same place on it:
-the same role and name, inside the same author-named containers, at the same
-position among the nodes that share those, and among as many such lookalikes as
-before. If that place is there, the action goes to its element, once, and the
-result carries `relocated:true`; nothing had been sent, so nothing is repeated.
-If it is not (a control was added or removed, or renamed), `act` fails as
-before and the agent chooses again from a new observation. The refs an agent
-holds from its last observation follow their controls through such a re-read,
-so a sequence sent with `response:none` goes on working.
+A ref names one element for as long as it is in the page: the same element has
+the same ref in every observation, a new element gets a new ref, and a ref whose
+element is gone is retired. So the refs an agent holds stay good across
+observations and actions.
 
-`observe` reads the page and every frame in it as one snapshot. While a frame
-is loading or being replaced the engine refuses that snapshot; `observe` reads
-again until it settles or the deadline comes.
+A page that re-renders builds new elements for the same controls. An element
+that takes the place of one that left takes over its ref: the same role and
+name inside the same author-named containers, with no lookalike there before
+or after, in the same document. A row's own text is not part of the place, so
+a date or a count that changes does not break it; two identical "Delete"
+buttons in one list are lookalikes, and neither inherits a ref. When the
+engine reports that a ref's element is no longer in the page, which it does
+before sending any input, `act` reads the page again and, if the ref was taken
+over, acts on that element once and marks the result `relocated:true`; nothing
+had been sent, so nothing is repeated. Otherwise it fails and the agent chooses
+again from a new observation.
+
+After an action an agent needs to know what the action did, not to read the
+page again. `act` and `wait` with `response:"changes"` (the CLI and MCP
+default), and `observe` with `delta:true`, return only that:
+
+```text
+  - banner
+-   - button "Menu" [ref=e9] [expanded=false]
++   - button "Menu" [ref=e9] [expanded]
++   - menu
++     - menuitem "Settings" [ref=e41]
+```
+
+Lines marked `+` are new, lines marked `-` are gone, and the unmarked lines
+above them are the unchanged lines they sit inside; the rest of the page is as
+the agent last read it. The reply has `format:"changes"` with `added` and
+`removed` counts, and an empty outline when nothing changed. It compares with
+the outline last read in the same form (scope, `interactive`, `urls`, `query`
+and limits); the outlines after actions keep the `interactive` and `urls` an
+observation asked for. When there is nothing to compare with, or the changes
+would be most of the page (a navigation), the reply is the whole outline with
+`reset:true`. `previousUrl` is present when the address changed. On GitHub,
+opening the branch picker reads as about 650 tokens instead of the page's
+7,300.
+
+Before reading what an action did, `act` lets the page take the input in: it
+waits until the document has been parsed, no navigation is under way, a link
+that was followed has changed the address and its content has begun to arrive,
+and nothing in the document has changed for 80 ms (800 ms at most on a page
+that never goes quiet). That is about a tenth of a second for input that
+changes nothing and as long as the navigation takes when one began, within the
+action's deadline. `response:"none"` skips both the wait and the outline, and
+`expect` replaces the wait with the caller's own condition.
+
+`observe` reads the page and every frame in it as one snapshot. While the
+document or one of its frames is loading or being replaced the engine refuses
+the read; `observe` reads again until it settles or the deadline comes.
 
 `observe({"format":"compact"})` returns the same controls as JSON, for a
 program rather than a model: interactive controls with
@@ -125,16 +162,16 @@ password values are also redacted by the underlying observation projection.
 with the previous compact observation of the same page, scope and limits. A
 compatible delta returns `changes` and a current `refIndex`, and matches a
 nameless control by its `label`; the first call or
-a scope change returns `reset:true` with controls. Every snapshot still retires
-old refs. A similar-looking node is never assigned an old ref. Diffs flag
-ambiguity and suppress removals when their input was incomplete.
+a scope change returns `reset:true` with controls. Refs follow the rules
+above: an element keeps its ref, and a similar-looking node takes over a ref
+only in the one case described there. Diffs flag ambiguity and suppress
+removals when their input was incomplete.
 
-`act` and `wait` accept `response:full|outline|compact|delta|none`, and the same
-`maxControls`/`maxTextBytes` as `observe` for the outline, compact or delta
-observation they return (other responses refuse them). The
-C++ API keeps its existing full default. `none` avoids the post-action snapshot and its browser
-round trips; refs remain usable for a known sequence until a later snapshot or
-navigation. Inspect the UI before treating an acknowledgement as success. A
+`act` and `wait` accept `response:full|outline|changes|compact|delta|none`, and
+the same `maxControls`/`maxTextBytes` as `observe` for the outline, changes,
+compact or delta observation they return (other responses refuse them). The
+C++ API keeps its existing full default. `none` avoids the wait for the page,
+the post-action snapshot and their browser round trips. Inspect the UI before treating an acknowledgement as success. A
 coordinate drag accepts `from:{x,y}`, `to:{x,y}`, and `steps` (default 20, at
 least 1); mouse `event:doubleclick` is also supported.
 
@@ -651,7 +688,13 @@ for the complete driver catalogue. `--connect 9222` attaches instead of launchin
 /absolute/path/to/suitecut-browser` selects CEF. `--connect-header Name:value`,
 `--tls-ca`, `--tls-cert` and `--tls-key` configure remote connections.
 `--profile`, repeated
-`--browser-arg` values, and `--headed` are also supported. Closing stdin retires
+`--browser-arg` values, and `--headed` are also supported. `--fps N` sets the
+SuiteCut engine's frame rate (60 by default). The engine keeps every response
+body readable after the fact through a second network agent; a host whose tools
+are fixed and leave out the `network` and `debug` groups (MCP, JSON lines with
+`--tools`, `--simple`) starts it without, which saves a few CPU-seconds over a
+session of page loads, and `--response-bodies` or `--no-response-bodies` says
+so explicitly. A named session picks its tools per command and keeps it. Closing stdin retires
 the session. MCP screenshots are image content; PDFs are embedded resources.
 Website observations and WebMCP descriptions/results are untrusted page data.
 On the tested Chrome 156 runtime, WebMCP uses the real

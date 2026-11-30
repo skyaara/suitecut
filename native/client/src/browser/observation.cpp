@@ -761,6 +761,156 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
               {"truncated", truncated}};
 }
 
+namespace {
+using Lines = std::vector<std::string_view>;
+Lines split_lines(std::string_view text) {
+  Lines lines;
+  while (!text.empty()) {
+    const auto end = text.find('\n');
+    lines.push_back(text.substr(0, end));
+    if (end == std::string_view::npos) break;
+    text.remove_prefix(end + 1);
+  }
+  return lines;
+}
+struct Edit {
+  char kind;  // ' ' kept, '+' new, '-' gone
+  std::string_view line;
+};
+// The edits between two runs of lines, by the classic longest-common-subsequence table. Only
+// called on runs small enough for the table.
+void table_edits(const Lines& a, std::size_t a0, std::size_t a1, const Lines& b, std::size_t b0,
+                 std::size_t b1, std::vector<Edit>& out) {
+  const auto n = a1 - a0, m = b1 - b0;
+  std::vector<std::uint32_t> table((n + 1) * (m + 1), 0);
+  const auto at = [&](std::size_t i, std::size_t j) -> std::uint32_t& {
+    return table[i * (m + 1) + j];
+  };
+  for (auto i = n; i-- > 0;)
+    for (auto j = m; j-- > 0;)
+      at(i, j) =
+          a[a0 + i] == b[b0 + j] ? at(i + 1, j + 1) + 1 : std::max(at(i + 1, j), at(i, j + 1));
+  std::size_t i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[a0 + i] == b[b0 + j]) {
+      out.push_back({' ', b[b0 + j]});
+      ++i;
+      ++j;
+    } else if (at(i + 1, j) >= at(i, j + 1)) {
+      out.push_back({'-', a[a0 + i++]});
+    } else {
+      out.push_back({'+', b[b0 + j++]});
+    }
+  }
+  while (i < n) out.push_back({'-', a[a0 + i++]});
+  while (j < m) out.push_back({'+', b[b0 + j++]});
+}
+// The edits between two runs of any size. Shared leading and trailing lines are kept; a run too
+// large for a table is split at the lines that occur exactly once on each side and in the same
+// order (a control's line carries its ref, so most lines do), and what lies between two such
+// lines is small.
+void run_edits(const Lines& a, std::size_t a0, std::size_t a1, const Lines& b, std::size_t b0,
+               std::size_t b1, std::vector<Edit>& out, bool split = true) {
+  while (a0 < a1 && b0 < b1 && a[a0] == b[b0]) {
+    out.push_back({' ', b[b0]});
+    ++a0;
+    ++b0;
+  }
+  std::size_t tail = 0;
+  while (a0 < a1 - tail && b0 < b1 - tail && a[a1 - tail - 1] == b[b1 - tail - 1]) ++tail;
+  a1 -= tail;
+  b1 -= tail;
+  constexpr std::size_t kTable = 4u << 20;  // cells
+  if (a0 == a1 || b0 == b1 || (a1 - a0 + 1) * (b1 - b0 + 1) <= kTable) {
+    table_edits(a, a0, a1, b, b0, b1, out);
+  } else if (split) {
+    std::map<std::string_view, std::pair<std::size_t, std::size_t>> seen;  // line -> (count, at)
+    std::map<std::string_view, std::pair<std::size_t, std::size_t>> other;
+    for (auto i = a0; i < a1; ++i) {
+      auto& entry = seen[a[i]];
+      ++entry.first;
+      entry.second = i;
+    }
+    for (auto j = b0; j < b1; ++j) {
+      auto& entry = other[b[j]];
+      ++entry.first;
+      entry.second = j;
+    }
+    // Lines unique on both sides, in the order of the second run, then the longest run of them
+    // that is also in order in the first.
+    std::vector<std::pair<std::size_t, std::size_t>> pairs;  // (at in a, at in b)
+    for (auto j = b0; j < b1; ++j)
+      if (const auto mine = other.find(b[j]); mine->second.first == 1)
+        if (const auto theirs = seen.find(b[j]); theirs != seen.end() && theirs->second.first == 1)
+          pairs.emplace_back(theirs->second.second, j);
+    std::vector<std::size_t> ends, before(pairs.size(), kNone);  // patience: pile tops, links
+    for (std::size_t k = 0; k < pairs.size(); ++k) {
+      const auto pile = std::lower_bound(ends.begin(), ends.end(), k, [&](auto top, auto value) {
+        return pairs[top].first < pairs[value].first;
+      });
+      if (pile != ends.begin()) before[k] = *(pile - 1);
+      if (pile == ends.end())
+        ends.push_back(k);
+      else
+        *pile = k;
+    }
+    std::vector<std::size_t> anchors;
+    for (auto k = ends.empty() ? kNone : ends.back(); k != kNone; k = before[k])
+      anchors.push_back(k);
+    auto i = a0, j = b0;
+    for (auto anchor = anchors.rbegin(); anchor != anchors.rend(); ++anchor) {
+      run_edits(a, i, pairs[*anchor].first, b, j, pairs[*anchor].second, out, false);
+      out.push_back({' ', b[pairs[*anchor].second]});
+      i = pairs[*anchor].first + 1;
+      j = pairs[*anchor].second + 1;
+    }
+    run_edits(a, i, a1, b, j, b1, out, false);
+  } else {
+    for (auto i = a0; i < a1; ++i) out.push_back({'-', a[i]});
+    for (auto j = b0; j < b1; ++j) out.push_back({'+', b[j]});
+  }
+  for (auto j = b1; j < b1 + tail; ++j) out.push_back({' ', b[j]});
+}
+}  // namespace
+
+Json outline_changes(std::string_view before, std::string_view after) {
+  const auto old_lines = split_lines(before), new_lines = split_lines(after);
+  std::vector<Edit> edits;
+  run_edits(old_lines, 0, old_lines.size(), new_lines, 0, new_lines.size(), edits);
+  struct Open {
+    std::size_t depth;
+    std::string_view line;
+    bool printed;
+  };
+  // The kept lines a change sits inside are printed once, just above it.
+  std::vector<Open> open;
+  std::string out;
+  std::size_t added = 0, removed = 0;
+  const auto print = [&](const char* mark, std::string_view line) {
+    if (!out.empty()) out += '\n';
+    out += mark;
+    out += line;
+  };
+  for (const auto& edit : edits) {
+    const auto indent = edit.line.find_first_not_of(' ');
+    const auto depth = (indent == std::string_view::npos ? edit.line.size() : indent) / 2;
+    while (!open.empty() && open.back().depth >= depth) open.pop_back();
+    if (edit.kind == ' ') {
+      open.push_back({depth, edit.line, false});
+      continue;
+    }
+    for (auto& around : open)
+      if (!around.printed) {
+        print("  ", around.line);
+        around.printed = true;
+      }
+    print(edit.kind == '+' ? "+ " : "- ", edit.line);
+    ++(edit.kind == '+' ? added : removed);
+    open.push_back({depth, edit.line, true});
+  }
+  return Json{{"outline", std::move(out)}, {"added", added}, {"removed", removed}};
+}
+
 std::vector<std::pair<std::string, NodeIdentity>> node_identities(const Json& forest) {
   if (!forest.is_array()) throw std::invalid_argument("Observation must be an array forest");
   // FNV-1a over each part and a separator, so ("ab", "c") and ("a", "bc") differ.
