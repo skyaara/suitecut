@@ -9,6 +9,7 @@
 #pragma once
 #include "suitecut/agent_driver.hpp"
 #include "suitecut/browser.hpp"
+#include "suitecut/code_mode.hpp"
 #include "suitecut/simple_agent.hpp"
 #include <atomic>
 #include <chrono>
@@ -89,6 +90,7 @@ bool safe_token(const std::string& value, std::size_t maximum);
 struct HostOptions {
   LaunchOptions launch;
   std::string tools = "core,debug,media";  // tool groups agents may use
+  bool code = true;                        // agents may run scripts over their tools
   // The recording tool's FFmpeg and ffprobe when a call names none; empty
   // keeps the driver's defaults.
   std::string ffmpeg, ffprobe;
@@ -170,8 +172,12 @@ class Host {
     std::uint64_t generation = 0;
     bool control_lost = false;
   };
+  // `allowed` is what a script run by the code tool may call: the caller's
+  // own tools. Without it, every tool of the session.
   CallResult Agent(const std::string& owner, int page, const std::string& tool,
-                   const Json& arguments, Claim claim, std::optional<std::uint64_t> expected);
+                   const Json& arguments, Claim claim, std::optional<std::uint64_t> expected,
+                   const std::set<std::string>* allowed = nullptr);
+  bool Code() const { return tools_.contains("code"); }
 
   // Protocol 0's long-poll: the session-wide change counter.
   Json Watch(const std::string& owner, std::uint64_t cursor, std::chrono::milliseconds timeout);
@@ -216,6 +222,7 @@ class Host {
     std::mutex mutex;
     std::unique_ptr<AgentDriver> driver;
     std::unique_ptr<SimpleAgent> simple;
+    std::unique_ptr<CodeRunner> code;  // its script page opens with the first script
   };
   struct Events {
     // Cursors start at 1, so a cursor of 0 always means a first read.

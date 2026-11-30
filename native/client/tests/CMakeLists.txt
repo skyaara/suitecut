@@ -29,6 +29,7 @@ set(client_unit_sources
   unit/bidi_value_test.cpp
   unit/browser_facade_test.cpp
   unit/cdp_browser_events_test.cpp
+  unit/code_mode_test.cpp
   unit/control_cli_test.cpp
   unit/credentials_test.cpp
   unit/decoder_test.cpp
@@ -147,6 +148,7 @@ set(client_integration_sources
   integration/chromium_attach.cpp
   integration/chromium_real_browser.cpp
   integration/chromium_workflows.cpp
+  integration/code_mode_workflows.cpp
   integration/cross_browser_features.cpp
   integration/firefox_attach.cpp
   integration/firefox_drag_workflows.cpp
@@ -188,7 +190,7 @@ endif()
 add_custom_target(client-cef-binaries DEPENDS native-client-real-browser
   suitecut-native-cross_browser_features suitecut-native-cef_artifact_workflows
   suitecut-native-cef_restricted_bootstrap suitecut-native-cef_media_workflows
-  suitecut-native-cef_saved_profiles)
+  suitecut-native-cef_saved_profiles suitecut-native-code_mode_workflows)
 # Real-engine tests through embed.h. They need a SuiteCut runtime (an .app or
 # a directory with suitecut-browser and suitecut-session), so they exist only
 # when one is named:

@@ -154,7 +154,7 @@ class CatalogueContracts(unittest.TestCase):
 
     def test_real_catalogue_is_complete_and_valid(self):
         cases = catalogue()
-        self.assertEqual([case['kind'] for case in cases], ['cpp'] * 6)
+        self.assertEqual([case['kind'] for case in cases], ['cpp'] * 7)
         for case in cases:
             validate_contract(case['evidence'])
 

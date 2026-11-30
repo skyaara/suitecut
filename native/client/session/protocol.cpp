@@ -451,6 +451,7 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       capabilities.insert(capabilities.begin() + 2, Json("view.sink.mach-bootstrap"));
 #endif
       capabilities.push_back("prompts");
+      if (host_.Code()) capabilities.push_back("agent.code");
       if (host_.HostEvents())
         for (const auto* name : {"tabs.stop", "tab.loading", "tab.title", "view.cursor",
                                  "input.ime", "input.edit", "prompts.person"})
@@ -770,7 +771,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
           throw Refused("invalid_request", "expectGeneration is a positive integer");
         expected = static_cast<std::uint64_t>(params.at("expectGeneration").as_int());
       }
-      auto called = host_.Agent(owner, page, tool, arguments, Claim::before, expected);
+      auto called =
+          host_.Agent(owner, page, tool, arguments, Claim::before, expected, &connection.tools);
       result = Json{{"result", std::move(called.result)},
                     {"generation", static_cast<std::int64_t>(called.generation)}};
       if (called.control_lost) result["controlLost"] = true;

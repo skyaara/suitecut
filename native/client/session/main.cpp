@@ -23,8 +23,8 @@ using suitecut::Json;
 int usage() {
   std::cerr << "usage: suitecut-session --session NAME --browser /absolute/suitecut-browser "
                "--profile /absolute/profile [--scale 1|2] [--session-dir DIR] [--idle-ms N]\n"
-               "       [--tools GROUPS] [--allow-schemes LIST] [--grants optional|required]\n"
-               "       [--ffmpeg FILE] [--ffprobe FILE]\n"
+               "       [--tools GROUPS] [--code on|off] [--allow-schemes LIST]\n"
+               "       [--grants optional|required] [--ffmpeg FILE] [--ffprobe FILE]\n"
                "       [--protocol-0 on|off] [--protocol-1 on|off] start|status|close\n"
                "       suitecut-session --version --json\n";
   return 2;
@@ -89,6 +89,8 @@ int main(int argc, char** argv) {
         session.idle_ms = static_cast<int>(Json::parse(value()).as_int());
       else if (argument == "--tools")
         host.tools = value();
+      else if (argument == "--code")
+        host.code = on_off(value(), argument);
       else if (argument == "--ffmpeg")
         host.ffmpeg = value();
       else if (argument == "--ffprobe")

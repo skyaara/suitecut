@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Code mode. An agent can drive the browser by writing JavaScript that calls
+  the tools (`await browser.act({...})`, with its own loops, conditions and
+  variables) and get back only what the script returns, as
+  `{ok, result, logs, calls}`. `suitecut-native-control --code` (with `--mcp`
+  or JSON lines) publishes one tool, `code`, whose description carries the
+  selected groups' tools as a TypeScript API; a named session has a `code`
+  command, and `api [GROUP]` prints the declarations. Scripts run in the
+  browser's own JavaScript engine, in an empty page of a context of its own:
+  not in the website, not among the agent's pages, and with nothing embedded
+  in the SDK. A failed tool call throws in the script; a run past `timeoutMs`
+  is stopped, a stuck script included. In C++: `CodeRunner`, `code_tool` and
+  `code_api` in `suitecut/code_mode.hpp`. The session service has it as the
+  tool `code` of `agent.call`, over the tools a caller's grant allows; a
+  script stops at its next call once a person takes the tab, and
+  `--code off` leaves it out. Checked on SuiteCut's engine and on Google
+  Chrome; not run on Firefox. See
+  [the client README](native/client/README.md#code-mode).
 - The `recording` agent tool records on SuiteCut's own engine. Its fields were
   external Chromium's, which the engine refused, so an agent could only record
   an engine page through the raw `command` tool or `suitecut-native-record`.
