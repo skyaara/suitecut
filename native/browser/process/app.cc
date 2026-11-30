@@ -62,8 +62,13 @@ auto App::OnBeforeCommandLineProcessing(const CefString&, CefRefPtr<CefCommandLi
   }
   command->AppendSwitchWithValue("disable-features", disabled);
   command->AppendSwitchWithValue("autoplay-policy", "no-user-gesture-required");
-  command->AppendSwitch("disable-background-timer-throttling");
-  command->AppendSwitch("disable-renderer-backgrounding");
+  // Recordings and test runs keep every page at full speed. A shared session
+  // hides the pages nobody needs (page/visibility.cc), and those get
+  // Chromium's own background throttling, as background tabs do in Chrome.
+  if (command->GetSwitchValue("suitecut-background-tabs") != "hidden") {
+    command->AppendSwitch("disable-background-timer-throttling");
+    command->AppendSwitch("disable-renderer-backgrounding");
+  }
 #if defined(__linux__)
   if (command->GetSwitchValue("suitecut-headless") == "1") {
     command->AppendSwitchWithValue("ozone-platform", "headless");

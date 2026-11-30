@@ -59,6 +59,10 @@ int main(int argc, char** argv) {
     host.launch.backend = suitecut::BrowserBackend::cef;
     host.launch.scale = 2;
     host.launch.host_events = true;  // loading, titles, cursors and IME for hosts' windows
+    // A shared session holds many people's and agents' tabs, few of them on
+    // screen: the engine hides every page nothing needs, as Chrome does with
+    // background tabs, and shows it again for any command or viewer.
+    host.launch.hide_background_pages = true;
     suitecut::session::ServiceOptions service;
     suitecut::control::SessionOptions session;
     session.idle_ms = 30 * 60 * 1000;

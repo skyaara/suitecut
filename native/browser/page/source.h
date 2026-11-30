@@ -517,6 +517,22 @@ class Source : public CefClient,
   uint64_t native_paints_ = 0;
   bool native_zero_copy_recording_ = false, native_view_stale_ = false;
   double last_view_delivery_ms_ = 0;
+  // Shared sessions hide pages nobody needs (page/visibility.cc).
+  const bool hide_unneeded_ = CefCommandLine::GetGlobalCommandLine()->GetSwitchValue(
+                                  "suitecut-background-tabs") == "hidden";
+  bool page_hidden_ = false, liveness_check_pending_ = false;
+  double live_until_ = 0;
+
+ public:
+  // Keeps the page drawn for at least `ms`, showing it first if it was hidden.
+  void KeepLive(double ms = 30000);
+  void CheckLiveness();
+
+ private:
+  bool NeedsLive();
+  void ScheduleLivenessCheck(double wait_ms);
+  void SetPageHidden(bool hidden);
+  void SetFocusEmulation(bool enabled);
   std::string recording_snapshot_pending_;
 #if defined(__APPLE__)
   std::unique_ptr<suitecut::MacCapturePool> native_capture_pool_;

@@ -303,6 +303,9 @@ void NativeTraceTick() {
   if (native_trace_phases_) native_trace_phases_->Tick();
   if (NativeTraceScreenshots() && Now() - native_trace_last_invalidate_ >= 100) {
     native_trace_last_invalidate_ = Now();
+    // A trace starts on the context, not through a page's command: show a
+    // hidden page so its screenshots come.
+    KeepLive();
     browser_->GetHost()->Invalidate(PET_VIEW);
   }
   std::vector<std::function<void(bool, const std::string&)>> expired;

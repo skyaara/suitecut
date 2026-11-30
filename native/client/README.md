@@ -1027,6 +1027,14 @@ Applications supervising arbitrary descendants should retain their own process
 supervisor; processes that deliberately escape the owned group are outside
 this transport's ownership. Windows transport is not implemented.
 
+Pages draw at the launch frame rate even when nothing shows them. A host
+with many tabs and few on screen sets `LaunchOptions::hide_background_pages`
+(`suitecut-session` does): the engine hides each page 30 seconds after the last
+command, viewer, frame subscription, recording, stream or screenshot trace
+that needed it, and shows it again before the next one runs. A hidden page
+keeps its memory, network and scripts; it stops painting and animation
+frames and its timers are throttled, as a background tab in Chrome.
+
 ## Sanitizers and fuzzing
 
 ```sh

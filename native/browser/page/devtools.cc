@@ -761,11 +761,13 @@ auto Source::EnableSession(const std::string& session) -> void {
   if (bindings_ && session.empty()) bindings_->SessionAttached(session);
   SendDevTools("Runtime.enable", nullptr, session);
   SendDevTools("Log.enable", nullptr, session);
-  if (session.empty()) {
-    auto focus = CefDictionaryValue::Create();
-    focus->SetBool("enabled", true);
-    SendDevTools("Emulation.setFocusEmulationEnabled", focus);
-  }
+  if (session.empty() && !page_hidden_) SetFocusEmulation(true);
+}
+
+auto Source::SetFocusEmulation(bool enabled) -> void {
+  auto focus = CefDictionaryValue::Create();
+  focus->SetBool("enabled", enabled);
+  SendDevTools("Emulation.setFocusEmulationEnabled", focus);
 }
 
 auto Source::AutoAttach(const std::string& session) -> void {
