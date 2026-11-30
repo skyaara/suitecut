@@ -94,15 +94,23 @@ auto Source::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser, PaintElementType 
   const auto trace_config = engine_.traces()->Configuration(network_context_id_);
   const bool trace_pixels = trace_config && trace_config->screenshots &&
                             engine_.traces()->CaptureLease(network_context_id_).context;
-  if (surface_output_) {
-    SurfaceOutputPaint(type, info);
-    // With only the embedding viewer watching, nothing reads this paint's
-    // pixels on the CPU: skip the readback, as zero-copy recording does.
-    if (!frame_transport_enabled_ && !trace_pixels && !engine_.streaming()->NeedsFrame(page_id_) &&
-        !engine_.recordings()->NeedsFrame(page_id_)) {
-      if (type == PET_VIEW) native_view_stale_ = true;
-      return;
+  if (surface_output_) SurfaceOutputPaint(type, info);
+  // With no subscriber, recording, stream or trace taking frames, nothing
+  // reads this paint's pixels on the CPU: skip the readback, as zero-copy
+  // recording does. That holds for a page with only the embedding viewer and
+  // for a page nobody watches at all, whose every animated 2x frame was
+  // otherwise copied off the GPU on the UI thread and dropped. EmitFrame asks
+  // for a fresh paint once a consumer arrives.
+  if (!frame_transport_enabled_ && !trace_pixels && !engine_.streaming()->NeedsFrame(page_id_) &&
+      !engine_.recordings()->NeedsFrame(page_id_) &&
+      !engine_.recordings()->NeedsFrame(page_id_, true) && (surface_output_ || type == PET_VIEW)) {
+    if (type == PET_VIEW) {
+      native_view_stale_ = true;
+      // Screenshot comparisons wait on a genuine paint, then capture over
+      // DevTools; OnPaint used to tell them, so a page without a viewer still does.
+      if (!surface_output_) ScreenshotComparisonPaint();
     }
+    return;
   }
   if (type == PET_VIEW && native_zero_copy_recording_ && !show_popup_ &&
       !frame_transport_enabled_ && !trace_pixels && width == capture_width_ &&

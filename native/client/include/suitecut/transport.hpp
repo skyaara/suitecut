@@ -47,6 +47,12 @@ struct LaunchOptions {
   // cursor, IME composition range) for a window that shows its pages. Off by
   // default, so a client that does not read them never receives them.
   bool host_events = false;
+  // SuiteCut engine only: hide every page nothing needs (no viewer, frame
+  // subscriber, recording, stream, trace screenshots or command in progress),
+  // as Chrome does with background tabs: it stops painting and its timers are
+  // throttled. Any command shows its page again before it runs. Off by
+  // default, so recordings and tests keep every page drawing at full speed.
+  bool hide_background_pages = false;
 };
 struct Packet {
   std::string header;

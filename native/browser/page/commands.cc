@@ -11,6 +11,10 @@ auto Source::Command(const std::string& line) -> void {
       writer_.ReleaseReply();
     return;
   }
+  // A hidden page is shown before any command runs: actions, waits and
+  // captures need its frame clock. A viewer detaching or a subscription
+  // ending is a command too, so the grace after it decides whether to hide.
+  KeepLive();
   auto value = CefParseJSON(line, JSON_PARSER_RFC);
   auto message = value ? value->GetDictionary() : nullptr;
   if (!message || message->GetInt("version") != 1 || message->GetInt("id") < 1) {

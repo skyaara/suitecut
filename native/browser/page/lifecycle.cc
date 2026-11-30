@@ -339,6 +339,9 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
   browser_ = browser;
   own_browser_id_ = browser->GetIdentifier();
   if (ChromeWindowMode()) ChromeScreencastUpdate();
+  // A page opened with nothing watching it hides after the grace, as a tab
+  // opened in the background does; it goes on loading while hidden.
+  KeepLive();
   NativeInspectorOpened(engine_.AcceptedInspector(), browser->GetIdentifier(),
                         suitecut::AcceptedInspectorWork::Kind::Page);
   const auto native_inspector_callback = NativeInspectorCallback();

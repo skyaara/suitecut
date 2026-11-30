@@ -149,6 +149,7 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   if (ok && !PublishReferenceFrameBatch(id)) return;
   AssertionDeadlineForget(id);
   if (!operations_.Finish(id)) return;
+  KeepLive();  // The page may hide once the grace after its last command ends.
   engine_.ForgetLocatorHandlerCommand(id);
   LocatorHandlerCancelRemoval(id);
   ScreenshotAssertionFinished(id);

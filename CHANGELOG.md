@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Shared sessions hide the tabs nothing is using, as Chrome does with
+  background tabs. A page stays drawn while a viewer shows it, a command or
+  wait runs on it, a frame subscription, recording, stream or screenshot
+  trace needs it, and for 2 seconds after; then it is hidden: no painting, no
+  `requestAnimationFrame`, `document.visibilityState` is `hidden` and its
+  timers are throttled. Any command or viewer shows it again before it runs.
+  Eleven busy sites idle in `suitecut-session` dropped from 340–550% CPU to
+  about 30% on an M4. Embedders turn it on with the new
+  `LaunchOptions::hide_background_pages`; without it every page keeps drawing
+  as before. Focus emulation is off while a page is hidden, because Chromium
+  keeps a page with emulated focus visible.
+
 - Agent observations are an outline by default. `observe` in the CLI and MCP
   (`format: "outline"` elsewhere) returns the page as indented text in reading
   order, one line per control, heading, landmark and piece of text, such as
