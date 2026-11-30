@@ -195,8 +195,10 @@ class Source : public CefClient,
   bool init_snapshot_continuation_task_ = false;
   void WakeInitSnapshotContinuations();
   bool InitSnapshotTraffic(const std::string& method, Dict data, const std::string& session);
-  void ToolEvent(const std::string& method, const void* params, size_t size,
-                 const std::string& session);
+  // Whether ToolEvent acts on this method. Callers check first so an event it
+  // would drop costs nothing, then pass params it may keep (an owned copy).
+  static bool ToolEventWanted(const std::string& method);
+  void ToolEvent(const std::string& method, Dict data, const std::string& session);
 
  private:
   using DevToolsCallback = std::function<void(bool, const std::string&)>;

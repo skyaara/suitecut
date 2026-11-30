@@ -143,6 +143,39 @@ int main() {
       },
       [&] { return now; }, [] {});
   owner->Start("", "reentrant", "Image", 100);
+  // Each entry expires at its own deadline, in any order of creation; a moved
+  // entry expires under its new key and a re-made entry keeps its own deadline.
+  std::vector<Streams::Result> expiry_acks;
+  Streams expiry([&](const auto&, const auto&, double,
+                     Streams::Result done) { expiry_acks.push_back(std::move(done)); },
+                 [&] { return now; }, [] {});
+  assert(expiry.Start("", "late", "Image", 300));
+  assert(expiry.Start("", "early", "Image", 100));
+  assert(expiry.Start("from", "moved", "Image", 200));
+  assert(expiry.Move("from", "to", "moved"));
+  assert(expiry.Start("", "remade", "Image", 150));
+  expiry.Discard("", "remade");
+  assert(expiry.Start("", "remade", "Image", 400));
+  for (auto& ack : expiry_acks) ack(true, R"({"bufferedData":""})");
+  assert(expiry.entries() == 4);
+  // The clock stays at 1, so only Tick can make this finished body unreadable.
+  expiry.Finished("", "early", true);
+  assert(expiry.Body("", "early").has_value());
+  expiry.Tick(99);
+  assert(expiry.entries() == 4 && expiry.Body("", "early").has_value());
+  expiry.Tick(100);
+  assert(expiry.entries() == 3 && !expiry.Body("", "early").has_value());
+  expiry.Tick(199);
+  assert(expiry.entries() == 3);
+  expiry.Tick(200);
+  assert(expiry.entries() == 2);
+  expiry.Tick(300);
+  assert(expiry.entries() == 1);
+  expiry.Tick(399);
+  assert(expiry.entries() == 1);
+  expiry.Tick(400);
+  assert(expiry.entries() == 0);
+  expiry.Close();
   stream.Close();
   assert(stream.bytes() == 0 && stream.physical() == 0);
 }

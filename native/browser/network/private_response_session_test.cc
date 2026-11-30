@@ -183,6 +183,28 @@ int main() {
     h.collector->ActualClose();
     assert(callbacks == 9);
   }
+  // Records expire in the order they were made, each 30 s after its own start,
+  // whether a tick or a later event retires them.
+  {
+    Harness h;
+    h.Initialize();
+    h.Admit("first");
+    h.now = 10000;
+    h.Admit("second");
+    h.now = 20000;
+    h.Admit("third");
+    h.collector->Tick(30000);
+    assert(h.collector->records() == 3);
+    h.collector->Tick(30001);
+    assert(h.collector->records() == 2);
+    h.now = 40001;
+    h.Admit("fourth");
+    assert(h.collector->records() == 2);
+    h.collector->Tick(50001);
+    assert(h.collector->records() == 1);
+    h.collector->ActualClose();
+    assert(h.collector->records() == 0);
+  }
   {
     Harness h;
     h.Initialize();

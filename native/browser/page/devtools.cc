@@ -201,9 +201,9 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
         if (NativeCoverageEvent(event->GetString("method").ToString(), params,
                                 event->GetString("sessionId").ToString()))
           return true;
-        const auto json = Json(params);
-        ToolEvent(event->GetString("method"), json.data(), json.size(),
-                  event->GetString("sessionId").ToString());
+        const auto method = event->GetString("method").ToString();
+        if (ToolEventWanted(method))
+          ToolEvent(method, params->Copy(false), event->GetString("sessionId").ToString());
       }
     }
     return true;
@@ -309,8 +309,11 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
     NativeDeveloperEvent(data->GetString("method").ToString(), params, session);
     if (NativeDebuggerEvent(data->GetString("method").ToString(), params, session)) return true;
     if (NativeCoverageEvent(data->GetString("method").ToString(), params, session)) return true;
-    const auto json = params ? Json(params) : "{}";
-    ToolEvent(data->GetString("method").ToString(), json.data(), json.size(), session);
+    // params belongs to this message; ToolEvent's handlers may keep what they
+    // are given, so they get their own copy, made only for events they handle.
+    const auto method = data->GetString("method").ToString();
+    if (ToolEventWanted(method))
+      ToolEvent(method, params ? params->Copy(false) : CefDictionaryValue::Create(), session);
   }
   return true;
 }

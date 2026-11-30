@@ -1844,13 +1844,19 @@ class NetworkControls {
   void PublishReady(Dict data) {
     if (disposed_) return;
     data->SetDouble("sequence", static_cast<double>(++sequence_));
-    const auto json = Json(data);
+    // Waiters get the event as it was before emit_. Most events have none
+    // waiting, so the text is written only while an event wait is pending.
+    const bool waiting = std::any_of(waiters_.begin(), waiters_.end(), [](const auto& waiter) {
+      return !waiter.second.event.empty();
+    });
+    auto json = waiting ? Json(data) : std::string();
     history_.push_back(data->Copy(false));
     emit_(data);
     std::vector<int> matches;
     for (const auto& [id, waiter] : waiters_)
       if (!waiter.event.empty() && EventMatches(data, waiter.event, waiter.pattern))
         matches.push_back(id);
+    if (!matches.empty() && !waiting) json = Json(data);  // a wait emit_ itself started
     for (const int id : matches) {
       auto done = waiters_.at(id).done;
       waiters_.erase(id);
