@@ -525,12 +525,12 @@ class Source : public CefClient,
 
  public:
   // Keeps the page drawn for at least `ms`, showing it first if it was hidden.
-  void KeepLive(double ms = 2000);
+  void KeepLive(double ms = 30000);
   void CheckLiveness();
 
  private:
   bool NeedsLive();
-  void ScheduleLivenessCheck();
+  void ScheduleLivenessCheck(double wait_ms);
   void SetPageHidden(bool hidden);
   void SetFocusEmulation(bool enabled);
   std::string recording_snapshot_pending_;

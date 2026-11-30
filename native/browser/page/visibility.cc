@@ -4,6 +4,9 @@ namespace suitecut::browser {
 namespace {
 // A one-shot check that holds no accepted work: idle, viewer handover and
 // shutdown fences never wait on a page deciding whether to stop drawing.
+// How often a page that something still needs is looked at again.
+constexpr double kLivenessRecheckMs = 5000;
+
 class LivenessTask : public CefTask {
  public:
   explicit LivenessTask(CefRefPtr<Source> source) : source_(std::move(source)) {}
@@ -21,11 +24,16 @@ class LivenessTask : public CefTask {
 // progress, or the grace after any of those. Every other page is hidden, as a
 // background tab is in Chrome: no painting, no requestAnimationFrame, and the
 // renderer's timers throttled. Any command wakes its page before it runs.
+//
+// The grace outlasts an agent's pause between steps: a page that hid and
+// showed between an observation and the action chosen from it would fire
+// visibilitychange each time, and pages that refetch or re-render on it
+// (TanStack Query and SWR do by default) would change under the agent.
 void Source::KeepLive(double ms) {
   if (!hide_unneeded_ || ChromeWindowMode() || closing_page_) return;
   live_until_ = std::max(live_until_, Now() + ms);
   if (page_hidden_) SetPageHidden(false);
-  ScheduleLivenessCheck();
+  ScheduleLivenessCheck(live_until_ - Now() + 10);
 }
 
 bool Source::NeedsLive() {
@@ -44,24 +52,26 @@ bool Source::NeedsLive() {
   return trace && trace->screenshots && engine_.traces()->CaptureLease(network_context_id_).context;
 }
 
-void Source::ScheduleLivenessCheck() {
+void Source::ScheduleLivenessCheck(double wait_ms) {
   if (liveness_check_pending_ || !browser_ || closing_page_) return;
   liveness_check_pending_ = true;
-  const double wait = std::max(50.0, live_until_ - Now() + 10);
-  CefPostDelayedTask(TID_UI, new LivenessTask(this), static_cast<int64_t>(wait));
+  CefPostDelayedTask(TID_UI, new LivenessTask(this), static_cast<int64_t>(std::max(50.0, wait_ms)));
 }
 
 void Source::CheckLiveness() {
   liveness_check_pending_ = false;
   if (!browser_ || closing_page_ || page_hidden_) return;
   if (Now() < live_until_) {
-    ScheduleLivenessCheck();
+    ScheduleLivenessCheck(live_until_ - Now() + 10);
     return;
   }
-  // A viewer, subscription, recording or command still holds the page. Its
-  // end calls KeepLive, which checks again after the grace, so a page that
-  // stays needed keeps no timer of its own.
-  if (NeedsLive()) return;
+  // A viewer, subscription, recording, stream, trace or command still holds
+  // the page. Not every end of those is a command (a viewer's port closing, a
+  // recording reaching its limit), so look again rather than wait for one.
+  if (NeedsLive()) {
+    ScheduleLivenessCheck(kLivenessRecheckMs);
+    return;
+  }
   SetPageHidden(true);
 }
 

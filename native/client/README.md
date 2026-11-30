@@ -1029,7 +1029,7 @@ this transport's ownership. Windows transport is not implemented.
 
 Pages draw at the launch frame rate even when nothing shows them. A host
 with many tabs and few on screen sets `LaunchOptions::hide_background_pages`
-(`suitecut-session` does): the engine hides each page 2 seconds after the last
+(`suitecut-session` does): the engine hides each page 30 seconds after the last
 command, viewer, frame subscription, recording, stream or screenshot trace
 that needed it, and shows it again before the next one runs. A hidden page
 keeps its memory, network and scripts; it stops painting and animation
