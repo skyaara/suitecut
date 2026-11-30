@@ -32,6 +32,7 @@ int engine() {
   packet(Json{{"type", "ready"}, {"pageId", 1}, {"timestampMs", 1}, {"cefVersion", "simple-test"}});
   int mutations = 0, snapshots = 0;
   bool many = false, deep = false;
+  int unsettled = 0;
   Json last;
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -40,7 +41,14 @@ int engine() {
     Json result;
     bool ok = true;
     std::string error;
-    if (command == "snapshotReferences") {
+    if (command == "snapshotReferences" && unsettled) {
+      ++snapshots;
+      ok = false;
+      // A negative count stands for a failure that reading again cannot cure.
+      error = unsettled > 0 ? "Native aggregate snapshot frame document changed"
+                            : "Native aggregate snapshot merge unavailable";
+      unsettled -= unsettled > 0 ? 1 : -1;
+    } else if (command == "snapshotReferences") {
       ++snapshots;
       Json::array nodes;
       for (int i = 0; i < (many ? 4200 : 2); ++i)
@@ -83,6 +91,10 @@ int engine() {
         many = true;
       else if (expression == "deep")
         deep = true;
+      else if (expression == "unsettled")
+        unsettled = 2;
+      else if (expression == "broken")
+        unsettled = -1;
       result = Json{{"result", Json{{"value", value}}}};
     } else if (command == "queryEvaluate") {
       result = Json{{"result", Json{{"value", q.contains("elementState")
@@ -271,6 +283,65 @@ int main(int argc, char** argv) {
           "Coordinate drag lacks its bounded interpolated native gesture");
     const auto scoped = simple.call("observe", Json{{"scope", "#form"}, {"format", "compact"}});
     check(scoped.at("ok").as_bool(), "Scoped snapshot rejected");
+    {
+      // A frame that is loading fails the engine's snapshot for a moment; the read is repeated.
+      const auto count = [&] {
+        return driver.call("evaluate", Json{{"expression", "report"}}).at("snapshots").as_int();
+      };
+      auto before = count();
+      driver.call("evaluate", Json{{"expression", "unsettled"}});
+      check(simple.call("observe", Json{{"format", "outline"}}).at("ok").as_bool() &&
+                count() == before + 3,
+            "An observation did not outlast a frame that was still loading");
+      before = count();
+      driver.call("evaluate", Json{{"expression", "broken"}});
+      check(!simple.call("observe", Json{{"format", "outline"}}).at("ok").as_bool() &&
+                count() == before + 1,
+            "A snapshot failure of another kind was read again");
+    }
+    {
+      const auto outline = simple.call("observe", Json{{"format", "outline"}});
+      check(outline.at("ok").as_bool() && !outline.contains("snapshot") &&
+                !outline.contains("controls") && outline.at("format") == Json("outline") &&
+                outline.at("controlCount").as_int() > 0 && !outline.at("truncated").as_bool(),
+            "Outline observation carries the snapshot or lacks its text");
+      const auto& lines = outline.at("outline").as_string();
+      const auto at = lines.find("[ref=e");
+      check(at != std::string::npos, "Outline lists no control ref");
+      const auto outlined_ref = lines.substr(at + 5, lines.find(']', at) - at - 5);
+      check(simple.target_ref(outlined_ref).at("kind") == Json("ref"),
+            "A ref printed in the outline is not a current alias");
+      const auto lean = simple.call("observe", Json{{"format", "outline"}, {"interactive", true}});
+      check(lean.at("ok").as_bool() &&
+                lean.at("outline").as_string().find("- text ") == std::string::npos,
+            "Interactive outline kept page text");
+      const auto none =
+          simple.call("observe", Json{{"format", "outline"}, {"query", "no such control"}});
+      check(none.at("ok").as_bool() && none.at("outline") == Json("") &&
+                none.at("controlCount") == Json(0),
+            "Outline query without a match listed controls");
+      const auto one = simple.call("observe", Json{{"format", "outline"}, {"maxControls", 1}});
+      check(one.at("controlCount") == Json(1) && one.at("truncated").as_bool(),
+            "Outline ignored the caller's control limit");
+      const auto waited =
+          simple.call("wait", Json{{"changed", false}, {"timeoutMs", 50}, {"response", "outline"}});
+      check(!waited.contains("observation") ||
+                waited.at("observation").at("format") == Json("outline"),
+            "Outline response returned another format");
+      check(
+          !simple.call("observe", Json{{"format", "outline"}, {"delta", true}}).at("ok").as_bool(),
+          "Outline delta was accepted");
+      check(!simple.call("observe", Json{{"format", "compact"}, {"interactive", true}})
+                 .at("ok")
+                 .as_bool(),
+            "interactive was accepted outside the outline format");
+      check(
+          simple
+              .call("observe", Json{{"format", "compact"}, {"interactive", false}, {"urls", false}})
+              .at("ok")
+              .as_bool(),
+          "interactive:false and urls:false ask for nothing and suit any format");
+    }
     const auto searched =
         simple.call("observe", Json{{"format", "compact"}, {"query", "RUN"}, {"maxTextBytes", 24}});
     std::size_t text_bytes = 0;

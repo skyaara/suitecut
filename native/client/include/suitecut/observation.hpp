@@ -2,6 +2,7 @@
 #pragma once
 #include "suitecut/json.hpp"
 #include <cstddef>
+#include <string>
 
 namespace suitecut {
 struct ObservationOptions {
@@ -24,6 +25,34 @@ struct ObservationOptions {
 // limit flags distinguish an empty page from partial output. Password-marked
 // values/text are omitted.
 Json compact_observation(const Json& forest, ObservationOptions options = {});
+
+struct OutlineOptions {
+  // Controls, headings and their containers only: no page text or images.
+  bool interactive = false;
+  // Each link's target as [url=...].
+  bool urls = false;
+  // Keep only the lines containing this text (ASCII case-insensitive) and the containers around
+  // them. Empty keeps every line.
+  std::string query;
+  // Optional caller limits: 0 (the default) means no limit. A limit that cuts the outline sets
+  // "truncated".
+  std::size_t max_controls = 0;
+  std::size_t max_bytes = 0;
+};
+
+// Renders the forest returned by Page::observe as text for a model to read, in page order and
+// without further browser calls: one line per control, heading, landmark and piece of text, e.g.
+//   - navigation "Repository"
+//     - link "Issues (40)" [ref=e35]
+//   - textbox "Search" [ref=e12] [placeholder="Find a file"]
+// Indentation is containment. Only a control carries a ref, and its states follow in brackets.
+// A wrapper that names nothing and holds fewer than two lines is left out and its lines move up, so
+// depth reflects the page's meaningful structure rather than its markup. A container's name is
+// printed when its author gave one (a landmark, dialog, table or list), never when it is only the
+// text inside it (a row or list item); text already said by the control, heading or container it
+// sits in is not repeated. Field values are never printed and nothing inside a password field is
+// read. Returns {"outline": text, "controlCount", "lineCount", "truncated"}.
+Json outline_observation(const Json& forest, const OutlineOptions& options = {});
 
 // Stateless comparison of compact_observation outputs. Reference/box changes
 // alone are ignored. Unique semantic identities survive reordering; a unique

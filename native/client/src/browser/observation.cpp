@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "suitecut/observation.hpp"
 #include <algorithm>
+#include <deque>
+#include <initializer_list>
 #include <map>
 #include <cstdint>
 #include <stdexcept>
@@ -379,6 +381,384 @@ Json compact_observation(const Json& forest, ObservationOptions options) {
               {"scanLimit", scan_limit},
               {"scannedNodes", scanned},
               {"textBytes", budget.used}};
+}
+
+namespace {
+bool one_of(std::string_view value, std::initializer_list<std::string_view> candidates) {
+  return std::find(candidates.begin(), candidates.end(), value) != candidates.end();
+}
+// A state from the node or its "states" object.
+const Json* state(const Json& node, std::string_view key) {
+  if (const auto value = field(node, key)) return value;
+  const auto states = field(node, "states");
+  return states ? field(*states, key) : nullptr;
+}
+bool on(const Json& node, std::string_view key) {
+  const auto value = state(node, key);
+  return value && value->is_bool() && value->as_bool();
+}
+// Runs of ASCII whitespace become one space and the ends are trimmed, as a page renders them.
+std::string squeezed(std::string_view value) {
+  std::string result;
+  result.reserve(value.size());
+  bool gap = false;
+  for (const auto c : value) {
+    if (c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\f') {
+      gap = !result.empty();
+      continue;
+    }
+    if (gap) result += ' ';
+    gap = false;
+    result += c;
+  }
+  return result;
+}
+// Text worth a line of its own: a letter or digit in any script, not a lone separator such as "|".
+bool worded(std::string_view value) {
+  return std::any_of(value.begin(), value.end(), [](char c) {
+    const auto byte = static_cast<unsigned char>(c);
+    return byte >= 0x80 || (byte >= '0' && byte <= '9') || (byte >= 'a' && byte <= 'z') ||
+           (byte >= 'A' && byte <= 'Z');
+  });
+}
+// Only the quote, the backslash and control characters are escaped, so other scripts stay as they
+// are.
+void escape(std::string& line, std::string_view value) {
+  constexpr char kHex[] = "0123456789abcdef";
+  for (const auto c : value) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (c == '"' || c == '\\') {
+      line += '\\';
+      line += c;
+    } else if (byte < 0x20) {
+      line += "\\u00";
+      line += kHex[byte >> 4];
+      line += kHex[byte & 15];
+    } else {
+      line += c;
+    }
+  }
+}
+void quote(std::string& line, std::string_view value) {
+  line += '"';
+  escape(line, value);
+  line += '"';
+}
+std::string lowered(std::string_view value) {
+  std::string result(value);
+  for (auto& c : result)
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  return result;
+}
+// A node whose "text" is what a person typed or picked rather than what the page says.
+bool field_like(const Json& node) {
+  return password(node) || on(node, "editable") || field(node, "readOnly") ||
+         !text(node, "inputType").empty() ||
+         one_of(text(node, "role"),
+                {"textbox", "searchbox", "combobox", "listbox", "spinbutton", "slider"});
+}
+// Containers that mean something to a reader. Everything else that is neither a control nor text
+// (a generic, a paragraph, a cell) is markup: its lines belong to the nearest container above.
+bool container(std::string_view role) {
+  return one_of(
+      role, {"navigation", "main",     "banner",     "contentinfo", "complementary", "search",
+             "form",       "region",   "dialog",     "alertdialog", "menu",          "menubar",
+             "tablist",    "tabpanel", "toolbar",    "tree",        "grid",          "treegrid",
+             "table",      "list",     "listitem",   "row",         "article",       "alert",
+             "status",     "group",    "radiogroup", "figure",      "iframe",        "progressbar",
+             "meter",      "feed",     "log",        "timer"});
+}
+// A row's or list item's accessible name is the text inside it, which the outline prints anyway.
+bool named_by_content(std::string_view role) { return one_of(role, {"row", "listitem"}); }
+// Containers that tell the reader something even with no name and one line inside.
+bool landmark(std::string_view role) {
+  return one_of(role, {"navigation", "main", "banner", "contentinfo", "complementary", "search",
+                       "form", "dialog", "alertdialog", "menu", "menubar", "tablist", "tabpanel",
+                       "toolbar", "iframe", "alert", "status"});
+}
+// Containers that are a statement by themselves once named: a status line, a progress bar, a frame
+// whose document could not be read.
+bool standalone(std::string_view role) {
+  return one_of(role, {"alert", "status", "progressbar", "meter", "timer", "iframe", "log"});
+}
+void append_states(std::string& line, const Json& node, std::string_view role, bool hidden,
+                   const OutlineOptions& options, std::string_view shown) {
+  if (const auto checked = state(node, "checked")) {
+    if (checked->is_bool() && checked->as_bool()) line += " [checked]";
+    if (checked->is_string() && checked->as_string() == "mixed") line += " [checked=mixed]";
+  }
+  if (on(node, "pressed")) line += " [pressed]";
+  if (const auto expanded = state(node, "expanded"); expanded && expanded->is_bool())
+    line += expanded->as_bool() ? " [expanded]" : " [expanded=false]";
+  for (const auto key : {"selected", "disabled", "required", "focused"})
+    if (on(node, key)) (line += " [") += std::string(key) + "]";
+  if (on(node, "readOnly") || on(node, "readonly")) line += " [readonly]";
+  if (const auto invalid = state(node, "invalid");
+      invalid && ((invalid->is_bool() && invalid->as_bool()) ||
+                  (invalid->is_string() && invalid->as_string() != "false")))
+    line += " [invalid]";
+  if (on(node, "editable") && !one_of(role, {"textbox", "searchbox", "combobox", "password"}))
+    line += " [editable]";
+  if (hidden) {
+    line += " [protected]";
+    return;
+  }
+  if (const auto type = text(node, "inputType"); !type.empty() && type != "text")
+    (line += " [type=") += std::string(type) + "]";
+  if (const auto placeholder = squeezed(text(node, "placeholder"));
+      !placeholder.empty() && placeholder != shown) {
+    line += " [placeholder=";
+    quote(line, placeholder);
+    line += ']';
+  }
+  if (const auto now = state(node, "valuenow"); now && now->is_number())
+    (line += " [value=") += now->dump() + "]";
+  if (options.urls)
+    if (const auto url = text(node, "url"); !url.empty()) {
+      line += " [url=";
+      quote(line, url);
+      line += ']';
+    }
+}
+}  // namespace
+
+Json outline_observation(const Json& forest, const OutlineOptions& options) {
+  if (!forest.is_array()) throw std::invalid_argument("Observation must be an array forest");
+  enum class Kind { control, text, container };
+  struct Item {
+    Kind kind;
+    std::string line;
+    std::size_t parent;    // The item it sits in, or kNone at the top.
+    bool wrapper = false;  // A container that names nothing and is not a landmark.
+    bool alone = false;    // A container that stays with one line inside.
+    bool empty = false;    // A container that stays with nothing inside.
+    bool matched = false;  // Its own line contains the query.
+    bool prose = false;    // A line of page text, which the text that follows it joins.
+    bool keep = true;
+    std::size_t lines = 0;  // Kept lines directly inside it.
+  };
+  struct Frame {
+    const Json::array* nodes;
+    std::size_t index = 0;
+    std::size_t item = kNone;           // What the nodes' lines sit in.
+    const std::string* said = nullptr;  // The name of the control, heading or container above.
+    bool pointer = false;
+    bool draft = false;
+    bool block = false;  // Leaving it ends a passage of text.
+  };
+  std::vector<Item> items;
+  // Names are compared by address further down the walk, so they must not move.
+  std::deque<std::string> names;
+  std::vector<Frame> frames{{&forest.as_array()}};
+  // The name of the control printed last, when nothing was printed since: a caption that only
+  // repeats it (a radio button's label) is left out.
+  const std::string* last_control = nullptr;
+  // A query is looked for in what the page says (a role, a name, a placeholder), never in the
+  // outline's own notation.
+  const auto wanted = lowered(options.query);
+  const auto has = [&](std::initializer_list<std::string_view> parts) {
+    if (wanted.empty()) return false;
+    std::string all;
+    for (const auto part : parts) (all += lowered(part)) += ' ';
+    return all.find(wanted) != std::string::npos;
+  };
+  const auto add = [&](Kind kind, std::string line, std::size_t parent, bool matched) {
+    items.push_back({kind, std::move(line), parent});
+    items.back().matched = matched;
+    last_control = nullptr;
+    return items.size() - 1;
+  };
+  // Whether text met next continues the passage printed last: nothing but inline markup
+  // (emphasis, code) has come between them.
+  bool joinable = false;
+  const auto say = [&](std::string_view value, const Frame& frame) {
+    if (options.interactive) return;
+    auto content = squeezed(value);
+    if (content.empty()) return;
+    const bool joins =
+        joinable && !items.empty() && items.back().prose && items.back().parent == frame.item;
+    // A lone separator such as "|" says nothing; punctuation that ends a passage belongs to it.
+    if (!worded(content) && !joins) return;
+    if (frame.said && frame.said->find(content) != std::string::npos) return;
+    if (last_control && *last_control == content) return;
+    const bool matched = has({content});
+    // A sentence broken up by markup reads as a sentence again.
+    if (joins) {
+      auto& line = items.back().line;
+      line.pop_back();  // The closing quote.
+      if (std::string_view(".,;:!?)]}%").find(content.front()) == std::string_view::npos)
+        line += ' ';
+      escape(line, content);
+      line += '"';
+      items.back().matched = items.back().matched || matched;
+      return;
+    }
+    std::string line = "text ";
+    quote(line, content);
+    add(Kind::text, std::move(line), frame.item, matched);
+    items.back().prose = true;
+    joinable = true;
+  };
+  while (!frames.empty()) {
+    auto& top = frames.back();
+    if (top.index == top.nodes->size()) {
+      if (top.block) joinable = false;
+      frames.pop_back();
+      continue;
+    }
+    // A copy: pushing a frame below invalidates the reference.
+    const auto frame = top;
+    const auto& node = top.nodes->at(top.index++);
+    if (node.is_string()) {
+      say(node.as_string(), frame);
+      continue;
+    }
+    if (!node.is_object() || on(node, "hidden")) continue;
+    const auto role = text(node, "role");
+    if (role == "text") {
+      const auto content = text(node, "text");
+      say(content.empty() ? text(node, "name") : content, frame);
+      continue;
+    }
+    // Anything but inline markup starts a new passage, and ends one when it closes.
+    const bool block = !one_of(role, {"strong", "emphasis", "code", "superscript", "subscript",
+                                      "mark", "time", "insertion", "deletion"});
+    if (block) joinable = false;
+    const bool hidden = password(node);
+    const auto children = field(node, "children");
+    const bool parent =
+        !hidden && children && children->is_array() && !children->as_array().empty();
+    auto name = squeezed(text(node, "name"));
+    // A node with nothing inside carries what it says as "text"; in a field that is what was typed.
+    const auto own = parent || hidden || field_like(node) ? std::string_view{} : text(node, "text");
+    Frame inner{parent ? &children->as_array() : nullptr,
+                0,
+                frame.item,
+                frame.said,
+                frame.pointer || pointer(node),
+                frame.draft || holds_draft(node),
+                block};
+    if (!text(node, "ref").empty() && (hidden || listed(node, frame.pointer))) {
+      // A nameless control is known by the text it carries, whole or not at all, and never by what
+      // a person typed into it.
+      if (name.empty() && !hidden && !frame.draft && !holds_value(node))
+        name = squeezed(parent ? std::string_view(visible_text(node)) : own);
+      std::string line(role.empty() ? "generic" : role);
+      if (!name.empty()) {
+        line += ' ';
+        quote(line, name);
+      }
+      (line += " [ref=") += std::string(text(node, "ref")) + "]";
+      append_states(line, node, role, hidden, options, name);
+      inner.item = add(Kind::control, std::move(line), frame.item,
+                       has({role, name, hidden ? std::string_view{} : text(node, "placeholder")}));
+      names.push_back(std::move(name));
+      last_control = &names.back();
+      if (!names.back().empty()) inner.said = &names.back();
+    } else if (role == "heading" && !(name.empty() && squeezed(own).empty())) {
+      if (name.empty()) name = squeezed(own);
+      std::string line = "heading ";
+      quote(line, name);
+      if (const auto level = state(node, "level"); level && level->is_number())
+        (line += " [level=") += level->dump() + "]";
+      inner.item = add(Kind::text, std::move(line), frame.item, has({role, name}));
+      names.push_back(std::move(name));
+      inner.said = &names.back();
+    } else if (one_of(role, {"img", "image"})) {
+      if (!options.interactive && !name.empty() &&
+          !(frame.said && frame.said->find(name) != std::string::npos)) {
+        std::string line = "img ";
+        quote(line, name);
+        add(Kind::text, std::move(line), frame.item, has({name}));
+      }
+      continue;
+    } else if (!own.empty()) {
+      say(own, frame);
+    } else if (container(role)) {
+      std::string line(role);
+      const bool named = !name.empty() && !named_by_content(role) &&
+                         !(frame.said && frame.said->find(name) != std::string::npos);
+      if (named) {
+        line += ' ';
+        quote(line, name);
+      }
+      if (const auto now = state(node, "valuenow"); now && now->is_number())
+        (line += " [value=") += now->dump() + "]";
+      inner.item = add(Kind::container, std::move(line), frame.item, named && has({role, name}));
+      items.back().wrapper = !named && !landmark(role);
+      items.back().alone = named || landmark(role);
+      items.back().empty = named && standalone(role);
+      if (named) {
+        names.push_back(std::move(name));
+        inner.said = &names.back();
+      }
+    } else if (!parent && !name.empty()) {
+      // Markup that carries its text as a name with nothing inside, such as a labelled icon.
+      say(name, frame);
+    }
+    if (parent) frames.push_back(inner);
+  }
+
+  // A query keeps the lines that match and the items around each of them; the wrappers among those
+  // are then judged like any others.
+  if (!wanted.empty()) {
+    for (auto& item : items) item.keep = item.matched;
+    for (auto at = items.size(); at-- > 0;)
+      if (items[at].keep && items[at].parent != kNone) items[items[at].parent].keep = true;
+  }
+  // Children follow their container, so one backward pass counts what each one holds and drops the
+  // wrappers left with too little to say; a dropped wrapper's lines count for the one around it.
+  std::size_t top_lines = 0;
+  const auto lines_of = [&](std::size_t at) -> std::size_t& {
+    return at == kNone ? top_lines : items[at].lines;
+  };
+  for (auto at = items.size(); at-- > 0;) {
+    auto& item = items[at];
+    if (!item.keep) continue;
+    if (item.kind == Kind::container) {
+      item.keep = item.lines >= 2 || (item.lines == 1 && item.alone) ||
+                  (item.lines == 0 && (item.empty || item.matched));
+      if (!item.keep) {
+        lines_of(item.parent) += item.lines;
+        continue;
+      }
+    }
+    ++lines_of(item.parent);
+  }
+  // Forward: each line's depth is that of the nearest kept item around it. A nameless wrapper that
+  // is the only thing in its container adds a level and nothing else, so it goes too.
+  std::vector<std::size_t> around(items.size(), kNone), depth(items.size(), 0);
+  std::string out;
+  std::size_t controls = 0, count = 0;
+  bool truncated = false;
+  for (std::size_t at = 0; at < items.size(); ++at) {
+    auto& item = items[at];
+    if (item.parent != kNone)
+      around[at] = items[item.parent].keep ? item.parent : around[item.parent];
+    if (!item.keep) continue;
+    if (item.kind == Kind::container && item.wrapper && lines_of(around[at]) == 1) {
+      lines_of(around[at]) = item.lines;
+      item.keep = false;
+      continue;
+    }
+    depth[at] = around[at] == kNone ? 0 : depth[around[at]] + 1;
+    const auto size = depth[at] * 2 + 2 + item.line.size() + (out.empty() ? 0 : 1);
+    if ((options.max_controls && item.kind == Kind::control && controls == options.max_controls) ||
+        (options.max_bytes && out.size() + size > options.max_bytes)) {
+      truncated = true;
+      break;
+    }
+    if (!out.empty()) out += '\n';
+    out.append(depth[at] * 2, ' ');
+    out += "- ";
+    out += item.line;
+    controls += item.kind == Kind::control;
+    ++count;
+  }
+  return Json{{"outline", std::move(out)},
+              {"controlCount", controls},
+              {"lineCount", count},
+              {"truncated", truncated}};
 }
 
 Json observation_diff(const Json& previous, const Json& current, std::size_t max_changes) {

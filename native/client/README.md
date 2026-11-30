@@ -49,7 +49,49 @@ that an application task succeeded. Screenshot, frame, and dialog inspection
 are modes of `observe`. The installed control executable's `--simple` mode
 publishes only these three tools and rejects raw evaluation and driver calls.
 
-`observe({"format":"compact"})` returns interactive controls with
+`observe({"format":"outline"})` returns the page as text for a model to read,
+and is what the CLI and MCP give agents by default:
+
+```text
+- banner
+  - navigation "Global"
+    - button "Products" [ref=e9] [expanded=false]
+    - link "Pricing" [ref=e17]
+  - link "Sign in" [ref=e19]
+- main
+  - heading "Files" [level=2]
+  - text "Latest commit 2 hours ago"
+  - textbox "Go to file" [ref=e60] [placeholder="Find a file"]
+```
+
+It is the page in reading order: one line per control, heading, landmark and
+piece of text, with indentation for containment. Only a control has a `ref`,
+which `act` takes; its states (`checked`, `expanded`, `disabled`, `selected`,
+`required`, `readonly`, `invalid`, `focused`, `editable`, an input's `type`, a
+slider's `value`) follow in brackets. A wrapper that names nothing and holds
+fewer than two lines is left out and its lines move up, so depth shows the
+page's structure rather than its markup. A container's name is printed when its
+author gave one (a landmark, dialog, table or list) and not when it is only the
+text inside it (a row or list item). Text already said by the control, heading
+or container around it is not repeated, text broken up by inline markup is one
+line, and a lone separator is dropped. Field values are never printed and
+nothing inside a password field is read. `interactive:true` leaves out text and
+images, `urls:true` adds each link's target, `query` keeps the lines whose
+role, name, text or placeholder contains it (ASCII case-insensitive) with the
+containers around them, and `scope` reads one CSS subtree. `maxControls` and
+`maxTextBytes` cut the outline only when a caller sets them, and `truncated`
+says so. The reply carries `outline`, `controlCount`, `url`, `title` and
+`revision`. On the pages the benchmark reads, the default outline is two to
+five times smaller than the compact format while also carrying the page's
+paragraphs, which the compact format leaves out; the interactive outline is
+four to six times smaller.
+
+`observe` reads the page and every frame in it as one snapshot. While a frame
+is loading or being replaced the engine refuses that snapshot; `observe` reads
+again until it settles or the deadline comes.
+
+`observe({"format":"compact"})` returns the same controls as JSON, for a
+program rather than a model: interactive controls with
 their supported actions and separate text context. Inert layout nodes are not
 advertised as controls, and neither is an image or wrapper that shows a pointer
 only because it sits inside a clickable control: the cursor is inherited, and a
@@ -74,8 +116,8 @@ a scope change returns `reset:true` with controls. Every snapshot still retires
 old refs. A similar-looking node is never assigned an old ref. Diffs flag
 ambiguity and suppress removals when their input was incomplete.
 
-`act` and `wait` accept `response:full|compact|delta|none`, and the same
-`maxControls`/`maxTextBytes` as `observe` for the compact or delta
+`act` and `wait` accept `response:full|outline|compact|delta|none`, and the same
+`maxControls`/`maxTextBytes` as `observe` for the outline, compact or delta
 observation they return (other responses refuse them). The
 C++ API keeps its existing full default. `none` avoids the post-action snapshot and its browser
 round trips; refs remain usable for a known sequence until a later snapshot or

@@ -26,10 +26,10 @@ use the median call.
 
 - **Launch**: from starting the tool to a page that answers.
 - **Snapshot**: the text an agent reads to choose what to do. Tokens are characters / 4.
-  - suitecut: `observe`, the compact observation `suitecut-native-control` gives agents by
-    default (the controls an agent can act on, with refs, their enclosing containers and the
-    page's text), as the JSON line it prints; the full `observe` (`format: "full"`, the
-    whole page tree) is measured too.
+  - suitecut: `observe` with `interactive`, the outline `suitecut-native-control` gives agents
+    to choose a control (one line of text per control, heading and landmark, with refs), as
+    the JSON line it prints; the default `observe`, the same outline with the page's text, is
+    measured too.
   - agent-browser: `snapshot -i`, which its documentation recommends to agents; the full
     `snapshot` is measured too.
   - browser-use: `get_browser_state_summary()` and `dom_state.llm_representation()`, the
