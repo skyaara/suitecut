@@ -88,7 +88,10 @@ bool safe_token(const std::string& value, std::size_t maximum);
 
 struct HostOptions {
   LaunchOptions launch;
-  std::string tools = "core,debug,media";          // tool groups agents may use
+  std::string tools = "core,debug,media";  // tool groups agents may use
+  // The recording tool's FFmpeg and ffprobe when a call names none; empty
+  // keeps the driver's defaults.
+  std::string ffmpeg, ffprobe;
   std::set<std::string> schemes{"http", "https"};  // what tabs.open and tabs.navigate accept
 };
 

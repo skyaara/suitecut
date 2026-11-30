@@ -2,6 +2,7 @@
 #include "suitecut/agent_driver.hpp"
 #include "suitecut/simple_agent.hpp"
 #include "suitecut/agent_tools.hpp"
+#include "bundled_tools.hpp"
 #include "control_cli.hpp"
 #include "control_session.hpp"
 #include <iostream>
@@ -188,7 +189,13 @@ int main(int argc, char** argv) {
   Json observation{{"format", "outline"}};
   std::vector<std::string> words;
   std::string vault_path, vault_password_env;
+  // The recording tool's media helpers: the pair a full runtime keeps beside
+  // this executable, unless --ffmpeg/--ffprobe or a call names another.
+  std::string ffmpeg, ffprobe;
   try {
+    const auto bin = suitecut::control::executable_directory(argv[0]);
+    ffmpeg = suitecut::control::bundled_tool(bin, "ffmpeg");
+    ffprobe = suitecut::control::bundled_tool(bin, "ffprobe");
     for (int i = 1; i < argc; ++i) {
       const std::string argument = argv[i];
       auto value = [&]() -> std::string {
@@ -230,6 +237,10 @@ int main(int argc, char** argv) {
         vault_path = value();
       else if (argument == "--credential-password-env")
         vault_password_env = value();
+      else if (argument == "--ffmpeg")
+        ffmpeg = value();
+      else if (argument == "--ffprobe")
+        ffprobe = value();
       else if (argument == "--profile")
         options.profile = value();
       else if (argument == "--browser-arg")
@@ -379,6 +390,7 @@ int main(int argc, char** argv) {
       auto driver = std::make_unique<suitecut::AgentDriver>(browser);
       auto simple = std::make_unique<suitecut::SimpleAgent>(*driver);
       if (vault) driver->set_credential_vault(vault);
+      driver->set_media_tools(ffmpeg, ffprobe);
       if (listener >= 0) {
         suitecut::control::serve_session(
             session, listener, ready,

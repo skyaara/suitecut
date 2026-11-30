@@ -191,6 +191,7 @@ Host::OwnerAgent& Host::AgentOf(const std::string& owner) {
     slot->driver = std::make_unique<AgentDriver>(*browser_);
     slot->driver->set_profile_contexts(
         [this](const std::string& profile) -> const Context& { return SavedContext(profile); });
+    slot->driver->set_media_tools(options_.ffmpeg, options_.ffprobe);
     slot->simple = std::make_unique<SimpleAgent>(*slot->driver);
   }
   return *slot;
@@ -378,7 +379,8 @@ const Context& Host::SavedContext(const std::string& profile) {
   std::lock_guard lock(saved_mutex_);
   auto found = saved_contexts_.find(profile);
   if (found == saved_contexts_.end())
-    found = saved_contexts_.emplace(profile, browser_->new_context(Json{{"profile", profile}})).first;
+    found =
+        saved_contexts_.emplace(profile, browser_->new_context(Json{{"profile", profile}})).first;
   return found->second;
 }
 

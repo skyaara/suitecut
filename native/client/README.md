@@ -588,16 +588,55 @@ when `actualPath` is omitted; `diffPath` must name a new output file:
 {"tool":"image_compare","arguments":{"expectedPath":"/absolute/baseline.png","channelTolerance":3,"diffPath":"/absolute/new-diff.png"}}
 ```
 
-Chromium capture adds `Page::start_recording/stop_recording/recording_status/
-cancel_recording`, `start_tracing/stop_tracing` and
-`start_profiler/stop_profiler`, with corresponding `recording`, `tracing` and
-`profiler` agent tools. Recording accepts MP4/WebM, caller-chosen capture settings and
-any positive output FPS. Source frames are resampled to that output timeline; output
-FPS is not a promise of distinct compositor frames at that rate. A recording
-uses a source spool and an FFmpeg/ffprobe finalization helper, with
-metadata alongside the video. Trace/profile JSON and media artifacts are
-created exclusively. These Chromium features have separate runtime validation;
-their presence does not imply Firefox support.
+The `recording` agent tool (in the `media` group) records the active page to a
+new video file on SuiteCut's engine and on external Chromium, with one set of
+fields:
+
+```json
+{"tool":"recording","arguments":{"fields":{"action":"start","path":"/absolute/new.mp4","fps":60,"audio":true}}}
+{"tool":"recording","arguments":{"fields":{"action":"stop"}}}
+```
+
+`start` takes `path` and optionally `fps` (default 30) and `ffmpegPath`;
+`stop` finishes the file and returns its details, `cancel` abandons it and
+`status` reports progress; when the page has no recording it answers
+`{"phase":"idle"}` on SuiteCut's engine and, on external Chromium,
+`{"state":"idle"}` or the last finished recording's details. A page records one video at a time. What else `start` takes depends
+on the browser, and a field the browser in use does not take is refused by
+name:
+
+| | SuiteCut engine | External Chromium |
+| --- | --- | --- |
+| Output | `.webm` (VP9/Opus); `.mp4` on macOS (hardware H.264/AAC) | Silent `.mp4` or `.webm` |
+| Size | `width`, `height`: the exact output size, by default the engine's capture size | `maxWidth`, `maxHeight`: bounds on the captured frames |
+| Sound | `audio: true` adds the page's sound | None |
+| Bounds | `maxFileBytes`, a file-size quota (none by default) | `maxDurationMs`, `quality` |
+| Other actions | `pause`, `resume` | None |
+| Helpers | `ffmpegPath` | `ffmpegPath`, `ffprobePath` |
+
+The engine names a recording by an ID that its later commands must carry; the
+tool keeps it for the page, so `stop`, `status`, `cancel`, `pause` and `resume`
+take no other field. A `stop` that fails for another reason than the recording
+being gone leaves it reachable for another try. When a call names no
+`ffmpegPath` or `ffprobePath`, the tool uses the host's
+(`AgentDriver::set_media_tools`), else `/usr/bin/ffmpeg` and
+`/usr/bin/ffprobe`. `suitecut-native-control` sets them at startup to the
+`ffmpeg` and `ffprobe` beside it, which a full runtime bundles, or to
+`--ffmpeg FILE` and `--ffprobe FILE`; a named session keeps the ones its `open`
+started with. `suitecut-session` does the same for its agents.
+
+In C++, `Page::start_recording/stop_recording/recording_status/
+cancel_recording` are the external Chromium recorder, and
+`Page::command("recording", ...)` reaches the engine's own protocol
+(`outputPath`, `framesPerSecond`, `width`, `height`, `audio`, `ffmpegPath`,
+then `recordingId`). Chromium also has `start_tracing/stop_tracing` and
+`start_profiler/stop_profiler`, with `tracing` and `profiler` agent tools.
+Recording accepts any positive output FPS. Source frames are resampled to that
+output timeline; output FPS is not a promise of distinct compositor frames at
+that rate. A Chromium recording uses a source spool and an FFmpeg/ffprobe
+finalization helper, with metadata alongside the video. Trace/profile JSON and
+media artifacts are created exclusively. These features have separate runtime
+validation; their presence does not imply Firefox support.
 
 ## Browser-control coverage
 

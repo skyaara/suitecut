@@ -27,6 +27,10 @@ class AgentDriver {
   // share an engine share these; without it, the driver keeps its own.
   using ProfileContexts = std::function<const Context&(const std::string& profile)>;
   void set_profile_contexts(ProfileContexts contexts);
+  // The FFmpeg and ffprobe the recording tool uses when a call names none,
+  // such as the pair a runtime bundles. An empty path keeps the default,
+  // /usr/bin/ffmpeg or /usr/bin/ffprobe.
+  void set_media_tools(std::string ffmpeg, std::string ffprobe);
   Json call(const std::string& tool, const Json& arguments = Json::object{});
   // Serialized, page-scoped calls only. Caps the native operation and nested
   // wait/batch budget; never changes the caller's persistent page timeout.
@@ -38,7 +42,12 @@ class AgentDriver {
 
  private:
   void DropIncognitoPage(int id);
+  Json RecordingCommand(const Page& page, const Json& fields);
   std::shared_ptr<CredentialVault> vault_;
+  std::string ffmpeg_, ffprobe_;
+  // SuiteCut's engine names a recording by an ID that its later actions must
+  // carry, and records one at a time per page; the tool keeps that ID here.
+  std::map<int, std::string> recordings_;
   Browser& browser_;
   std::shared_ptr<Transport> transport_;
   std::map<int, Context> contexts_;  // Only SDK-owned contexts for attached browsers.

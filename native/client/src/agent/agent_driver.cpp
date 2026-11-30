@@ -195,6 +195,81 @@ AgentDriver::AgentDriver(Browser& browser) : browser_(browser), transport_(brows
 void AgentDriver::set_profile_contexts(ProfileContexts contexts) {
   shared_profiles_ = std::move(contexts);
 }
+void AgentDriver::set_media_tools(std::string ffmpeg, std::string ffprobe) {
+  ffmpeg_ = std::move(ffmpeg);
+  ffprobe_ = std::move(ffprobe);
+}
+Json AgentDriver::RecordingCommand(const Page& page, const Json& fields) {
+  const auto action = fields.at("action").as_string();
+  const auto ready = browser_.ready();
+  if (ready.contains("backend") && ready.at("backend") != Json("cef")) {
+    // External browsers take the tool's fields as they are and refuse the
+    // ones they do not have.
+    auto request = fields;
+    if (action == "start") {
+      if (!ffmpeg_.empty() && !request.contains("ffmpegPath")) request["ffmpegPath"] = ffmpeg_;
+      if (!ffprobe_.empty() && !request.contains("ffprobePath")) request["ffprobePath"] = ffprobe_;
+    }
+    return page.command("recording", std::move(request));
+  }
+  const auto named = [](Json result) {
+    // The engine calls the file outputPath; answer with the caller's name for it too.
+    if (result.is_object() && result.contains("outputPath"))
+      result["path"] = result.at("outputPath");
+    return result;
+  };
+  if (action == "start") {
+    static const std::set<std::string> taken{"action", "path",  "fps",          "width",
+                                             "height", "audio", "maxFileBytes", "ffmpegPath"};
+    for (const auto& [key, unused] : fields.as_object()) {
+      (void)unused;
+      if (!taken.contains(key))
+        throw std::invalid_argument("SuiteCut's engine does not take recording field " + key +
+                                    "; it takes path, fps, width, height, audio, maxFileBytes "
+                                    "and ffmpegPath");
+    }
+    if (!fields.contains("path")) throw std::invalid_argument("Recording start requires path");
+    // The engine captures at one size for its whole life and reports it when
+    // ready; recording at that size needs no scaling.
+    const auto size = [&](const char* key, const char* reported) {
+      if (fields.contains(key)) return fields.at(key);
+      if (!ready.contains(reported))
+        throw std::invalid_argument("Recording start requires width and height");
+      return ready.at(reported);
+    };
+    Json start{{"action", "start"},
+               {"outputPath", fields.at("path")},
+               {"framesPerSecond", get(fields, "fps", 30)},
+               {"width", size("width", "captureWidth")},
+               {"height", size("height", "captureHeight")},
+               {"audio", get(fields, "audio", false)},
+               {"ffmpegPath", get(fields, "ffmpegPath",
+                                  ffmpeg_.empty() ? std::string("/usr/bin/ffmpeg") : ffmpeg_)}};
+    if (fields.contains("maxFileBytes")) start["maxFileBytes"] = fields.at("maxFileBytes");
+    auto started = page.command("recording", std::move(start));
+    recordings_[active_] = started.at("id").as_string();
+    return named(std::move(started));
+  }
+  if (fields.as_object().size() != 1)
+    throw std::invalid_argument("Recording " + action + " takes no other fields");
+  const auto found = recordings_.find(active_);
+  if (found == recordings_.end()) {
+    if (action == "status") return Json{{"phase", "idle"}};
+    throw std::runtime_error("This page has no active recording");
+  }
+  try {
+    auto result =
+        page.command("recording", Json{{"action", action}, {"recordingId", found->second}});
+    if (action == "stop" || action == "cancel") recordings_.erase(active_);
+    return named(std::move(result));
+  } catch (const std::exception& error) {
+    // The engine already let go of it, so nothing is left to stop or cancel.
+    // Any other failure may leave it recording: keep the ID for another try.
+    if (std::string(error.what()).find("Unknown native recording") != std::string::npos)
+      recordings_.erase(active_);
+    throw;
+  }
+}
 AgentDriver::~AgentDriver() {
   for (const auto& [id, unused] : pending_) {
     (void)unused;
@@ -213,6 +288,7 @@ void AgentDriver::forget_page(int id) {
   // cannot reach another page.
   pages_.erase(found);
   snapshots_.erase(id);
+  recordings_.erase(id);
   if (const auto context = contexts_.find(id); context != contexts_.end()) {
     try {
       context->second.close();
@@ -414,21 +490,42 @@ Json AgentDriver::tools() {
            {"name", str},
            {"credential", obj}},
       {"action"}));
-  for (const std::string family : {"recording", "tracing", "profiler"}) {
-    Json props{{"action", Json{{"type", "string"},
-                               {"enum", family == "recording"
-                                            ? Json::array{"start", "stop", "status", "cancel"}
-                                            : Json::array{"start", "stop", "status"}}}},
-               {"path", str}};
-    if (family == "recording") {
-      props["fps"] = schema("number");
-      props["quality"] = number;
-      props["maxWidth"] = number;
-      props["maxHeight"] = number;
-      props["maxDurationMs"] = number;
-      props["ffmpegPath"] = str;
-      props["ffprobePath"] = str;
-    }
+  // One recording vocabulary for both recorders. The driver hands these fields
+  // to external Chromium as they are and translates them for SuiteCut's engine.
+  out.push_back(tool(
+      "recording",
+      "Record the page to a new video file: start, then stop to finish it; cancel abandons it. "
+      "SuiteCut's engine writes .webm, or .mp4 on macOS, at width by height (default: the "
+      "capture size), with the page's sound when audio is true, and can pause and resume. "
+      "External Chromium writes silent .mp4 or .webm and takes quality, maxWidth, maxHeight, "
+      "maxDurationMs and ffprobePath instead of width, height, audio and maxFileBytes. fps is "
+      "the output rate; source frames are resampled to it. A field the browser in use does not "
+      "take is refused. One recording per page.",
+      Json{{"fields",
+            Json{{"type", "object"},
+                 {"properties",
+                  Json{{"action", Json{{"type", "string"},
+                                       {"enum", Json::array{"start", "stop", "status", "cancel",
+                                                            "pause", "resume"}}}},
+                       {"path", str},
+                       {"fps", schema("number")},
+                       {"width", number},
+                       {"height", number},
+                       {"audio", boolean},
+                       {"maxFileBytes", number},
+                       {"quality", number},
+                       {"maxWidth", number},
+                       {"maxHeight", number},
+                       {"maxDurationMs", number},
+                       {"ffmpegPath", str},
+                       {"ffprobePath", str}}},
+                 {"required", Json::array{"action"}},
+                 {"additionalProperties", false}}}},
+      {"fields"}));
+  for (const std::string family : {"tracing", "profiler"}) {
+    Json props{
+        {"action", Json{{"type", "string"}, {"enum", Json::array{"start", "stop", "status"}}}},
+        {"path", str}};
     if (family == "tracing") {
       props["categories"] = str;
       props["maxDurationMs"] = number;
@@ -437,9 +534,7 @@ Json AgentDriver::tools() {
       props["samplingIntervalUs"] = number;
       props["maxDurationMs"] = number;
     }
-    out.push_back(tool(family,
-                       "Native Chromium capture; output files are created exclusively. Recording "
-                       "resamples source frames to requested output FPS.",
+    out.push_back(tool(family, "Native Chromium capture; output files are created exclusively.",
                        Json{{"fields", Json{{"type", "object"},
                                             {"properties", props},
                                             {"required", Json::array{"action"}},
@@ -1014,7 +1109,8 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
         } else {
           auto found = profiles_.find(profile);
           if (found == profiles_.end())
-            found = profiles_.emplace(profile, browser_.new_context(Json{{"profile", profile}})).first;
+            found =
+                profiles_.emplace(profile, browser_.new_context(Json{{"profile", profile}})).first;
           context = &found->second;
         }
         auto created = context->new_page();
@@ -1066,6 +1162,7 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
           pages_.at(id).close();
         pages_.erase(id);
         snapshots_.erase(id);
+        recordings_.erase(id);
         DropIncognitoPage(id);
         if (active_ == id) active_ = 1;
       }
@@ -1140,8 +1237,9 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
     return Json{{"events", std::move(events)},
                 {"droppedEvents", transport_->stats().dropped_events}};
   }
+  if (name == "recording") return RecordingCommand(page, args.at("fields"));
   for (const auto& family : {"network", "dialog", "console", "initScript", "emulation", "storage",
-                             "download", "recording", "tracing", "profiler"})
+                             "download", "tracing", "profiler"})
     if (name == family) return page.command(family, args.at("fields"));
   throw std::invalid_argument("Unknown native agent tool: " + name);
 }

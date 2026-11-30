@@ -6,6 +6,7 @@
 // The worker owns the engine and serves its private Unix socket (see
 // control_session.hpp for framing and startup), speaking protocol 0 and
 // protocol 1 (protocol.hpp).
+#include "bundled_tools.hpp"
 #include "control_session.hpp"
 #include "protocol.hpp"
 #include "suitecut/agent_tools.hpp"
@@ -23,6 +24,7 @@ int usage() {
   std::cerr << "usage: suitecut-session --session NAME --browser /absolute/suitecut-browser "
                "--profile /absolute/profile [--scale 1|2] [--session-dir DIR] [--idle-ms N]\n"
                "       [--tools GROUPS] [--allow-schemes LIST] [--grants optional|required]\n"
+               "       [--ffmpeg FILE] [--ffprobe FILE]\n"
                "       [--protocol-0 on|off] [--protocol-1 on|off] start|status|close\n"
                "       suitecut-session --version --json\n";
   return 2;
@@ -62,6 +64,11 @@ int main(int argc, char** argv) {
     session.idle_ms = 30 * 60 * 1000;
     std::string command;
     bool version = false, json = false;
+    // The recording tool's media helpers: the pair a runtime keeps beside this
+    // program, unless --ffmpeg or --ffprobe names another.
+    const auto bin = suitecut::control::executable_directory(argv[0]);
+    host.ffmpeg = suitecut::control::bundled_tool(bin, "ffmpeg");
+    host.ffprobe = suitecut::control::bundled_tool(bin, "ffprobe");
     for (int i = 1; i < argc; ++i) {
       const std::string argument = argv[i];
       auto value = [&]() -> std::string {
@@ -82,6 +89,10 @@ int main(int argc, char** argv) {
         session.idle_ms = static_cast<int>(Json::parse(value()).as_int());
       else if (argument == "--tools")
         host.tools = value();
+      else if (argument == "--ffmpeg")
+        host.ffmpeg = value();
+      else if (argument == "--ffprobe")
+        host.ffprobe = value();
       else if (argument == "--allow-schemes")
         host.schemes = schemes_in(value());
       else if (argument == "--grants") {

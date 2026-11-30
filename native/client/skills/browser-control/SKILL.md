@@ -32,7 +32,12 @@ host supplies reasoning; the executable performs native browser operations.
    needed by the task. `tools all` lists the full native surface. CLI artifacts
    are files: `screenshot --output /absolute/new.png` or `snapshot --output
    /absolute/new.json`. Existing files are never overwritten.
-8. Confirm a visible task outcome. Delivered input is not proof of task success.
+8. To record the page as video, use `--tools media call recording
+   '{"fields":{"action":"start","path":"/absolute/new.mp4"}}'`, act, then
+   `call recording '{"fields":{"action":"stop"}}'`. The reply names the file.
+   On the SuiteCut engine `"audio":true` adds the page's sound; the file must
+   not exist yet and one page records one video at a time.
+9. Confirm a visible task outcome. Delivered input is not proof of task success.
    End with `--session NAME close`; idle sessions also retire automatically.
 
 Commands are literal argument vectors. If invoking through a shell, quote text
