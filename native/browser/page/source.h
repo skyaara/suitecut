@@ -539,6 +539,8 @@ class Source : public CefClient,
   void SetPageHidden(bool hidden);
   void SetFocusEmulation(bool enabled);
   std::string recording_snapshot_pending_;
+  double recording_snapshot_due_ms_ = 0;
+  uint64_t recording_snapshot_token_ = 0;
 #if defined(__APPLE__)
   // A shared session plays the sound it captures, which CEF mutes, so the
   // person still hears a page while a recording or stream takes its sound.

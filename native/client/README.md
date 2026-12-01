@@ -1058,7 +1058,8 @@ check it:
   recording gets sound that starts after it, and none of a sound already
   playing when it started. A page whose sound was taken stays drawn until
   that sound stops (Chromium keeps a captured tab drawn), then hides as
-  usual. Without `hide_background_pages` the engine takes every page's
+  usual. This holds after a stream switches to another page too: the page it
+  left stays drawn until its sound stops. Without `hide_background_pages` the engine takes every page's
   sound, as before, and pages play none aloud.
 
 ## Sanitizers and fuzzing

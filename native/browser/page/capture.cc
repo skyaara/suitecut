@@ -298,12 +298,18 @@ bool Source::NeedsAudio() {
 #include "controllers/media/audio_failure.inc"
 
 auto Source::ScheduleRecordingSnapshot(const std::string& id, int delay) -> void {
-  if (recording_snapshot_pending_ == id) return;
+  // One snapshot waits per recording; a sooner request (the encoder's, once
+  // prepared) replaces a later retry instead of waiting for it.
+  const double due = Now() + delay;
+  if (recording_snapshot_pending_ == id && recording_snapshot_due_ms_ <= due) return;
   recording_snapshot_pending_ = id;
+  recording_snapshot_due_ms_ = due;
+  const auto token = ++recording_snapshot_token_;
   CefPostDelayedTask(
-      TID_UI, new Task([self = CefRefPtr<Source>(this), alive = engine_.Alive(), id] {
+      TID_UI, new Task([self = CefRefPtr<Source>(this), alive = engine_.Alive(), id, token] {
         if (!*alive) return;
-        if (self->recording_snapshot_pending_ != id) return;
+        if (self->recording_snapshot_pending_ != id || self->recording_snapshot_token_ != token)
+          return;
         self->recording_snapshot_pending_.clear();
         auto controls = self->engine_.recordings();
         if (!self->browser_ || !controls->Owns(id, self->page_id_) ||
