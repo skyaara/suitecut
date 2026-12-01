@@ -13,12 +13,13 @@
   about 30% on an M4. Embedders turn it on with the new
   `LaunchOptions::hide_background_pages`; without it every page keeps drawing
   as before. Focus emulation is off while a page is hidden, because Chromium
-  keeps a page with emulated focus visible. The CEF suite's new case
-  `cpp.hidden-pages` checks it in a launched engine: a page hides when the
-  grace ends and runs no animation frames while hidden, a screenshot of a
-  hidden page shows what the page drew while hidden, a frame subscriber keeps
-  its page drawn, and a subscriber arriving at a hidden page gets a frame at
-  once.
+  keeps a page with emulated focus visible. Two new CEF suite cases check it
+  in a launched engine. `cpp.hidden-pages` covers tab switches (the first
+  frame is current, never the picture from before the page hid), captures,
+  the agent's tools, navigation, reload, close, restart and dialogs on hidden
+  pages. `cpp.hidden-media` covers media, recording and two sinks on one
+  page. A tab playing sound is not hidden: Chromium keeps a tab whose audio
+  the engine captures drawn.
 
 - Agent observations are an outline by default. `observe` in the CLI and MCP
   (`format: "outline"` elsewhere) returns the page as indented text in reading

@@ -1035,6 +1035,25 @@ that needed it, and shows it again before the next one runs. A hidden page
 keeps its memory, network and scripts; it stops painting and animation
 frames and its timers are throttled, as a background tab in Chrome.
 
+What that means for a host, as `cpp.hidden-pages` and `cpp.hidden-media`
+check it:
+
+- Captures need no preparation. A screenshot, PDF, recording, or an
+  agent's observe or act on a hidden page is a command: it shows the page,
+  which paints at once, and captures what the page shows now. The page
+  hides again 30 seconds after the last of them, so an agent working a tab
+  does not make it flicker between its steps.
+- A viewer attaching to a hidden page gets a frame of it at once, never the
+  picture from before it hid, and input paints as fast as on a page that
+  never hid.
+- A page that navigates by itself while hidden loads its new document
+  hidden. A reload or navigation the host asks for is a command and loads
+  visible.
+- A tab playing sound is not hidden. The engine captures each page's audio
+  for recordings and streams, and Chromium keeps a tab whose audio is
+  captured drawn; Chrome would hide it and spare only its timers. Muted
+  video is hidden, and Chromium pauses it until the tab is shown.
+
 ## Sanitizers and fuzzing
 
 ```sh
