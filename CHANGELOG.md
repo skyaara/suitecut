@@ -18,8 +18,18 @@
   frame is current, never the picture from before the page hid), captures,
   the agent's tools, navigation, reload, close, restart and dialogs on hidden
   pages. `cpp.hidden-media` covers media, recording and two sinks on one
-  page. A tab playing sound is not hidden: Chromium keeps a tab whose audio
-  the engine captures drawn.
+  page. Tabs playing sound hide too, and their sound plays aloud: in a
+  shared session the engine takes a page's sound (CEF's capture, which mutes
+  the page and keeps it drawn) only for a recording or stream that asks for
+  it, and plays what it takes. Such a recording gets sound that starts after
+  it, not a sound already playing when it started.
+
+- A recording started on a page that has stopped painting no longer waits
+  forever for its first frame. The engine asked such a page for one
+  snapshot, which on a quiet page can bring no picture; it now asks again
+  every 100 ms until the recording has its first frame. A recording without
+  sound on a static page that had been idle for 3 seconds hung in 5 of 9
+  tries before and in none of 16 after.
 
 - Agent observations are an outline by default. `observe` in the CLI and MCP
   (`format: "outline"` elsewhere) returns the page as indented text in reading

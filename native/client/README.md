@@ -1049,10 +1049,17 @@ check it:
 - A page that navigates by itself while hidden loads its new document
   hidden. A reload or navigation the host asks for is a command and loads
   visible.
-- A tab playing sound is not hidden. The engine captures each page's audio
-  for recordings and streams, and Chromium keeps a tab whose audio is
-  captured drawn; Chrome would hide it and spare only its timers. Muted
-  video is hidden, and Chromium pauses it until the tab is shown.
+- A tab playing sound hides like any other, and its sound keeps playing, as
+  in Chrome. Muted video is hidden, and Chromium pauses it until the tab is
+  shown.
+- The engine takes a page's sound only for a recording or stream with
+  `audio: true` on it, and plays what it takes so a person still hears it.
+  CEF starts taking it when the page starts making sound, so such a
+  recording gets sound that starts after it, and none of a sound already
+  playing when it started. A page whose sound was taken stays drawn until
+  that sound stops (Chromium keeps a captured tab drawn), then hides as
+  usual. Without `hide_background_pages` the engine takes every page's
+  sound, as before, and pages play none aloud.
 
 ## Sanitizers and fuzzing
 

@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <map>
+#include <mutex>
 
 #include "app/context_menus.h"
+#if defined(__APPLE__)
+#include "media/audio_monitor.h"
+#endif
 #include "input/person_prompts.h"
 #include "network/network_request_rows.h"
 #include "page/window_mode.h"
@@ -530,11 +534,16 @@ class Source : public CefClient,
 
  private:
   bool NeedsLive();
+  bool NeedsAudio();
   void ScheduleLivenessCheck(double wait_ms);
   void SetPageHidden(bool hidden);
   void SetFocusEmulation(bool enabled);
   std::string recording_snapshot_pending_;
 #if defined(__APPLE__)
+  // A shared session plays the sound it captures, which CEF mutes, so the
+  // person still hears a page while a recording or stream takes its sound.
+  std::mutex playback_mutex_;
+  std::unique_ptr<suitecut::AudioMonitor> playback_;
   std::unique_ptr<suitecut::MacCapturePool> native_capture_pool_;
   std::shared_ptr<suitecut::MacCaptureFrame> native_capture_snapshot_;
   // An embedding app's viewer: each view paint goes to it as an IOSurface.

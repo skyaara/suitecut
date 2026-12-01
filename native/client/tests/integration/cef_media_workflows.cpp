@@ -127,6 +127,28 @@ int main(int argc, char** argv) {
             audio ? "silent static page starts and finishes with audio enabled"
                   : "static page starts and finishes without new animation paints");
     }
+    // A page that stopped painting seconds ago may bring no picture for the
+    // start's paint request; the recording keeps asking until it has a frame.
+    for (int attempt = 0; attempt < 3; ++attempt) {
+      std::this_thread::sleep_for(3s);
+      const auto path = output / ("idle-" + std::to_string(attempt) + ".mp4");
+      const auto began = std::chrono::steady_clock::now();
+      auto idle = page.command("recording", Json{{"action", "start"},
+                                                 {"ffmpegPath", argv[2]},
+                                                 {"outputPath", path.string()},
+                                                 {"framesPerSecond", 30},
+                                                 {"width", 1280},
+                                                 {"height", 720},
+                                                 {"audio", false}});
+      const auto start_ms = std::chrono::duration<double, std::milli>(
+                                std::chrono::steady_clock::now() - began)
+                                .count();
+      auto done =
+          page.command("recording", Json{{"action", "stop"}, {"recordingId", idle.at("id")}});
+      check(done.at("failure").as_string().empty() && done.at("outputFrames").as_double() > 0 &&
+                start_ms < 5000,
+            "a recording starts on a static page that stopped painting");
+    }
 #endif
     browser.close();
     report["ok"] = true;

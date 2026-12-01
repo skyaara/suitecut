@@ -4,11 +4,14 @@
 // Chrome background tab is; what Chromium then does to its media is
 // Chromium's own policy, which this case pins down:
 //
-// - a tab playing sound is never hidden: the engine captures every page's
-//   audio (for recordings and streams) through CEF's loopback capture, and
-//   Chromium keeps a tab it captures drawn. Its audio keeps playing at full
-//   speed, alone or with video. Chrome would hide such a tab and only spare
-//   its timers; that difference is pinned here so a change to it is seen;
+// - a tab playing sound hides, as a Chrome background tab does, and its
+//   sound keeps playing at full speed, alone or with video. The engine takes
+//   a page's sound (CEF's loopback capture, which mutes the page and keeps it
+//   drawn) only for a recording or stream that asks for it;
+// - CEF starts taking a page's sound only when the page starts making it, so
+//   such a recording gets sound that starts after it and none of a sound
+//   already playing; a page whose sound was taken stays drawn while that
+//   sound lasts, and hides once it stops. Both are pinned so a change is seen;
 // - a muted, video-only player hides like any page, runs no animation
 //   frames, and plays again once its tab is shown (what Chromium did to it
 //   while hidden is reported, not asserted);
@@ -18,7 +21,9 @@
 //   when one of them leaves, and hides once the grace after the last ends.
 //
 // This is the case cpp.hidden-media of tests/cef. It needs FFmpeg
-// (SUITECUT_FFMPEG) to make its media and to record.
+// (SUITECUT_FFMPEG) to make its media and to record. Its media plays at 1%
+// volume, which Chromium still counts as sound; --mute-audio would make
+// Chromium treat every tab as silent.
 //
 // usage: suitecut-native-cef_hidden_media ENGINE OUT_DIR
 // Writes OUT_DIR/results.json, with what Chromium did under "metrics".
@@ -50,13 +55,15 @@ std::vector<std::uint8_t> bytes_of(const fs::path& file) {
 
 // A page playing `media`: logs the media's time and pause state with each
 // visibility change.
+// `autoplay` false leaves it paused until the test calls play().
 std::string media_page(const std::string& title, const std::string& tag, const std::string& file,
-                       bool muted) {
+                       bool muted, bool autoplay = true) {
   return page_html(
       title,
-      "window.media=document.querySelector('#media');"
+      "window.media=document.querySelector('#media');media.volume=0.01;"
       "window.extraLog=()=>({time:media.currentTime,paused:media.paused});"
-      "media.play().then(()=>window.playing=true,e=>window.playError=String(e));",
+      "window.play=()=>media.play().then(()=>window.playing=true,e=>window.playError=String(e));" +
+          std::string(autoplay ? "play();" : ""),
       "<" + tag + " id=media src=\"" + file + "\" loop" + (muted ? " muted" : "") +
           " playsinline></" + tag + ">");
 }
@@ -90,6 +97,8 @@ int main(int argc, char** argv) {
     const auto both_url = write("both.html", media_page("both", "video", "both.webm", false));
     const auto video_url = write("video.html", media_page("video", "video", "video.webm", true));
     const auto plain_url = write("plain.html", page_html("plain"));
+    const auto quiet_url =
+        write("quiet.html", media_page("quiet", "audio", "audio.webm", false, false));
 
     suitecut::LaunchOptions options;
     options.executable = engine;
@@ -113,26 +122,41 @@ int main(int argc, char** argv) {
     auto video = open(video_url);
     auto recorded = open(plain_url);
     auto two_sinks = open(plain_url);
+    auto sound_after = open(quiet_url);   // starts its sound once recorded
+    auto sound_before = open(audio_url);  // already playing when recorded
     std::map<int, std::pair<double, double>> started;  // page: media time, page time
-    for (auto* page : {&audio, &both, &video}) {
+    for (auto* page : {&audio, &both, &video, &sound_before}) {
       const auto playing = page->wait_for_function("window.playing||window.playError||false");
       check(playing == Json(true), "media plays before its tab hides", playing);
       const auto at = page->evaluate("[media.currentTime,performance.now()]");
       started[page->id()] = {at.as_array().at(0).as_double(), at.as_array().at(1).as_double()};
     }
-    const auto recording = [&](suitecut::Page& page, const fs::path& file) {
+    const auto recording = [&](suitecut::Page& page, const fs::path& file, bool sound = false) {
       return page.command("recording", Json{{"action", "start"},
                                             {"ffmpegPath", ffmpeg},
                                             {"outputPath", file.string()},
                                             {"framesPerSecond", 30},
                                             {"width", 640},
                                             {"height", 480},
-                                            {"audio", false}});
+                                            {"audio", sound}});
     };
+    // Finishing a long recording with sound can take a while on a busy machine.
     const auto stop = [](suitecut::Page& page, const Json& started) {
-      return page.command("recording",
-                          Json{{"action", "stop"}, {"recordingId", started.at("id")}});
+      page.set_timeout(60s);
+      const auto began = Clock::now();
+      auto result =
+          page.command("recording", Json{{"action", "stop"}, {"recordingId", started.at("id")}});
+      page.set_timeout(15s);
+      result["stopMs"] = std::chrono::duration<double, std::milli>(Clock::now() - began).count();
+      return result;
     };
+    // Recordings that ask for sound: one page starts its sound after, one
+    // was already playing.
+    const auto take_after = recording(sound_after, out / "sound-after.webm", true);
+    const auto take_before = recording(sound_before, out / "sound-before.webm", true);
+    sound_after.evaluate("play(),0");
+    const auto playing = sound_after.wait_for_function("window.playing||window.playError||false");
+    check(playing == Json(true), "a page starts its sound while recorded", playing);
     // Two sinks; the subscriber leaves at once and the recording stays.
     two_sinks.subscribe_frames(true);
     const auto long_take = recording(two_sinks, out / "two-sinks.webm");
@@ -148,10 +172,17 @@ int main(int argc, char** argv) {
           (log.number("time") - media0) / ((log.number("now") - page0) / 1000);
       report.metric(std::string(name) + "Unseen",
                     Json{{"hid", log.count() > 0}, {"mediaRate", rate}, {"events", log.events}});
-      check(log.count() == 0, std::string("a tab playing sound (") + name + ") is kept drawn",
-            log.events);
+      check(states(log, {"hidden", "visible"}),
+            std::string("a tab playing sound (") + name + ") hides", log.events);
+      check(log.at(1, "rafs") - log.at(0, "rafs") <= 1,
+            std::string("no animation frame ran while it was hidden (") + name + ")");
       check(rate > 0.9 && log.page.at("paused") == Json(false),
-            std::string("its sound keeps playing at full speed (") + name + ")", rate);
+            std::string("its sound kept playing at full speed (") + name + ")", rate);
+      // Chrome spares a tab playing sound from timer throttling.
+      const double hidden_s = (log.at(1, "at") - log.at(0, "at")) / 1000;
+      const double ticks = (log.at(1, "ticks") - log.at(0, "ticks")) / hidden_s;
+      report.metric(std::string(name) + "TimerTicksPerSecondHidden", ticks);
+      check(ticks > 5, std::string("and its timers were not throttled (") + name + ")", ticks);
     };
     audible(audio, "audio");
     audible(both, "audioAndVideo");
@@ -197,6 +228,22 @@ int main(int argc, char** argv) {
             "the recording woke the page it records");
     }
 
+    // Sound a recording asked for.
+    double sound_after_stopped = 0;
+    {
+      const auto took = stop(sound_after, take_after);
+      const auto missed = stop(sound_before, take_before);
+      report.metric("soundStartedWhileRecorded", took);
+      report.metric("soundPlayingBeforeRecording", missed);
+      check(took.at("failure").as_string().empty() &&
+                took.at("audioInputFrames").as_double() > 48000 * 20,
+            "a recording that asks for sound records sound the page starts after it", took);
+      check(missed.at("failure").as_string().empty() &&
+                missed.at("audioInputFrames").as_double() == 0,
+            "and none of a sound already playing when it started", missed);
+      sound_after_stopped = read_log(sound_after).number("now");
+    }
+
     // Two sinks: the recording kept the page drawn after the subscriber left.
     double two_sinks_stopped = 0;
     {
@@ -218,6 +265,23 @@ int main(int argc, char** argv) {
       check(states(log, {"hidden", "visible"}), "it hid once the last sink left", log.events);
       check(log.at(0, "at") - two_sinks_stopped >= 29000, "not before that sink's grace ended");
     }
+    // The recordings that asked for sound have ended.
+    check(states(read_log(sound_before), {"hidden", "visible"}),
+          "a page whose sound was never taken hides once its recording ends");
+    {
+      const auto log = read_log(sound_after);
+      check(log.count() == 0, "a page whose sound was taken stays drawn while that sound plays",
+            log.events);
+      sound_after.evaluate("media.pause()");
+    }
+    const double sound_after_paused = read_log(sound_after).number("now");
+    pump.run(kHidden);
+    {
+      const auto log = read_log(sound_after);
+      check(states(log, {"hidden", "visible"}), "and hides once its sound stops", log.events);
+      check(log.at(0, "at") - sound_after_paused >= 29000, "after the grace that follows");
+      report.metric("soundTakenStoppedToHiddenMs", log.at(0, "at") - sound_after_stopped);
+    }
     browser.close();
     report.json["ok"] = true;
   } catch (const std::exception& error) {
@@ -227,7 +291,9 @@ int main(int argc, char** argv) {
   if (report.json.at("ok") == Json(true)) {
     std::error_code ignored;
     fs::remove_all(pages, ignored);
-    for (const auto* name : {"hidden-start.webm", "two-sinks.webm"}) fs::remove(out / name, ignored);
+    for (const auto* name :
+         {"hidden-start.webm", "two-sinks.webm", "sound-after.webm", "sound-before.webm"})
+      fs::remove(out / name, ignored);
   }
   std::ofstream(out / "results.json") << report.json.dump() << '\n';
   std::cout << report.json.dump() << '\n';

@@ -216,7 +216,7 @@
   {
     "id": "cpp.hidden-media",
     "binary": "suitecut-native-cef_hidden_media",
-    "timeout": 240,
+    "timeout": 300,
     "tags": ["lifecycle", "media", "cpp"],
     "evidence": {
       "file": "artifacts/results.json",
@@ -227,7 +227,7 @@
         },
         {
           "path": "checks",
-          "minItems": 17
+          "minItems": 29
         },
         {
           "path": "checks",

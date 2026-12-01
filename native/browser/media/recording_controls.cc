@@ -51,6 +51,7 @@ std::string RecordingControls::StartImpl(int owner, int page, int context,
   record.context = context;
   record.automatic = automatic;
   record.viewport_frames = options.dynamic_viewport;
+  record.audio = options.audio;
   record.result.output_path = options.output_path;
   record.result.frames_per_second = options.frames_per_second;
   if (ready) {
@@ -246,6 +247,11 @@ bool RecordingControls::NeedsFrame(int page, bool viewport) const {
 bool RecordingControls::HasRecording(int page) const {
   std::lock_guard lock(mutex_);
   return active_pages_.contains(page);
+}
+bool RecordingControls::NeedsAudio(int page) const {
+  std::lock_guard lock(mutex_);
+  const auto index = active_pages_.find(page);
+  return index != active_pages_.end() && records_.at(index->second).audio;
 }
 bool RecordingControls::CaptureClockFrozen(int page) const {
   std::lock_guard lock(mutex_);
