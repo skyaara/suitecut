@@ -1035,6 +1035,33 @@ that needed it, and shows it again before the next one runs. A hidden page
 keeps its memory, network and scripts; it stops painting and animation
 frames and its timers are throttled, as a background tab in Chrome.
 
+What that means for a host, as `cpp.hidden-pages` and `cpp.hidden-media`
+check it:
+
+- Captures need no preparation. A screenshot, PDF, recording, or an
+  agent's observe or act on a hidden page is a command: it shows the page,
+  which paints at once, and captures what the page shows now. The page
+  hides again 30 seconds after the last of them, so an agent working a tab
+  does not make it flicker between its steps.
+- A viewer attaching to a hidden page gets a frame of it at once, never the
+  picture from before it hid, and input paints as fast as on a page that
+  never hid.
+- A page that navigates by itself while hidden loads its new document
+  hidden. A reload or navigation the host asks for is a command and loads
+  visible.
+- A tab playing sound hides like any other, and its sound keeps playing, as
+  in Chrome. Muted video is hidden, and Chromium pauses it until the tab is
+  shown.
+- The engine takes a page's sound only for a recording or stream with
+  `audio: true` on it, and plays what it takes so a person still hears it.
+  CEF starts taking it when the page starts making sound, so such a
+  recording gets sound that starts after it, and none of a sound already
+  playing when it started. A page whose sound was taken stays drawn until
+  that sound stops (Chromium keeps a captured tab drawn), then hides as
+  usual. This holds after a stream switches to another page too: the page it
+  left stays drawn until its sound stops. Without `hide_background_pages` the engine takes every page's
+  sound, as before, and pages play none aloud.
+
 ## Sanitizers and fuzzing
 
 ```sh

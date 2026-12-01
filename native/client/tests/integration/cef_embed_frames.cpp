@@ -3,7 +3,9 @@
 // on a SuiteCut runtime, attaches a library-sink view to a tab of a local page,
 // and checks the IOSurfaces it receives: size, '420f', the use count, content,
 // that a held surface is never drawn into, that frames keep coming after a
-// resize, and that they stop after detach.
+// resize, and that they stop after detach. With a session that hides tabs
+// nothing shows (suitecut-session does), a tab hidden behind a detached view
+// gives a view attached to it again a frame at once, and frames keep coming.
 //
 // usage: suitecut-native-cef_embed_frames RUNTIME ARTIFACTS
 //   RUNTIME   SuiteCut.app, a directory holding suitecut-browser and
@@ -376,17 +378,46 @@ int frames_main(int argc, char** argv) {
     run.stage("reattach");
     view_options.css_width = 320;
     view_options.css_height = 240;
+    auto attached = Clock::now();
     if (sc_view_attach(session, &view_options, &view, &error) != SC_OK)
       throw std::runtime_error(std::string("attach again: ") + error.message);
     const int again = run.until(
         view, current, 15s, [](const sc_frame& f) { return f.width == 640 && f.height == 480; });
+    const double shown_ms = std::chrono::duration<double, std::milli>(Clock::now() - attached).count();
     run.check(again > 0, "frames come again after attaching anew", again);
     sc_frame_release(&current.value);
     sc_view_detach(view, &error);
     sc_view_destroy(view);
     view = nullptr;
     run.check(!run.timestamps_went_backwards(), "frame timestamps never go backwards");
-    run.case_done("reattach", Json{{"frames", again}});
+    run.case_done("reattach", Json{{"frames", again}, {"attachToFrameMs", shown_ms}});
+
+    // 6. A tab nothing shows hides once the session's grace (30 s) ends. A
+    //    view attached to it then gets a frame at once, of the page, and
+    //    frames keep coming as its animation runs again.
+    run.stage("hidden");
+    std::this_thread::sleep_for(36s);
+    attached = Clock::now();
+    if (sc_view_attach(session, &view_options, &view, &error) != SC_OK)
+      throw std::runtime_error(std::string("attach to a hidden tab: ") + error.message);
+    const int woke = run.until(view, current, 15s, [](const sc_frame& f) {
+      return f.width == 640 && f.height == 480 && near(centre_luma(f.surface), kDark);
+    });
+    const double woke_ms = std::chrono::duration<double, std::milli>(Clock::now() - attached).count();
+    run.check(woke == 1, "the first frame of a hidden tab's new view shows the page", woke);
+    run.check(woke_ms < 1000, "and arrives within a second of attaching", woke_ms);
+    int moving = 0;
+    const auto watching = Clock::now();
+    while (moving < 10 && Clock::now() - watching < 3s) {
+      if (run.until(view, current, 1s, [](const sc_frame&) { return true; }) < 0) break;
+      ++moving;
+    }
+    run.check(moving >= 10, "its animation runs again: frames keep coming", moving);
+    sc_frame_release(&current.value);
+    sc_view_detach(view, &error);
+    sc_view_destroy(view);
+    view = nullptr;
+    run.case_done("hidden", Json{{"attachToFrameMs", woke_ms}, {"framesAfter", moving}});
 
     run.stage("close");
     if (sc_session_close(session, 1, &error) != SC_OK)

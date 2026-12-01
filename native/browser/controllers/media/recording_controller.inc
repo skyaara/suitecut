@@ -121,7 +121,7 @@ void RecordingCommand(int id, uint64_t generation, Dict message) {
         }
         options.max_file_bytes = static_cast<uint64_t>(quota);
       }
-      controls->Start(
+      const auto recording_id = controls->Start(
           id, page_id_, engine_.contexts()->ContextId(page_id_), std::move(options),
           [self = CefRefPtr<Source>(this), id, generation](
               const std::string& recording, const suitecut::MediaPipelineResult& result) {
@@ -135,6 +135,9 @@ void RecordingCommand(int id, uint64_t generation, Dict message) {
       // follows. Neither path manufactures an image or changes browser FPS.
       EmitFrame();
       browser_->GetHost()->Invalidate(PET_VIEW);
+      // A quiet page may paint for neither, and the encoder prepares only
+      // from a frame: keep asking until the recording has one.
+      ScheduleRecordingSnapshot(recording_id, 100);
       return;
     }
     if (message->GetType("recordingId") != VTYPE_STRING ||

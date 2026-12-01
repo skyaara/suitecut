@@ -40,6 +40,8 @@ class RecordingControls : public std::enable_shared_from_this<RecordingControls>
   void CancelCommand(int owner_command);
   bool NeedsFrame(int page, bool viewport = false) const;
   bool HasRecording(int page) const;
+  // Whether the page's recording takes its sound.
+  bool NeedsAudio(int page) const;
   bool CaptureClockFrozen(int page) const;
   void Frame(int page, const std::vector<uint8_t>& data, double timestamp);
   bool NativeCanvasFrame(int page, std::shared_ptr<MacCaptureFrame> surface, double timestamp,
@@ -71,7 +73,7 @@ class RecordingControls : public std::enable_shared_from_this<RecordingControls>
     std::shared_ptr<MediaPipeline> pipeline;
     MediaPipelineResult result;
     std::string phase = "starting";
-    bool automatic = false, viewport_frames = false, close_when_started = false;
+    bool automatic = false, viewport_frames = false, close_when_started = false, audio = false;
     std::chrono::steady_clock::time_point close_deadline{};
     // A canceled start/stop keeps its actual encoder owner until Joined.
     std::map<int, std::shared_ptr<NativeLocatorHandlerAsyncWork>> handler_ready, handler_stopped;

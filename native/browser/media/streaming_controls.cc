@@ -44,6 +44,7 @@ std::string StreamingControls::Start(int owner, int page, int context,
   record.width = options.source_width;
   record.height = options.source_height;
   record.i420 = options.i420;
+  record.audio = options.audio;
   record.frames_per_second = options.frames_per_second;
   record.destination = options.destination;
   record.client_token = std::move(client_token);
@@ -233,6 +234,12 @@ bool StreamingControls::NeedsFrame(int page) const {
   std::lock_guard lock(mutex_);
   for (const auto& [id, record] : records_)
     if (record.pipeline && record.selected_page == page) return true;
+  return false;
+}
+bool StreamingControls::NeedsAudio(int page) const {
+  std::lock_guard lock(mutex_);
+  for (const auto& [id, record] : records_)
+    if (record.pipeline && record.selected_page == page && record.audio) return true;
   return false;
 }
 void StreamingControls::Frame(int page, const std::vector<uint8_t>& data, double timestamp) {

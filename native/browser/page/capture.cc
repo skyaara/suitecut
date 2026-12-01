@@ -188,6 +188,12 @@ auto Source::OnPopupSize(CefRefPtr<CefBrowser> browser, const CefRect& rect) -> 
 
 auto Source::GetAudioParameters(CefRefPtr<CefBrowser> browser, CefAudioParameters& params) -> bool {
   if (auto tab = AdoptedTab(browser)) return tab->GetAudioParameters(browser, params);
+  // CEF asks this each time the page starts making sound. Its capture mutes
+  // the page and marks it captured, which keeps it drawn (Chromium does not
+  // hide a captured tab), so a shared session takes a page's sound only for a
+  // recording or stream that wants it. Every other page plays its own sound
+  // and hides when nobody needs it, as a Chrome tab does.
+  if (hide_unneeded_ && !NeedsAudio()) return false;
   params.channel_layout = CEF_CHANNEL_LAYOUT_STEREO;
   params.sample_rate = 48000;
   params.frames_per_buffer = 960;
@@ -214,6 +220,16 @@ auto Source::OnAudioStreamStarted(CefRefPtr<CefBrowser> browser, const CefAudioP
 #endif
   audio_valid_ = params.sample_rate == 48000 && channels == 2;
   if (!audio_valid_) Error("Unsupported native audio format");
+#if defined(__APPLE__)
+  // A session launched with --mute-audio plays no sound, captured or not
+  // (Chromium then counts no page as audible, so none is captured anyway).
+  if (hide_unneeded_ && audio_valid_ &&
+      !CefCommandLine::GetGlobalCommandLine()->HasSwitch("mute-audio")) {
+    auto playback = std::make_unique<suitecut::AudioMonitor>();
+    std::lock_guard lock(playback_mutex_);
+    playback_ = playback->Ok() ? std::move(playback) : nullptr;
+  }
+#endif
 }
 
 auto Source::OnAudioStreamPacket(CefRefPtr<CefBrowser> browser, const float** data, int frames,
@@ -245,6 +261,12 @@ auto Source::OnAudioStreamPacket(CefRefPtr<CefBrowser> browser, const float** da
       pcm[offset + 1] = static_cast<uint8_t>((sample >> 8) & 255);
     }
   }
+#if defined(__APPLE__)
+  {
+    std::lock_guard lock(playback_mutex_);
+    if (playback_) playback_->Play(pcm);
+  }
+#endif
   engine_.recordings()->Audio(page_id_, pcm, timestamp);
 #if defined(OS_LINUX) || defined(__APPLE__)
   engine_.streaming()->Audio(page_id_, pcm, timestamp);
@@ -258,17 +280,36 @@ auto Source::OnAudioStreamPacket(CefRefPtr<CefBrowser> browser, const float** da
 auto Source::OnAudioStreamStopped(CefRefPtr<CefBrowser> browser) -> void {
   if (auto tab = AdoptedTab(browser)) return tab->OnAudioStreamStopped(browser);
   audio_valid_ = false;
+#if defined(__APPLE__)
+  std::lock_guard lock(playback_mutex_);
+  playback_.reset();
+#endif
+}
+
+bool Source::NeedsAudio() {
+  if (engine_.recordings()->NeedsAudio(page_id_)) return true;
+#if defined(OS_LINUX) || defined(__APPLE__)
+  return engine_.streaming()->NeedsAudio(page_id_);
+#else
+  return false;
+#endif
 }
 
 #include "controllers/media/audio_failure.inc"
 
 auto Source::ScheduleRecordingSnapshot(const std::string& id, int delay) -> void {
-  if (recording_snapshot_pending_ == id) return;
+  // One snapshot waits per recording; a sooner request (the encoder's, once
+  // prepared) replaces a later retry instead of waiting for it.
+  const double due = Now() + delay;
+  if (recording_snapshot_pending_ == id && recording_snapshot_due_ms_ <= due) return;
   recording_snapshot_pending_ = id;
+  recording_snapshot_due_ms_ = due;
+  const auto token = ++recording_snapshot_token_;
   CefPostDelayedTask(
-      TID_UI, new Task([self = CefRefPtr<Source>(this), alive = engine_.Alive(), id] {
+      TID_UI, new Task([self = CefRefPtr<Source>(this), alive = engine_.Alive(), id, token] {
         if (!*alive) return;
-        if (self->recording_snapshot_pending_ != id) return;
+        if (self->recording_snapshot_pending_ != id || self->recording_snapshot_token_ != token)
+          return;
         self->recording_snapshot_pending_.clear();
         auto controls = self->engine_.recordings();
         if (!self->browser_ || !controls->Owns(id, self->page_id_) ||
@@ -289,6 +330,10 @@ auto Source::ScheduleRecordingSnapshot(const std::string& id, int delay) -> void
 #else
         self->EmitFrame();
 #endif
+        // A quiet page may answer neither: CEF need not repaint for the
+        // invalidation, and with no retained picture the snapshot emits
+        // nothing. Ask again until the recording has its first frame.
+        self->ScheduleRecordingSnapshot(id, 100);
       }),
       delay);
 }

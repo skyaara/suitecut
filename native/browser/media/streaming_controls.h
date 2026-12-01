@@ -32,6 +32,8 @@ class StreamingControls : public std::enable_shared_from_this<StreamingControls>
   void Cancel(const std::string&, const std::string& reason);
   void CancelCommand(int command);
   bool NeedsFrame(int page) const;
+  // Whether a stream showing the page takes its sound.
+  bool NeedsAudio(int page) const;
   void Frame(int page, const std::vector<uint8_t>&, double timestamp);
   void Audio(int page, const std::vector<uint8_t>&, double timestamp);
   void BeforePageClose(int page, std::chrono::steady_clock::time_point deadline,
@@ -58,7 +60,7 @@ class StreamingControls : public std::enable_shared_from_this<StreamingControls>
   struct Record {
     int owner_page = 0, owner_context = 0, selected_page = 0, selected_context = 0;
     int width = 0, height = 0;
-    bool i420 = false;
+    bool i420 = false, audio = false;
     double frames_per_second = 0;
     std::string destination, client_token;
     std::string phase = "starting";

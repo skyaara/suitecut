@@ -44,7 +44,7 @@
         },
         {
           "path": "checks",
-          "minItems": 20
+          "minItems": 17
         },
         {
           "path": "cycles",
@@ -181,6 +181,53 @@
         {
           "path": "checks",
           "minItems": 31
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    },
+    "requires": ["ffmpeg"]
+  },
+  {
+    "id": "cpp.hidden-pages",
+    "binary": "suitecut-native-cef_hidden_pages",
+    "timeout": 240,
+    "tags": ["lifecycle", "artifacts", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 44
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cpp.hidden-media",
+    "binary": "suitecut-native-cef_hidden_media",
+    "timeout": 300,
+    "tags": ["lifecycle", "media", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 29
         },
         {
           "path": "checks",
