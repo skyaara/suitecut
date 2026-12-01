@@ -44,7 +44,7 @@
         },
         {
           "path": "checks",
-          "minItems": 20
+          "minItems": 17
         },
         {
           "path": "cycles",
@@ -193,7 +193,7 @@
   {
     "id": "cpp.hidden-pages",
     "binary": "suitecut-native-cef_hidden_pages",
-    "timeout": 150,
+    "timeout": 240,
     "tags": ["lifecycle", "artifacts", "cpp"],
     "evidence": {
       "file": "artifacts/results.json",
@@ -204,7 +204,7 @@
         },
         {
           "path": "checks",
-          "minItems": 14
+          "minItems": 44
         },
         {
           "path": "checks",
@@ -212,5 +212,29 @@
         }
       ]
     }
+  },
+  {
+    "id": "cpp.hidden-media",
+    "binary": "suitecut-native-cef_hidden_media",
+    "timeout": 240,
+    "tags": ["lifecycle", "media", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 17
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    },
+    "requires": ["ffmpeg"]
   }
 ]

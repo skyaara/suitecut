@@ -1,7 +1,7 @@
 # CEF real-browser regression suite
 
 This suite runs the actual embedded CEF executable through suitecut's C++ SDK.
-Its cases are the eight C++ workflows listed in `tests/cef/manifests/cpp.json`;
+Its cases are the nine C++ workflows listed in `tests/cef/manifests/cpp.json`;
 a standard-library Python supervisor schedules them, enforces deadlines and
 checks their evidence. The workflows own their local fixtures and fresh browser
 profiles. They do not use public websites, external accounts, CAPTCHA solvers,
@@ -39,7 +39,8 @@ cmake --build .suitecut/cef-regression-client --parallel 2 --target \
   suitecut-native-cef_media_workflows \
   suitecut-native-cef_saved_profiles \
   suitecut-native-code_mode_workflows \
-  suitecut-native-cef_hidden_pages
+  suitecut-native-cef_hidden_pages \
+  suitecut-native-cef_hidden_media
 python3 tests/cef --list
 python3 tests/cef \
   --engine /absolute/path/to/suitecut-browser \
@@ -49,7 +50,7 @@ python3 tests/cef \
   --workers 2 --seed 23
 ```
 
-The `client-cef-binaries` target builds the same eight binaries. `--engine` and
+The `client-cef-binaries` target builds the same nine binaries. `--engine` and
 `--client-build` are required for every run, and a selected case whose binary
 is missing fails before anything starts.
 
@@ -70,7 +71,8 @@ not a substitute for building the chosen binaries from the intended source.
 | `cpp.decoded-media`        | `suitecut-native-cef_media_workflows`     | Media playback and recording, decoded with FFmpeg and FFprobe                  |
 | `cpp.saved-profiles`       | `suitecut-native-cef_saved_profiles`      | Saved profiles: storage kept across a relaunch and apart from other profiles; the refusal rules |
 | `cpp.code-mode`            | `suitecut-native-code_mode_workflows`     | Code mode: agent-written scripts drive a page through the tools, with errors, deadlines and recording |
-| `cpp.hidden-pages`         | `suitecut-native-cef_hidden_pages`        | Hidden background pages: a page nothing needs hides after the grace, a screenshot wakes and repaints it, a frame subscriber keeps its page drawn |
+| `cpp.hidden-pages`         | `suitecut-native-cef_hidden_pages`        | Hidden background pages: hiding after the grace, a tab switch with no stale frame, captures, the agent's tools, navigation, reload, close, restart and dialogs on hidden pages, with attach and input latencies |
+| `cpp.hidden-media`         | `suitecut-native-cef_hidden_media`        | Hidden pages with media: audio keeps playing, video resumes, a recording started on a hidden page, two sinks on one page; needs FFmpeg |
 
 Each case declares its report file, success predicates and minimum assertion
 inventory in the manifest; see [the evidence contract](../tests/cef/CONTRIBUTING.md#evidence-contract).
