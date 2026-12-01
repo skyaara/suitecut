@@ -142,6 +142,7 @@ endif()
 
 set(client_integration_sources
   integration/cef_artifact_workflows.cpp
+  integration/cef_hidden_pages.cpp
   integration/cef_media_workflows.cpp
   integration/cef_restricted_bootstrap.cpp
   integration/cef_saved_profiles.cpp
@@ -190,7 +191,8 @@ endif()
 add_custom_target(client-cef-binaries DEPENDS native-client-real-browser
   suitecut-native-cross_browser_features suitecut-native-cef_artifact_workflows
   suitecut-native-cef_restricted_bootstrap suitecut-native-cef_media_workflows
-  suitecut-native-cef_saved_profiles suitecut-native-code_mode_workflows)
+  suitecut-native-cef_saved_profiles suitecut-native-code_mode_workflows
+  suitecut-native-cef_hidden_pages)
 # Real-engine tests through embed.h. They need a SuiteCut runtime (an .app or
 # a directory with suitecut-browser and suitecut-session), so they exist only
 # when one is named:

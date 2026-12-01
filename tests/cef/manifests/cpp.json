@@ -189,5 +189,28 @@
       ]
     },
     "requires": ["ffmpeg"]
+  },
+  {
+    "id": "cpp.hidden-pages",
+    "binary": "suitecut-native-cef_hidden_pages",
+    "timeout": 150,
+    "tags": ["lifecycle", "artifacts", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 14
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
   }
 ]
