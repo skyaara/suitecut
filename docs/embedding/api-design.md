@@ -43,7 +43,7 @@ There is no version field; this document calls it protocol 0.
 
 **Starting and stopping.**
 
-- `suitecut-shared-session --session NAME --browser ABS --profile ABS [--scale 1|2] [--session-dir DIR] [--idle-ms N] start|status|close`
+- `suitecut-shared-session --session NAME --browser ABS --profile ABS [--scale 1|2] [--view-fps 1-240] [--session-dir DIR] [--idle-ms N] start|status|close`
   (`shared_session.cpp:584-633`).
 - `start` forks a worker (`setsid`, `umask 077`) and waits up to 35 s for its
   readiness message on a pipe. It then sends `_session_status` and prints the
@@ -269,8 +269,9 @@ given:
 - With only this viewer and no other consumer, the CPU readback is skipped
   (`capture.cc:97-107`).
 
-**Scale.** The frame size is the CSS viewport times the session's launch
-scale (`--scale`, default 2). It cannot be changed per view.
+**Scale.** The frame size is the CSS viewport times the page's scale: the
+session's launch scale (`--scale`, default 2) until a view sets its own (see
+"Per-view scale, rate and format" below).
 
 **Who checks whom.**
 
@@ -280,6 +281,48 @@ scale (`--scale`, default 2). It cannot be changed per view.
   `enginePid` (`BrowserhostMach.c:41-77`). Napdock's app checks the helper's
   process id the same way (`surface_port.rs:214`).
 - Only the process id is compared, not its version number.
+
+
+### Per-view scale, rate and format
+
+A view asks for the frames its window needs. `hello` lists `view.scale`,
+`view.fps` and `view.format.bgra` on macOS when the session takes these:
+
+| Request | Param | Meaning |
+| ------- | ----- | ------- |
+| `view.attach` | `scale?` | Device pixels per CSS pixel, 0.25 to 8: the window's backing scale. Left out, the page keeps its scale (the launch `--scale` until a view or resize set one). The page's first frame to the view is at this scale. |
+| `view.attach` | `fps?` | The page's frame rate while the view shows it, 1 to 240 (a whole number): the display's refresh rate, 120 on ProMotion. Left out, the session's `--view-fps` (default 120). The page returns to the engine's rate (60) when the view detaches. |
+| `view.attach` | `format?` | `"nv12"` (the default, as before) or `"bgra"`. |
+| `view.resize` | `scale?` | A new scale with the new size, when the window moves to a display of another scale. Left out, the page keeps its scale. |
+
+Replies say what applies: `view.attach` returns `{view, engine:{pid},
+scale, fps, format}` and `view.resize` `{width, height, scale}`. A context
+that emulates a device (`deviceScaleFactor`) keeps its own scale, and the
+reply says so. Out-of-range values are `invalid_input`; another format is
+`unsupported`.
+
+Frames are still made only when the page changes. A still page sends none
+at any rate, so asking for 120 costs nothing until something moves.
+
+**Frame format.** The message is the same 64-byte `'GBS1'` message for both
+formats. The surface's pixel format says which it is:
+
+- `"nv12"`: `'420f'`, BT.601 full range, two planes, sides rounded down to
+  even. The engine converts CEF's BGRA with a Metal compute pass.
+- `"bgra"`: `'BGRA'` (`kCVPixelFormatType_32BGRA`), one plane, 8 bits per
+  channel, premultiplied, opaque pages at alpha 255, exactly the CSS size
+  times the scale rounded up (odd sides allowed). The engine copies CEF's
+  pixels with a blit; nothing is converted or subsampled, so text keeps its
+  color edges. The surface is tagged with the page's color space
+  (`kIOSurfaceColorSpace`, sRGB when CEF gives none), so a layer can color
+  match it.
+
+A receiver that asks for BGRA must accept `'BGRA'` surfaces; one that
+doesn't ask gets NV12 as before. In both, the copy finishes before the paint
+callback returns: CEF paints a later frame into its surface after that, so
+the engine can't hand the copy to the GPU and return. The message's
+timestamp is when the engine received the paint, so a receiver's clock
+minus it is the engine's whole share of a frame's latency.
 
 ### Host events today
 
@@ -425,7 +468,7 @@ built behaviour is what the rest of Part 2 now says:
   `SimpleAgent` over the shared `Browser`, so different owners' calls run
   in parallel, protocol 0 included.
 - **Not built yet:** `view.focus`, `input.ime.*`, `input.edit`,
-  `prompt.answer`, per-view `scale`, `tab.loading`/`tab.title`/cursor
+  `prompt.answer`, `tab.loading`/`tab.title`/cursor
   events, and anything that needs engine work. Those are phase 3.
 - **`hello`.** The reply's `runtime` has only `cef`, and `engine` only
   `pid`. `pidVersion` waits until the engine reports one.
@@ -450,8 +493,9 @@ built behaviour is what the rest of Part 2 now says:
   `--ffprobe FILE`, else `/usr/bin`; a call's own `ffmpegPath` wins.
 - **Results.** `agent.call` returns `{result, generation, controlLost?}`.
   `agent.catalog` returns `{tools}`. `view.attach` takes
-  `sink:{kind:"mach-bootstrap", name}` and returns `{view, engine:{pid}}`.
-  `view.resize` returns `{width, height}`.
+  `sink:{kind:"mach-bootstrap", name}` and returns
+  `{view, engine:{pid}, scale, fps, format}`. `view.resize` returns
+  `{width, height, scale}`.
 - **Input.** Modifiers are the keys the host holds down with `input.key`,
   as the engine already tracks them. No `modifiers` field. A pointer press
   or wheel with `x` and `y` moves there first.
@@ -1100,8 +1144,8 @@ been added. Imports run one at a time.
 - The engine keeps one output per page (`page/source.h`, `surface_output_`).
   So a second `view.attach` on the same page gets `view_busy` unless it
   passes `replace:true`.
-- `scale` is per view and defaults to the session's `--scale`. It needs
-  engine work: today the scale is fixed at launch.
+- `scale` is per view and defaults to the session's `--scale` (built; see
+  "Per-view scale, rate and format").
 - Input coordinates are CSS pixels of the view. They are not the 0 to 1
   fractions Napdock's app uses with its helper (`Helper.swift:445-446`).
 

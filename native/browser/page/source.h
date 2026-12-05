@@ -550,6 +550,8 @@ class Source : public CefClient,
   std::shared_ptr<suitecut::MacCaptureFrame> native_capture_snapshot_;
   // An embedding app's viewer: each view paint goes to it as an IOSurface.
   std::unique_ptr<suitecut::SurfaceOutput> surface_output_;
+  // The frame rate a viewer asked for while it is attached; 0 is the engine's.
+  int view_frame_rate_ = 0;
   auto SurfaceOutputPaint(PaintElementType type, const CefAcceleratedPaintInfo& info) -> void;
 #endif
 

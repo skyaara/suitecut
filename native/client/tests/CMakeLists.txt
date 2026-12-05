@@ -116,6 +116,10 @@ if(NOT WIN32 AND TARGET suitecut-shared-session)
   target_include_directories(session_protocol_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
   target_link_libraries(session_protocol_test PRIVATE SuiteCut::Client)
   target_compile_options(session_protocol_test PRIVATE -UNDEBUG)
+  if(APPLE)
+    # Its views check receives the fake engine's IOSurface frames.
+    target_link_libraries(session_protocol_test PRIVATE "-framework IOSurface")
+  endif()
   add_dependencies(session_protocol_test session_fake_engine suitecut-session)
   add_test(NAME session_protocol_test COMMAND session_protocol_test
     $<TARGET_FILE:suitecut-session> $<TARGET_FILE:session_fake_engine>)

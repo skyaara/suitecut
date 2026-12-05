@@ -83,24 +83,46 @@ auto Source::Command(const std::string& line) -> void {
 #if defined(__APPLE__)
   // An embedding app draws this page from IOSurfaces it receives on a Mach
   // port it checked in; `port: null` stops. Frames go only while the page
-  // paints, so a static page costs nothing.
+  // paints, so a static page costs nothing. `format` is "nv12" (the default)
+  // or "bgra"; `fps`, 1 to 240, is the page's frame rate while the viewer is
+  // attached, as fast as the viewer's display. The page goes back to the
+  // engine's rate when the viewer goes.
   if (command == "surfaceOutput") {
     if (message->GetType("port") == VTYPE_NULL) {
       surface_output_.reset();
+      if (view_frame_rate_) {
+        view_frame_rate_ = 0;
+        browser_->GetHost()->SetWindowlessFrameRate(engine_.CaptureRate());
+      }
       writer_.Reply(id, true);
       return;
     }
-    if (message->GetType("port") != VTYPE_STRING) {
+    const auto format_type = message->GetType("format");
+    const auto format =
+        format_type == VTYPE_STRING
+            ? suitecut::SurfaceOutput::ParseFormat(message->GetString("format").ToString())
+            : std::optional(suitecut::SurfaceOutput::Format::nv12);
+    const auto fps_type = message->GetType("fps");
+    const int fps = fps_type == VTYPE_INT ? message->GetInt("fps") : 0;
+    if (message->GetType("port") != VTYPE_STRING ||
+        (format_type != VTYPE_INVALID && format_type != VTYPE_STRING) || !format ||
+        (fps_type != VTYPE_INVALID && fps_type != VTYPE_INT) ||
+        (fps_type == VTYPE_INT && (fps < 1 || fps > 240))) {
       writer_.Reply(id, false, "Invalid native surface output");
       return;
     }
     std::string error;
-    auto output = suitecut::SurfaceOutput::Open(message->GetString("port").ToString(), error);
+    auto output =
+        suitecut::SurfaceOutput::Open(message->GetString("port").ToString(), *format, error);
     if (!output) {
       writer_.Reply(id, false, error);
       return;
     }
     surface_output_ = std::move(output);
+    if (fps != view_frame_rate_) {
+      view_frame_rate_ = fps;
+      browser_->GetHost()->SetWindowlessFrameRate(fps ? fps : engine_.CaptureRate());
+    }
     writer_.Reply(id, true);
     // A static page paints nothing by itself; ask for one so the viewer
     // starts with a picture.
@@ -616,14 +638,27 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       Complete(id, false, "Native viewport resize unavailable during screenshot rasterization");
       return;
     }
-    const int width = message->GetInt("width"), height = message->GetInt("height");
-    if (message->GetType("width") != VTYPE_INT || message->GetType("height") != VTYPE_INT ||
-        width < 1 || height < 1) {
+    // `width` and `height` are CSS pixels; `scale`, device pixels per CSS
+    // pixel, is optional, and with it the size may be left out to keep it.
+    const auto width_type = message->GetType("width"), height_type = message->GetType("height");
+    const auto scale_type = message->GetType("scale");
+    const bool sized = width_type != VTYPE_INVALID || height_type != VTYPE_INVALID;
+    const int width = sized ? message->GetInt("width") : width_;
+    const int height = sized ? message->GetInt("height") : height_;
+    const double scale = scale_type == VTYPE_INT      ? message->GetInt("scale")
+                         : scale_type == VTYPE_DOUBLE ? message->GetDouble("scale")
+                                                      : scale_;
+    if ((sized && (width_type != VTYPE_INT || height_type != VTYPE_INT)) || width < 1 ||
+        height < 1 || (!sized && scale_type == VTYPE_INVALID) ||
+        (scale_type != VTYPE_INVALID && scale_type != VTYPE_INT && scale_type != VTYPE_DOUBLE) ||
+        !std::isfinite(scale) || scale < 0.25 || scale > 8) {
       Complete(id, false, "Invalid native viewport dimensions");
       return;
     }
     width_ = width;
     height_ = height;
+    // A context that emulates a device keeps that device's scale.
+    if (!context_settings_ || !context_settings_->device_scale) scale_ = scale;
     // Cached old-view bytes must not acquire the new view's CSS geometry.
     frame_css_width_ = frame_css_height_ = 0;
     browser_->GetHost()->NotifyScreenInfoChanged();
@@ -632,11 +667,13 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     const auto params = context_settings_
                             ? context_settings_->ViewportMetrics({width, height}, scale_)
                             : suitecut::ContextSettings{}.ViewportMetrics({width, height}, scale_);
+    const double applied = params->GetDouble("deviceScaleFactor");
     DevTools(id, "Emulation.setDeviceMetricsOverride", params,
-             [this, id, width, height](bool ok, const std::string&) {
+             [this, id, width, height, applied](bool ok, const std::string&) {
                auto response = CefDictionaryValue::Create();
                response->SetInt("width", width);
                response->SetInt("height", height);
+               response->SetDouble("scale", applied);
                Complete(id, ok, ok ? "" : "Native viewport resize failed", Json(response));
              });
   } else if (command == "input") {

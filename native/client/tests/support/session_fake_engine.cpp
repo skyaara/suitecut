@@ -46,13 +46,16 @@
 // and one ending in /download starts a download. A
 // command for a page that is not open fails, as it does in the engine.
 //
-// On macOS, surfaceOutput with a bootstrap name sends a real 420f IOSurface
-// frame there in the engine's 64-byte message, sized as the page's viewport
-// times --suitecut-scale, and again after each viewport change. Each real
+// On macOS, surfaceOutput with a bootstrap name sends a real IOSurface frame
+// there in the engine's 64-byte message, sized as the page's viewport times
+// its scale (--suitecut-scale until a viewport command sets one), and again
+// after each viewport change. It is 420f with even sides, or BGRA at the
+// exact size for format "bgra". Each real
 // frame is followed by a forged one (2x2) from a forked child process, which
 // a receiver that checks the sender must drop.
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -163,16 +166,17 @@ bool send_frame(mach_port_t to, mach_port_t right, std::uint32_t width, std::uin
                   MACH_PORT_NULL, 1000, MACH_PORT_NULL) == MACH_MSG_SUCCESS;
 }
 // One real frame from this process, then a forged one from a child.
-void send_frames(const std::string& name, int width, int height) {
+void send_frames(const std::string& name, int width, int height, bool bgra) {
   mach_port_t to = MACH_PORT_NULL;
   if (bootstrap_look_up(bootstrap_port, name.c_str(), &to) != KERN_SUCCESS) return;
-  const auto w = static_cast<std::uint32_t>(width) & ~1u,
-             h = static_cast<std::uint32_t>(height) & ~1u;
-  const int format = 0x34323066, bytes_per_element[2] = {1, 2},
+  const auto w = static_cast<std::uint32_t>(width) & (bgra ? ~0u : ~1u),
+             h = static_cast<std::uint32_t>(height) & (bgra ? ~0u : ~1u);
+  const int format = bgra ? 0x42475241 : 0x34323066, plane_count = bgra ? 1 : 2,
+            bytes_per_element[2] = {bgra ? 4 : 1, 2},
             widths[2] = {static_cast<int>(w), static_cast<int>(w / 2)},
             heights[2] = {static_cast<int>(h), static_cast<int>(h / 2)};
   CFMutableArrayRef planes = CFArrayCreateMutable(nullptr, 2, &kCFTypeArrayCallBacks);
-  for (int i = 0; i < 2; ++i) {
+  for (int i = 0; i < plane_count; ++i) {
     CFMutableDictionaryRef plane = CFDictionaryCreateMutable(
         nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     const int row = widths[i] * bytes_per_element[i];
@@ -198,7 +202,12 @@ void send_frames(const std::string& name, int width, int height) {
   put(kIOSurfaceWidth, static_cast<int>(w));
   put(kIOSurfaceHeight, static_cast<int>(h));
   put(kIOSurfacePixelFormat, format);
-  CFDictionarySetValue(properties, kIOSurfacePlaneInfo, planes);
+  if (bgra) {
+    put(kIOSurfaceBytesPerElement, 4);
+    put(kIOSurfaceBytesPerRow, static_cast<int>(w) * 4);
+  } else {
+    CFDictionarySetValue(properties, kIOSurfacePlaneInfo, planes);
+  }
   IOSurfaceRef surface = IOSurfaceCreate(properties);
   CFRelease(planes);
   CFRelease(properties);
@@ -322,6 +331,8 @@ int main(int argc, char** argv) {
     if (argument == "--suitecut-host-events=1") host_events = true;
   }
   std::map<int, std::pair<int, int>> viewports;  // CSS size per page
+  std::map<int, double> scales;                  // device pixels per CSS pixel, per page
+  std::set<int> bgra;                            // pages whose output asked for BGRA
   std::map<int, bool> person;                    // a person's prompts held, per page
   struct Held {
     int page;
@@ -677,14 +688,26 @@ int main(int argc, char** argv) {
       } else if (command == "artifact") {
         result = Json{{"data", "iVBORw0KGgo="}};
       } else if (command == "viewport") {
-        viewports[page] = {static_cast<int>(request.at("width").as_int()),
-                           static_cast<int>(request.at("height").as_int())};
+        // As the engine: the size may be left out when a scale is given.
+        auto& size = viewports.try_emplace(page, width, height).first->second;
+        if (request.contains("width"))
+          size = {static_cast<int>(request.at("width").as_int()),
+                  static_cast<int>(request.at("height").as_int())};
+        if (request.contains("scale")) scales[page] = request.at("scale").as_double();
+        result = Json{{"width", size.first},
+                      {"height", size.second},
+                      {"scale", scales.contains(page) ? scales[page] : double(scale)}};
         frames_for = page;
       } else if (command == "surfaceOutput") {
-        if (request.contains("port") && request.at("port").is_string())
+        if (request.contains("port") && request.at("port").is_string()) {
           outputs[page] = request.at("port").as_string();
-        else
+          if (request.contains("format") && request.at("format") == Json("bgra"))
+            bgra.insert(page);
+          else
+            bgra.erase(page);
+        } else {
           outputs.erase(page);
+        }
         frames_for = page;
       } else if (command == "dialog") {
         const auto action = request.at("action").as_string();
@@ -787,7 +810,9 @@ int main(int argc, char** argv) {
       if (frames_for && outputs.contains(frames_for)) {
         const auto size =
             viewports.contains(frames_for) ? viewports[frames_for] : std::pair{width, height};
-        send_frames(outputs[frames_for], size.first * scale, size.second * scale);
+        const double ratio = scales.contains(frames_for) ? scales[frames_for] : double(scale);
+        send_frames(outputs[frames_for], static_cast<int>(std::ceil(size.first * ratio)),
+                    static_cast<int>(std::ceil(size.second * ratio)), bgra.contains(frames_for));
       }
 #endif
       if (child_ready) ready(child_ready);

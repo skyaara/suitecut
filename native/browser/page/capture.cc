@@ -83,7 +83,7 @@ auto Source::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser, PaintElementType 
       clock.Map(native, now, engine_.recordings()->CaptureClockFrozen(page_id_),
                 info.extra.has_capture_counter ? std::optional<uint64_t>(info.extra.capture_counter)
                                                : std::nullopt,
-                engine_.CaptureRate());
+                view_frame_rate_ ? view_frame_rate_ : engine_.CaptureRate());
   if (timing_trace_ && type == PET_VIEW)
     std::fprintf(
         stderr,
