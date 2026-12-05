@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- A shared session's views get the frames their window needs, and get them
+  sooner. `view.attach` takes `scale` (the window's backing scale, so a 1x
+  display no longer gets 2x frames), `fps` (the display's rate; 120 by
+  default, set with the new `--view-fps`) and `format`: `"nv12"` as before,
+  or `"bgra"`, the page's own pixels at the exact size, tagged with its color
+  space and copied on the CPU instead of converted on the GPU while CEF's
+  paint thread waits. `view.resize` takes `scale` too, and `hello` lists
+  `view.scale`, `view.fps` and `view.format.bgra`. Pages still paint only
+  when they change, so a still page sends no frames at any rate. The frame
+  message's timestamp is now when the engine got the paint. On an M-series
+  Mac with an animated 1280x800 page, a view went from 60 fps at 2560x1600
+  NV12 with the engine's share of each frame's latency at 3.0 ms (p50; p99
+  4.6–5.1 ms) to 120 fps at 1280x800 BGRA in 0.84–0.90 ms (p99 1.4 ms), and
+  the engine's CPU per frame from 6.9 ms to 4.3–4.7 ms. A 2x view at 120 fps
+  in BGRA takes 1.9–2.2 ms. Protocol 0 views also run at `--view-fps`.
+
 - Shared sessions hide the tabs nothing is using, as Chrome does with
   background tabs. A page stays drawn while a viewer shows it, a command or
   wait runs on it, a frame subscription, recording, stream or screenshot
