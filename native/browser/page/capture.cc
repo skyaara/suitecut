@@ -160,8 +160,15 @@ auto Source::SurfaceOutputPaint(PaintElementType type, const CefAcceleratedPaint
     return;
   }
   if (surface_output_->Send(info.shared_texture_io_surface, rect) ==
-      suitecut::SurfaceOutput::Sent::closed)
+      suitecut::SurfaceOutput::Sent::closed) {
+    // The viewer is gone: the page goes back to the engine's rate, as when
+    // it detaches.
     surface_output_.reset();
+    if (view_frame_rate_ && browser_) {
+      view_frame_rate_ = 0;
+      browser_->GetHost()->SetWindowlessFrameRate(engine_.CaptureRate());
+    }
+  }
 }
 #endif
 
