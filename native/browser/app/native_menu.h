@@ -28,6 +28,10 @@ void PopUpNativeMenu(void* view, const std::string& items, double x, double y,
 void InterceptSelectMenus(
     std::function<bool(void* view, std::function<void(bool show)> decide)> take);
 
+// Whether a native menu (PopUpNativeMenu's or a <select>'s) is open over the
+// window whose content view is |content_view| (an NSView*).
+bool NativeMenuOver(void* content_view);
+
 // Whether |view| is |ancestor| or inside it (both NSView*).
 bool ViewIsIn(void* view, void* ancestor);
 }  // namespace suitecut

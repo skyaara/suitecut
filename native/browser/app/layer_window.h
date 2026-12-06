@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -110,6 +111,9 @@ class LayerWindow {
 
   // Diagnostics: the window's frame, scale, key claim and contexts as JSON.
   std::string Describe() const;
+
+  // Called once as the window goes (the page's Source is going).
+  void OnDestroy(std::function<void()> gone);
 
   struct Impl;
 

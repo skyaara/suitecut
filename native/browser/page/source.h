@@ -530,6 +530,8 @@ class Source : public CefClient,
   // An IME command for a layer page; true when it was handled.
   bool LayerIme(int id, Dict message);
   void LayerRetarget();
+  // Closes a native menu open over this layer page.
+  void LayerCloseMenus();
   void LayerClosed();
   void ValidateVisibilitySelectors(int id, uint64_t generation, Dict message);
 #include "controllers/lifecycle/expectation_deadline.inc"

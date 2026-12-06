@@ -351,7 +351,9 @@ auto Source::LayerSelectMenu(std::function<void(bool show)> show) -> void {
         const auto value = result && result->GetType("value") == VTYPE_DICTIONARY
                                ? result->GetDictionary("value")
                                : nullptr;
-        if (!value || value->HasKey("crossOrigin")) return show(true);
+        // Its native menu, but only for the person's own press: never
+        // over the app for an agent's click.
+        if (!value || value->HasKey("crossOrigin")) return show(self->LayerPersonOpensMenu());
         show(false);
         self->CloseMenu("replaced");
         self->open_menu_ = menu;

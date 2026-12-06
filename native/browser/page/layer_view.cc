@@ -37,7 +37,10 @@ auto Source::UseLayerWindow(CefWindowInfo& window) -> bool {
   if (ChromeWindowMode()) return false;
   layer_ = suitecut::LayerWindow::Create(width_, height_);
   if (!layer_) return false;
+  // Out with the window, which goes with this Source: a page whose browser
+  // never came (an aborted popup) has no OnBeforeClose.
   LayerPages().insert(this);
+  layer_->OnDestroy([this] { LayerPages().erase(this); });
   // Chromium runs a <select>'s menu itself: with host menus, the engine
   // holds it back while it reads the select, then sends the select to the
   // host instead (or lets the menu run, for a select it can't read).
@@ -101,10 +104,9 @@ auto Source::LayerCommand(int id, Dict message) -> void {
   };
   // Not shown: the page stops drawing once nothing else needs it, and a
   // native menu it opened (a context menu, a <select>'s) closes: it would
-  // stay on screen over a view the app no longer shows. Native menus open
-  // only over layer pages, one at a time.
+  // stay on screen over a view the app no longer shows.
   auto unshown = [this] {
-    if (auto& cancel = ContextMenus::Get().cancel) cancel([] {});
+    LayerCloseMenus();
     layer_shown_ = false;
     layer_->SetShown(false);
     live_until_ = 0;
@@ -264,6 +266,13 @@ auto Source::LayerPersonOpensMenu() const -> bool {
   return layer_shown_ && since >= 0 && since < 1500;
 }
 
+auto Source::LayerCloseMenus() -> void {
+  // AppKit tracks one native menu at a time; close it only if it is this
+  // page's, not another tab's the person is using.
+  if (layer_ && suitecut::NativeMenuOver(layer_->ContentView()))
+    if (auto& cancel = ContextMenus::Get().cancel) cancel([] {});
+}
+
 auto Source::LayerClosed() -> void {
   LayerPages().erase(this);
   layer_attached_ = layer_shown_ = false;
@@ -281,6 +290,7 @@ auto Source::LayerInput(std::shared_ptr<InputWork>, const std::string&, Dict) ->
 auto Source::LayerIme(int, Dict) -> bool { return false; }
 auto Source::LayerPersonOpensMenu() const -> bool { return false; }
 auto Source::LayerRetarget() -> void {}
+auto Source::LayerCloseMenus() -> void {}
 auto Source::LayerClosed() -> void {}
 #endif
 

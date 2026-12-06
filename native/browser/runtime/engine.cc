@@ -336,9 +336,7 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       found->second->context_auth_open_ = false;
       // A native menu over a layer page (its <select>'s is Chromium's own)
       // tracks in a loop the close would wait behind: close it first.
-      // Native menus open only over layer pages here.
-      if (found->second->LayerPage())
-        if (auto& cancel = ContextMenus::Get().cancel) cancel([] {});
+      found->second->LayerCloseMenus();
     }
   };
   hooks.seed_binding = [this](int page, Dict config, std::string& error) {

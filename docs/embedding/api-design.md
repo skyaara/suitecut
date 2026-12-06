@@ -540,7 +540,7 @@ restarts it). The host does nothing.
   engine holds that menu back while it reads the select as it does a drawn
   popup, then drops it (Chromium sees it dismissed) and sends the event, so
   no native menu shows. A select it can't read (in a cross-origin frame)
-  gets its native menu.
+  gets its native menu, for the host's input only (as below).
 - Without `menus`: native menus over the host's view, in the engine process,
   which a person uses directly. A context menu is the engine's own `NSMenu`
   from Chromium's items (without the developer ones), at the press the host
@@ -550,8 +550,9 @@ restarts it). The host does nothing.
   it opens only for the host's input (a press or key in the last 1.5 s):
   an agent's right click or click on a select opens none.
 
-Either way, a menu open when the host hides or detaches the view, or closes
-the tab, closes with it.
+Either way, a native menu open when the host hides or detaches its view, or
+closes its tab, closes with it; another tab's menu stays open. A menu never
+opens over a view the host hid since the press.
 
 Measured on the same Mac, from sending the press (p50 of two runs): a
 `view.menu` event for a context menu in 2.9–3.6 ms (2.9–3.4 ms through an

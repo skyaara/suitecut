@@ -654,7 +654,13 @@ LayerView Host::AttachLayer(const std::string& owner, int page, const ScreenRect
     std::lock_guard lock(state_);
     attached = views_.contains(page);
   }
-  if (attached) Engine(page, Json{{"command", "layerView"}, {"action", "detach"}});
+  if (attached) {
+    Engine(page, Json{{"command", "layerView"}, {"action", "detach"}});
+    // Detached from here on, whether or not the new attach succeeds.
+    std::lock_guard lock(state_);
+    views_.erase(page);
+    layer_views_attached_.erase(page);
+  }
   const auto reply = Engine(page, Json{{"command", "layerView"},
                                        {"action", "attach"},
                                        {"screenRect", rect.Wire()},

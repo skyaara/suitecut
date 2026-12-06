@@ -1153,6 +1153,59 @@ double Percentile(std::vector<double> values, double p) {
   [self check:@"agent-input-no-native-menu"
            ok:[agentMenus[0] doubleValue] < 0 && [agentMenus[1] doubleValue] < 0
        detail:@{@"appearedAfterMs" : agentMenus}];
+  // 11. Hiding, then closing, another layer tab leaves this tab's native
+  //     menu open: only a page's own menu closes with it.
+  NSDictionary* otherTab =
+      [self result:@"tabs.open"
+            params:@{@"url" : [self url:"checks.html"], @"sink" : @"remote-layer"}];
+  [self result:@"view.attach"
+        params:@{
+          @"page" : otherTab[@"page"],
+          @"sink" : @"remote-layer",
+          @"screenRect" : self.screenRect
+        }];
+  [self wait:1.0];
+  [self input:[self rightClick:300 y:15]];
+  const double ownShown = [self waitMenu:YES seconds:1.5];
+  [self result:@"view.visible" params:@{@"view" : otherTab[@"page"], @"visible" : @NO}];
+  [self wait:0.3];
+  const BOOL afterHide = self.menuWindow != nil;
+  [self call:@"tabs.close" params:@{@"page" : otherTab[@"page"]}];
+  [self wait:0.5];
+  const BOOL afterClose = self.menuWindow != nil;
+  if (self.menuWindow) [self engineKey:53];
+  [self wait:0.3];
+  [self check:@"other-tab-leaves-menu-open"
+           ok:ownShown >= 0 && afterHide && afterClose
+       detail:@{
+         @"shownAfterMs" : @(ownShown),
+         @"openAfterOtherHidden" : @(afterHide),
+         @"openAfterOtherClosed" : @(afterClose)
+       }];
+  // 12. With menus:true, an agent's click on a select in a cross-origin
+  //     frame opens no native menu either (a person's does, check 9).
+  [self call:@"tabs.close" params:@{@"page" : _page}];
+  _page = nil;
+  _menus = YES;
+  [self open:[self url:"xo.html"]];
+  [self wait:2.0];
+  [self call:@"agent.call"
+      params:@{
+        @"page" : _page,
+        @"tool" : @"act",
+        @"arguments" : @{
+          @"action" : @"mouse",
+          @"event" : @"click",
+          @"x" : @60,
+          @"y" : @170,
+          @"response" : @"none"
+        }
+      }];
+  const double agentCross = [self waitMenu:YES seconds:0.8];
+  if (self.menuWindow) [self engineKey:53];
+  [self check:@"agent-cross-origin-select-no-native-menu"
+           ok:agentCross < 0
+       detail:@{@"appearedAfterMs" : @(agentCross)}];
   [self finish];
 }
 

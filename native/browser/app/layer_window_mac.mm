@@ -30,6 +30,8 @@ extern "C" NSString* const kCAContextCIFilterBehavior;
 // is while its page is shown.
 @interface SuiteCutLayerWindow : NSWindow
 @property BOOL suitecutKey;
+// Whether the app shows the page: a native menu opens only over a shown one.
+@property BOOL suitecutShown;
 @end
 
 // The item a native menu's person chose; -1 for none.
@@ -332,6 +334,7 @@ struct LayerWindow::Impl {
   NSString* traced = nil;
   // The wheel's sub-pixel scroll not yet sent: CG events take whole pixels.
   double rest_x = 0, rest_y = 0;
+  std::function<void()> gone;
 
   NSView* Page() const {
     return window ? FindView(window.contentView, @"RenderWidgetHostViewCocoa") : nil;
@@ -472,6 +475,7 @@ std::unique_ptr<LayerWindow> LayerWindow::Create(int width, int height) {
 }
 
 LayerWindow::~LayerWindow() {
+  if (auto gone = std::move(impl_->gone)) gone();
   Revoke();
   impl_->StopPolling();
   [impl_->window close];
@@ -535,8 +539,11 @@ int LayerWindow::Height() const {
   return static_cast<int>(std::lround(impl_->window.contentView.frame.size.height));
 }
 
+void LayerWindow::OnDestroy(std::function<void()> gone) { impl_->gone = std::move(gone); }
+
 void LayerWindow::SetShown(bool shown) {
   impl_->shown = shown;
+  impl_->window.suitecutShown = shown;
   if (shown)
     impl_->Focus();
   else
@@ -558,7 +565,7 @@ uint32_t LayerWindow::ChromiumContext() const { return impl_->inner ? impl_->inn
 bool LayerWindow::SendKey(const Key& key) {
   NSView* page = impl_->Page();
   if (!page) return false;
-  impl_->Focus();
+  if (impl_->shown) impl_->Focus();
   const int code = MacKeyCode(key.code);
   NSEventModifierFlags flags = Flags(key.modifiers);
   const NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
@@ -673,7 +680,7 @@ bool LayerWindow::SendWheel(const Wheel& wheel) {
 bool LayerWindow::InsertText(const std::string& text) {
   NSView* page = impl_->Page();
   if (!page || ![page conformsToProtocol:@protocol(NSTextInputClient)]) return false;
-  impl_->Focus();
+  if (impl_->shown) impl_->Focus();
   [(id<NSTextInputClient>)page insertText:Text(text) replacementRange:NSMakeRange(NSNotFound, 0)];
   return true;
 }
@@ -682,7 +689,7 @@ bool LayerWindow::SetComposition(const std::string& text, int selection_start, i
                                  int replacement_start, int replacement_end) {
   NSView* page = impl_->Page();
   if (!page || ![page conformsToProtocol:@protocol(NSTextInputClient)]) return false;
-  impl_->Focus();
+  if (impl_->shown) impl_->Focus();
   NSString* marked = Text(text);
   const NSRange selection =
       selection_start < 0 ? NSMakeRange(marked.length, 0) : Range(selection_start, selection_end);
@@ -696,7 +703,7 @@ bool LayerWindow::CommitComposition(const std::string& text, int replacement_sta
                                     int replacement_end) {
   NSView* page = impl_->Page();
   if (!page || ![page conformsToProtocol:@protocol(NSTextInputClient)]) return false;
-  impl_->Focus();
+  if (impl_->shown) impl_->Focus();
   [(id<NSTextInputClient>)page insertText:Text(text)
                          replacementRange:Range(replacement_start, replacement_end)];
   return true;
@@ -765,6 +772,26 @@ NSMenu* NativeMenu(NSArray* items, SuiteCutMenuTarget* target, int depth) {
 }
 }  // namespace
 
+namespace {
+// The layer window a native menu is tracking over, if any: AppKit tracks one
+// menu at a time.
+__weak NSWindow* g_menu_window = nil;
+
+// Whether a native menu may open over |view| now: in a layer window, only
+// while the app shows the page.
+bool MenuMayOpen(NSView* view) {
+  NSWindow* window = view.window;
+  if (!window) return false;
+  if (![window isKindOfClass:SuiteCutLayerWindow.class]) return true;
+  return static_cast<SuiteCutLayerWindow*>(window).suitecutShown;
+}
+}  // namespace
+
+bool NativeMenuOver(void* content_view) {
+  NSWindow* window = g_menu_window;
+  return window && window.contentView == (__bridge NSView*)content_view;
+}
+
 void PopUpNativeMenu(void* handle, const std::string& items, double x, double y,
                      std::function<void(int chosen)> done) {
   NSView* view = (__bridge NSView*)handle;
@@ -788,7 +815,11 @@ void PopUpNativeMenu(void* handle, const std::string& items, double x, double y,
   // it runs inside another menu's or a drag's loop too.
   auto finish = std::make_shared<std::function<void(int)>>(std::move(done));
   CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
+    // The app may have hidden the view since the press.
+    if (!MenuMayOpen(view)) return (*finish)(-1);
+    g_menu_window = view.window;
     [menu popUpMenuPositioningItem:nil atLocation:at inView:view];
+    g_menu_window = nil;
     (*finish)(static_cast<int>(target.chosen));
   });
   CFRunLoopWakeUp(CFRunLoopGetMain());
@@ -822,12 +853,15 @@ void InterceptSelectMenus(
     const NSTimeInterval deadline = NSProcessInfo.processInfo.systemUptime + 1;
     while (waits && *decision < 0 && NSProcessInfo.processInfo.systemUptime < deadline)
       CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
-    if (waits && *decision != 1) {
+    // Not shown either when the app hid the view meanwhile.
+    if ((waits && *decision != 1) || !MenuMayOpen(view)) {
       Trace(@"select menu not shown");
       return;
     }
     Trace(@"select menu shown");
+    g_menu_window = view.window;
     original(self, run, view, bounds, index);
+    g_menu_window = nil;
   });
   method_setImplementation(method, replacement);
 }
