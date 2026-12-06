@@ -163,6 +163,11 @@ class Source : public CefClient,
   void FindCommand(int id, Dict message);
   void MenuCommand(int id, Dict message);
   void SelectPopupOpened();
+  // A layer page's <select> is about to run its native menu while the host
+  // takes menus: read the select and send it as a menu, and tell |show|
+  // false; true for a select the engine can't read (in a cross-origin frame),
+  // whose native menu then runs.
+  void LayerSelectMenu(std::function<void(bool show)> show);
   void CloseMenu(const char* reason);
   // While a host takes menus: the open one (0 for none), how it answers, and
   // whether the page's <select> popup stays out of frames while it is read.

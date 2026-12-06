@@ -13,16 +13,43 @@
 // screenRect is the app view's rectangle in Cocoa's global screen points.
 // The page is drawn while the app shows it, and for the grace after any
 // command, like a hidden background tab otherwise (page/visibility.cc).
+#include <set>
+
 #include "page/source.h"
+
+#if defined(__APPLE__)
+#include "app/native_menu.h"
+#endif
 namespace suitecut::browser {
 
 #if defined(__APPLE__)
+namespace {
+// The live layer pages, to find the one a native menu opens in.
+std::set<Source*>& LayerPages() {
+  static auto* pages = new std::set<Source*>;
+  return *pages;
+}
+}  // namespace
+
 auto Source::LayerPage() const -> bool { return layer_ != nullptr; }
 
 auto Source::UseLayerWindow(CefWindowInfo& window) -> bool {
   if (ChromeWindowMode()) return false;
   layer_ = suitecut::LayerWindow::Create(width_, height_);
   if (!layer_) return false;
+  LayerPages().insert(this);
+  // Chromium runs a <select>'s menu itself: with host menus, the engine
+  // holds it back while it reads the select, then sends the select to the
+  // host instead (or lets the menu run, for a select it can't read).
+  suitecut::InterceptSelectMenus([](void* view, std::function<void(bool)> decide) {
+    for (auto* page : LayerPages()) {
+      if (!page->layer_ || !suitecut::ViewIsIn(view, page->layer_->ContentView())) continue;
+      if (!page->browser_ || page->closing_page_ || !page->HostMenus()) return false;
+      page->LayerSelectMenu(std::move(decide));
+      return true;
+    }
+    return false;
+  });
   window.SetAsChild(layer_->ContentView(), CefRect(0, 0, width_, height_));
   window.runtime_style = CEF_RUNTIME_STYLE_ALLOY;
   return true;
@@ -67,8 +94,12 @@ auto Source::LayerCommand(int id, Dict message) -> void {
     result->SetDouble("scale", layer_->Scale());
     return result;
   };
-  // Not shown: the page stops drawing once nothing else needs it.
+  // Not shown: the page stops drawing once nothing else needs it, and a
+  // native menu it opened (a context menu, a <select>'s) closes: it would
+  // stay on screen over a view the app no longer shows. Native menus open
+  // only over layer pages, one at a time.
   auto unshown = [this] {
+    if (auto& cancel = ContextMenus::Get().cancel) cancel([] {});
     layer_shown_ = false;
     layer_->SetShown(false);
     live_until_ = 0;
@@ -224,6 +255,7 @@ auto Source::LayerRetarget() -> void {
 }
 
 auto Source::LayerClosed() -> void {
+  LayerPages().erase(this);
   layer_attached_ = layer_shown_ = false;
   layer_.reset();
 }

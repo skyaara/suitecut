@@ -48,7 +48,7 @@ page's handler, and how long the host waited per event); trackpad wheel
 deltas; `view.zoom`; find in page; and context and `<select>` menus. It
 serves its own page, checks a Mach port in for the view and drops the
 frames. Checks a session doesn't offer are skipped, so it compares an older
-session too:
+session too. `--sink layer` runs the same checks on a remote-layer tab:
 
 ```sh
 suitecut-session --session bench --session-dir DIR --browser ENGINE \
@@ -74,9 +74,13 @@ IOSurface. Tests:
   host got, the CPU of the engine's processes and of the host, and GPU
   utilisation.
 - `checks` (layer only): keys, text and IME, wheel phases and notches, a
-  `<select>`'s native menu over the window, a cross-site navigation after
-  the window moved, `view.screenshot`, and hiding, showing and detaching;
-  one JSON line each, with PNG stills of the window in `--out`.
+  `<select>`'s native menu over the window, the native context menu (where
+  it opens, how soon, choosing from it, closing when the view hides),
+  a cross-site navigation after the window moved, `view.screenshot`,
+  hiding, showing and detaching, closing a tab with a menu open, and with
+  `menus: true` a `<select>` that never shows a native menu and one in a
+  cross-origin frame that does; one
+  JSON line each, with PNG stills of the window in `--out`.
 - `tabs`: lists the session's tabs and closes them.
 
 Serve the pages over http (a second host name, such as `localhost`, for the

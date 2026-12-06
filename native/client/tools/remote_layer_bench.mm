@@ -200,6 +200,7 @@ double Percentile(std::vector<double> values, double p) {
   CALayerHost* _remote;
   CALayer* _frames;  // mach sink
   NSNumber* _page;
+  BOOL _menus;  // attach with menus:true
   pid_t _engine;
   mach_port_t _port;
   IOSurfaceRef _held;
@@ -332,7 +333,8 @@ double Percentile(std::vector<double> values, double p) {
                                      @"page" : _page,
                                      @"sink" : @"remote-layer",
                                      @"screenRect" : self.screenRect,
-                                     @"scale" : @(_window.backingScaleFactor)
+                                     @"scale" : @(_window.backingScaleFactor),
+                                     @"menus" : @(_menus)
                                    }];
     Out(@{@"attached" : attached});
     _remote = [NSClassFromString(@"CALayerHost") layer];
@@ -714,6 +716,43 @@ double Percentile(std::vector<double> values, double p) {
   return found;
 }
 
+// The engine's open menu window (popup menu level), or nil.
+- (NSDictionary*)menuWindow {
+  for (NSDictionary* window in self.engineWindows)
+    if ([window[@"layer"] intValue] == kCGPopUpMenuWindowLevel) return window[@"bounds"];
+  return nil;
+}
+// Waits up to |seconds| for the menu window to be there (or gone): the
+// time it took in ms, or -1.
+- (double)waitMenu:(BOOL)open seconds:(double)seconds {
+  const uint64_t start = mach_absolute_time();
+  for (;;) {
+    const double ms = MsFrom(mach_absolute_time() - start);
+    if ((self.menuWindow != nil) == open) return ms;
+    if (ms > seconds * 1000) return -1;
+    [self wait:0.002];
+  }
+}
+- (void)engineKey:(CGKeyCode)code {
+  for (const bool down : {true, false}) {
+    CGEventRef event = CGEventCreateKeyboardEvent(nullptr, code, down);
+    CGEventPostToPid(_engine, event);
+    CFRelease(event);
+  }
+}
+- (NSArray*)rightClick:(int)x y:(int)y {
+  return @[
+    @{
+      @"op" : @"input.pointer",
+      @"action" : @"down",
+      @"x" : @(x),
+      @"y" : @(y),
+      @"button" : @"right"
+    },
+    @{@"op" : @"input.pointer", @"action" : @"up", @"x" : @(x), @"y" : @(y), @"button" : @"right"}
+  ];
+}
+
 // A still of this window alone, now (SCStream sends frames only on
 // change). Returns the centre pixel as 0xRRGGBB and saves a PNG if |name|.
 - (uint32_t)still:(NSString*)name {
@@ -851,11 +890,15 @@ double Percentile(std::vector<double> values, double p) {
   // The select's top left, in CG's top-left screen coordinates.
   const CGPoint select =
       CGPointMake(content.origin.x + 20, primary - (content.origin.y + content.size.height) + 80);
+  uint64_t sent = mach_absolute_time();
   [self input:@[
     @{@"op" : @"input.pointer", @"action" : @"down", @"x" : @60, @"y" : @92, @"button" : @"left"},
     @{@"op" : @"input.pointer", @"action" : @"up", @"x" : @60, @"y" : @92, @"button" : @"left"}
   ]];
-  [self wait:0.8];
+  [self waitMenu:YES seconds:2];
+  const double selectMs = MsFrom(mach_absolute_time() - sent);
+  // A person's keys come later than a script's: give the menu time to take them.
+  [self wait:0.5];
   NSArray* windows = self.engineWindows;
   NSDictionary* menu = nil;
   for (NSDictionary* window in windows)
@@ -867,6 +910,7 @@ double Percentile(std::vector<double> values, double p) {
        detail:@{
          @"menu" : menu ?: [NSNull null],
          @"select" : @[ @(select.x), @(select.y) ],
+         @"shownAfterMs" : @(selectMs),
          @"engineWindows" : windows
        }];
   // Choose the second item the way a person's keys would: the menu is the
@@ -888,6 +932,63 @@ double Percentile(std::vector<double> values, double p) {
   [self check:@"select-menu-choose"
            ok:closed && [state[@"select"] isEqual:@"two"]
        detail:@{@"select" : state[@"select"] ?: @"", @"menuClosed" : @(closed)}];
+  // 4b. A right click with no host menus: Chromium's own context menu opens
+  //     at the pointer, over this window; Escape closes it.
+  const CGPoint pointer =
+      CGPointMake(content.origin.x + 100, primary - (content.origin.y + content.size.height) + 35);
+  std::vector<double> contextMs;
+  NSDictionary* context = nil;
+  NSMutableArray* sentAt = [NSMutableArray array];
+  for (int i = 0; i < 5; ++i) {
+    sent = mach_absolute_time();
+    [sentAt addObject:@(NSProcessInfo.processInfo.systemUptime)];
+    [self input:[self rightClick:100 y:35]];
+    if ([self waitMenu:YES seconds:2] < 0) break;
+    contextMs.push_back(MsFrom(mach_absolute_time() - sent));
+    context = self.menuWindow;
+    [self engineKey:53];  // Escape
+    if ([self waitMenu:NO seconds:2] < 0) break;
+    [self wait:0.2];
+  }
+  const double cx = context ? [context[@"X"] doubleValue] - pointer.x : 1e9;
+  const double cy = context ? [context[@"Y"] doubleValue] - pointer.y : 1e9;
+  [self check:@"context-menu-native"
+           ok:contextMs.size() == 5 && std::abs(cx) < 30 && std::abs(cy) < 30 && !self.menuWindow
+       detail:@{
+         @"menu" : context ?: [NSNull null],
+         @"pointer" : @[ @(pointer.x), @(pointer.y) ],
+         @"shownAfterMsMedian" : @(Median(contextMs)),
+         @"shownAfterMsMax" : @(contextMs.empty() ? 0 : Percentile(contextMs, 1)),
+         @"opened" : @(contextMs.size()),
+         @"sentAt" : sentAt
+       }];
+  // 4c. Choosing from it runs the item: Select All in the field.
+  [self input:[self rightClick:100 y:35]];
+  [self waitMenu:YES seconds:2];
+  [self wait:0.5];
+  for (const CGKeyCode code : {CGKeyCode(126), CGKeyCode(36)}) {  // up to the last item, Return
+    [self engineKey:code];
+    [self wait:0.15];
+  }
+  [self waitMenu:NO seconds:2];
+  [self wait:0.3];
+  state = self.state;
+  [self check:@"context-menu-choose"
+           ok:[state[@"selection"] isEqual:@[ @0, @([state[@"value"] length]) ]]
+       detail:@{
+         @"selection" : state[@"selection"] ?: [NSNull null],
+         @"value" : state[@"value"] ?: @""
+       }];
+  // 4d. A menu open when the app hides the view closes with it.
+  [self input:[self rightClick:100 y:35]];
+  const BOOL openBeforeHide = [self waitMenu:YES seconds:2] >= 0;
+  [self call:@"view.visible" params:@{@"view" : _page, @"visible" : @NO}];
+  const double closedAfter = [self waitMenu:NO seconds:1];
+  [self call:@"view.visible" params:@{@"view" : _page, @"visible" : @YES}];
+  [self wait:0.3];
+  [self check:@"menu-closes-when-hidden"
+           ok:openBeforeHide && closedAfter >= 0
+       detail:@{@"opened" : @(openBeforeHide), @"closedAfterMs" : @(closedAfter)}];
   // 5. Move the window, then navigate cross-site: the page must still show.
   NSRect frame = _window.frame;
   frame.origin.x += 120;
@@ -952,6 +1053,83 @@ double Percentile(std::vector<double> values, double p) {
          @"shownAgain" : @(shownAgain),
          @"blankAfterDetach" : @(blankDetached)
        }];
+  // 8. Close a tab while its context menu, then its <select>'s, is open:
+  //    the menu goes and the engine lives on.
+  for (NSString* which in @[ @"context", @"select" ]) {
+    if (_page) [self call:@"tabs.close" params:@{@"page" : _page}];
+    _page = nil;
+    [self open:[self url:"checks.html"]];
+    [self wait:1.5];
+    if ([which isEqual:@"context"])
+      [self input:[self rightClick:100 y:35]];
+    else
+      [self input:@[
+        @{
+          @"op" : @"input.pointer",
+          @"action" : @"down",
+          @"x" : @60,
+          @"y" : @92,
+          @"button" : @"left"
+        },
+        @{@"op" : @"input.pointer", @"action" : @"up", @"x" : @60, @"y" : @92, @"button" : @"left"}
+      ]];
+    const BOOL opened = [self waitMenu:YES seconds:2] >= 0;
+    const uint64_t began = mach_absolute_time();
+    NSDictionary* closed = [self call:@"tabs.close" params:@{@"page" : _page}];
+    const double closeMs = MsFrom(mach_absolute_time() - began);
+    _page = nil;
+    const double gone = [self waitMenu:NO seconds:2];
+    [self wait:1.0];
+    const BOOL alive = kill(_engine, 0) == 0 && [[self call:@"tabs.list"
+                                                     params:@{}][@"ok"] boolValue];
+    [self check:[NSString stringWithFormat:@"close-with-%@-menu-open", which]
+             ok:opened && [closed[@"ok"] boolValue] && gone >= 0 && alive
+         detail:@{
+           @"opened" : @(opened),
+           @"closed" : closed[@"ok"] ?: @NO,
+           @"closeMs" : @(closeMs),
+           @"menuGone" : @(gone >= 0),
+           @"engineAlive" : @(alive)
+         }];
+    if (!alive) break;
+  }
+  // 9. With menus:true a <select>'s native menu never shows (the host gets
+  //    it as a view.menu event); a select in a cross-origin frame, which the
+  //    engine can't read, gets its native menu.
+  if (_page) [self call:@"tabs.close" params:@{@"page" : _page}];
+  _page = nil;
+  _menus = YES;
+  [self open:[self url:"xo.html"]];
+  [self wait:2.0];
+  std::vector<double> flashes;
+  for (int i = 0; i < 3; ++i) {
+    [self input:@[
+      @{@"op" : @"input.pointer", @"action" : @"down", @"x" : @60, @"y" : @90, @"button" : @"left"},
+      @{@"op" : @"input.pointer", @"action" : @"up", @"x" : @60, @"y" : @90, @"button" : @"left"}
+    ]];
+    flashes.push_back([self waitMenu:YES seconds:0.4]);
+    [self wait:0.2];
+  }
+  const BOOL neverShown =
+      std::all_of(flashes.begin(), flashes.end(), [](double ms) { return ms < 0; });
+  [self check:@"host-select-no-native-menu"
+           ok:neverShown
+       detail:@{@"appearedAfterMs" : @[ @(flashes[0]), @(flashes[1]), @(flashes[2]) ]}];
+  [self input:@[
+    @{@"op" : @"input.pointer", @"action" : @"down", @"x" : @60, @"y" : @170, @"button" : @"left"},
+    @{@"op" : @"input.pointer", @"action" : @"up", @"x" : @60, @"y" : @170, @"button" : @"left"}
+  ]];
+  const double crossShown = [self waitMenu:YES seconds:1.5];
+  [self wait:0.5];
+  for (const CGKeyCode code : {CGKeyCode(125), CGKeyCode(36)}) {
+    [self engineKey:code];
+    [self wait:0.3];
+  }
+  [self wait:0.4];
+  state = self.state;
+  [self check:@"cross-origin-select-native-menu"
+           ok:crossShown >= 0 && [state[@"inner"] isEqual:@"green"] && !self.menuWindow
+       detail:@{@"shownAfterMs" : @(crossShown), @"inner" : state[@"inner"] ?: @""}];
   [self finish];
 }
 

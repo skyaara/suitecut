@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 #include "app/layer_window.h"
+#include "app/native_menu.h"
 
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 #include <dlfcn.h>
+#include <objc/runtime.h>
 
 #include <algorithm>
 #include <cctype>
@@ -28,6 +30,17 @@ extern "C" NSString* const kCAContextCIFilterBehavior;
 // is while its page is shown.
 @interface SuiteCutLayerWindow : NSWindow
 @property BOOL suitecutKey;
+@end
+
+// The item a native menu's person chose; -1 for none.
+@interface SuiteCutMenuTarget : NSObject
+@property NSInteger chosen;
+@end
+
+@implementation SuiteCutMenuTarget
+- (void)choose:(NSMenuItem*)item {
+  self.chosen = item.tag;
+}
 @end
 
 @implementation SuiteCutLayerWindow
@@ -716,5 +729,112 @@ std::string LayerWindow::Describe() const {
                 impl_->inner ? impl_->inner.contextId : 0, impl_->chromium,
                 impl_->shown ? "true" : "false");
   return text;
+}
+namespace {
+NSMenu* NativeMenu(NSArray* items, SuiteCutMenuTarget* target, int depth) {
+  NSMenu* menu = [[NSMenu alloc] initWithTitle:@""];
+  menu.autoenablesItems = NO;
+  for (NSDictionary* item in items) {
+    if (![item isKindOfClass:NSDictionary.class]) continue;
+    NSString* type = item[@"type"];
+    if ([type isEqual:@"separator"]) {
+      // No separator first, last or twice, as a menu with hidden items has.
+      if (menu.numberOfItems && !menu.itemArray.lastObject.separatorItem)
+        [menu addItem:NSMenuItem.separatorItem];
+      continue;
+    }
+    NSString* label = [item[@"label"] isKindOfClass:NSString.class] ? item[@"label"] : @"";
+    NSMenuItem* entry = [[NSMenuItem alloc] initWithTitle:label action:nil keyEquivalent:@""];
+    entry.enabled = [item[@"enabled"] boolValue];
+    if ([type isEqual:@"submenu"]) {
+      NSArray* sub = [item[@"items"] isKindOfClass:NSArray.class] ? item[@"items"] : @[];
+      entry.submenu = depth < 8 ? NativeMenu(sub, target, depth + 1) : nil;
+    } else if ([type isEqual:@"header"]) {
+      entry.enabled = NO;
+    } else {
+      entry.target = target;
+      entry.action = @selector(choose:);
+      entry.tag = [item[@"id"] integerValue];
+    }
+    if ([item[@"checked"] boolValue]) entry.state = NSControlStateValueOn;
+    [menu addItem:entry];
+  }
+  while (menu.numberOfItems && menu.itemArray.lastObject.separatorItem)
+    [menu removeItemAtIndex:menu.numberOfItems - 1];
+  return menu;
+}
+}  // namespace
+
+void PopUpNativeMenu(void* handle, const std::string& items, double x, double y,
+                     std::function<void(int chosen)> done) {
+  NSView* view = (__bridge NSView*)handle;
+  NSData* data = [NSData dataWithBytes:items.data() length:items.size()];
+  NSArray* list = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+  if (!view.window || ![list isKindOfClass:NSArray.class]) {
+    done(-1);
+    return;
+  }
+  SuiteCutMenuTarget* target = [[SuiteCutMenuTarget alloc] init];
+  target.chosen = -1;
+  NSMenu* menu = NativeMenu(list, target, 0);
+  if (!menu.numberOfItems) {
+    done(-1);
+    return;
+  }
+  const NSPoint at =
+      view.isFlipped ? NSMakePoint(x, y) : NSMakePoint(x, view.bounds.size.height - y);
+  // Shown from the run loop, not inside the caller (CEF's menu callback):
+  // the menu tracks in a loop of its own until it closes. Common modes, so
+  // it runs inside another menu's or a drag's loop too.
+  auto finish = std::make_shared<std::function<void(int)>>(std::move(done));
+  CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
+    [menu popUpMenuPositioningItem:nil atLocation:at inView:view];
+    (*finish)(static_cast<int>(target.chosen));
+  });
+  CFRunLoopWakeUp(CFRunLoopGetMain());
+}
+
+void InterceptSelectMenus(
+    std::function<bool(void* view, std::function<void(bool show)> decide)> take) {
+  using Take = std::function<bool(void*, std::function<void(bool)>)>;
+  static Take* handler = nullptr;
+  if (handler) return;
+  handler = new Take(std::move(take));
+  // Chromium's runner (content/browser/renderer_host/webmenurunner_mac.mm)
+  // runs the menu synchronously and reports a choice only when one was made:
+  // returning without running it is a dismissal.
+  Class runner = objc_getClass("WebMenuRunner");
+  SEL run = @selector(runMenuInView:withBounds:initialIndex:);
+  Method method = runner ? class_getInstanceMethod(runner, run) : nullptr;
+  if (!method || method_getNumberOfArguments(method) != 5) {
+    Trace(@"no WebMenuRunner to intercept");
+    return;
+  }
+  using Run = void (*)(id, SEL, NSView*, NSRect, int);
+  static Run original = reinterpret_cast<Run>(method_getImplementation(method));
+  IMP replacement = imp_implementationWithBlock(^(id self, NSView* view, NSRect bounds, int index) {
+    auto decision = std::make_shared<int>(-1);
+    const bool waits = (*handler)((__bridge void*)view, [decision](bool show) {
+      if (*decision < 0) *decision = show ? 1 : 0;
+    });
+    // The caller lets the application's tasks run in a nested loop here, as
+    // the menu's own would: the decision comes from one.
+    const NSTimeInterval deadline = NSProcessInfo.processInfo.systemUptime + 1;
+    while (waits && *decision < 0 && NSProcessInfo.processInfo.systemUptime < deadline)
+      CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
+    if (waits && *decision != 1) {
+      Trace(@"select menu taken for the host");
+      return;
+    }
+    Trace(@"select menu shown");
+    original(self, run, view, bounds, index);
+  });
+  method_setImplementation(method, replacement);
+}
+
+bool ViewIsIn(void* view, void* ancestor) {
+  NSView* inner = (__bridge NSView*)view;
+  NSView* outer = (__bridge NSView*)ancestor;
+  return inner && outer && [inner isDescendantOf:outer];
 }
 }  // namespace suitecut

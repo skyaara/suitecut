@@ -532,12 +532,31 @@ Chromium makes a new context and the engine points its inner host at it
 within one 20 ms poll (a GPU process crash: about a second, while Chromium
 restarts it). The host does nothing.
 
-**Menus.** A `<select>`'s popup and other native popups (date pickers,
-autofill) are Chromium's own `NSMenu`s, opened by the engine over the host's
-view at the select, in the engine process. A person uses them directly;
-they are not `view.menu` events. `menus:true` asks for context menus as for
-other views (CEF's context-menu handler runs for windowed browsers too; not
-yet checked in a real run).
+**Menus.** Two ways, as the host chooses at `view.attach`:
+
+- `menus:true`: the page's context menus and `<select>` popups come as
+  `view.menu` events and are answered with `menu.answer`, as for other views.
+  A windowed page's `<select>` would open Chromium's own `NSMenu`: the
+  engine holds that menu back while it reads the select as it does a drawn
+  popup, then drops it (Chromium sees it dismissed) and sends the event, so
+  no native menu shows. A select it can't read (in a cross-origin frame)
+  gets its native menu.
+- Without `menus`: native menus over the host's view, in the engine process,
+  which a person uses directly. A context menu is the engine's own `NSMenu`
+  from Chromium's items (without the developer ones), at the press the host
+  forwarded; CEF's menu runner would open it at the system pointer instead,
+  wherever that is. A `<select>` opens Chromium's own menu at the select.
+
+Either way, a menu open when the host hides or detaches the view, or closes
+the tab, closes with it.
+
+Measured on the same Mac, from sending the press (p50 of two runs): a
+`view.menu` event for a context menu in 2.9–3.6 ms (2.9–3.4 ms through an
+offscreen view) and for a select in 4.0–4.6 ms (13.6 ms offscreen, where the
+popup is drawn first); a native context menu on screen in 36–44 ms and a
+native `<select>` menu in 38–100 ms. A bare `NSMenu` takes AppKit 17–35 ms to reach
+the screen on this machine (60–70 ms for a process's first), so native menus
+are at AppKit's floor; `menus:true` is the fast path.
 
 **Screenshots, recordings and frame streams.** `view.screenshot` and agent
 screenshots use DevTools capture, as for every page, and work on a
@@ -566,6 +585,9 @@ the page's own frames is a follow-up.
   precise deltas, text and IME `insertText:` and `setMarkedText:`.
 - CEF closes a windowed browser by sending its window `performClose:`; the
   engine's window takes the browser's view out instead, which ends it.
+- A native menu tracks in a loop of its own, which a page's close would wait
+  behind (and CEF's dismissal of a context menu can outlive its browser): the
+  engine closes native menus first when a layer page closes or is hidden.
 
 **Measured** (Apple M4, 16 GB, 144 Hz 1080p display at scale 1, an 800x600 view,
 `native/client/tools/remote_layer_bench.mm`, the session in between as a host
@@ -601,8 +623,8 @@ Limitations and follow-ups:
 - IME: compositions come from the host's `input.ime.*`; the engine's window
   never gets the system's input method itself, so the candidate window is the
   host's to place.
-- A `<select>` popup is the engine's `NSMenu`: in the engine process, over
-  the host's view.
+- Native menus (without `menus`) take AppKit's 17–35 ms, and a process's
+  first 60–70 ms, to show.
 - Recordings and streams on a remote-layer tab run at the screencast's rate.
 - Windows and Linux have no remote-layer sink.
 

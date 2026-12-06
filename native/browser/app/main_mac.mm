@@ -253,13 +253,15 @@ static void WatchMenus() {
                       object:nil
                        queue:nil
                   usingBlock:^(NSNotification* note) {
-                    [tracking addObject:note.object];
+                    if (note.object) [tracking addObject:note.object];
                   }];
   [center addObserverForName:NSMenuDidEndTrackingNotification
                       object:nil
                        queue:nil
                   usingBlock:^(NSNotification* note) {
-                    [tracking removeObject:note.object];
+                    // A menu cancelled as it begins tracking ends with no
+                    // object; removing nil from the set would throw.
+                    if (note.object) [tracking removeObject:note.object];
                     if (tracking.count) return;
                     const auto waiting = std::exchange(*ended, {});
                     for (const auto& callback : waiting) callback();
@@ -294,9 +296,11 @@ int main(int argc, char** argv) {
     if (own) NSApp.delegate = own;
     [NSApp setActivationPolicy:chrome_windows ? NSApplicationActivationPolicyRegular
                                               : NSApplicationActivationPolicyProhibited];
+    // Native menus also open over remote-layer pages (a context menu, a
+    // <select>), in any mode; offscreen pages never open one.
+    WatchMenus();
     if (chrome_windows) {
       InstallChromeMenu(own);
-      WatchMenus();
       // Launched from a script rather than the Dock, it would open behind the
       // caller's windows; come forward like a browser the person just opened.
       [NSApp activateIgnoringOtherApps:YES];

@@ -292,7 +292,9 @@ auto Source::OnBeforeContextMenu(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFra
     return tab->OnBeforeContextMenu(browser, routed_arg1, routed_arg2, model);
   // Automation pages never show a menu; a person's Chrome window keeps one,
   // and so does a page whose host shows its menus (RunContextMenu sends it).
-  if (ChromeWindowMode()) {
+  // A layer page is a person's too: without host menus it shows Chromium's
+  // own, over the app's view, as its <select> does.
+  if (ChromeWindowMode() || (LayerPage() && !HostMenus())) {
     RemoveInspectionItems(model);
   } else if (HostMenus()) {
     RemoveInspectionItems(model);

@@ -16,7 +16,7 @@ function report() {
   document.title = JSON.stringify({focus: document.hasFocus(), active: document.activeElement.id,
     value: t.value, keys: keys.slice(-12), scrollY: Math.round(scrollY), wheels: wheels.length,
     select: s.value, dpr: devicePixelRatio, w: innerWidth, h: innerHeight,
-    host: location.hostname});
+    host: location.hostname, selection: [t.selectionStart, t.selectionEnd]});
 }
 setInterval(report, 100);
 report();
