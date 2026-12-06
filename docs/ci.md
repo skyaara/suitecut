@@ -4,7 +4,7 @@ Three GitHub Actions workflows live in `.github/workflows/`.
 
 | Workflow      | Runs on                                              | What it does                                                                                                                                 |
 | ------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`      | every push to `main` or `native`, every pull request | Site and tooling checks; the client SDK in Release and ASan/UBSan on Linux x64 and macOS arm64; the CEF engine, its native checks and one real-browser regression case on both |
+| `ci.yml`      | every push to `main` or `native`, every pull request | Site and tooling checks; the client SDK in Release on Linux x64 and macOS arm64 and with ASan/UBSan on Linux; the CEF engine, its native checks and one real-browser regression case on both |
 | `release.yml` | a pushed `native-v*` tag, or by hand                 | Builds, signs, notarizes, verifies and packages every archive; a tag also creates a **draft** pre-release                                    |
 | `site.yml`    | a push to `main` that changes the site               | Builds the site and deploys it to the Cloudflare Pages project `suitecut`                                                                    |
 
@@ -14,8 +14,9 @@ Runners are GitHub's `ubuntu-24.04` (x64) and `macos-26` (arm64).
 
 - **Site and tooling**: `pnpm format:check`, `lint`, `typecheck`,
   `site:check`, `site:build` and the CEF regression harness unit tests.
-- **Client SDK**, on each OS in Release and with
-  `SUITECUT_CLIENT_SANITIZERS=ON` (gate 2). Release also installs the SDK and
+- **Client SDK**, on each OS in Release, and on Linux with
+  `SUITECUT_CLIENT_SANITIZERS=ON` (gate 2); Linux covers the same code and adds
+  the leak detector macOS ASan lacks. Release also installs the SDK and
   builds the outside consumer against it (gate 6), and runs 2,000 iterations of
   the control CLI fuzzer (gate 3). Linux uses the system OpenSSL; macOS uses
   Homebrew's.
@@ -32,6 +33,21 @@ Runners are GitHub's `ubuntu-24.04` (x64) and `macos-26` (arm64).
 
 The rest of the CEF regression suite (gate 5) and the recording checks stay
 local: they need more time and steadier timing than hosted runners give.
+
+CI runs CTest with `-LE local-only`. That label marks checks that stay on
+developer machines, which a plain `ctest` still runs:
+
+- the real-time media checks (`native-media-pipeline`,
+  `native-recording-controls`, `native-recording-automatic-fast-close`, and on
+  Linux `native-stream-pipeline`, `native-streaming-controls`,
+  `native-stream-reconnect`), which pace frames by the wall clock and flake on
+  shared runners;
+- `client_layout_negative_controls` and
+  `native-runtime-layout-negative-controls`, which test the layout checkers
+  rather than the code (the layout checks themselves still run).
+
+Label a check `local-only` only when it is flaky on hosted runners or checks
+tooling rather than the product; fuzzers and slow checks stay in CI.
 
 ## Releasing
 

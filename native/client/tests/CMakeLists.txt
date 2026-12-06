@@ -22,6 +22,8 @@ if(Python3_Interpreter_FOUND)
     "${CMAKE_CURRENT_SOURCE_DIR}/architecture/test_layout.py")
   set_tests_properties(client_layout client_layout_negative_controls PROPERTIES
     TIMEOUT 30 LABELS "client;architecture")
+  # Checks the checker, not the SDK: CI skips the local-only label (docs/ci.md).
+  set_property(TEST client_layout_negative_controls APPEND PROPERTY LABELS local-only)
 endif()
 set(client_unit_sources
   unit/agent_test.cpp

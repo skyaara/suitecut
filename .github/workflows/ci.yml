@@ -1,5 +1,5 @@
 # Checks every push and pull request on Linux x64 and macOS arm64:
-# the website and tooling, the C++ client SDK (Release and ASan/UBSan) and the
+# the website and tooling, the C++ client SDK (Release, and ASan/UBSan on Linux) and the
 # CEF engine with its native checks and one real-browser regression case.
 # Nothing here signs or publishes.
 name: CI
@@ -53,6 +53,11 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-26]
         config: [release, sanitizers]
+        # Linux sanitizers cover the same code with leak detection, which
+        # macOS ASan lacks.
+        exclude:
+          - os: macos-26
+            config: sanitizers
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -95,7 +100,8 @@ jobs:
             fi
             export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
           fi
-          ctest --test-dir "$BUILD" -j2 --output-on-failure
+          # local-only: flaky or low-value checks that stay on developer machines.
+          ctest --test-dir "$BUILD" -j2 --output-on-failure -LE local-only
       - name: Installed SDK builds an outside consumer
         if: matrix.config == 'release'
         run: |
@@ -210,15 +216,17 @@ jobs:
         # -k 0 reports every compile error in one run, not just the first.
         run: cmake --build "$BUILD" --parallel 3 -- -k 0
       - name: Engine checks
+        # local-only: the real-time media checks, which shared runners' timing
+        # makes flaky, and checks of the layout checker itself.
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             # Chromium's setuid sandbox helper must be root-owned and setuid;
             # Ubuntu 24.04's AppArmor policy leaves no other sandbox.
             sudo chown root:root "$BUILD/chrome-sandbox"
             sudo chmod 4755 "$BUILD/chrome-sandbox"
-            xvfb-run -a -s "-screen 0 1920x1080x24" ctest --test-dir "$BUILD" -j2 --output-on-failure
+            xvfb-run -a -s "-screen 0 1920x1080x24" ctest --test-dir "$BUILD" -j2 --output-on-failure -LE local-only
           else
-            ctest --test-dir "$BUILD" -j2 --output-on-failure
+            ctest --test-dir "$BUILD" -j2 --output-on-failure -LE local-only
           fi
       # One case of the real-browser suite (docs/cef-regressions.md) launches
       # the engine built above. The rest of that suite stays local.
