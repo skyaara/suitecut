@@ -40,3 +40,19 @@ view-frames-bench --session bench --session-dir DIR --url URL \
 ```
 
 Measure on a quiet machine: other builds and browsers move every number.
+
+`native_input_bench.py` sends input the way an embedding app does and checks
+what the page got: pointer moves at 120 Hz and in a burst, as requests,
+notifications and `input.batch` (latency to the event's timestamp and to the
+page's handler, and how long the host waited per event); trackpad wheel
+deltas; `view.zoom`; find in page; and context and `<select>` menus. It
+serves its own page, checks a Mach port in for the view and drops the
+frames. Checks a session doesn't offer are skipped, so it compares an older
+session too:
+
+```sh
+suitecut-session --session bench --session-dir DIR --browser ENGINE \
+  --profile PROFILE --allow-schemes http,https,data start
+python3 native_input_bench.py --session bench --session-dir DIR \
+  --checks input,wheel,zoom,find,menus
+```
