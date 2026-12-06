@@ -1130,6 +1130,29 @@ double Percentile(std::vector<double> values, double p) {
   [self check:@"cross-origin-select-native-menu"
            ok:crossShown >= 0 && [state[@"inner"] isEqual:@"green"] && !self.menuWindow
        detail:@{@"shownAfterMs" : @(crossShown), @"inner" : state[@"inner"] ?: @""}];
+  // 10. Without host menus, an agent's click on a <select> and its right
+  //     click open no native menu: one would take the person's pointer and
+  //     keyboard. (A person's do, checked above.)
+  [self call:@"tabs.close" params:@{@"page" : _page}];
+  _page = nil;
+  _menus = NO;
+  [self open:[self url:"checks.html"]];
+  [self wait:2.0];
+  NSMutableArray* agentMenus = [NSMutableArray array];
+  for (NSDictionary* act in @[
+         @{@"action" : @"mouse", @"event" : @"click", @"x" : @40, @"y" : @90},
+         @{@"action" : @"mouse", @"event" : @"click", @"x" : @300, @"y" : @15, @"button" : @"right"}
+       ]) {
+    NSMutableDictionary* arguments = [act mutableCopy];
+    arguments[@"response"] = @"none";
+    [self call:@"agent.call" params:@{@"page" : _page, @"tool" : @"act", @"arguments" : arguments}];
+    [agentMenus addObject:@([self waitMenu:YES seconds:0.6])];
+    if (self.menuWindow) [self engineKey:53];  // Escape
+    [self wait:0.2];
+  }
+  [self check:@"agent-input-no-native-menu"
+           ok:[agentMenus[0] doubleValue] < 0 && [agentMenus[1] doubleValue] < 0
+       detail:@{@"appearedAfterMs" : agentMenus}];
   [self finish];
 }
 

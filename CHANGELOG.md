@@ -15,7 +15,8 @@
   events. Menus: with `menus: true` context menus and `<select>` popups come
   to the host as `view.menu` events in a few milliseconds; without it they
   are native menus over the host's view, a context menu at the press the
-  host forwarded. A menu closes with the view or the tab.
+  host forwarded, and only for the host's input, never an agent's. A menu
+  closes with the view or the tab.
   `hello` lists `view.remoteLayer` to hosts only. On an Apple M4
   at 144 Hz, a click showed in the host's window 13 ms after it was sent
   (p50) against 25–35 ms through a 120 fps BGRA view, a key in 12 ms

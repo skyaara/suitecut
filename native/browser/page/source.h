@@ -517,6 +517,10 @@ class Source : public CefClient,
   std::unique_ptr<suitecut::LayerWindow> layer_;
 #endif
   bool layer_attached_ = false, layer_shown_ = false;
+  // When the app last sent a press or key down (a person's input; agents'
+  // comes through DevTools). A native menu opens only in answer to one.
+  double layer_person_input_ms_ = 0;
+  bool LayerPersonOpensMenu() const;
   bool LayerPage() const;
   // Gives |window| a layer window for this page; false where there are none.
   bool UseLayerWindow(CefWindowInfo& window);

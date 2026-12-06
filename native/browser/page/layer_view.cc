@@ -44,8 +44,13 @@ auto Source::UseLayerWindow(CefWindowInfo& window) -> bool {
   suitecut::InterceptSelectMenus([](void* view, std::function<void(bool)> decide) {
     for (auto* page : LayerPages()) {
       if (!page->layer_ || !suitecut::ViewIsIn(view, page->layer_->ContentView())) continue;
-      if (!page->browser_ || page->closing_page_ || !page->HostMenus()) return false;
-      page->LayerSelectMenu(std::move(decide));
+      if (page->browser_ && !page->closing_page_ && page->HostMenus()) {
+        page->LayerSelectMenu(std::move(decide));
+        return true;
+      }
+      // A native menu takes the person's pointer and keyboard: only for
+      // their own press, never for an agent's click.
+      decide(page->browser_ && !page->closing_page_ && page->LayerPersonOpensMenu());
       return true;
     }
     return false;
@@ -254,6 +259,11 @@ auto Source::LayerRetarget() -> void {
   if (layer_) layer_->Retarget();
 }
 
+auto Source::LayerPersonOpensMenu() const -> bool {
+  const double since = Now() - layer_person_input_ms_;
+  return layer_shown_ && since >= 0 && since < 1500;
+}
+
 auto Source::LayerClosed() -> void {
   LayerPages().erase(this);
   layer_attached_ = layer_shown_ = false;
@@ -269,6 +279,7 @@ auto Source::LayerInput(std::shared_ptr<InputWork>, const std::string&, Dict) ->
   return false;
 }
 auto Source::LayerIme(int, Dict) -> bool { return false; }
+auto Source::LayerPersonOpensMenu() const -> bool { return false; }
 auto Source::LayerRetarget() -> void {}
 auto Source::LayerClosed() -> void {}
 #endif

@@ -79,7 +79,8 @@ IOSurface. Tests:
   a cross-site navigation after the window moved, `view.screenshot`,
   hiding, showing and detaching, closing a tab with a menu open, and with
   `menus: true` a `<select>` that never shows a native menu and one in a
-  cross-origin frame that does; one
+  cross-origin frame that does, and an agent's clicks opening no native
+  menu; one
   JSON line each, with PNG stills of the window in `--out`.
 - `tabs`: lists the session's tabs and closes them.
 

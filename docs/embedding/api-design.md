@@ -546,6 +546,9 @@ restarts it). The host does nothing.
   from Chromium's items (without the developer ones), at the press the host
   forwarded; CEF's menu runner would open it at the system pointer instead,
   wherever that is. A `<select>` opens Chromium's own menu at the select.
+  A native menu takes the person's pointer and keyboard until it closes, so
+  it opens only for the host's input (a press or key in the last 1.5 s):
+  an agent's right click or click on a select opens none.
 
 Either way, a menu open when the host hides or detaches the view, or closes
 the tab, closes with it.

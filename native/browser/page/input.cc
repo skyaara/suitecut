@@ -105,6 +105,13 @@ auto Source::DispatchCefMouse(Dict params) -> void {
 auto Source::InputCall(std::shared_ptr<InputWork> work, const std::string& method, Dict params,
                        std::function<void()> done) -> void {
   TargetedKeyboardSubmitted(work, method, params);
+  // The app's input (backend cef; agents' comes through DevTools): a layer
+  // page's native menus open only in answer to a person's press or key.
+  if (LayerPage() && params && work->message->GetString("backend") == "cef") {
+    const auto type = params->GetString("type").ToString();
+    if (type == "mousePressed" || type == "keyDown" || type == "rawKeyDown")
+      layer_person_input_ms_ = Now();
+  }
   if (work->message->GetString("backend") == "widget") {
     NativeWidgetMouseCall(work, method, params, std::move(done));
     return;

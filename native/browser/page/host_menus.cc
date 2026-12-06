@@ -233,7 +233,13 @@ auto Source::RunContextMenu(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> f
   // A layer page without host menus: the engine's own native menu, at the
   // press over the app's view (CEF's runner would open it at the system's
   // pointer, which an app forwarding input needn't have moved there).
-  if (layer_ && !HostMenus() && !closing_page_) {
+  if (layer_ && !HostMenus()) {
+    // Not for an agent's right click: the menu would take the person's
+    // pointer and keyboard from whatever they are doing.
+    if (closing_page_ || !LayerPersonOpensMenu()) {
+      callback->Cancel();
+      return true;
+    }
     auto value = CefValue::Create();
     value->SetList(Items(model));
     suitecut::PopUpNativeMenu(layer_->ContentView(), CefWriteJSON(value, JSON_WRITER_DEFAULT),

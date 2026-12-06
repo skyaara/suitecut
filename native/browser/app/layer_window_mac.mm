@@ -823,7 +823,7 @@ void InterceptSelectMenus(
     while (waits && *decision < 0 && NSProcessInfo.processInfo.systemUptime < deadline)
       CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
     if (waits && *decision != 1) {
-      Trace(@"select menu taken for the host");
+      Trace(@"select menu not shown");
       return;
     }
     Trace(@"select menu shown");
