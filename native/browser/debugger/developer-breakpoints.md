@@ -44,7 +44,7 @@ capacity, reentrant session replacement, and an author script whose metadata
 collides with native metadata but lacks actual native attestation. The 27 SDK
 cases, SDK build/type checks and scoped lint also pass.
 
-`scripts/verify-native-developer-breakpoints.mjs` defines eight browser
+`scripts/verify-native-developer-breakpoints.mjs` (on the `archive/node` branch) defines eight browser
 checks using actual served source, paused frame IDs, author effects, coverage and
 factory coexistence, installed-ID cleanup and constructor-abort cleanup. It
 requires the matching compiled SDK/native, actual process exit and strict native

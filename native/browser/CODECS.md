@@ -17,7 +17,7 @@ ffmpeg_branding = "Chrome"
 
 The profile retains software VP8/VP9, AV1 and common audio paths, and includes HLS/MPEG2TS parsers. Native HLS behavior still needs separate playback acceptance. It does not force platform-only codec flags. This codec build is independent of the experimental vendor-fix bundle under `cef-patches/`; those patches are not applied.
 
-On a prepared Linux Chromium build host, with this repository, dependencies, standalone SDK output and pinned libyuv available:
+`scripts/build-cef-codecs.py` is on the `archive/node` branch with the Node acceptance scripts it calls; check it out from there to run this recipe. On a prepared Linux Chromium build host, with this repository, dependencies, standalone SDK output and pinned libyuv available:
 
 ```bash
 python3 scripts/build-cef-codecs.py \

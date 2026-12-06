@@ -46,7 +46,7 @@ each optimized and under ASan/UBSan/LSan, including late replies, real group
 release, exact old-pause rejection, cancellation, capacity, actual realm death,
 fractional engine budgets and deadline expiry during admission. All 32 SDK cases,
 SDK build/full type checks, checker type checks and scoped lint pass.
-The exact sealed `scripts/verify-native-developer-frame-evaluation.mjs` passes
+The exact sealed `scripts/verify-native-developer-frame-evaluation.mjs` (on the `archive/node` branch) passes
 all eight matching browser groups on ff9863a9. The actual proof covers a fresh
 no-coverage root frame/source, supported primitives and isolated units, genuine
 exceptions, unsupported-object group cleanup, real local mutation producing 12,

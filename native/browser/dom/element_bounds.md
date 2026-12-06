@@ -37,6 +37,7 @@ The unchanged d9b5 baseline exposed child-local locator coordinates and author
 prototype dependence in both prior APIs. Controlled quad10 and the actual Source
 include16 tests pass; SDK transport4 tests cover genuine frame/handle identities,
 finite output, original timeout and cancellation. These are component proofs.
-`scripts/verify-native-bounding-box.mjs` has12 real browser groups; the exact
+`scripts/verify-native-bounding-box.mjs` (on the `archive/node` branch)
+has 12 real browser groups; the exact
 pinned public bounding-box9 oracle is cataloged separately. Both require a new
 compiled immutable runtime before any claim of public native parity.
