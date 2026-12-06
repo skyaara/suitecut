@@ -44,11 +44,17 @@ int main(int argc, char** argv) {
     begin->SetString("requestId", "actual-channel");
     std::string token;
     Payloads::Reply actual;
+    std::vector<uint8_t> bytes(length);
+    for (auto& byte : bytes) byte = uint8_t(random());
     auto validate = [](Dict) { return true; };
     auto commit = [&](Dict metadata, double deadline, auto reply) {
       assert(deadline == now + 100);
+      // The committed payload is the staged bytes, in order, and nothing else.
       auto decoded = CefBase64Decode(metadata->GetString("payloadBase64"));
-      assert(decoded && decoded->GetSize() == size_t(length));
+      assert(decoded && decoded->GetSize() == bytes.size());
+      std::vector<uint8_t> committed(decoded->GetSize());
+      decoded->GetData(committed.data(), committed.size(), 0);
+      assert(committed == bytes);
       actual = std::move(reply);
       ++actual_commits;
     };
@@ -73,14 +79,22 @@ int main(int argc, char** argv) {
     input->SetString("action", "routePayloadAppend");
     input->SetString("base64", "@@@");
     command(input, [](bool ok, Dict, const auto&) { assert(!ok); });
-    std::vector<uint8_t> bytes(length);
-    for (auto& byte : bytes) byte = uint8_t(random());
     for (size_t offset = 0; offset < bytes.size();) {
       const auto size = std::min(bytes.size() - offset, size_t(1 + random() % 97));
+      // A chunk past the declared length is refused whole; the stage keeps what it has.
+      if (random() % 8 == 0) {
+        const std::vector<uint8_t> surplus(bytes.size() - offset + 1, 0xa5);
+        input->SetString("base64", CefBase64Encode(surplus.data(), surplus.size()));
+        command(input, [](bool ok, Dict, const auto&) { assert(!ok); });
+        assert(payloads.Pending());
+      }
       input->SetString("base64", CefBase64Encode(bytes.data() + offset, size));
       command(input, [](bool ok, Dict, const auto&) { assert(ok); });
       offset += size;
     }
+    // A full stage takes no further byte.
+    input->SetString("base64", CefBase64Encode(bytes.data(), 1));
+    command(input, [](bool ok, Dict, const auto&) { assert(!ok); });
     switch (random() % 4) {
       case 0:
         input->SetString("action", "routePayloadCommit");

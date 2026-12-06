@@ -2,8 +2,10 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
+#include <limits>
 #include <random>
 #include <vector>
 #include <brotli/encode.h>
@@ -47,8 +49,25 @@ int main(int argc, char** argv) {
   size_t peak_codec_bytes = 0;
   const char* encoding[] = {"gzip", "deflate", "deflate", "br"};
   for (unsigned iteration = 0; iteration < iterations; ++iteration) {
+    // Uniform bytes do not compress: an encoder stores them, and a decoder then
+    // follows no back-reference and never writes more than it read. Two inputs
+    // in three compress, the runs by a large ratio.
     Bytes input(random() % 8193);
-    for (auto& byte : input) byte = random();
+    switch (random() % 3) {
+      case 0:
+        for (auto& byte : input) byte = random();
+        break;
+      case 1:
+        for (auto& byte : input) byte = "acgt"[random() % 4];
+        break;
+      case 2:
+        for (size_t at = 0; at < input.size();) {
+          const size_t run = std::min(input.size() - at, size_t(1 + random() % 2048));
+          std::fill_n(input.begin() + at, run, static_cast<unsigned char>(random()));
+          at += run;
+        }
+        break;
+    }
     const unsigned kind = random() % 4;
     const auto compressed = Compress(input, kind);
     {
@@ -69,10 +88,11 @@ int main(int argc, char** argv) {
     }
     assert(Decoder::GlobalBytes() == 0 && Decoder::Instances() == 0);
     {
-      // Random content, arbitrary chunking,
-      // sink rejection, explicit cancellation and genuine truncated EOF.
+      // A stream cut short, a stream with one bit flipped and random bytes, in
+      // arbitrary chunks, to a sink that one time in seven refuses its first chunk.
       Bytes mutated = compressed;
-      switch (iteration % 3) {
+      const unsigned mutation = iteration % 3;
+      switch (mutation) {
         case 0:
           mutated.resize(random() % mutated.size());
           break;
@@ -83,10 +103,13 @@ int main(int argc, char** argv) {
           for (auto& byte : mutated) byte = random();
           break;
       }
-      size_t delivered = 0;
+      Bytes output;
+      bool refused = false, finished = false;
       Decoder decoder([&](auto chunk) {
-        delivered += chunk.size();
-        return iteration % 7 != 0;
+        assert(!refused);  // A sink that refused a chunk is offered no other.
+        output.insert(output.end(), chunk.begin(), chunk.end());
+        refused = iteration % 7 == 0;
+        return !refused;
       });
       if (decoder.Configure(encoding[kind])) {
         for (size_t offset = 0; offset < mutated.size();) {
@@ -94,10 +117,18 @@ int main(int argc, char** argv) {
           if (!decoder.Push(std::span(mutated).subspan(offset, count))) break;
           offset += count;
         }
-        decoder.Finish();
+        finished = decoder.Finish();
       }
       assert(decoder.bytes() <= decoder.peak());
-      (void)delivered;
+      assert(!refused || !finished);
+      if (mutation == 0) {
+        // A stream cut short never finishes, and what it did decode is the
+        // start of the original, not invented bytes.
+        assert(!finished && output.size() <= input.size() &&
+               std::equal(output.begin(), output.end(), input.begin()));
+      }
+      // gzip checks its body's CRC: a damaged stream that still finishes decoded the original.
+      if (kind == 0 && finished) assert(output == input);
       peak_codec_bytes = std::max(peak_codec_bytes, decoder.peak());
       decoder.Cancel();
       assert(Decoder::GlobalBytes() == 0 && Decoder::Instances() == 0);
@@ -136,8 +167,13 @@ int main(int argc, char** argv) {
       assert(suitecut::EncodeNativeHTTPMultipart(input, parts, "nativeMemoryBoundary1234", wire,
                                                  error));
       assert(wire.size() >= input.size());
-      parts[0].offset = size_t(random()) << 32 | random();
-      if (!parts[0].offset) parts[0].offset = 1;
+      if (iteration % 2) {
+        parts[0].offset = size_t(random()) << 32 | random();
+        if (!parts[0].offset) parts[0].offset = 1;
+      } else {
+        // A size near SIZE_MAX would wrap any sum that added it unchecked.
+        parts[0].size = std::numeric_limits<size_t>::max() - random() % 4096;
+      }
       assert(!suitecut::EncodeNativeHTTPMultipart(input, parts, "nativeMemoryBoundary1234", wire,
                                                   error));
       assert(wire.empty() && wire.capacity() == 0);

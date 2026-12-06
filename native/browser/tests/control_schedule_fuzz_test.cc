@@ -49,13 +49,16 @@ int main(int argc, char** argv) {
     std::vector<std::string> a, b;
     std::string stream;
     const auto length = iteration % 1024 == 0 ? 65530 + random() % 20 : random() % 512;
+    // Uniform bytes hold a newline once in 256, so a stream of them rarely has
+    // two lines. Every other stream is line-dense: several lines to a transport
+    // span, empty lines, and enough deliveries to reach every reject count.
+    const bool dense = iteration % 2 == 1;
     for (size_t i = 0; i < length; ++i) {
       const auto byte = random() % 256;
-      stream += char(byte);
+      stream += dense && byte >= 208 ? '\n' : char(byte);
     }
-    // Most cases exercise ordinary split/multiple/empty lines; others include
-    // NUL/overflow/unfinished bytes and rejected delivery.
-    if (iteration % 3 == 0)
+    // Two streams in three carry no NUL, the terminal error.
+    if (iteration % 3 != 1)
       for (char& byte : stream)
         if (byte == '\0') byte = 'x';
     if (iteration % 1024 == 0) stream.assign(length, 'x');
@@ -142,28 +145,77 @@ int main(int argc, char** argv) {
   }
   assert(
       !operations.Begin(1, std::numeric_limits<double>::max(), std::numeric_limits<double>::max()));
+  // Pauses of many owners interleave; a model says which are held.
   SuiteCutActionPauseRegistry pauses;
-  unsigned resumed = 0;
+  struct Held {
+    uint64_t generation, token;
+  };
+  std::map<int, Held> held;
+  unsigned resumed = 0, taken = 0;
+  uint64_t last_token = 0;
   for (unsigned iteration = 0; iteration < count; ++iteration) {
     const int id = 1 + random() % 64;
     const uint64_t generation = 1 + iteration;
-    auto token = pauses.Pause(id, generation, "actual-token", [&] { ++resumed; });
-    if (!token) {
-      pauses.Cancel(id);
-      continue;
+    const auto found = held.find(id);
+    switch (random() % 6) {
+      case 0:
+      case 1: {
+        // An owner holds one pause; a second is refused and leaves the first.
+        const auto token = pauses.Pause(id, generation, "actual-token", [&] { ++resumed; });
+        assert(bool(token) == (found == held.end()));
+        if (token) {
+          assert(*token > last_token);
+          last_token = *token;
+          held[id] = {generation, *token};
+        }
+        break;
+      }
+      case 2:
+        // Any identity but the exact one takes nothing and resumes nothing.
+        if (found == held.end()) {
+          assert(!pauses.Take(id, generation, last_token, "actual-token"));
+        } else {
+          const auto [paused, token] = found->second;
+          assert(!pauses.Take(id, paused + 1, token, "actual-token"));
+          assert(!pauses.Take(id, paused, token + 1, "actual-token"));
+          assert(!pauses.Take(id, paused, token, "wrong-token"));
+          assert(!pauses.Take(id + 64, paused, token, "actual-token"));
+        }
+        break;
+      case 3:
+        if (found != held.end()) {
+          const auto [paused, token] = found->second;
+          auto resume = pauses.Take(id, paused, token, "actual-token");
+          assert(resume);
+          (*resume)();
+          ++taken;
+          held.erase(found);
+          assert(!pauses.Take(id, paused, token, "actual-token"));
+        }
+        break;
+      case 4:
+        pauses.Cancel(id);
+        held.erase(id);
+        break;
+      case 5:
+        if (iteration % 97 == 0) {
+          pauses.Clear();
+          held.clear();
+        }
+        break;
     }
-    assert(!pauses.Take(id, generation + 1, *token, "actual-token"));
-    assert(!pauses.Take(id, generation, *token, "wrong-token"));
-    if (random() % 2) {
-      auto resume = pauses.Take(id, generation, *token, "actual-token");
-      assert(resume);
-      (*resume)();
-      assert(!pauses.Take(id, generation, *token, "actual-token"));
-    } else
-      pauses.Cancel(id);
-    assert(!pauses.Contains(id));
+    assert(pauses.Contains(id) == held.contains(id) && pauses.Size() == held.size());
+    // Only an exact take runs a continuation; cancel and clear drop it unrun.
+    assert(resumed == taken);
   }
   pauses.Clear();
+  assert(pauses.Size() == 0 && resumed == taken);
+  // Admission refuses identities that cannot cross the wire or resume anything.
+  assert(!pauses.Pause(0, 1, "actual-token", [] {}));
+  assert(!pauses.Pause(1, 0, "actual-token", [] {}));
+  assert(!pauses.Pause(1, SuiteCutActionPauseRegistry::kMaxWireInteger + 1, "actual-token", [] {}));
+  assert(!pauses.Pause(1, 1, "", [] {}));
+  assert(!pauses.Pause(1, 1, "actual-token", nullptr));
   assert(pauses.Size() == 0);
   std::printf(
       "%u differential framing, %u operation schedules and %u pause schedules passed (seed "
