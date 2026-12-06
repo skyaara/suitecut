@@ -10,6 +10,12 @@ fixtures on macOS. Use `suitecut_link_cef_test` from `cmake/Tests.cmake` for the
 fixtures: macOS uses CEF's dynamic wrapper, while Linux links libcef. Loading
 CEF values is not evidence of a running browser or real Inspector replies.
 
+Register a check with `suitecut_check(<name> ... SOURCES ...)`, also in
+`cmake/Tests.cmake`: it builds `suitecut-<name>-test` and adds the CTest
+`native-<name>`. Its comment lists the options (`CEF`, `CXX20`, `ASSERTS`,
+`EXCEPTIONS`, `STRICT`, `LIBS`, `ARGS`). A check that needs anything else is
+written out in `CMakeLists.txt`.
+
 The existing focused fixtures remain near their controller headers. They
 instantiate the canonical domain `.inc` adapters with controlled receipt and
 callback schedules. Preserve their assertions, deadlines and physical ownership
