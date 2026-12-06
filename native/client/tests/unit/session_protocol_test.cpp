@@ -630,6 +630,137 @@ void view_options(Service& service) {
 }
 #endif
 
+#ifdef __APPLE__
+// Remote-layer views: a host opens a windowed tab with sink remote-layer and
+// shows it through the engine's Core Animation context. The context id is a
+// bearer capability to display the page: only a host gets it.
+void remote_layer(Service& service) {
+  const std::string owner = "layering";
+  Client host(service, Client::host(owner));
+  Client agent(service, Client::agent(owner));
+  const auto listed = [](const Client& client) {
+    std::set<std::string> names;
+    for (const auto& name : client.hello().at("result").at("capabilities").as_array())
+      names.insert(name.as_string());
+    return names;
+  };
+  check(listed(host).contains("view.remoteLayer"), "a host hears of view.remoteLayer");
+  check(!listed(agent).contains("view.remoteLayer"), "an agent doesn't");
+
+  const Json rect{{"x", 100}, {"y", 200.5}, {"width", 640}, {"height", 480}};
+  check(code(agent.call("tabs.open", Json{{"sink", "remote-layer"}})) == "forbidden",
+        "an agent may not open a remote-layer tab");
+  check(code(host.call("tabs.open", Json{{"sink", "dmabuf"}})) == "unsupported",
+        "a tab's sink is remote-layer or none");
+  const auto agent_page =
+      agent.call("agent.call",
+                 Json{{"tool", "pages"}, {"arguments", Json{{"action", "new"}, {"layer", true}}}});
+  check(!ok(agent_page), "the pages tool takes no layer argument");
+
+  const auto opened = host.result("tabs.open", Json{{"sink", "remote-layer"}});
+  const int page = page_of(opened);
+  check(opened.at("sink") == Json("remote-layer"), "the tab says its sink");
+  check(last_command(service, "context").at("params").at("layer") == Json(true),
+        "the engine is asked for a layer page");
+  check(tab_of(agent, page).at("sink") == Json("remote-layer") &&
+            !tab_of(agent, page).contains("contextId"),
+        "tabs.list shows the sink and no context id");
+
+  Receiver receiver;
+  check(code(host.call("view.attach", Json{{"page", page},
+                                           {"sink", Json{{"kind", "mach-bootstrap"},
+                                                         {"name", receiver.name()}}}})) ==
+            "unsupported",
+        "a remote-layer tab has no mach view");
+  check(code(host.call("view.attach", Json{{"page", page}, {"sink", "remote-layer"}})) ==
+            "invalid_input",
+        "a remote-layer view needs its screenRect");
+  check(code(host.call(
+            "view.attach",
+            Json{{"page", page},
+                 {"sink", "remote-layer"},
+                 {"screenRect", Json{{"x", 0}, {"y", 0}, {"width", 0}, {"height", 9}}}})) ==
+            "invalid_input",
+        "a screenRect has a size");
+  check(code(agent.call("view.attach",
+                        Json{{"page", page}, {"sink", "remote-layer"}, {"screenRect", rect}})) ==
+            "forbidden",
+        "an agent may not attach a view");
+
+  const auto attached = host.result(
+      "view.attach", Json{{"page", page}, {"sink", "remote-layer"}, {"screenRect", rect}});
+  check(attached.at("view").as_int() == page && attached.at("sink") == Json("remote-layer") &&
+            attached.at("contextId").as_int() == 4000000001LL &&
+            attached.at("width").as_int() == 640 && attached.at("height").as_int() == 480 &&
+            attached.at("scale").as_double() == 2 && attached.at("engine").at("pid").as_int() > 0,
+        "view.attach answers with the context id, size, scale and engine");
+  auto command = last_command(service, "layerView");
+  check(command.at("action") == Json("attach") && command.at("screenRect").at("y") == Json(200.5) &&
+            command.at("visible") == Json(true),
+        "the engine is asked to attach at the screenRect");
+  check(code(host.call("view.attach", Json{{"page", page},
+                                           {"sink", Json{{"kind", "remote-layer"}}},
+                                           {"screenRect", rect}})) == "view_busy",
+        "a second view is view_busy");
+  check(ok(host.call("view.attach", Json{{"page", page},
+                                         {"sink", Json{{"kind", "remote-layer"}}},
+                                         {"screenRect", rect},
+                                         {"replace", true}})),
+        "replace makes a new view");
+
+  const Json moved{{"x", -500}, {"y", 40}, {"width", 800}, {"height", 600}};
+  const auto placed = host.result("view.place", Json{{"view", page}, {"screenRect", moved}});
+  check(placed.at("width").as_int() == 800 && placed.at("height").as_int() == 600 &&
+            last_command(service, "layerView").at("action") == Json("place"),
+        "view.place moves and sizes the view");
+  check(code(agent.call("view.place", Json{{"view", page}, {"screenRect", moved}})) == "forbidden",
+        "an agent may not place a view");
+  check(code(host.call("view.resize", Json{{"view", page}, {"width", 300}, {"height", 200}})) ==
+            "invalid_input",
+        "a remote-layer view's resize takes a screenRect");
+  check(host.result("view.resize", Json{{"view", page}, {"screenRect", rect}}).at("width") ==
+            Json(640),
+        "view.resize with a screenRect places the view");
+
+  check(host.result("view.visible", Json{{"view", page}, {"visible", false}}).at("visible") ==
+                Json(false) &&
+            last_command(service, "layerView").at("visible") == Json(false),
+        "view.visible hides the view");
+  check(code(host.call("view.visible", Json{{"view", page}, {"visible", "no"}})) == "invalid_input",
+        "visible is true or false");
+
+  check(ok(host.call("input.key", Json{{"view", page}, {"action", "down"}, {"key", "a"}})) &&
+            last_command(service, "input").at("backend") == Json("cef"),
+        "a viewer's keys go to the engine's native input");
+  host.call("tabs.release", Json{{"page", page}});
+
+  check(ok(host.call("view.detach", Json{{"view", page}})) &&
+            last_command(service, "layerView").at("action") == Json("detach"),
+        "view.detach revokes the engine's context");
+  check(code(host.call("view.place", Json{{"view", page}, {"screenRect", rect}})) == "unknown_view",
+        "a detached view can't be placed");
+  check(code(host.call("view.visible", Json{{"view", page}, {"visible", true}})) == "unknown_view",
+        "or shown");
+  check(ok(host.call("view.attach", Json{{"page", page},
+                                         {"sink", "remote-layer"},
+                                         {"screenRect", rect},
+                                         {"visible", false}})) &&
+            last_command(service, "layerView").at("visible") == Json(false),
+        "a view can attach hidden");
+  host.call("tabs.close", Json{{"page", page}});
+
+  // An offscreen tab has no remote-layer view.
+  const int plain = page_of(host.result("tabs.open"));
+  check(code(host.call("view.attach",
+                       Json{{"page", plain}, {"sink", "remote-layer"}, {"screenRect", rect}})) ==
+            "unsupported",
+        "an offscreen tab has no remote-layer view");
+  check(code(host.call("view.place", Json{{"view", plain}, {"screenRect", rect}})) != "",
+        "nor a place");
+  host.call("tabs.close", Json{{"page", plain}});
+}
+#endif
+
 void views_and_input(Service& service) {
   const std::string owner = "viewing";
   Client host(service, Client::host(owner));
@@ -1634,6 +1765,8 @@ int main(int argc, char** argv) {
 #ifdef __APPLE__
       std::cerr << "-- view_options\n";
       view_options(service);
+      std::cerr << "-- remote_layer\n";
+      remote_layer(service);
 #endif
       std::cerr << "-- host_events\n";
       host_events(service);

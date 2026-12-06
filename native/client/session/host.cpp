@@ -100,6 +100,8 @@ Host::Host(HostOptions options)
     host_events_ = ready.contains("capabilities") && ready.at("capabilities").is_object() &&
                    ready.at("capabilities").contains("hostEvents") &&
                    ready.at("capabilities").at("hostEvents") == Json(true);
+    layer_views_ = host_events_ && ready.at("capabilities").contains("layerViews") &&
+                   ready.at("capabilities").at("layerViews") == Json(true);
   } catch (...) {
   }
   // Page 1 is the engine's main page; it stays blank and belongs to nobody.
@@ -421,7 +423,10 @@ const Context& Host::SavedContext(const std::string& profile) {
   return found->second;
 }
 
-Json Host::Open(const std::string& owner, Control control, const std::optional<std::string>& url) {
+Json Host::Open(const std::string& owner, Control control, const std::optional<std::string>& url,
+                bool layer) {
+  if (layer && !layer_views_)
+    throw Refused("unsupported", "This session's engine has no remote-layer views");
   auto& agent = AgentOf(owner);
   int page = 0;
   {
@@ -449,7 +454,8 @@ Json Host::Open(const std::string& owner, Control control, const std::optional<s
     if (storage.kind == Storage::Kind::incognito) request["incognito"] = true;
     Json created;
     try {
-      created = agent.driver->call("pages", request);
+      created =
+          layer ? agent.driver->open_layer_page(request) : agent.driver->call("pages", request);
     } catch (const std::exception& error) {
       if (storage.kind != Storage::Kind::saved || !Alive()) throw;
       throw Refused("profile_unavailable", error.what());
@@ -460,6 +466,7 @@ Json Host::Open(const std::string& owner, Control control, const std::optional<s
     tab.owner = owner;
     tab.storage = storage;
     tab.control = control;
+    tab.layer = layer;
     Changed();
     EmitTab(page, tab);
   }
@@ -490,6 +497,7 @@ void Host::CloseTab(const std::string& owner, int page) {
   std::lock_guard lock(state_);
   if (tabs_.erase(page)) Emit(owner, Json{{"type", "tab.closed"}, {"page", page}});
   views_.erase(page);
+  layer_views_attached_.erase(page);
   scales_.erase(page);
   Changed();
 }
@@ -569,7 +577,8 @@ AttachedView Host::Attach(const std::string& owner, int page, const std::string&
                           bool exclusive, const ViewOptions& view) {
   {
     std::lock_guard lock(state_);
-    Owned(owner, page);
+    if (Owned(owner, page).layer)
+      throw Refused("unsupported", "A remote-layer tab is shown with the remote-layer sink");
     if (exclusive && views_.contains(page) && !replace)
       throw Refused("view_busy", "The tab already has a view; pass replace to move it");
   }
@@ -594,17 +603,107 @@ AttachedView Host::Attach(const std::string& owner, int page, const std::string&
 }
 
 void Host::Detach(const std::string& owner, int page) {
+  bool layer = false;
   {
     std::lock_guard lock(state_);
-    Owned(owner, page);
+    layer = Owned(owner, page).layer;
   }
-  Engine(page, Json{{"command", "surfaceOutput"}, {"port", Json{}}});
+  // A layer view's detach revokes its context id: the host's layer goes blank.
+  if (layer)
+    Engine(page, Json{{"command", "layerView"}, {"action", "detach"}});
+  else
+    Engine(page, Json{{"command", "surfaceOutput"}, {"port", Json{}}});
   if (host_events_) try {
       Engine(page, Json{{"command", "host"}, {"action", "menus"}, {"enabled", false}});
     } catch (const std::exception&) {
     }
   std::lock_guard lock(state_);
   views_.erase(page);
+  layer_views_attached_.erase(page);
+}
+
+namespace {
+LayerView layer_view_of(const Json& reply) {
+  LayerView view;
+  if (!reply.is_object() || !reply.contains("width") || !reply.at("width").is_integer() ||
+      !reply.contains("height") || !reply.at("height").is_integer() || !reply.contains("scale") ||
+      !reply.at("scale").is_number())
+    throw Refused("failed", "The engine returned no layer view");
+  view.width = static_cast<int>(reply.at("width").as_int());
+  view.height = static_cast<int>(reply.at("height").as_int());
+  view.scale = reply.at("scale").as_double();
+  return view;
+}
+}  // namespace
+
+LayerView Host::AttachLayer(const std::string& owner, int page, const ScreenRect& rect,
+                            bool visible, bool replace, bool menus) {
+  {
+    std::lock_guard lock(state_);
+    if (!Owned(owner, page).layer)
+      throw Refused("unsupported",
+                    "Only a tab opened with sink remote-layer has a remote-layer view");
+    if (views_.contains(page) && !replace)
+      throw Refused("view_busy", "The tab already has a view; pass replace to move it");
+  }
+  const auto pid = transport_->process_id();
+  if (!pid) throw Refused("unsupported", "This engine can't share its layers");
+  // A replaced view's id is revoked first: the earlier host shows nothing.
+  bool attached = false;
+  {
+    std::lock_guard lock(state_);
+    attached = views_.contains(page);
+  }
+  if (attached) Engine(page, Json{{"command", "layerView"}, {"action", "detach"}});
+  const auto reply = Engine(page, Json{{"command", "layerView"},
+                                       {"action", "attach"},
+                                       {"screenRect", rect.Wire()},
+                                       {"visible", visible}});
+  auto view = layer_view_of(reply);
+  view.pid = *pid;
+  std::uint64_t context = 0;
+  try {
+    if (reply.contains("contextId") && reply.at("contextId").is_string())
+      context = std::stoull(reply.at("contextId").as_string());
+  } catch (const std::exception&) {
+  }
+  if (!context || context > 0xffffffffull)
+    throw Refused("failed", "The engine returned no layer context");
+  view.context_id = static_cast<std::uint32_t>(context);
+  if (host_events_) try {
+      Engine(page, Json{{"command", "host"}, {"action", "menus"}, {"enabled", menus}});
+    } catch (const std::exception&) {
+      if (menus) throw Refused("unsupported", "This session's engine has no native menus");
+    }
+  std::lock_guard lock(state_);
+  views_.insert(page);
+  layer_views_attached_.insert(page);
+  scales_[page] = view.scale;
+  return view;
+}
+
+LayerView Host::PlaceLayer(const std::string& owner, int page, const ScreenRect& rect) {
+  {
+    std::lock_guard lock(state_);
+    Owned(owner, page);
+    if (!layer_views_attached_.contains(page))
+      throw Refused("unknown_view", "The tab has no remote-layer view");
+  }
+  auto view = layer_view_of(Engine(
+      page, Json{{"command", "layerView"}, {"action", "place"}, {"screenRect", rect.Wire()}}));
+  std::lock_guard lock(state_);
+  scales_[page] = view.scale;
+  return view;
+}
+
+void Host::ShowLayer(const std::string& owner, int page, bool visible) {
+  {
+    std::lock_guard lock(state_);
+    Owned(owner, page);
+    if (!layer_views_attached_.contains(page))
+      throw Refused("unknown_view", "The tab has no remote-layer view");
+  }
+  Engine(page, Json{{"command", "layerView"}, {"action", "visible"}, {"visible", visible}});
 }
 
 Json Host::Screenshot(const std::string& owner, int page) {
@@ -1135,6 +1234,7 @@ Json Host::TabJson(int page, const Tab& tab, const std::string& title) const {
            {"generation", static_cast<std::int64_t>(tab.generation)}};
   // Protocol 1 only; protocol 0 replies leave these out.
   if (tab.opener) out["opener"] = tab.opener;
+  if (tab.layer) out["sink"] = "remote-layer";
   if (host_events_) {
     out["loading"] = tab.loading;
     out["canGoBack"] = tab.can_go_back;
@@ -1256,6 +1356,7 @@ void Host::SyncPages(const std::string& owner, OwnerAgent& agent) {
       std::lock_guard lock(state_);
       if (tabs_.erase(id)) {
         views_.erase(id);
+        layer_views_attached_.erase(id);
         scales_.erase(id);
         Changed();
         Emit(owner, Json{{"type", "tab.closed"}, {"page", id}});
@@ -1331,6 +1432,8 @@ void Host::Pump() {
           tab.control = found->second.control;
           tab.adopted = false;
           tab.opener = opener;
+          // The engine opens a layer page's popups as layer pages.
+          tab.layer = found->second.layer;
           const auto& placed = tabs_.emplace(page, std::move(tab)).first->second;
           Changed();
           EmitTab(page, placed);
@@ -1343,6 +1446,7 @@ void Host::Pump() {
             if (found->second.adopted) gone_[owner].push_back(page);
             tabs_.erase(found);
             views_.erase(page);
+            layer_views_attached_.erase(page);
             scales_.erase(page);
             DropPrompts(page, "closed");
             Changed();

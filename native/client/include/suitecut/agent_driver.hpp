@@ -35,6 +35,10 @@ class AgentDriver {
   // Serialized, page-scoped calls only. Caps the native operation and nested
   // wait/batch budget; never changes the caller's persistent page timeout.
   Json call_with_timeout(const std::string& tool, const Json& arguments, Timeout timeout);
+  // `pages new` for an embedding app's remote-layer view: the engine makes
+  // the page a native window it shares as a Core Animation layer (macOS).
+  // Not part of the tool's published schema, so agents can't ask for one.
+  Json open_layer_page(const Json& arguments);
   // Drops a page the engine has already closed (its page-closed event), with
   // its refs and context. Unknown IDs are ignored; the main page cannot be
   // forgotten.
@@ -44,6 +48,7 @@ class AgentDriver {
   void DropIncognitoPage(int id);
   Json RecordingCommand(const Page& page, const Json& fields);
   std::shared_ptr<CredentialVault> vault_;
+  bool layer_page_ = false;  // set only for open_layer_page's call
   std::string ffmpeg_, ffprobe_;
   // SuiteCut's engine names a recording by an ID that its later actions must
   // carry, and records one at a time per page; the tool keeps that ID here.

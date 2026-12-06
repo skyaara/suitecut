@@ -273,6 +273,9 @@ class Context {
   Context& operator=(const Context&) = delete;
   int id() const noexcept { return context_; }
   Page new_page(Timeout timeout = Timeout{30000}) const;
+  // With the engine's newPage options, such as {"layer": true} for a
+  // windowed page an app shows through a remote layer (macOS).
+  Page new_page(Json options, Timeout timeout = Timeout{30000}) const;
   Json pages(Timeout timeout = Timeout{30000}) const;
   Json cookies(Timeout timeout = Timeout{30000}) const;
   void add_cookies(Json cookies, Timeout timeout = Timeout{30000}) const;
@@ -318,6 +321,7 @@ class Browser {
   Browser& operator=(const Browser&) = delete;
   Page main_page() const;
   Page new_page(Timeout timeout = Timeout{30000}) const;
+  Page new_page(Json options, Timeout timeout = Timeout{30000}) const;
   // An owning handle to a page the engine already opened, such as a popup a
   // link opened. The ID comes from a `page-created` context event.
   Page page(int page_id) const;

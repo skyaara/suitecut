@@ -195,6 +195,14 @@ AgentDriver::AgentDriver(Browser& browser) : browser_(browser), transport_(brows
 void AgentDriver::set_profile_contexts(ProfileContexts contexts) {
   shared_profiles_ = std::move(contexts);
 }
+Json AgentDriver::open_layer_page(const Json& arguments) {
+  struct Flag {
+    bool& value;
+    ~Flag() { value = false; }
+  } flag{layer_page_};
+  layer_page_ = true;
+  return call("pages", arguments);
+}
 void AgentDriver::set_media_tools(std::string ffmpeg, std::string ffprobe) {
   ffmpeg_ = std::move(ffmpeg);
   ffprobe_ = std::move(ffprobe);
@@ -1089,13 +1097,20 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
       // a saved one by name, or incognito. The engine checks the name.
       const bool incognito = args.contains("incognito") && args.at("incognito").as_bool();
       const auto profile = args.contains("profile") ? args.at("profile").as_string() : "";
+      // The session's windowed pages for a remote-layer view
+      // (open_layer_page); not in the tool's schema, so agents don't open them.
+      Json options = Json::object{};
+      if (layer_page_) {
+        if (attached_) throw std::invalid_argument("Layer pages need SuiteCut's own engine");
+        options["layer"] = true;
+      }
       if (incognito && !profile.empty())
         throw std::invalid_argument("Choose a saved profile or incognito, not both");
       if ((incognito || !profile.empty()) && attached_)
         throw std::invalid_argument("Saved and incognito profiles need SuiteCut's own engine");
       if (incognito) {
         if (!incognito_) incognito_.emplace(browser_.new_context());
-        auto created = incognito_->new_page();
+        auto created = incognito_->new_page(options);
         const int id = created.id();
         incognito_pages_.insert(id);
         if (args.contains("url")) created.navigate(args.at("url").as_string());
@@ -1114,7 +1129,7 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
                 profiles_.emplace(profile, browser_.new_context(Json{{"profile", profile}})).first;
           context = &found->second;
         }
-        auto created = context->new_page();
+        auto created = context->new_page(options);
         const int id = created.id();
         if (args.contains("url")) created.navigate(args.at("url").as_string());
         pages_.emplace(id, std::move(created));
@@ -1123,7 +1138,7 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
       }
       std::optional<Context> context;
       if (attached_) context.emplace(browser_.new_context());
-      auto created = context ? context->new_page() : browser_.new_page();
+      auto created = context ? context->new_page(options) : browser_.new_page(options);
       const int id = created.id();
       if (args.contains("url")) created.navigate(args.at("url").as_string());
       if (context) contexts_.emplace(id, std::move(*context));
