@@ -158,8 +158,6 @@ class NativeNetworkResponseExtras {
     aliases_.clear();
     bytes_ = hops_ = receipts_ = 0;
   }
-  // Assigned by NetworkControls; no ExtraInfo budget remains to report on.
-  std::function<void(const std::string&)> degraded;
   bool NeedsTick() const { return !chains_.empty() || !aliases_.empty(); }
   size_t bytes() const { return bytes_; }
   size_t hops() const { return hops_; }

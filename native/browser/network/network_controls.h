@@ -160,14 +160,9 @@ class NetworkControls {
       if (degraded) degraded(error);
     };
     if (bodies_) bodies_->publication().degraded = authentication_->degraded;
-    request_extras_->degraded = authentication_->degraded;
-    response_extras_->degraded = authentication_->degraded;
   }
   // Reports what a subcontrol dropped instead of failing the page.
   std::function<void(const std::string&)> degraded;
-  void Degrade(const std::string& error) {
-    if (degraded) degraded(error);
-  }
 
   uint64_t QueuedPublication() const { return bodies_ ? bodies_->publication().QueuedCursor() : 0; }
   uint64_t PublishedPublication() const {
@@ -344,12 +339,6 @@ class NetworkControls {
         },
         deadline);
     return true;
-  }
-  void UnbindContextRoute(const std::string& id, Result done, double deadline = 0) {
-    routes_.Remove(id);
-    ConfigureAll([done = std::move(done)](bool ok, const std::string& error,
-                                          const std::string&) { done(ok, error); },
-                 deadline);
   }
   void UnbindContextRoutePolicy(const std::shared_ptr<NativeContextRouteRegistration>& policy,
                                 Result done, double deadline) {

@@ -240,13 +240,6 @@ std::vector<uint64_t> TraceJournal::Groups(Lease lease) const {
   return Current(lease) && found != sessions_.end() ? found->second.groups
                                                     : std::vector<uint64_t>{};
 }
-size_t TraceJournal::SnapshotBytes(Lease lease) const {
-  const auto found = sessions_.find(lease.context);
-  if (!Current(lease) || found == sessions_.end()) return 0;
-  const auto& session = found->second;
-  return session.trace.size() + session.network.size() + session.websocket.size() +
-         session.resource_bytes + StackJSON(session).size();
-}
 bool TraceJournal::Snapshot(Lease lease, TraceArchive& archive, std::string& error) const {
   const auto found = sessions_.find(lease.context);
   if (!Current(lease) || found == sessions_.end()) {

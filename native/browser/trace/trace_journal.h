@@ -28,7 +28,6 @@ class TraceJournal {
   bool Start(int context, Options options, const std::string& context_event, std::string& error);
   bool StartChunk(int context, const std::string& context_event, std::string& error);
   bool Snapshot(Lease lease, TraceArchive& archive, std::string& error) const;
-  size_t SnapshotBytes(Lease lease) const;
   bool StopChunk(int context, TraceArchive& archive, bool export_artifact, std::string& error);
   bool Stop(int context, TraceArchive& archive, bool export_artifact, std::string& error);
   void Closed(int context);

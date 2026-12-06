@@ -18,7 +18,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       });
   network_archive_ = std::make_unique<suitecut::NativeNetworkArchives>(
       [] { return Now(); }, [this](const std::string& error) { writer_.Error(error.c_str()); });
-  network_archive_->SetDegraded([this](const std::string& error) { Degraded(error); });
   context_routes_ = std::make_unique<suitecut::NativeContextRoutes>(
       [this](const std::string& owner, const std::string& error) {
         HARPolicyFailure(owner, error);

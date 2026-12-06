@@ -411,16 +411,6 @@ int host_events_main(int argc, char** argv) {
       return evaluate("String(" + expression + ")").find("\"" + expected + "\"") !=
              std::string::npos;
     };
-    // For a value a page sets once a promise or callback runs.
-    const auto settles = [&](const std::string& expression, const std::string& expected) {
-      const auto deadline = Clock::now() + 5s;
-      while (Clock::now() < deadline) {
-        if (value_is(expression, expected)) return true;
-        std::this_thread::sleep_for(100ms);
-      }
-      return false;
-    };
-
     // 2. Stopping a slow load. tabs.navigate returns at the commit, while
     // the page's image still hangs.
     run.stage("stop");

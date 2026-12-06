@@ -560,7 +560,6 @@ void LayerWindow::SetDrawing(bool drawing) {
 }
 
 void LayerWindow::Retarget() { impl_->Look(); }
-uint32_t LayerWindow::ChromiumContext() const { return impl_->inner ? impl_->inner.contextId : 0; }
 
 bool LayerWindow::SendKey(const Key& key) {
   NSView* page = impl_->Page();
