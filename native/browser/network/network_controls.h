@@ -13,7 +13,6 @@
 #include <vector>
 #include "include/cef_parser.h"
 #include "network/network_glob.h"
-#include "network/observed_url.h"
 #include "network/route_registry.h"
 #include "network/route_matcher_selections.h"
 #include "network/network_preflights.h"
@@ -1748,7 +1747,7 @@ class NetworkControls {
     info->SetString("requestId", request.native_id);
     info->SetString("session", request.session);
     info->SetString("frameId", request.frame);
-    info->SetString("url", NativeObservedURL(request.url));
+    info->SetString("url", request.url);
     info->SetString("method", request.method);
     info->SetString("resourceType", request.resource);
     info->SetBool("isNavigationRequest", request.navigation);

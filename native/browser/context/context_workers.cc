@@ -1493,9 +1493,8 @@ class SuiteCutContextWorkers::Client : public CefClient,
   size_t journal_bytes_ = 0;
 #include "controllers/workers/worker_controller.inc"
   std::map<std::string, WorkerTarget> detached_targets_;
-  // Context workers take console commands as soon as they are attached.
-  bool WorkerConsoleTargetHeld(const WorkerTarget&, int, std::uint64_t, Dict) { return false; }
 #include "controllers/workers/worker_console.inc"
+#include "controllers/workers/worker_console_attached.inc"
 #include "controllers/workers/context_worker_console.inc"
   std::map<int, DevToolsCall> devtools_;
   IMPLEMENT_REFCOUNTING(Client);

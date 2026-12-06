@@ -218,8 +218,7 @@ class Source : public CefBaseRefCounted {
 #include "controllers/workers/worker_target_lifetime.inc"
 #include "controllers/workers/worker_console.inc"
 #ifdef SUITECUT_CONTEXT_WORKER_CONSOLE_REFERENCE_TEST
-  // As the context workers' Client has it.
-  bool WorkerConsoleTargetHeld(const WorkerTarget&, int, std::uint64_t, Dict) { return false; }
+#include "controllers/workers/worker_console_attached.inc"
 #else
 #include "controllers/workers/worker_console_publication.inc"
 #endif

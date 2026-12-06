@@ -3,7 +3,8 @@
 // after worker_controller.inc. Console references stay in their actual worker
 // Runtime session and are never adopted into a DOM frame. The owner supplies
 // WorkerConsoleTargetHeld, which may answer or defer a command for a target
-// that is not ready for it.
+// that is not ready for it: worker_console_publication.inc for a page,
+// worker_console_attached.inc for a context.
 struct WorkerConsoleRaw {
   Dict value;
   std::string worker, session;
