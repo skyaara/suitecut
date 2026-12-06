@@ -1,6 +1,5 @@
 dist
 .suitecut
 test-results
-playwright-report
 node_modules
 site/.astro
