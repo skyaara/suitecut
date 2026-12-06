@@ -1,0 +1,21 @@
+<!doctype html><meta charset=utf-8><title>raf 0</title>
+<style>html,body{margin:0;height:100%;background:#123;overflow:hidden}
+#b{position:absolute;left:0;top:200px;width:200px;height:200px;background:linear-gradient(#f00,#00f);
+animation:m 1s linear infinite alternate}
+@keyframes m{to{transform:translateX(500px) rotate(180deg)}}
+#t{color:#fff;font:40px system-ui;position:absolute;top:20px;left:20px}</style>
+<div id=b></div><div id=t></div>
+<script>
+// The page's own frame rate, in its title once a second.
+let n = 0, last = performance.now(), count = 0;
+(function frame(now) {
+  t.textContent = 'rAF ' + (++n);
+  count++;
+  if (now - last >= 1000) {
+    document.title = 'raf ' + Math.round(count * 1000 / (now - last));
+    count = 0;
+    last = now;
+  }
+  requestAnimationFrame(frame);
+})(performance.now());
+</script>

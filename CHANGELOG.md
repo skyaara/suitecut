@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- A host can show a shared session's tab through the page's own Core
+  Animation layers instead of copied frames (macOS). `tabs.open` with
+  `sink: "remote-layer"` makes the tab a windowed page in an engine window
+  that is never on screen; `view.attach` with `sink: "remote-layer"` and the
+  host view's `screenRect` returns a `contextId` the host shows with a
+  `CALayerHost`, and the window server composites the page into the host's
+  window. `view.place` follows the host view as it moves, resizes or changes
+  screens, `view.visible` hides and shows it, and `view.detach` revokes the
+  id. The id stays the same through cross-site navigations, GPU process
+  crashes and hiding. Keys, text, wheel phases and IME go in as native
+  events, and a `<select>` opens its native menu over the host's view.
+  `hello` lists `view.remoteLayer` to hosts only. On an Apple M4
+  at 144 Hz, a click showed in the host's window 13 ms after it was sent
+  (p50) against 25–35 ms through a 120 fps BGRA view, a key in 12 ms
+  against 20–23, and an animated page ran at the display's 144 fps for about
+  the engine CPU the BGRA view took at 120.
+
 - A shared session's input no longer waits. A host may send `input.pointer`,
   `input.wheel`, `input.key` and `input.text` without an `id`: no reply, and
   each goes to the engine without waiting for the last (a failure comes back

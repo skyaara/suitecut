@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><title>checks</title>
+<style>html,body{margin:0;background:#0a0;font:20px system-ui}
+#t{position:absolute;left:20px;top:20px;width:300px;height:30px;font:20px system-ui}
+#s{position:absolute;left:20px;top:80px;width:200px;font:20px system-ui}
+#tall{height:6000px}</style>
+<input id=t autocomplete=off>
+<select id=s><option>one<option>two<option>three</select>
+<div id=tall></div>
+<script>
+// The page's state for the bench, as JSON in its title.
+const keys = [], wheels = [];
+addEventListener('keydown', e => keys.push(e.key));
+addEventListener('wheel', e => wheels.push([e.deltaY, e.deltaMode]), {passive: true});
+s.addEventListener('change', report);
+function report() {
+  document.title = JSON.stringify({focus: document.hasFocus(), active: document.activeElement.id,
+    value: t.value, keys: keys.slice(-12), scrollY: Math.round(scrollY), wheels: wheels.length,
+    select: s.value, dpr: devicePixelRatio, w: innerWidth, h: innerHeight,
+    host: location.hostname});
+}
+setInterval(report, 100);
+report();
+</script>

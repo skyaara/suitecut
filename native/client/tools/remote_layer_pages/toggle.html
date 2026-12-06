@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><title>toggle</title>
+<style>html,body{margin:0;height:100%;background:#000}
+#s{position:absolute;left:10px;top:10px;width:30px;height:30px;background:#888;animation:r .5s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}</style>
+<body><div id=s></div>
+<script>
+// Each press or key flips the page between black and white; the spinner keeps
+// the window server presenting frames so capture keeps delivering.
+let n = 0;
+const flip = () => document.body.style.background = (++n % 2) ? '#fff' : '#000';
+addEventListener('mousedown', flip);
+addEventListener('keydown', flip);
+</script>
