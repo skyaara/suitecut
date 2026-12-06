@@ -492,6 +492,8 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME native-runtime-layout-negative-controls COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/architecture/test_layout.py")
   set_tests_properties(native-runtime-layout native-runtime-layout-negative-controls PROPERTIES
     TIMEOUT 30 LABELS "native;architecture")
+  # Checks the checker, not the runtime: CI skips the local-only label.
+  set_property(TEST native-runtime-layout-negative-controls APPEND PROPERTY LABELS local-only)
 endif()
 
 # Actual protocol-owned main-realm dispatch factories and lifecycle receipts.
@@ -669,6 +671,9 @@ if(APPLE)
     add_test(NAME native-recording-controls COMMAND suitecut-recording-controls-test "${SUITECUT_TEST_FFMPEG}" "${CMAKE_BINARY_DIR}/recording-controls-proof-macos")
     add_test(NAME native-recording-automatic-fast-close COMMAND suitecut-recording-controls-test "${SUITECUT_TEST_FFMPEG}" "${CMAKE_BINARY_DIR}/recording-automatic-fast-close-proof-macos" automatic-fast-close)
     set_tests_properties(native-media-pipeline native-recording-controls native-recording-automatic-fast-close PROPERTIES TIMEOUT 120)
+    # Real-time media checks: CI skips the local-only label (docs/ci.md).
+    set_property(TEST native-media-pipeline native-recording-controls native-recording-automatic-fast-close
+      APPEND PROPERTY LABELS local-only)
   endif()
 endif()
 
@@ -723,6 +728,9 @@ if(UNIX AND NOT APPLE)
     add_test(NAME native-stream-reconnect COMMAND suitecut-stream-reconnect-test "${SUITECUT_TEST_FFMPEG}" "${CMAKE_BINARY_DIR}/stream-reconnect-proof")
     add_test(NAME native-stream-pipeline COMMAND suitecut-stream-pipeline-test "${SUITECUT_TEST_FFMPEG}" "${CMAKE_BINARY_DIR}/stream-pipeline-proof")
     set_tests_properties(native-media-pipeline native-recording-controls native-stream-pipeline native-streaming-controls native-stream-reconnect PROPERTIES TIMEOUT 120)
+    # Real-time media checks: CI skips the local-only label (docs/ci.md).
+    set_property(TEST native-media-pipeline native-recording-controls native-recording-automatic-fast-close
+      native-stream-pipeline native-streaming-controls native-stream-reconnect APPEND PROPERTY LABELS local-only)
   endif()
 endif()
 
