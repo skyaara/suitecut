@@ -752,6 +752,209 @@ std::vector<Json> commands_named(const Service& service, const std::string& name
   return out;
 }
 
+// Input as notifications and batches, wheel phases, zoom, find in page and
+// native menus.
+void native_input(Service& service) {
+  const std::string owner = "streaming";
+  Client host(service, Client::host(owner));
+  std::set<std::string> capabilities;
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    capabilities.insert(name.as_string());
+  check(capabilities.contains("input.notify") && capabilities.contains("input.batch") &&
+            capabilities.contains("input.wheel.phase") && capabilities.contains("view.zoom") &&
+            capabilities.contains("find") && capabilities.contains("view.menus"),
+        "hello lists input.notify, input.batch, input.wheel.phase, view.zoom, find, view.menus");
+  Reader reader(service, owner);
+  const int page = page_of(host.result("tabs.open"));
+  const auto on_view = [page](const char* type) {
+    return [page, type](const Json& event) {
+      return is(event, type) && event.contains("view") && event.at("view") == Json(page);
+    };
+  };
+  const auto inputs = [&] {
+    std::vector<Json> out;
+    for (const auto& command : commands_named(service, "input"))
+      if (command.at("pageId") == Json(page)) out.push_back(command);
+    return out;
+  };
+
+  // Notifications: no id, no reply; a later request sees them all.
+  for (int x = 1; x <= 3; ++x)
+    host.raw().send(Json{{"v", 1},
+                         {"op", "input.pointer"},
+                         {"params", Json{{"view", page}, {"action", "move"}, {"x", x}, {"y", 7}}}});
+  host.raw().send(Json{{"v", 1},
+                       {"op", "input.key"},
+                       {"params", Json{{"view", page}, {"action", "down"}, {"key", "Fail"}}}});
+  host.raw().send(Json{
+      {"v", 1}, {"op", "input.pointer"}, {"params", Json{{"view", page}, {"action", "fling"}}}});
+  check(ok(host.call("tabs.list")), "a request after notifications gets its own reply");
+  auto sent = inputs();
+  check(sent.size() == 4 && sent[0].at("x") == Json(1.0) && sent[2].at("x") == Json(3.0) &&
+            sent[0].at("backend") == Json("cef") && sent[3].at("key") == Json("Fail"),
+        "notifications reach the engine in order, pointer through CEF's own input");
+  const auto failed = reader.wait_for([&](const Json& event) {
+    return on_view("input.failed")(event) && event.at("op") == Json("input.key");
+  });
+  check(failed.is_object() && failed.at("message").as_string().find("Fail") != std::string::npos,
+        "a notification the engine refuses is input.failed");
+  // Refused before it reached the engine, so it came first.
+  Json invalid;
+  for (const auto& event : reader.seen())
+    if (on_view("input.failed")(event) && event.contains("code") &&
+        event.at("code") == Json("invalid_input"))
+      invalid = event;
+  check(invalid.is_object() && invalid.at("op") == Json("input.pointer"),
+        "an invalid notification is input.failed with its code");
+  check(control(tab_of(host, page)) == "human", "a notified key down takes the tab");
+  host.call("tabs.release", Json{{"page", page}});
+
+  // A batch: in order, one reply.
+  const auto before = inputs().size();
+  const auto batch = host.call(
+      "input.batch",
+      Json{{"view", page},
+           {"events",
+            Json::array{Json{{"op", "input.pointer"},
+                             {"action", "down"},
+                             {"x", 5},
+                             {"y", 6},
+                             {"button", "left"}},
+                        Json{{"op", "input.pointer"}, {"action", "up"}, {"button", "left"}},
+                        Json{{"op", "input.key"}, {"action", "down"}, {"key", "a"}},
+                        Json{{"op", "input.text"}, {"text", "b"}}}}});
+  sent = inputs();
+  check(ok(batch) && batch.at("result").at("count") == Json(4) && sent.size() == before + 5 &&
+            sent[before].at("action") == Json("move") &&
+            sent[before + 1].at("action") == Json("down") &&
+            sent[before + 2].at("action") == Json("up") &&
+            sent[before + 3].at("key") == Json("a") &&
+            sent[before + 4].at("action") == Json("insertText"),
+        "input.batch sends its events in order and answers once");
+  check(code(host.call(
+            "input.batch",
+            Json{{"view", page},
+                 {"events", Json::array{Json{{"op", "input.text"}, {"text", "c"}},
+                                        Json{{"op", "input.pointer"}, {"action", "fling"}}}}})) ==
+                "invalid_input" &&
+            inputs().size() == before + 5,
+        "a batch with an invalid event sends none of it");
+  check(code(host.call(
+            "input.batch",
+            Json{{"view", page},
+                 {"events",
+                  Json::array{Json{{"op", "input.key"}, {"action", "down"}, {"key", "Fail"}}}}})) ==
+            "failed",
+        "a batch whose event the engine refuses fails");
+  check(code(host.call("input.batch", Json{{"view", page}, {"events", Json::array{}}})) ==
+            "invalid_input",
+        "an empty batch is invalid_input");
+  host.call("tabs.release", Json{{"page", page}});
+
+  // Wheel phases.
+  check(ok(host.call("input.wheel", Json{{"view", page},
+                                         {"deltaX", 0},
+                                         {"deltaY", 2.5},
+                                         {"precise", true},
+                                         {"phase", "began"}})),
+        "a precise wheel with a phase answers");
+  const auto wheel = inputs().back();
+  check(wheel.at("action") == Json("wheel") && wheel.at("precise") == Json(true) &&
+            wheel.at("phase") == Json("began") && wheel.at("deltaY") == Json(2.5),
+        "the wheel's precision and phase reach the engine");
+  check(ok(host.call("input.wheel", Json{{"view", page},
+                                         {"deltaX", 0},
+                                         {"deltaY", 9},
+                                         {"precise", true},
+                                         {"momentum", "changed"}})) &&
+            inputs().back().at("momentum") == Json("changed"),
+        "a momentum wheel reaches the engine");
+  check(
+      code(host.call("input.wheel",
+                     Json{{"view", page}, {"deltaX", 0}, {"deltaY", 1}, {"phase", "spinning"}})) ==
+          "invalid_input",
+      "an unknown wheel phase is invalid_input");
+
+  // Zoom.
+  check(
+      host.result("view.zoom", Json{{"view", page}, {"command", "in"}}).at("factor").as_double() ==
+          1.1,
+      "zooming in takes Chrome's next step");
+  check(host.result("view.zoom", Json{{"view", page}, {"factor", 1.5}}).at("factor").as_double() ==
+            1.5,
+        "a factor sets the zoom");
+  check(host.result("view.zoom", Json{{"view", page}}).at("factor").as_double() == 1.5,
+        "view.zoom with neither reads the zoom");
+  check(host.result("view.zoom", Json{{"view", page}, {"command", "reset"}})
+                .at("factor")
+                .as_double() == 1,
+        "reset goes back to 100%");
+  check(code(host.call("view.zoom", Json{{"view", page}, {"factor", 9}})) == "invalid_input" &&
+            code(host.call("view.zoom", Json{{"view", page}, {"command", "in"}, {"factor", 2}})) ==
+                "invalid_input" &&
+            code(host.call("view.zoom", Json{{"view", page}, {"command", "sideways"}})) ==
+                "invalid_input",
+        "a zoom out of range or ambiguous is invalid_input");
+
+  // Find.
+  check(ok(host.call("find.start", Json{{"view", page}, {"text", "needle"}})),
+        "find.start answers");
+  auto found = reader.wait_for(on_view("view.find"));
+  check(found.is_object() && found.at("text") == Json("needle") && found.at("matches") == Json(3) &&
+            found.at("active") == Json(1) && found.at("final") == Json(true) &&
+            found.at("rect").as_array().size() == 4,
+        "matches come as view.find");
+  check(ok(host.call("find.next", Json{{"view", page}})), "find.next answers");
+  found = reader.wait_for(on_view("view.find"));
+  check(found.is_object() && found.at("active") == Json(2), "find.next moves to the next match");
+  check(ok(host.call("find.previous", Json{{"view", page}})) &&
+            reader.wait_for(on_view("view.find")).at("active") == Json(1),
+        "find.previous moves back");
+  check(ok(host.call("find.stop", Json{{"view", page}, {"clear", true}})) &&
+            commands_named(service, "host").back().at("clear") == Json(true),
+        "find.stop answers and can clear the selection");
+  check(code(host.call("find.next", Json{{"view", page}})) == "failed",
+        "find.next with nothing being found fails");
+  check(code(host.call("find.start", Json{{"view", page}, {"text", ""}})) == "invalid_input",
+        "find.start without text is invalid_input");
+
+#ifdef __APPLE__
+  // Menus: a view that takes them gets the page's menus as events.
+  const Json sink{{"kind", "mach-bootstrap"}, {"name", "com.example.view.menus"}};
+  const auto attached =
+      host.result("view.attach", Json{{"page", page}, {"sink", sink}, {"menus", true}});
+  check(attached.at("menus") == Json(true) &&
+            commands_named(service, "host").back().at("action") == Json("menus") &&
+            commands_named(service, "host").back().at("enabled") == Json(true),
+        "view.attach with menus turns them on");
+  check(ok(host.call(
+            "input.pointer",
+            Json{{"view", page}, {"action", "down"}, {"x", 30}, {"y", 40}, {"button", "right"}})),
+        "a right press answers");
+  const auto menu = reader.wait_for(on_view("view.menu"));
+  check(menu.is_object() && menu.at("state") == Json("opened") &&
+            menu.at("kind") == Json("context") && menu.at("items").as_array().size() == 1 &&
+            menu.at("items").as_array()[0].at("label") == Json("Back"),
+        "a context menu comes as view.menu with its items");
+  check(ok(host.call("menu.answer",
+                     Json{{"view", page}, {"menu", menu.at("menu")}, {"item", 100}})) &&
+            commands_named(service, "host").back().at("item") == Json(100),
+        "menu.answer sends the chosen item");
+  check(code(host.call("menu.answer", Json{{"view", page}, {"menu", menu.at("menu")}})) ==
+            "menu_closed",
+        "answering a closed menu is menu_closed");
+  check(code(host.call("menu.answer", Json{{"view", page}, {"menu", "x"}})) == "invalid_input",
+        "a menu is named by its integer id");
+  host.call("input.pointer", Json{{"view", page}, {"action", "up"}, {"button", "right"}});
+  check(ok(host.call("view.detach", Json{{"view", page}})) &&
+            commands_named(service, "host").back().at("enabled") == Json(false),
+        "view.detach turns menus off");
+  check(code(host.call("view.attach", Json{{"page", page}, {"sink", sink}, {"menus", 1}})) ==
+            "invalid_input",
+        "menus is a boolean");
+#endif
+}
+
 // Phase 3: loading, titles, stop, cursor, IME and edit commands, dialogs as
 // prompts, popups with their opener, and protocol 0 unchanged.
 void host_events(Service& service) {
@@ -1434,6 +1637,8 @@ int main(int argc, char** argv) {
 #endif
       std::cerr << "-- host_events\n";
       host_events(service);
+      std::cerr << "-- native_input\n";
+      native_input(service);
       std::cerr << "-- person_prompts\n";
       person_prompts(service);
     }

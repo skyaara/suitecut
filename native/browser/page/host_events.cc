@@ -9,6 +9,7 @@
 #include "page/source.h"
 
 #include <climits>
+#include <cmath>
 
 #include "include/cef_command_line.h"
 
@@ -263,7 +264,41 @@ auto Source::HostCommand(int id, Dict message) -> void {
     PersonPromptCommand(id, action, message);
     return;
   }
-  Complete(id, false, "A host command is stop, ime, edit, prompts or answer");
+  if (action == "zoom") {
+    // Chrome's page zoom: its steps for in and out (⌘+ and ⌘−), or a factor
+    // (a pinch). Chromium's zoom level is log base 1.2 of the factor.
+    const auto how = message->GetString("zoom").ToString();
+    if (how == "in" || how == "out" || how == "reset") {
+      host->Zoom(how == "in"    ? CEF_ZOOM_COMMAND_IN
+                 : how == "out" ? CEF_ZOOM_COMMAND_OUT
+                                : CEF_ZOOM_COMMAND_RESET);
+    } else if (how == "set") {
+      const double factor = message->GetType("factor") == VTYPE_INT ? message->GetInt("factor")
+                            : message->GetType("factor") == VTYPE_DOUBLE
+                                ? message->GetDouble("factor")
+                                : 0;
+      if (!(factor >= 0.25 && factor <= 5)) {
+        Complete(id, false, "A zoom factor is from 0.25 to 5");
+        return;
+      }
+      host->SetZoomLevel(std::log(factor) / std::log(1.2));
+    } else if (how != "get") {
+      Complete(id, false, "A zoom is in, out, reset, set or get");
+      return;
+    }
+    const auto reply = "{\"factor\":" + std::to_string(std::pow(1.2, host->GetZoomLevel())) + "}";
+    Complete(id, true, "", reply);
+    return;
+  }
+  if (action == "find") {
+    FindCommand(id, message);
+    return;
+  }
+  if (action == "menus" || action == "menu") {
+    MenuCommand(id, message);
+    return;
+  }
+  Complete(id, false, "A host command is stop, ime, edit, prompts, answer, zoom, find or menu");
 }
 
 }  // namespace suitecut::browser

@@ -324,6 +324,122 @@ the engine can't hand the copy to the GPU and return. The message's
 timestamp is when the engine received the paint, so a receiver's clock
 minus it is the engine's whole share of a frame's latency.
 
+### Input that doesn't wait, wheel phases, zoom, find and menus
+
+`hello` lists `input.notify`, `input.batch`, `input.wheel.phase` and
+`view.zoom`, and with host events also `find` and `view.menus`.
+
+**Input as notifications.** `input.pointer`, `input.wheel`, `input.key` and
+`input.text` may be sent without an `id`: the session gets no reply and
+sends none. Each goes to the engine at once without waiting for the one
+before, in the order sent. A notification the session refuses, or the
+engine fails, comes back as an `input.failed {view, op, code?, message}`
+event. Any request with an `id` on the same connection first waits for the
+input sent before it, so a `view.screenshot` or `tabs.navigate` sees it.
+
+```json
+{"v":1,"op":"input.pointer","params":{"view":4,"action":"move","x":120,"y":80}}
+```
+
+**`input.batch`** `{view, events:[{op, …}]}` sends 1 to 1000 events in order
+and answers once, `{count}`, when the engine has taken them all. Each event
+is an input op's params without `view`, with its `op`
+(`input.pointer|wheel|key|text`). A batch with an invalid event sends none
+of it (`invalid_input`); one the engine fails is `failed`.
+
+```json
+{"v":1,"id":9,"op":"input.batch","params":{"view":4,"events":[
+  {"op":"input.pointer","action":"down","x":30,"y":40,"button":"left"},
+  {"op":"input.pointer","action":"up","button":"left"},
+  {"op":"input.text","text":"hi"}]}}
+```
+
+The engine keeps one queue for the pointer and one for the keyboard; the
+session keeps a connection's order between them by waiting for one
+device's events before sending the other's. Pointer and wheel events now go
+through CEF's own input (`SendMouse*Event`) instead of a DevTools call that
+waited for the renderer: with requests each event took a frame (8.3 ms at
+120 Hz) once two came within one frame. Measured below.
+
+**Wheel phases.** `input.wheel` takes `precise` (true for a trackpad's
+pixel deltas, `NSEvent.hasPreciseScrollingDeltas`), `phase`
+(`mayBegin|began|changed|ended|cancelled`, `NSEvent.phase`) and `momentum`
+(`began|changed|ended`, `NSEvent.momentumPhase`). Send momentum events as
+they come: they are the inertia. Deltas are CSS pixels, positive down and
+right, fractional allowed: the engine carries what CEF can't take (it takes
+whole pixels) to the next event, and a gesture's start or end drops it.
+CEF's input API has no field for a phase, so Chromium does not see them: it
+adds its own phases (a gesture ends after a pause) and does not rubber-band
+from them. That needs a CEF change.
+
+**`view.zoom`** `{view, command?:"in"|"out"|"reset"}` or `{view, factor}`
+(0.25 to 5) sets the page zoom, Chrome's ⌘+, ⌘− and ⌘0 steps or a factor (a
+pinch, sent as the gesture goes); with neither it reads it. Reply
+`{factor}`. Zoom relays out the page, as Chrome's does; it is not a pinch's
+visual zoom. Chromium may keep it per site in the profile, as Chrome does.
+
+**Find in page.** `find.start {view, text, matchCase?, forward?}` highlights
+every match and selects the first; `find.next {view}` and
+`find.previous {view}` move the selection; `find.stop {view, clear?}` ends
+it, leaving the selection on the active match unless `clear`. Each replies
+`{}`; results come as `view.find {view, text, matches, active, final,
+rect:[x,y,width,height]}` events, several per search as Chromium counts,
+the last with `final:true`. `active` is 1-based, 0 for none. Results name
+their `text`, so a late one from the previous search can be told apart.
+
+**Native menus.** `view.attach` with `menus:true` (reply `menus:true`) sends
+the page's menus to the host as events instead of nothing (a context menu)
+or a popup drawn into the frame (a `<select>`):
+
+```json
+{"type":"view.menu","view":4,"menu":7,"state":"opened","kind":"context","x":150,"y":85,
+ "items":[{"type":"command","id":110,"label":"Copy","enabled":true},{"type":"separator"},
+          {"type":"submenu","id":200,"label":"…","enabled":true,"items":[…]}],
+ "context":{"editable":true,"selection":"hello","link":"https://…","source":"https://…",
+            "media":"image","title":"…","page":"https://…","frame":"https://…","misspelled":"…"}}
+{"type":"view.menu","view":4,"menu":8,"state":"opened","kind":"select","x":20,"y":20,"width":200,"height":30,
+ "items":[{"type":"command","id":0,"label":"alpha","enabled":true,"checked":true},
+          {"type":"header","label":"More"},{"type":"command","id":2,"label":"gamma","enabled":true,"checked":false}]}
+```
+
+Item types are `command`, `check`, `radio` (with `group`), `separator`,
+`submenu` (with `items`) and, for a select's `<optgroup>`, `header`.
+Coordinates are the view's CSS pixels: a context menu's point, a select's
+rectangle. Answer with `menu.answer {view, menu, item?}`: the chosen
+item's `id`, or no `item` to dismiss. A menu answered, replaced or closed
+is `menu_closed`. The engine may close a menu itself (the page closed, a
+new menu opened) with `view.menu {view, menu, state:"closed", reason}`.
+
+A context menu's items are Chromium's for what was clicked, without the
+developer ones; the engine runs the chosen one (Copy, Paste, Select All…).
+Items the host adds itself (open a link in a new tab, look up) use the
+`context` fields and are not answered. A select's items are its options,
+`id` the option's index; answering selects it and fires `input` and
+`change`, which the page sees as scripted (`isTrusted` false). Chromium's
+own popup is closed as soon as the options are read. A select in a
+cross-origin frame can't be read and keeps its drawn popup.
+
+**Measured** (M-series Mac, a 1280x800 view at 120 fps, two rounds;
+`native/client/tools/native_input_bench.py`). Before is the same engine
+with the previous session: requests only, pointer and wheel through
+DevTools.
+
+| Pointer moves | Host waits per event, p50 / p99 | Send to the page's handler, p50 / p99 | 1000 moves in a burst reach the page in |
+| --- | --- | --- | --- |
+| Before: requests, 120 Hz | 0.18–0.19 / 0.77–0.86 ms | 0.13–0.15 / 0.58–0.63 ms | – |
+| Before: requests, burst | 8.25 / 12.2–12.6 ms | 7.8–8.0 / 10.4–10.8 ms | 8.32 s |
+| Requests, 120 Hz | 0.14–0.15 / 0.51–0.79 ms | 0.08–0.11 / 0.58–0.81 ms | – |
+| Requests, burst | 0.11 / 0.35–0.41 ms | 0.25–0.26 / 0.80 ms | 136–138 ms |
+| Notifications, 120 Hz | 0.007–0.008 / 0.02–0.04 ms | 0.08–0.76 / 0.70–1.39 ms | – |
+| Notifications, burst | 0.024 / 0.09–0.11 ms | 20 / 35 ms (queued behind the burst) | 81–88 ms |
+| `input.batch` of 100, burst | 0.00 / 0.01 ms | 5.1–5.2 / 15–16 ms | 87–88 ms |
+
+A 100 px wheel step was fully scrolled 26 ms (p50) after it was sent
+through DevTools, and 8.4–10.4 ms through CEF (8.8–9.0 ms precise); 50
+wheel events of 0.4 px scroll 20 px both ways. `view.zoom` answers in
+under 1 ms; a `<select>` popup reaches the host as a menu about 20 ms after
+the click.
+
 ### Host events today
 
 The engine's handlers live in `native/browser/page/`. The session passes on
@@ -1085,15 +1201,19 @@ connections get the stricter rules below.
 | `tabs.navigate` | host | `page`, `url` or `history` | `Tab`; takes the tab |
 | `tabs.take` | host | `page` | `Tab` |
 | `tabs.release` | host: `human`→`unclaimed`; agent: `agent`→`unclaimed` | `page` | `Tab` |
-| `view.attach` | host | `page`, `sink`, `scale?`, `replace?` | `{view, engine:{pid,pidVersion}, pixelWidth, pixelHeight}` |
+| `view.attach` | host | `page`, `sink`, `scale?`, `fps?`, `format?`, `menus?`, `replace?` | `{view, engine:{pid}, scale, fps, format, menus?}` |
 | `view.resize` | host | `view`, `width`, `height` (CSS px), `scale?` | `{pixelWidth, pixelHeight}` |
 | `view.focus` | host | `view`, `focused` | `{}` |
 | `view.detach` | host | `view` | `{detached:true}` |
 | `view.screenshot` | any | `page`, `format:"png"`, `to:"inline"`\|`{"file":ABS}` | `{base64,…}` or `{path,width,height}` |
-| `input.pointer` | host | `view`, `action:move\|down\|up`, `x`, `y` (CSS px), `button`, `clickCount`, `modifiers` | `{}` |
-| `input.wheel` | host | `view`, `x`, `y`, `deltaX`, `deltaY`, `modifiers` | `{}` |
-| `input.key` | host | `view`, `action:down\|up`, `key`, `code?`, `modifiers`, `repeat?` | `{}` |
-| `input.text` | host | `view`, `text` | `{}` |
+| `input.pointer` | host | `view`, `action:move\|down\|up`, `x`, `y` (CSS px), `button`, `clickCount`, `modifiers` | `{}`; none when sent without `id` |
+| `input.wheel` | host | `view`, `x`, `y`, `deltaX`, `deltaY`, `modifiers`, `precise?`, `phase?`, `momentum?` | `{}`; none when sent without `id` |
+| `input.batch` | host | `view`, `events:[{op, …}]` (1 to 1000) | `{count}` |
+| `view.zoom` | host | `view`, `command?:in\|out\|reset` or `factor?` | `{factor}` |
+| `find.start`, `find.next`, `find.previous`, `find.stop` | host | `view`; start: `text`, `matchCase?`, `forward?`; stop: `clear?` | `{}`; results as `view.find` |
+| `menu.answer` | host | `view`, `menu`, `item?` | `{}` |
+| `input.key` | host | `view`, `action:down\|up`, `key`, `code?`, `modifiers`, `repeat?` | `{}`; none when sent without `id` |
+| `input.text` | host | `view`, `text` | `{}`; none when sent without `id` |
 | `input.ime.set` | host | `view`, `text`, `selection:[start,end]`, `replacement?:[start,end]` | `{}` |
 | `input.ime.commit` | host | `view`, `text`, `replacement?` | `{}` |
 | `input.ime.cancel` | host | `view` | `{}` |
@@ -1172,6 +1292,9 @@ been added. Imports run one at a time.
 | `tab.title`, `tab.favicon` | `page`, `title` / `url` | yes: `OnTitleChange` is not reported; no favicon handler |
 | `view.cursor` | `view`, `cursor` (CSS cursor name or `custom` with a PNG) | yes: `OnCursorChange` |
 | `view.ime` | `view`, `range`, `caretBounds` (to place the candidate window) | yes |
+| `view.find` | `view`, `text`, `matches`, `active`, `final`, `rect` | yes: `OnFindResult` |
+| `view.menu` | `view`, `menu`, `state:opened\|closed`, `kind:context\|select`, `items`, `x`, `y`, … | yes: `RunContextMenu`, the select popup |
+| `input.failed` | `view`, `op`, `code?`, `message` | no |
 | `prompt.opened`, `prompt.closed` | `prompt` / `prompt`, `outcome` | yes, except dialogs |
 | `download.updated` | `page`, `id`, `url`, `state`, `receivedBytes`, `totalBytes`, `path?` | yes: reported from the download controller |
 | `resync` | – | no |

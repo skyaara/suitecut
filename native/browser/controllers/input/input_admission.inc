@@ -85,6 +85,22 @@ void BeginInput(int id, uint64_t generation, Dict message, Dict keyboard_target 
         }
       }
     }
+    // A trackpad's wheel: pixel deltas, and where in its gesture it is.
+    if (work->action == "wheel") {
+      const auto phase = message->GetString("phase").ToString(),
+                 momentum = message->GetString("momentum").ToString();
+      if ((message->HasKey("precise") && message->GetType("precise") != VTYPE_BOOL) ||
+          (message->HasKey("phase") &&
+           (message->GetType("phase") != VTYPE_STRING ||
+            (phase != "mayBegin" && phase != "began" && phase != "changed" && phase != "ended" &&
+             phase != "cancelled"))) ||
+          (message->HasKey("momentum") &&
+           (message->GetType("momentum") != VTYPE_STRING ||
+            (momentum != "began" && momentum != "changed" && momentum != "ended")))) {
+        Complete(id, false, "Invalid native wheel phase");
+        return;
+      }
+    }
     const auto button = message->GetString("button").ToString();
     if (!button.empty() && button != "left" && button != "right" && button != "middle") {
       Complete(id, false, "Invalid native pointer button");

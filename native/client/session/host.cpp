@@ -582,6 +582,12 @@ AttachedView Host::Attach(const std::string& owner, int page, const std::string&
                            : ScaleOf(page);
   Engine(page,
          Json{{"command", "surfaceOutput"}, {"port", port}, {"format", view.format}, {"fps", fps}});
+  // Menus as events, or back to none (a view that replaces one that took them).
+  if (host_events_) try {
+      Engine(page, Json{{"command", "host"}, {"action", "menus"}, {"enabled", view.menus}});
+    } catch (const std::exception&) {
+      if (view.menus) throw Refused("unsupported", "This session's engine has no native menus");
+    }
   std::lock_guard lock(state_);
   views_.insert(page);
   return AttachedView{*pid, scale, fps, view.format};
@@ -593,6 +599,10 @@ void Host::Detach(const std::string& owner, int page) {
     Owned(owner, page);
   }
   Engine(page, Json{{"command", "surfaceOutput"}, {"port", Json{}}});
+  if (host_events_) try {
+      Engine(page, Json{{"command", "host"}, {"action", "menus"}, {"enabled", false}});
+    } catch (const std::exception&) {
+    }
   std::lock_guard lock(state_);
   views_.erase(page);
 }
@@ -651,12 +661,40 @@ double Host::ScaleOf(int page) const {
 }
 
 void Host::Input(const std::string& owner, int page, Json fields, bool takes) {
+  auto request = SubmitInput(owner, page, std::move(fields), takes);
+  Settle(request);
+}
+
+suitecut::Request Host::SubmitInput(const std::string& owner, int page, Json fields, bool takes) {
   {
     std::lock_guard lock(state_);
     auto& tab = Owned(owner, page);
     if (takes) TakeLocked(page, tab);
   }
-  Engine(page, std::move(fields));
+  fields["pageId"] = page;
+  return transport_->submit_json(std::move(fields), std::chrono::milliseconds(30000));
+}
+
+void Host::Settle(suitecut::Request& request) {
+  const auto packet = request.result.get();
+  const auto header = Json::parse(packet.header);
+  if (header.contains("ok") && header.at("ok").is_bool() && !header.at("ok").as_bool())
+    throw std::runtime_error(header.contains("error") && header.at("error").is_string()
+                                 ? header.at("error").as_string()
+                                 : std::string("Engine refused the command"));
+}
+
+Json Host::ViewCommand(const std::string& owner, int page, Json fields) {
+  {
+    std::lock_guard lock(state_);
+    Owned(owner, page);
+  }
+  return Engine(page, std::move(fields));
+}
+
+void Host::Notify(const std::string& owner, Json event) {
+  std::lock_guard lock(state_);
+  Emit(owner, std::move(event));
 }
 
 Json Host::Watch(const std::string& owner, std::uint64_t cursor,
@@ -1407,6 +1445,13 @@ std::optional<std::string> Host::HostPacket(int page, const Json& event) {
                          {"view", page},
                          {"range", event.at("range")},
                          {"bounds", event.at("bounds")}});
+  } else if (name == "find" || name == "menu") {
+    // Find results, and the page's context menus and select popups for a
+    // view that shows them: the engine's fields as they are.
+    Json out{{"type", name == "find" ? "view.find" : "view.menu"}, {"view", page}};
+    for (const auto& [key, value] : event.as_object())
+      if (key != "event") out[key] = value;
+    Emit(tab.owner, std::move(out));
   }
   return std::nullopt;
 }

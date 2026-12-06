@@ -150,6 +150,7 @@ auto Source::SurfaceOutputPaint(PaintElementType type, const CefAcceleratedPaint
       visible.x, visible.y, visible.width > 0 ? visible.width : info.extra.coded_size.width,
       visible.height > 0 ? visible.height : info.extra.coded_size.height};
   if (type == PET_POPUP) {
+    if (popup_held_) return;
     // The popup's rectangle is in the view's CSS pixels; the view paints at
     // the page's scale.
     const suitecut::SurfaceOutput::Rect at{static_cast<int>(std::lround(popup_rect_.x * scale_)),
@@ -175,6 +176,11 @@ auto Source::SurfaceOutputPaint(PaintElementType type, const CefAcceleratedPaint
 auto Source::OnPopupShow(CefRefPtr<CefBrowser> browser, bool show) -> void {
   if (auto tab = AdoptedTab(browser)) return tab->OnPopupShow(browser, show);
   show_popup_ = show;
+  if (!show) {
+    popup_held_ = false;
+  } else if (HostMenus()) {
+    SelectPopupOpened();
+  }
 #if defined(__APPLE__)
   if (!show && surface_output_) {
     surface_output_->SetPopup(nullptr, {}, {});
@@ -451,7 +457,7 @@ auto Source::ChromeScreencastFrame(Dict params) -> void {
   if (!needs_canvas && !recording_viewport) return;
   std::vector<uint8_t> output;
   const std::vector<uint8_t>* composed = &view_;
-  if (show_popup_ && !popup_.empty()) {
+  if (show_popup_ && !popup_held_ && !popup_.empty()) {
     output = view_;
     composed = &output;
     const int left = static_cast<int>(std::round(popup_rect_.x * scale_));
