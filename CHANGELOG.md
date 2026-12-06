@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- A shared session's input no longer waits. A host may send `input.pointer`,
+  `input.wheel`, `input.key` and `input.text` without an `id`: no reply, and
+  each goes to the engine without waiting for the last (a failure comes back
+  as an `input.failed` event); `input.batch` sends up to 1000 in order with
+  one reply. Pointer and wheel go through CEF's own input instead of a
+  DevTools call that waited for the renderer, so a request no longer costs a
+  frame when events come faster than frames: 1000 moves sent at once reached
+  the page in 81–88 ms as notifications, against 8.3 s before (the host
+  waited 8.25 ms per event; now 0.02 ms). A 100 px wheel step scrolls in
+  about 9 ms instead of 26. `input.wheel` takes a trackpad's `precise`,
+  `phase` and `momentum`, and fractional deltas add up. Also new, for a
+  host's window: `view.zoom` (Chrome's zoom steps or a factor), find in page
+  (`find.start`, `find.next`, `find.previous`, `find.stop`, with
+  `view.find` events counting matches), and native menus: a view attached
+  with `menus: true` gets the page's context menu and `<select>` popups as
+  `view.menu` events with their items, instead of no menu or a popup drawn
+  into the frame, and answers with `menu.answer`. `hello` lists
+  `input.notify`, `input.batch`, `input.wheel.phase`, `view.zoom`, `find`
+  and `view.menus`. The engine's `cef` input backend now scrolls the right
+  way: CEF's wheel deltas point the other way from DevTools'.
+
 - A shared session's views get the frames their window needs, and get them
   sooner. `view.attach` takes `scale` (the window's backing scale, so a 1x
   display no longer gets 2x frames), `fps` (the display's rate; 120 by
