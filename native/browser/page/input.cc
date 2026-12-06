@@ -76,11 +76,23 @@ auto Source::DispatchCefMouse(Dict params) -> void {
   const auto type = params->GetString("type").ToString();
   if (type == "mouseMoved")
     browser_->GetHost()->SendMouseMoveEvent(event, false);
-  else if (type == "mouseWheel")
-    browser_->GetHost()->SendMouseWheelEvent(
-        event, static_cast<int>(std::lround(Number(params, "deltaX"))),
-        static_cast<int>(std::lround(Number(params, "deltaY"))));
-  else {
+  else if (type == "mouseWheel") {
+    // A trackpad's pixel deltas say so to Chromium.
+    if (params->GetType("precise") == VTYPE_BOOL && params->GetBool("precise"))
+      event.modifiers |= EVENTFLAG_PRECISION_SCROLLING_DELTA;
+    // CEF takes whole pixels: the sub-pixel part waits for the next event
+    // instead of being rounded away, so a slow scroll still moves.
+    const double x = Number(params, "deltaX") + wheel_rest_x_,
+                 y = Number(params, "deltaY") + wheel_rest_y_;
+    const double whole_x = std::trunc(x), whole_y = std::trunc(y);
+    wheel_rest_x_ = x - whole_x;
+    wheel_rest_y_ = y - whole_y;
+    // CEF's wheel deltas are Cocoa's, positive up and left; DevTools' and
+    // the DOM's are positive down and right.
+    if (whole_x || whole_y)
+      browser_->GetHost()->SendMouseWheelEvent(event, -static_cast<int>(whole_x),
+                                               -static_cast<int>(whole_y));
+  } else {
     const auto button = params->GetString("button").ToString();
     browser_->GetHost()->SendMouseClickEvent(event,
                                              button == "right"    ? MBT_RIGHT
@@ -280,6 +292,14 @@ auto Source::InputStep(std::shared_ptr<InputWork> work) -> void {
     if (work->action == "wheel") {
       params->SetDouble("deltaX", Number(work->message, "deltaX"));
       params->SetDouble("deltaY", Number(work->message, "deltaY"));
+      if (work->message->GetType("precise") == VTYPE_BOOL && work->message->GetBool("precise"))
+        params->SetBool("precise", true);
+      // A gesture's start or end drops what a finished one left unsent.
+      const auto phase = work->message->GetString("phase").ToString(),
+                 momentum = work->message->GetString("momentum").ToString();
+      if (phase == "mayBegin" || phase == "began" || phase == "ended" || phase == "cancelled" ||
+          momentum == "began" || momentum == "ended")
+        wheel_rest_x_ = wheel_rest_y_ = 0;
     }
     InputCall(work, "Input.dispatchMouseEvent", params, [this, id] { Complete(id, true); });
     return;

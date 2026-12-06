@@ -496,8 +496,10 @@ void serve_shared_session(const SessionOptions& options, int listener, int ready
               result = Json{{"ok", false}, {"error", Json{{"message", error.what()}}}};
             }
           }
-          // A reply can be large (a screenshot); allow it time to drain.
-          send_json(client.value, result, Clock::now() + std::chrono::seconds(10));
+          // A reply can be large (a screenshot); allow it time to drain. A
+          // notification (protocol 1 input with no id) has none.
+          if (!result.is_null())
+            send_json(client.value, result, Clock::now() + std::chrono::seconds(10));
           touch();
           if (peer.close_session) {
             std::lock_guard lock(shared->mutex);

@@ -43,6 +43,7 @@ using PeerClosed = std::function<void(Peer&)>;
 // connection may carry several requests in turn until its client closes it.
 // |alive|, when given, is polled; once it returns false the worker withdraws
 // and exits as if closed, so the next start launches a fresh one.
+// A null result sends no reply: the request was a notification.
 // `_session_status` and `_session_close` requests ({"request":{"tool":...}})
 // are answered here, before |call|, unless the handler cleared the
 // connection's Peer::session_requests.

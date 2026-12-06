@@ -28,6 +28,7 @@ class Source : public CefClient,
                public CefDisplayHandler,
                public CefPermissionHandler,
                public CefDialogHandler,
+               public CefFindHandler,
                public CefFrameHandler {
   // Declared first so every other Source member is destroyed before its real
   // object lifetime is retired; constructor unwinding is balanced as well.
@@ -150,6 +151,30 @@ class Source : public CefClient,
                                     const RectList& bounds) override;
   void HostEvent(const char* name, Dict fields);
   void HostCommand(int id, Dict message);
+  // Find in page and native menus for a window (page/host_menus.cc), host
+  // events only.
+  CefRefPtr<CefFindHandler> GetFindHandler() override { return this; }
+  void OnFindResult(CefRefPtr<CefBrowser>, int identifier, int count, const CefRect& selection,
+                    int active, bool final_update) override;
+  bool RunContextMenu(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefContextMenuParams>,
+                      CefRefPtr<CefMenuModel>, CefRefPtr<CefRunContextMenuCallback>) override;
+  bool HostMenus() const;
+  void FindCommand(int id, Dict message);
+  void MenuCommand(int id, Dict message);
+  void SelectPopupOpened();
+  void CloseMenu(const char* reason);
+  // While a host takes menus: the open one (0 for none), how it answers, and
+  // whether the page's <select> popup stays out of frames while it is read.
+  bool host_menus_ = false, popup_held_ = false;
+  int menu_sequence_ = 0, open_menu_ = 0, select_options_ = 0;
+  CefRefPtr<CefRunContextMenuCallback> menu_callback_;
+  std::string find_text_;
+  bool find_case_ = false;
+  // CEF numbers each find request; results below the current search's are
+  // a stopped search's and are dropped.
+  int find_floor_ = 0, find_last_ = -1;
+  // The wheel's sub-pixel scroll not yet sent: CEF takes whole pixels.
+  double wheel_rest_x_ = 0, wheel_rest_y_ = 0;
   // Prompts that go to the person (page/person_prompts.cc), host events only.
   void PersonPromptsCreate();
   bool PersonPromptsOn() const;

@@ -106,6 +106,7 @@ struct ViewOptions {
   std::optional<double> scale;  // device pixels per CSS pixel; none keeps the page's
   int fps = 0;                  // 0: the session's view_fps
   std::string format = "nv12";  // or "bgra"
+  bool menus = false;           // the page's menus come as view.menu events
 };
 struct AttachedView {
   int pid = 0;
@@ -183,6 +184,14 @@ class Host {
                 std::optional<double> scale = std::nullopt);
   // Sends a viewer's input command; |takes| makes the tab the person's first.
   void Input(const std::string& owner, int page, Json fields, bool takes);
+  // The same without waiting: the engine's answer comes later, for Settle.
+  suitecut::Request SubmitInput(const std::string& owner, int page, Json fields, bool takes);
+  // Waits for a submitted command; throws what the engine refused.
+  static void Settle(suitecut::Request& request);
+  // A view's own engine command (zoom, find, menus): its reply.
+  Json ViewCommand(const std::string& owner, int page, Json fields);
+  // Queues an event for the owner's readers.
+  void Notify(const std::string& owner, Json event);
 
   // Agent calls run one at a time per owner; different owners' calls do not
   // wait for each other. |expected| is protocol 1's expectGeneration.

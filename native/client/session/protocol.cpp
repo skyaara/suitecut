@@ -10,7 +10,11 @@
 #include <cerrno>
 #include <climits>
 #include <cstring>
+#include <deque>
 #include <filesystem>
+#include <future>
+#include <set>
+#include <vector>
 
 #ifndef SUITECUT_SESSION_VERSION
 #define SUITECUT_SESSION_VERSION "0.0.0"
@@ -64,6 +68,10 @@ ViewOptions view_options(const Json& params) {
     view.format = text_in(params, "format");
     if (view.format != "nv12" && view.format != "bgra")
       throw Refused("unsupported", "A view's frames are nv12 or bgra");
+  }
+  if (params.contains("menus")) {
+    if (!params.at("menus").is_bool()) throw Refused("invalid_input", "menus is true or false");
+    view.menus = params.at("menus").as_bool();
   }
   return view;
 }
@@ -172,6 +180,16 @@ struct Connection {
   std::optional<std::string> grant;
   std::optional<std::size_t> max_bytes;
   bool prompts = false;  // it answers its owner's dialogs
+  // Input sent to the engine and not yet answered, oldest first: the
+  // engine runs a queue per device, so this connection's own order holds
+  // while it streams one device's events.
+  struct Inflight {
+    std::string device, op;
+    int view = 0;
+    bool notify = false;  // no reply: a failure becomes an input.failed event
+    suitecut::Request request;
+  };
+  std::deque<Inflight> inflight;
 };
 
 Connection& connection_of(control::Peer& peer) {
@@ -223,6 +241,153 @@ std::optional<Storage> storage_in(const Json& params) {
 
 void host_only(const Connection& connection, const std::string& op) {
   if (connection.role != Role::host) throw Refused("forbidden", "An agent may not use " + op);
+}
+
+// One engine command of a person's input. Pointer and wheel go to the
+// engine's mouse queue, keys and text to its keyboard queue.
+struct InputStep {
+  std::string device;
+  Json fields;
+  bool takes = false;
+};
+
+// The engine commands for one input op. A pointer action at a position
+// moves there first; moving never takes the tab. Pointer and wheel go
+// through CEF's own input path: no DevTools round trip in the engine.
+std::vector<InputStep> input_steps(const std::string& op, const Json& params) {
+  std::vector<InputStep> steps;
+  auto mouse = [](Json fields) {
+    fields["command"] = "input";
+    fields["kind"] = "mouse";
+    fields["backend"] = "cef";
+    return fields;
+  };
+  auto move_to = [&] {
+    if (!params.contains("x") && !params.contains("y")) return;
+    steps.push_back({"mouse",
+                     mouse(Json{{"action", "move"},
+                                {"x", number_in(params, "x", 0, INT_MAX)},
+                                {"y", number_in(params, "y", 0, INT_MAX)},
+                                {"steps", 1}}),
+                     false});
+  };
+  const auto action = text_in(params, "action");
+  if (op == "input.pointer") {
+    if (action == "move") {
+      if (!params.contains("x") || !params.contains("y"))
+        throw Refused("invalid_input", "A move has x and y");
+      move_to();
+    } else if (action == "down" || action == "up") {
+      Json button = params;
+      if (!button.contains("clickCount")) button["clickCount"] = 1;
+      auto fields = mouse_button(button, mouse(Json{{"action", action}}));
+      move_to();
+      steps.push_back({"mouse", std::move(fields), action == "down"});
+    } else {
+      throw Refused("invalid_input", "A pointer action is move, down or up");
+    }
+  } else if (op == "input.wheel") {
+    Json fields = mouse(Json{{"action", "wheel"},
+                             {"deltaX", number_in(params, "deltaX", -INT_MAX, INT_MAX)},
+                             {"deltaY", number_in(params, "deltaY", -INT_MAX, INT_MAX)}});
+    // A trackpad's pixel deltas and where in its gesture they are.
+    if (params.contains("precise")) {
+      if (!params.at("precise").is_bool()) throw Refused("invalid_input", "precise is a boolean");
+      fields["precise"] = params.at("precise");
+    }
+    static const std::set<std::string> phases{"mayBegin", "began", "changed", "ended", "cancelled"},
+        momenta{"began", "changed", "ended"};
+    if (params.contains("phase")) {
+      if (!phases.contains(text_in(params, "phase")))
+        throw Refused("invalid_input",
+                      "A wheel phase is mayBegin, began, changed, ended or cancelled");
+      fields["phase"] = params.at("phase");
+    }
+    if (params.contains("momentum")) {
+      if (!momenta.contains(text_in(params, "momentum")))
+        throw Refused("invalid_input", "A wheel momentum is began, changed or ended");
+      fields["momentum"] = params.at("momentum");
+    }
+    move_to();
+    steps.push_back({"mouse", std::move(fields), false});
+  } else if (op == "input.key") {
+    if (action != "down" && action != "up")
+      throw Refused("invalid_input", "A key action is down or up");
+    if (text_in(params, "key").empty()) throw Refused("invalid_input", "A key names its key");
+    steps.push_back({"keyboard",
+                     Json{{"command", "input"},
+                          {"kind", "keyboard"},
+                          {"action", action},
+                          {"key", params.at("key")}},
+                     action == "down"});
+  } else if (op == "input.text") {
+    if (!params.contains("text") || !params.at("text").is_string())
+      throw Refused("invalid_input", "Typed text is a string");
+    steps.push_back({"keyboard",
+                     Json{{"command", "input"},
+                          {"kind", "keyboard"},
+                          {"action", "insertText"},
+                          {"text", params.at("text")}},
+                     true});
+  } else {
+    throw Refused("invalid_input",
+                  "An input event is input.pointer, input.wheel, input.key or "
+                  "input.text");
+  }
+  return steps;
+}
+
+bool streamed_input(const std::string& op) {
+  return op == "input.pointer" || op == "input.wheel" || op == "input.key" || op == "input.text" ||
+         op == "input.batch";
+}
+
+// Waits for this connection's input until at most |keep| is unanswered. A
+// notification's failure becomes an input.failed event; a request's is
+// kept in |failure| for its reply.
+void settle(Host& host, Connection& connection, std::size_t keep = 0,
+            std::string* failure = nullptr) {
+  while (connection.inflight.size() > keep) {
+    auto item = std::move(connection.inflight.front());
+    connection.inflight.pop_front();
+    try {
+      Host::Settle(item.request);
+    } catch (const std::exception& error) {
+      if (!item.notify) {
+        if (failure && failure->empty()) *failure = error.what();
+        continue;
+      }
+      try {
+        host.Notify(connection.owner, Json{{"type", "input.failed"},
+                                           {"view", item.view},
+                                           {"op", item.op},
+                                           {"message", error.what()}});
+      } catch (...) {
+      }
+    }
+  }
+}
+
+// What the engine has already answered, without waiting.
+void collect(Host& host, Connection& connection) {
+  std::size_t ready = 0;
+  for (auto& item : connection.inflight) {
+    if (item.request.result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) break;
+    ++ready;
+  }
+  settle(host, connection, connection.inflight.size() - ready);
+}
+
+void submit(Host& host, Connection& connection, int view, const std::string& op, InputStep step,
+            bool notify) {
+  // The engine keeps each device's order; between devices, wait for the
+  // other device's events first. Hold at most 256 unanswered.
+  if (!connection.inflight.empty() && connection.inflight.back().device != step.device)
+    settle(host, connection);
+  if (connection.inflight.size() >= 256) settle(host, connection, 128);
+  connection.inflight.push_back(
+      {step.device, op, view, notify,
+       host.SubmitInput(connection.owner, view, std::move(step.fields), step.takes)});
 }
 
 // Protocol 0 replies keep the tab fields they always had.
@@ -397,6 +562,38 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
     if (message.contains("id") && message.at("id").is_integer()) id = message.at("id");
     if (!message.at("v").is_integer() || message.at("v").as_int() != 1)
       throw Refused("protocol_unsupported", "This session speaks protocol 1");
+    // Input may come as a notification, with no id: it streams to the
+    // engine and gets no reply. A failure comes as an input.failed event.
+    if (!message.contains("id") && connection.greeted && message.contains("op") &&
+        message.at("op").is_string() && streamed_input(message.at("op").as_string()) &&
+        message.at("op") != Json("input.batch")) {
+      const auto op = message.at("op").as_string();
+      const Json params = message.contains("params") ? message.at("params") : Json(Json::object{});
+      int view = 0;
+      try {
+        if (connection.role != Role::host || connection.grant)
+          throw Refused("forbidden", op + " is for a host");
+        if (!params.is_object()) throw Refused("invalid_request", "params is an object");
+        view = page_of(params, "view");
+        if (connection.grant && !host_.GrantFor(*connection.grant))
+          throw Refused("not_granted", "This connection's grant was revoked or has expired");
+        host_.Live();
+        for (auto& step : input_steps(op, params))
+          submit(host_, connection, view, op, std::move(step), true);
+        collect(host_, connection);
+      } catch (const std::exception& error) {
+        const auto* refused = dynamic_cast<const Refused*>(&error);
+        try {
+          host_.Notify(connection.owner, Json{{"type", "input.failed"},
+                                              {"view", view},
+                                              {"op", op},
+                                              {"code", refused ? refused->code : "failed"},
+                                              {"message", error.what()}});
+        } catch (...) {
+        }
+      }
+      return Json{};
+    }
     if (!message.contains("id") || !message.at("id").is_integer())
       throw Refused("invalid_request", "A request carries an integer id");
     if (!message.contains("op") || !message.at("op").is_string())
@@ -479,10 +676,13 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
         capabilities.push_back(name);
 #endif
       capabilities.push_back("prompts");
+      // Input as notifications and batches, wheel phases, page zoom.
+      for (const auto* name : {"input.notify", "input.batch", "input.wheel.phase", "view.zoom"})
+        capabilities.push_back(name);
       if (host_.Code()) capabilities.push_back("agent.code");
       if (host_.HostEvents())
         for (const auto* name : {"tabs.stop", "tab.loading", "tab.title", "view.cursor",
-                                 "input.ime", "input.edit", "prompts.person"})
+                                 "input.ime", "input.edit", "prompts.person", "find", "view.menus"})
           capabilities.push_back(name);
       Json::array groups;
       for (std::size_t begin = 0; begin <= bound.groups.size();) {
@@ -519,6 +719,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
     const auto& owner = connection.owner;
     // Events still read once the engine has gone, so readers get engine.exited.
     if (op != "events.next" && op != "session.status") host_.Live();
+    // A request sees the input this connection streamed before it.
+    if (!streamed_input(op)) settle(host_, connection);
 
     if (op == "session.status") {
       Json::array protocols;
@@ -630,12 +832,16 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       if (!safe_token(name, 128))
         throw Refused("invalid_request", "The sink names the receiver's bootstrap service");
       const bool replace = params.contains("replace") && params.at("replace") == Json(true);
-      const auto attached = host_.Attach(owner, page, name, replace, true, view_options(params));
+      const auto options = view_options(params);
+      if (options.menus && !host_.HostEvents())
+        throw Refused("unsupported", "This session's engine sends no menus");
+      const auto attached = host_.Attach(owner, page, name, replace, true, options);
       result = Json{{"view", page},
                     {"engine", Json{{"pid", attached.pid}}},
                     {"scale", attached.scale},
                     {"fps", attached.fps},
                     {"format", attached.format}};
+      if (params.contains("menus")) result["menus"] = options.menus;
     } else if (op == "view.detach") {
       host_only(connection, op);
       host_.Detach(owner, page_of(params, "view"));
@@ -683,62 +889,97 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       host_only(connection, op);
       const int view = page_of(params, "view");
       host_.TabOf(owner, view);
-      // A pointer action at a position moves there first; moving never takes
-      // the tab. Modifiers come from the keys the host holds down.
-      auto move_to = [&] {
-        if (!params.contains("x") && !params.contains("y")) return;
-        host_.Input(owner, view,
-                    Json{{"command", "input"},
-                         {"kind", "mouse"},
-                         {"action", "move"},
-                         {"x", number_in(params, "x", 0, INT_MAX)},
-                         {"y", number_in(params, "y", 0, INT_MAX)},
-                         {"steps", 1}},
-                    false);
-      };
-      const auto action = text_in(params, "action");
-      if (op == "input.pointer") {
-        if (action == "move") {
-          if (!params.contains("x") || !params.contains("y"))
-            throw Refused("invalid_input", "A move has x and y");
-          move_to();
-        } else if (action == "down" || action == "up") {
-          Json button = params;
-          if (!button.contains("clickCount")) button["clickCount"] = 1;
-          auto fields = mouse_button(
-              button, Json{{"command", "input"}, {"kind", "mouse"}, {"action", action}});
-          move_to();
-          host_.Input(owner, view, std::move(fields), action == "down");
-        } else {
-          throw Refused("invalid_input", "A pointer action is move, down or up");
-        }
-      } else if (op == "input.wheel") {
-        Json fields{{"command", "input"},
-                    {"kind", "mouse"},
-                    {"action", "wheel"},
-                    {"deltaX", number_in(params, "deltaX", -INT_MAX, INT_MAX)},
-                    {"deltaY", number_in(params, "deltaY", -INT_MAX, INT_MAX)}};
-        move_to();
-        host_.Input(owner, view, std::move(fields), false);
-      } else if (op == "input.key") {
-        if (action != "down" && action != "up")
-          throw Refused("invalid_input", "A key action is down or up");
-        if (text_in(params, "key").empty()) throw Refused("invalid_input", "A key names its key");
-        host_.Input(owner, view,
-                    Json{{"command", "input"},
-                         {"kind", "keyboard"},
-                         {"action", action},
-                         {"key", params.at("key")}},
-                    action == "down");
-      } else {
-        if (!params.contains("text") || !params.at("text").is_string())
-          throw Refused("invalid_input", "Typed text is a string");
-        host_.Input(owner, view,
-                    Json{{"command", "input"},
-                         {"kind", "keyboard"},
-                         {"action", "insertText"},
-                         {"text", params.at("text")}},
-                    true);
+      for (auto& step : input_steps(op, params))
+        submit(host_, connection, view, op, std::move(step), false);
+      std::string failure;
+      settle(host_, connection, 0, &failure);
+      if (!failure.empty()) throw Refused("failed", failure);
+      result = Json::object{};
+    } else if (op == "input.batch") {
+      // Several events in order, one reply once the engine has taken them all.
+      host_only(connection, op);
+      const int view = page_of(params, "view");
+      host_.TabOf(owner, view);
+      if (!params.contains("events") || !params.at("events").is_array() ||
+          params.at("events").as_array().empty() || params.at("events").as_array().size() > 1000)
+        throw Refused("invalid_input", "A batch has 1 to 1000 events");
+      std::vector<std::pair<std::string, InputStep>> steps;
+      for (const auto& event : params.at("events").as_array()) {
+        if (!event.is_object() || !event.contains("op") || !event.at("op").is_string() ||
+            event.at("op") == Json("input.batch"))
+          throw Refused("invalid_input", "Each event names its input op");
+        for (auto& step : input_steps(event.at("op").as_string(), event))
+          steps.emplace_back(event.at("op").as_string(), std::move(step));
+      }
+      for (auto& [name, step] : steps)
+        submit(host_, connection, view, name, std::move(step), false);
+      std::string failure;
+      settle(host_, connection, 0, &failure);
+      if (!failure.empty()) throw Refused("failed", failure);
+      result = Json{{"count", static_cast<std::int64_t>(params.at("events").as_array().size())}};
+    } else if (op == "view.zoom") {
+      // Page zoom: Chrome's steps (in, out, reset) or a factor, as a pinch
+      // sets it. With neither, the zoom as it is.
+      host_only(connection, op);
+      const int view = page_of(params, "view");
+      Json fields{{"command", "host"}, {"action", "zoom"}, {"zoom", "get"}};
+      if (params.contains("command") && params.contains("factor"))
+        throw Refused("invalid_input", "A zoom is a command or a factor");
+      if (params.contains("command")) {
+        const auto command = text_in(params, "command");
+        if (command != "in" && command != "out" && command != "reset")
+          throw Refused("invalid_input", "A zoom command is in, out or reset");
+        fields["zoom"] = command;
+      } else if (params.contains("factor")) {
+        fields["zoom"] = "set";
+        fields["factor"] = number_in(params, "factor", 0.25, 5);
+      }
+      const auto reply = host_.ViewCommand(owner, view, std::move(fields));
+      if (!reply.is_object() || !reply.contains("factor") || !reply.at("factor").is_number())
+        throw Refused("failed", "The engine returned no zoom");
+      result = Json{{"factor", reply.at("factor")}};
+    } else if (op == "find.start" || op == "find.next" || op == "find.previous" ||
+               op == "find.stop") {
+      // Find in page; matches come as view.find events.
+      host_only(connection, op);
+      if (!host_.HostEvents()) throw Refused("unsupported", "This session's engine can't find");
+      const int view = page_of(params, "view");
+      Json fields{{"command", "host"}, {"action", "find"}, {"op", op.substr(5)}};
+      if (op == "find.start") {
+        if (text_in(params, "text").empty())
+          throw Refused("invalid_input", "find.start has the text to find");
+        fields["text"] = params.at("text");
+        for (const auto* key : {"matchCase", "forward"})
+          if (params.contains(key)) {
+            if (!params.at(key).is_bool())
+              throw Refused("invalid_input", std::string(key) + " is a boolean");
+            fields[key] = params.at(key);
+          }
+      } else if (op == "find.stop" && params.contains("clear")) {
+        if (!params.at("clear").is_bool()) throw Refused("invalid_input", "clear is a boolean");
+        fields["clear"] = params.at("clear");
+      }
+      host_.ViewCommand(owner, view, std::move(fields));
+      result = Json::object{};
+    } else if (op == "menu.answer") {
+      // The item chosen in a view.menu (its id), or none to dismiss it.
+      host_only(connection, op);
+      if (!host_.HostEvents()) throw Refused("unsupported", "This session's engine sends no menus");
+      const int view = page_of(params, "view");
+      if (!params.contains("menu") || !params.at("menu").is_integer())
+        throw Refused("invalid_input", "menu.answer names its menu");
+      Json fields{{"command", "host"}, {"action", "menu"}, {"menu", params.at("menu")}};
+      if (params.contains("item")) {
+        if (!params.at("item").is_integer())
+          throw Refused("invalid_input", "A menu item is its integer id");
+        fields["item"] = params.at("item");
+      }
+      try {
+        host_.ViewCommand(owner, view, std::move(fields));
+      } catch (const Refused&) {
+        throw;
+      } catch (const std::exception& error) {
+        throw Refused("menu_closed", error.what());
       }
       result = Json::object{};
     } else if (op == "tabs.stop") {

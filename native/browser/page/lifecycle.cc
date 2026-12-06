@@ -290,11 +290,16 @@ auto Source::OnBeforeContextMenu(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFra
                                  CefRefPtr<CefMenuModel> model) -> void {
   if (auto tab = AdoptedTab(browser))
     return tab->OnBeforeContextMenu(browser, routed_arg1, routed_arg2, model);
-  // Automation pages never show a menu; a person's Chrome window keeps one.
-  if (ChromeWindowMode())
+  // Automation pages never show a menu; a person's Chrome window keeps one,
+  // and so does a page whose host shows its menus (RunContextMenu sends it).
+  if (ChromeWindowMode()) {
     RemoveInspectionItems(model);
-  else
+  } else if (HostMenus()) {
+    RemoveInspectionItems(model);
+    return;
+  } else {
     model->Clear();
+  }
   if (model->GetCount()) ContextMenus::Get().Opened(browser->GetIdentifier());
 }
 
@@ -703,6 +708,7 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
     return;
   }
   const auto native_inspector_callback = NativeInspectorCallback();
+  CloseMenu("closed");
   closing_page_ = true;
   SDKBrowserControlClosed();
   if (native_widget_mouse_) native_widget_mouse_->ChannelClosed();

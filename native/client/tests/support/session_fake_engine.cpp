@@ -334,6 +334,13 @@ int main(int argc, char** argv) {
   std::map<int, double> scales;                  // device pixels per CSS pixel, per page
   std::set<int> bgra;                            // pages whose output asked for BGRA
   std::map<int, bool> person;                    // a person's prompts held, per page
+  // Page zoom, find text, menus a host takes, and the open menu, per page.
+  std::map<int, double> zooms;
+  std::map<int, std::string> finding;
+  std::map<int, int> found_active;
+  std::map<int, bool> menus;
+  std::map<int, int> open_menus;
+  int menu_sequence = 0;
   struct Held {
     int page;
     Json opened;
@@ -773,9 +780,64 @@ int main(int argc, char** argv) {
                                                {"reason", policy ? "policy" : "answered"}});
             held.erase(found);
           }
+        } else if (action == "zoom") {
+          // Chrome's steps around 100%, as the engine's CEF zoom commands.
+          static const std::vector<double> steps{0.25, 0.33, 0.5,  0.67, 0.75, 0.8, 0.9, 1, 1.1,
+                                                 1.25, 1.5,  1.75, 2,    2.5,  3,   4,   5};
+          double& zoom = zooms.try_emplace(page, 1.0).first->second;
+          const auto how = request.at("zoom").as_string();
+          if (how == "in") {
+            for (const auto step : steps)
+              if (step > zoom + 1e-9) {
+                zoom = step;
+                break;
+              }
+          } else if (how == "out") {
+            for (auto step = steps.rbegin(); step != steps.rend(); ++step)
+              if (*step < zoom - 1e-9) {
+                zoom = *step;
+                break;
+              }
+          } else if (how == "reset") {
+            zoom = 1;
+          } else if (how == "set") {
+            zoom = request.at("factor").as_double();
+          }
+          result = Json{{"factor", zoom}};
+        } else if (action == "find") {
+          // Three matches; next and previous move the active one round.
+          const auto op = request.at("op").as_string();
+          if (op == "start") {
+            finding[page] = request.at("text").as_string();
+            found_active[page] = 1;
+          } else if (op == "stop") {
+            finding.erase(page);
+          } else if (!finding.contains(page)) {
+            ok = false;
+            error = "Nothing is being found: start first";
+          } else {
+            found_active[page] = (found_active[page] + (op == "next" ? 0 : 1)) % 3 + 1;
+          }
+          if (ok && op != "stop")
+            after_host.emplace_back(
+                page, Json{{"event", "find"},
+                           {"text", finding[page]},
+                           {"matches", 3},
+                           {"active", found_active[page]},
+                           {"final", true},
+                           {"rect", Json::array{Json(10), Json(20), Json(30), Json(12)}}});
+        } else if (action == "menus") {
+          menus[page] = request.at("enabled").as_bool();
+        } else if (action == "menu") {
+          if (!open_menus[page] || request.at("menu") != Json(open_menus[page])) {
+            ok = false;
+            error = "That menu is no longer open";
+          } else {
+            open_menus[page] = 0;
+          }
         } else if (action != "stop" && action != "ime" && action != "edit") {
           ok = false;
-          error = "A host command is stop, ime, edit, prompts or answer";
+          error = "A host command is stop, ime, edit, prompts, answer, zoom, find or menu";
         } else if (action == "stop") {
           after_host.emplace_back(page, Json{{"event", "loading"},
                                              {"loading", false},
@@ -799,7 +861,29 @@ int main(int argc, char** argv) {
           ok = false;
           error = "Unsupported native download action";
         }
-      } else if (command != "viewport" && command != "input" && command != "surfaceOutput" &&
+      } else if (command == "input") {
+        // A key named Fail fails, as a key the engine does not know. A right
+        // press on a page whose host takes menus opens its context menu.
+        if (request.contains("key") && request.at("key") == Json("Fail")) {
+          ok = false;
+          error = "Unknown key: Fail";
+        } else if (host_events && menus[page] && request.at("action") == Json("down") &&
+                   request.contains("button") && request.at("button") == Json("right")) {
+          open_menus[page] = ++menu_sequence;
+          after_host.emplace_back(
+              page,
+              Json{{"event", "menu"},
+                   {"menu", menu_sequence},
+                   {"state", "opened"},
+                   {"kind", "context"},
+                   {"x", 30},
+                   {"y", 40},
+                   {"items",
+                    Json::array{Json{
+                        {"type", "command"}, {"id", 100}, {"label", "Back"}, {"enabled", true}}}},
+                   {"context", Json{{"editable", false}}}});
+        }
+      } else if (command != "viewport" && command != "surfaceOutput" &&
                  command != "frameSubscription" && command != "bringToFront" &&
                  command != "cancel") {
         ok = false;
