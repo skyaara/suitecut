@@ -22,12 +22,17 @@ import tempfile
 import time
 
 
+def seed_argument(text):
+    """A seed as the report and the failure messages print it: 0x-prefixed hex, or decimal."""
+    return int(text, 0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cli', required=True, type=Path)
     parser.add_argument('--engine', required=True, type=Path)
     parser.add_argument('--iterations', type=int, default=10000)
-    parser.add_argument('--seed', type=lambda text: int(text, 0), default=0x53455353494F4E,
+    parser.add_argument('--seed', type=seed_argument, default=0x53455353494F4E,
                         help='Random seed (default: the fixed seed CI runs)')
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--exchange-timeout', type=float, default=3.0, metavar='SECONDS',
@@ -106,6 +111,7 @@ def main():
                      {'request': {'tool': 'profiles'}, 'profiles': 'all'},
                      {'request': {'tool': 'evaluate', 'arguments': {'expression': 'forbidden'}}, 'profiles': 'core'},
                      {'request': {'tool': '_session_status'}}]
+            previous = 'nothing sent yet'
             for iteration in range(args.iterations):
                 seed = rng.choice(seeds)
                 payload = json.dumps(seed, separators=(',', ':')).encode()
@@ -132,17 +138,21 @@ def main():
                     wire = struct.pack('<I', len(payload))+payload
                     intact = True
                 where = f'iteration {iteration} (seed {args.seed:#x}, mode {mode}, sent {wire[:64].hex()})'
+                answer = None
                 try:
                     answer = exchange(wire)
                 except (ConnectionResetError, BrokenPipeError):
                     # Rejecting an oversized prefix may leave unread caller
                     # bytes, or close before the rest is sent.
                     assert not intact, f'Worker dropped a well-formed request at {where}'
-                    continue
                 except TimeoutError:
                     raise TimeoutError(f'Worker gave no answer within {args.exchange_timeout} s at {where}') from None
                 except (AssertionError, ValueError) as error:
                     raise AssertionError(f'Malformed answer at {where}: {error}') from None
+                except OSError as error:
+                    # The socket is gone: what killed the worker was sent before this.
+                    raise RuntimeError(f'Worker unreachable at {where}: {error}; before it, {previous}') from None
+                previous = where
                 if unparsable:
                     assert answer is None or not answer['ok'], f'Worker accepted unparsable bytes at {where}: {answer}'
                 if intact:
@@ -168,7 +178,7 @@ def main():
                 cli('close')
             except Exception:
                 pass
-    report = {'ok': True, 'seed': f'{args.seed:x}', 'iterations': args.iterations,
+    report = {'ok': True, 'seed': f'{args.seed:#x}', 'iterations': args.iterations,
               'seconds': round(time.monotonic()-started, 3), 'workerSamples': samples,
               'scope': 'Controlled native engine/IPC; bounded retention samples, not whole-browser leak proof'}
     args.output.parent.mkdir(parents=True, exist_ok=True)
