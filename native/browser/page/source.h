@@ -5,6 +5,7 @@
 
 #include "app/context_menus.h"
 #if defined(__APPLE__)
+#include "app/layer_window.h"
 #include "media/audio_monitor.h"
 #endif
 #include "input/person_prompts.h"
@@ -504,6 +505,23 @@ class Source : public CefClient,
   void ChromeScreencastStart();
   void ChromeScreencastUpdate();
   void ChromeScreencastFrame(Dict params);
+  // A windowed page an embedding app shows through a remote Core Animation
+  // layer (page/layer_view.cc, macOS): its window, whether a view is attached
+  // and whether the app shows it.
+#if defined(__APPLE__)
+  std::unique_ptr<suitecut::LayerWindow> layer_;
+#endif
+  bool layer_attached_ = false, layer_shown_ = false;
+  bool LayerPage() const;
+  // Gives |window| a layer window for this page; false where there are none.
+  bool UseLayerWindow(CefWindowInfo& window);
+  void LayerCommand(int id, Dict message);
+  // Input a layer page takes as native events; true when it was sent.
+  bool LayerInput(std::shared_ptr<InputWork> work, const std::string& method, Dict params);
+  // An IME command for a layer page; true when it was handled.
+  bool LayerIme(int id, Dict message);
+  void LayerRetarget();
+  void LayerClosed();
   void ValidateVisibilitySelectors(int id, uint64_t generation, Dict message);
 #include "controllers/lifecycle/expectation_deadline.inc"
 #include "controllers/lifecycle/assertion_deadline_source.inc"

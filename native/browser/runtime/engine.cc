@@ -220,8 +220,15 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     network_policy_.Closed(context);
     settings_.Drop(context);
   };
-  hooks.create_page = [this](int page, int context, CefRefPtr<CefRequestContext> cef) {
-    return CreatePage(page, context, cef);
+  hooks.create_page = [this](int page, int context, CefRefPtr<CefRequestContext> cef, bool layer) {
+    return CreatePage(page, context, cef, layer);
+  };
+  hooks.layer_pages = [] {
+#if defined(__APPLE__)
+    return !ChromeWindowMode();
+#else
+    return false;
+#endif
   };
   hooks.open_tab = [](CefRefPtr<CefBrowser> browser) {
     // Chrome's own New Tab command; the tab arrives through TabClient.

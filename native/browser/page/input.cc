@@ -110,6 +110,17 @@ auto Source::InputCall(std::shared_ptr<InputWork> work, const std::string& metho
     return;
   }
   if (NativeManualInput(work, method, params, done)) return;
+  // A layer page takes a viewer's keys, text and wheel as native events.
+  if (work->message->GetString("backend") == "cef" && LayerInput(work, method, params)) {
+    work->busy = true;
+    CefPostTask(TID_UI, new Task([self = CefRefPtr<Source>(this), work, done = std::move(done)] {
+                  if (self->NativeManualCurrent(work)) {
+                    work->busy = false;
+                    done();
+                  }
+                }));
+    return;
+  }
   if (method == "Input.dispatchMouseEvent" && work->message->GetString("backend") == "cef") {
     work->busy = true;
     DispatchCefMouse(params);

@@ -28,7 +28,7 @@ auto Source::Command(const std::string& line) -> void {
   const bool failed_owner_control =
       (command == "debugger" && failed_action == "close") || command == "diagnostics" ||
       command == "recoverPage" || command == "frameSubscription" || command == "surfaceOutput" ||
-      command == "continueEventPredicate" ||
+      command == "layerView" || command == "continueEventPredicate" ||
       ((command == "waitEventPredicate" || command == "waitEvent") &&
        message->GetString("event") == "crash") ||
       command == "cancel" || command == "download" || command == "networkBody" ||
@@ -80,6 +80,11 @@ auto Source::Command(const std::string& line) -> void {
     }
     return;
   }
+  // A layer page's view in an embedding app (page/layer_view.cc).
+  if (command == "layerView") {
+    LayerCommand(id, message);
+    return;
+  }
 #if defined(__APPLE__)
   // An embedding app draws this page from IOSurfaces it receives on a Mach
   // port it checked in; `port: null` stops. Frames go only while the page
@@ -88,6 +93,10 @@ auto Source::Command(const std::string& line) -> void {
   // attached, as fast as the viewer's display. The page goes back to the
   // engine's rate when the viewer goes.
   if (command == "surfaceOutput") {
+    if (LayerPage() && message->GetType("port") != VTYPE_NULL) {
+      writer_.Reply(id, false, "Native layer pages have no offscreen frames; attach a layer view");
+      return;
+    }
     if (message->GetType("port") == VTYPE_NULL) {
       surface_output_.reset();
       if (view_frame_rate_) {

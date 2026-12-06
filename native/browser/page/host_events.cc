@@ -201,6 +201,8 @@ auto Source::HostCommand(int id, Dict message) -> void {
     return;
   }
   if (action == "ime") {
+    // A layer page's IME goes through its view's NSTextInputClient.
+    if (LayerIme(id, message)) return;
     const auto op = message->GetString("op").ToString();
     // Composition goes to the focused editable of a focused view.
     host->SetFocus(true);

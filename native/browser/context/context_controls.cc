@@ -1066,7 +1066,7 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     pages_.at(page_id).created_reply = std::move(reply);
     pages_.at(page_id).creation_deadline =
         hooks_.operation_deadline ? hooks_.operation_deadline(params->GetInt("internalOwner")) : 0;
-    if (!hooks_.create_page || !hooks_.create_page(page_id, id, cef))
+    if (!hooks_.create_page || !hooks_.create_page(page_id, id, cef, false))
       PageCreationFailed(page_id, "CEF browser creation failed");
     return true;
   }
@@ -1314,6 +1314,17 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
       reply(false, nullptr, "Invalid native page window option");
       return true;
     }
+    // `layer`: a windowed page an embedding app shows through a remote
+    // Core Animation layer (layerView). It always gets a window of its own.
+    if (params->HasKey("layer") && params->GetType("layer") != VTYPE_BOOL) {
+      reply(false, nullptr, "Invalid native page layer option");
+      return true;
+    }
+    const bool layer = params->GetBool("layer");
+    if (layer && (!hooks_.layer_pages || !hooks_.layer_pages())) {
+      reply(false, nullptr, "Native layer pages are unavailable in this engine");
+      return true;
+    }
     if (params->GetBool("owned")) {
       for (const auto& [page_id, page] : pages_)
         if (page.context == id) {
@@ -1333,9 +1344,9 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     // Like Chrome, a page opens as a tab in the window of the context's newest
     // page unless it asks for a window (or the launch made windows the
     // default). The context's first page gets a window of its own.
-    const bool window = params->HasKey("window")
-                            ? params->GetBool("window")
-                            : hooks_.windows_by_default && hooks_.windows_by_default();
+    const bool window = layer || (params->HasKey("window")
+                                      ? params->GetBool("window")
+                                      : hooks_.windows_by_default && hooks_.windows_by_default());
     if (!window && hooks_.open_tab)
       for (auto other = pages_.rbegin(); other != pages_.rend(); ++other) {
         if (other->first == page_id || other->second.context != id || !other->second.browser ||
@@ -1346,7 +1357,7 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
         context.pending_tabs.pop_back();
         break;
       }
-    if (!hooks_.create_page || !hooks_.create_page(page_id, id, context.cef))
+    if (!hooks_.create_page || !hooks_.create_page(page_id, id, context.cef, layer))
       PageCreationFailed(page_id, "CEF browser creation failed");
     return true;
   }

@@ -343,7 +343,9 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
   const suitecut::NativeWorkOriginFrame native_creation(native_creation_origin_.Origin());
   browser_ = browser;
   own_browser_id_ = browser->GetIdentifier();
-  if (ChromeWindowMode()) ChromeScreencastUpdate();
+  // A window's page has no offscreen paints: frames for recordings, streams
+  // and frame subscribers come from Chromium's screencast.
+  if (ChromeWindowMode() || LayerPage()) ChromeScreencastUpdate();
   // A page opened with nothing watching it hides after the grace, as a tab
   // opened in the background does; it goes on loading while hidden.
   KeepLive();
@@ -863,6 +865,7 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   ready_ = show_popup_ = false;
   audio_valid_ = false;
   observer_ = nullptr;
+  LayerClosed();
   browser_ = nullptr;
   NativeTraceClear();
   NativeInspectorClosed(actual_browser->GetIdentifier());
@@ -886,7 +889,9 @@ auto Source::OnBeforePopup(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> ro
   if (!popup) return true;
   extra_info = engine_.BrowserInfo(popup->page_id_);
   // Chrome-style popups keep CEF's window so tab dispositions open as tabs.
-  if (!ChromeWindowMode()) ConfigurePageWindow(window, popup->width_, popup->height_);
+  // A layer page's popups are layer pages, which its app attaches as tabs.
+  if (!ChromeWindowMode() && !(LayerPage() && popup->UseLayerWindow(window)))
+    ConfigurePageWindow(window, popup->width_, popup->height_);
   client = popup;
   return false;
 }

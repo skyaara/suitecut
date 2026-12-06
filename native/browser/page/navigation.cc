@@ -94,6 +94,8 @@ auto Source::OnLoadStart(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
 auto Source::OnRenderViewReady(CefRefPtr<CefBrowser> browser) -> void {
   if (auto tab = AdoptedTab(browser)) return tab->OnRenderViewReady(browser);
   ++renderer_views_;
+  // A new renderer's view may bring a new Chromium context for a layer view.
+  LayerRetarget();
   CheckRendererRecovery();
 }
 
