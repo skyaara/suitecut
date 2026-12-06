@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
-// Included inside Source after worker_controller.inc. Console references stay in
-// their actual worker Runtime session and are never adopted into a DOM frame.
+// Included inside a worker owner (a page's Source, the context workers' Client)
+// after worker_controller.inc. Console references stay in their actual worker
+// Runtime session and are never adopted into a DOM frame. The owner supplies
+// WorkerConsoleTargetHeld, which may answer or defer a command for a target
+// that is not ready for it.
 struct WorkerConsoleRaw {
   Dict value;
   std::string worker, session;
@@ -120,21 +123,7 @@ bool WorkerConsolePrepare(int owner, Dict message) {
              "Native worker console argument context was destroyed or belongs to another worker");
     return true;
   }
-  if (target->second.bootstrap_failed) {
-    Complete(owner, false,
-             "Native worker bootstrap failed; actual session remains until physical closure");
-    return true;
-  }
-  if (!target->second.published) {
-    CefPostDelayedTask(TID_UI,
-                       new Task([self = CefRefPtr<Source>(this), owner,
-                                 generation = operation->generation, message] {
-                         if (self->operations_.IsCurrent(owner, generation))
-                           self->WorkerDispatch(owner, message);
-                       }),
-                       10);
-    return true;
-  }
+  if (WorkerConsoleTargetHeld(target->second, owner, operation->generation, message)) return true;
   if (worker_work_.contains(owner)) {
     Complete(owner, false, "Native worker console preparation already active");
     return true;

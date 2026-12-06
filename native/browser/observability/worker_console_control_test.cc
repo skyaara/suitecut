@@ -216,10 +216,12 @@ class Source : public CefBaseRefCounted {
   void NativeInspectorResident(int) {}
 #include "controllers/workers/worker_controller.inc"
 #include "controllers/workers/worker_target_lifetime.inc"
-#ifdef SUITECUT_CONTEXT_WORKER_CONSOLE_REFERENCE_TEST
-#include "controllers/workers/context_worker_console_refs.inc"
-#else
 #include "controllers/workers/worker_console.inc"
+#ifdef SUITECUT_CONTEXT_WORKER_CONSOLE_REFERENCE_TEST
+  // As the context workers' Client has it.
+  bool WorkerConsoleTargetHeld(const WorkerTarget&, int, std::uint64_t, Dict) { return false; }
+#else
+#include "controllers/workers/worker_console_publication.inc"
 #endif
   // Declared after physical latch state so callbacks die before that state.
   std::map<int, DevToolsCall> devtools_;

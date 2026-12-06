@@ -980,97 +980,11 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     reply(true, result, "");
     return true;
   }
-  if ((action == "create" || action == "newOwnedPage") && params->HasKey("acceptDownloads") &&
-      params->GetType("acceptDownloads") != VTYPE_BOOL) {
-    reply(false, nullptr, "acceptDownloads must be a boolean");
-    return true;
-  }
-  if (action == "newOwnedPage") {
-    if (stopping_ || next_context_ == std::numeric_limits<int>::max()) {
-      reply(false, nullptr, "Native context identifiers exhausted or browser closing");
+  if (action == "create" || action == "newOwnedPage") {
+    if (params->HasKey("acceptDownloads") && params->GetType("acceptDownloads") != VTYPE_BOOL) {
+      reply(false, nullptr, "acceptDownloads must be a boolean");
       return true;
     }
-    suitecut::ContextSettings native_settings;
-    std::string settings_error;
-    if (!suitecut::ContextSettings::Parse(params, native_settings, settings_error)) {
-      reply(false, nullptr, settings_error);
-      return true;
-    }
-    std::string profile_path;
-    if (!ProfilePath(params, profile_path, settings_error)) {
-      reply(false, nullptr, settings_error);
-      return true;
-    }
-    if (!profile_path.empty() && SavedProfileOpen(profile_path)) {
-      reply(false, nullptr, "The saved profile is open in another context; use that one");
-      return true;
-    }
-    CefRequestContextSettings settings;
-    CefString(&settings.cache_path) = profile_path;
-    settings.persist_session_cookies = !profile_path.empty();
-    if (native_settings.locale) CefString(&settings.accept_language_list) = *native_settings.locale;
-    CefRefPtr<SuiteCutContextRequestPolicy> request_policy = new SuiteCutContextRequestPolicy(
-        std::make_shared<const suitecut::ContextSettings>(native_settings));
-    auto cef = CefRequestContext::CreateContext(settings, request_policy);
-    if (!cef) {
-      reply(false, nullptr, "CEF request context creation failed");
-      return true;
-    }
-    const int id = ++next_context_;
-    Context context;
-    context.cef = cef;
-    context.request_policy = request_policy;
-    context.saved_profile = profile_path;
-    context.accept_downloads =
-        params->HasKey("acceptDownloads") ? params->GetBool("acceptDownloads") : true;
-    if (params->HasKey("permissions")) context.permissions["*"] = 0;
-    for (const auto& name : native_settings.permissions) {
-      context.content_permissions["*"].insert(name);
-      const auto bit = Permission(name);
-      if (name == "clipboard-write")
-        context.clipboard_write_origins.insert("*");
-      else
-        context.permissions["*"] |= bit;
-      if (name == "camera")
-        context.media_permissions["*"] |= CEF_MEDIA_PERMISSION_DEVICE_VIDEO_CAPTURE;
-      if (name == "microphone")
-        context.media_permissions["*"] |= CEF_MEDIA_PERMISSION_DEVICE_AUDIO_CAPTURE;
-    }
-    contexts_.emplace(id, std::move(context));
-    std::string seed_error;
-    if (hooks_.context_created && !hooks_.context_created(id, params, seed_error)) {
-      if (hooks_.context_removed) hooks_.context_removed(id);
-      contexts_.erase(id);
-      reply(false, nullptr, seed_error);
-      return true;
-    }
-    credentials_->ContextCreated(id);
-    if (!RegisterInitContext(id)) {
-      credentials_->ContextClosed(id);
-      if (hooks_.context_removed) hooks_.context_removed(id);
-      contexts_.erase(id);
-      reply(false, nullptr, "Native init snapshot registration failed");
-      return true;
-    }
-    const int page_id = ReservePage(id, 0, 0);
-    if (!page_id) {
-      init_snapshot_store_->Drop(id);
-      snapshot_publications_.Drop(id);
-      credentials_->ContextClosed(id);
-      if (hooks_.context_removed) hooks_.context_removed(id);
-      contexts_.erase(id);
-      reply(false, nullptr, "Native page reservation failed");
-      return true;
-    }
-    contexts_.at(id).owned_page = page_id;
-    pages_.at(page_id).created_reply = std::move(reply);
-    pages_.at(page_id).creation_deadline =
-        hooks_.operation_deadline ? hooks_.operation_deadline(params->GetInt("internalOwner")) : 0;
-    if (!hooks_.create_page || !hooks_.create_page(page_id, id, cef, false))
-      PageCreationFailed(page_id, "CEF browser creation failed");
-    return true;
-  }
-  if (action == "create") {
     if (stopping_ || next_context_ == std::numeric_limits<int>::max()) {
       reply(false, nullptr, "Native context identifiers exhausted or browser closing");
       return true;
@@ -1139,7 +1053,27 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
       reply(false, nullptr, "Native init snapshot registration failed");
       return true;
     }
-    reply(true, Result(id), "");
+    if (action == "create") {
+      reply(true, Result(id), "");
+      return true;
+    }
+    // newOwnedPage: the context comes with its first page, and closes with it.
+    const int page_id = ReservePage(id, 0, 0);
+    if (!page_id) {
+      init_snapshot_store_->Drop(id);
+      snapshot_publications_.Drop(id);
+      credentials_->ContextClosed(id);
+      if (hooks_.context_removed) hooks_.context_removed(id);
+      contexts_.erase(id);
+      reply(false, nullptr, "Native page reservation failed");
+      return true;
+    }
+    contexts_.at(id).owned_page = page_id;
+    pages_.at(page_id).created_reply = std::move(reply);
+    pages_.at(page_id).creation_deadline =
+        hooks_.operation_deadline ? hooks_.operation_deadline(params->GetInt("internalOwner")) : 0;
+    if (!hooks_.create_page || !hooks_.create_page(page_id, id, cef, false))
+      PageCreationFailed(page_id, "CEF browser creation failed");
     return true;
   }
   if (action == "closePage" || action == "close") {

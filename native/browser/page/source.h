@@ -447,6 +447,7 @@ class Source : public CefClient,
 #include "controllers/workers/developer_debugger_workers_source.inc"
 #include "controllers/workers/worker_session_retirement.inc"
 #include "controllers/workers/worker_console.inc"
+#include "controllers/workers/worker_console_publication.inc"
 #include "controllers/workers/worker_target_lifetime.inc"
 #include "controllers/media/media_emulation.inc"
 #include "controllers/input/touch_input.inc"
