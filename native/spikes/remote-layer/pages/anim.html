@@ -1,0 +1,4 @@
+<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#123;overflow:hidden}
+#b{position:absolute;left:0;top:200px;width:200px;height:200px;background:linear-gradient(#f00,#00f);animation:m 1s linear infinite alternate}
+@keyframes m{to{transform:translateX(600px) rotate(180deg)}}#t{color:#fff;font:40px system-ui;position:absolute;top:20px;left:20px}</style>
+<div id=b></div><div id=t></div><script>let n=0,last=performance.now(),c=0;(function f(t){document.getElementById('t').textContent='rAF '+(++n);c++;if(t-last>=1000){document.title='raf '+Math.round(c*1000/(t-last));c=0;last=t}requestAnimationFrame(f)})(performance.now())</script>
