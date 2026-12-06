@@ -102,8 +102,9 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
   if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS") && diagnostic_messages_++ < 2000)
     std::fprintf(stderr, "native received: %.*s\n", static_cast<int>(std::min(size, size_t(2048))),
                  static_cast<const char*>(message));
-  // A command's reply used to be parsed, written back to JSON and parsed again
-  // by its callback, three passes over results that reach 100 KB.
+  // A reply registered as raw goes to its callback unparsed. Parsing it here,
+  // writing it back to JSON and parsing it again there would be three passes
+  // over results that reach 100 KB.
   if (!raw_replies_.empty()) {
     int id = 0;
     std::string session;

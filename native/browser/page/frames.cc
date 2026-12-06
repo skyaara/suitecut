@@ -213,7 +213,8 @@ auto Source::MaybeReady() -> void {
   auto capabilities = suitecut::NativeBackendCapabilities();
   capabilities->SetBool("originalWidgetInputReceipts",
                         native_widget_mouse_ && native_widget_mouse_->available());
-  // Only when asked for: the TypeScript SDK reads these with a strict schema.
+  // Only when asked for: a client that did not ask may refuse a capability it
+  // does not know.
   if (HostEventsEnabled()) {
     capabilities->SetBool("hostEvents", true);
 #if defined(__APPLE__)

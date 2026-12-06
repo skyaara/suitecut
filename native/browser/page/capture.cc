@@ -107,7 +107,8 @@ auto Source::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser, PaintElementType 
     if (type == PET_VIEW) {
       native_view_stale_ = true;
       // Screenshot comparisons wait on a genuine paint, then capture over
-      // DevTools; OnPaint used to tell them, so a page without a viewer still does.
+      // DevTools. A page without a viewer returns early here, so it tells them
+      // about the paint itself.
       if (!surface_output_) ScreenshotComparisonPaint();
     }
     return;
