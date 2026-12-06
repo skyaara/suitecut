@@ -21,3 +21,22 @@ from the repository root:
   --iterations 30 --cycles 50 \
   --output .suitecut/native-client/cpp/results.json
 ```
+
+## View frame benchmark (macOS)
+
+`view_frames_bench.mm` measures a shared session's view frames the way an
+embedding app receives them: it says hello as a host, opens a tab, checks a
+Mach port in, attaches a view and counts what arrives. It reports fps reached,
+latency from the engine receiving each paint to the message arriving
+(p50/p95/p99), and the CPU the engine and its helpers used, per frame. Build it
+with the command in its header, start a session that allows the page's scheme,
+and pass the view's `--scale`, `--fps` and `--format` to compare them:
+
+```sh
+suitecut-session --session bench --session-dir DIR --browser ENGINE \
+  --profile PROFILE --allow-schemes http,https,data start
+view-frames-bench --session bench --session-dir DIR --url URL \
+  --scale 1 --fps 120 --format bgra --json
+```
+
+Measure on a quiet machine: other builds and browsers move every number.

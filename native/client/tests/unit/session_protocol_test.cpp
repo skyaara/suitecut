@@ -12,6 +12,12 @@
 
 #include "session_harness.hpp"
 
+#ifdef __APPLE__
+#include <IOSurface/IOSurfaceRef.h>
+#include <mach/mach.h>
+#include <servers/bootstrap.h>
+#endif
+
 using namespace session_test;
 
 namespace {
@@ -496,6 +502,133 @@ void reader_resync(Service& service) {
         "events missed with no reader read as resync");
   host.call("tabs.close", Json{{"page", page}});
 }
+
+#ifdef __APPLE__
+// A view's receiving end: a bootstrap name checked in, as an app does.
+class Receiver {
+ public:
+  Receiver() {
+    name_ = "com.suitecut.test.view." + std::to_string(::getpid());
+    require(bootstrap_check_in(bootstrap_port, name_.c_str(), &port_) == KERN_SUCCESS,
+            "check in a view's port");
+  }
+  ~Receiver() { mach_port_mod_refs(mach_task_self(), port_, MACH_PORT_RIGHT_RECEIVE, -1); }
+  const std::string& name() const { return name_; }
+  // The next real frame's size and pixel format, or nothing within a second.
+  // The fake engine follows each real frame with a forged 2x2 one, skipped.
+  struct Frame {
+    std::uint32_t width = 0, height = 0, format = 0;
+  };
+  std::optional<Frame> next() {
+    for (;;) {
+      struct {
+        mach_msg_header_t header;
+        mach_msg_body_t body;
+        mach_msg_port_descriptor_t surface;
+        std::uint32_t magic, width, height, reserved;
+        std::uint64_t timestamp;
+        mach_msg_trailer_t trailer;
+      } message{};
+      if (mach_msg(&message.header, MACH_RCV_MSG | MACH_RCV_TIMEOUT, 0, sizeof message, port_, 1000,
+                   MACH_PORT_NULL) != MACH_MSG_SUCCESS)
+        return std::nullopt;
+      IOSurfaceRef surface = IOSurfaceLookupFromMachPort(message.surface.name);
+      mach_port_deallocate(mach_task_self(), message.surface.name);
+      if (!surface) continue;
+      Frame frame{message.width, message.height, IOSurfaceGetPixelFormat(surface)};
+      CFRelease(surface);
+      return frame;
+    }
+  }
+
+ private:
+  std::string name_;
+  mach_port_t port_ = MACH_PORT_NULL;
+};
+
+// The last command of a kind the session sent the engine.
+Json last_command(const Service& service, const std::string& kind) {
+  Json found;
+  for (const auto& command : service.commands())
+    if (command.at("command") == Json(kind)) found = command;
+  return found;
+}
+
+// view.attach's scale, fps and format, and view.resize's scale.
+void view_options(Service& service) {
+  Client host(service, Client::host("view-options"));
+  std::set<std::string> capabilities;
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    capabilities.insert(name.as_string());
+  check(capabilities.contains("view.scale") && capabilities.contains("view.fps") &&
+            capabilities.contains("view.format.bgra"),
+        "hello lists view.scale, view.fps and view.format.bgra");
+
+  Receiver receiver;
+  const Json sink{{"kind", "mach-bootstrap"}, {"name", receiver.name()}};
+  int page = page_of(host.result("tabs.open"));
+  host.result("view.resize", Json{{"view", page}, {"width", 101}, {"height", 51}});
+  auto attached = host.result("view.attach", Json{{"page", page}, {"sink", sink}});
+  check(attached.at("scale").as_double() == 2 && attached.at("fps").as_int() == 120 &&
+            attached.at("format") == Json("nv12"),
+        "a view keeps the launch scale, runs at the session's view rate and gets NV12");
+  auto output = last_command(service, "surfaceOutput");
+  check(output.at("fps").as_int() == 120 && output.at("format") == Json("nv12"),
+        "the engine is asked for the view's rate and format");
+  auto frame = receiver.next();
+  check(frame && frame->width == 202 && frame->height == 102 && frame->format == 0x34323066,
+        "an NV12 frame is the CSS size at the launch scale, in 420f");
+  host.call("view.detach", Json{{"view", page}});
+  host.call("tabs.close", Json{{"page", page}});
+
+  page = page_of(host.result("tabs.open"));
+  host.result("view.resize", Json{{"view", page}, {"width", 101}, {"height", 51}});
+  attached = host.result(
+      "view.attach",
+      Json{{"page", page}, {"sink", sink}, {"scale", 1.5}, {"fps", 60}, {"format", "bgra"}});
+  check(attached.at("scale").as_double() == 1.5 && attached.at("fps").as_int() == 60 &&
+            attached.at("format") == Json("bgra"),
+        "view.attach answers with the scale, rate and format it asked for");
+  check(last_command(service, "viewport").at("scale").as_double() == 1.5,
+        "the engine is asked for the view's scale");
+  output = last_command(service, "surfaceOutput");
+  check(output.at("fps").as_int() == 60 && output.at("format") == Json("bgra"),
+        "the engine is asked for the view's own rate and BGRA");
+  frame = receiver.next();
+  check(frame && frame->width == 152 && frame->height == 77 && frame->format == 0x42475241,
+        "a BGRA frame is the CSS size at the view's scale, rounded up and not to even");
+  auto resized = host.result("view.resize",
+                             Json{{"view", page}, {"width", 200}, {"height", 100}, {"scale", 1}});
+  check(resized.at("scale").as_double() == 1, "view.resize changes the scale");
+  frame = receiver.next();
+  check(frame && frame->width == 200 && frame->height == 100,
+        "frames follow a resize to the new scale");
+  resized = host.result("view.resize", Json{{"view", page}, {"width", 300}, {"height", 100}});
+  check(
+      resized.at("scale").as_double() == 1 && !last_command(service, "viewport").contains("scale"),
+      "a resize without a scale keeps the view's");
+
+  for (const auto& [params, expected] :
+       std::vector<std::pair<Json, std::string>>{{Json{{"fps", 0}}, "invalid_input"},
+                                                 {Json{{"fps", 241}}, "invalid_input"},
+                                                 {Json{{"fps", 59.94}}, "invalid_input"},
+                                                 {Json{{"scale", 0.1}}, "invalid_input"},
+                                                 {Json{{"scale", "2"}}, "invalid_input"},
+                                                 {Json{{"format", "rgb565"}}, "unsupported"}}) {
+    auto request = params;
+    request["page"] = page;
+    request["sink"] = sink;
+    request["replace"] = true;
+    check(code(host.call("view.attach", request)) == expected,
+          "view.attach refuses " + params.dump());
+  }
+  check(code(host.call("view.resize",
+                       Json{{"view", page}, {"width", 9}, {"height", 9}, {"scale", 9}})) ==
+            "invalid_input",
+        "view.resize refuses a scale over 8");
+  host.call("tabs.close", Json{{"page", page}});
+}
+#endif
 
 void views_and_input(Service& service) {
   const std::string owner = "viewing";
@@ -1295,6 +1428,10 @@ int main(int argc, char** argv) {
       reader_resync(service);
       std::cerr << "-- views_and_input\n";
       views_and_input(service);
+#ifdef __APPLE__
+      std::cerr << "-- view_options\n";
+      view_options(service);
+#endif
       std::cerr << "-- host_events\n";
       host_events(service);
       std::cerr << "-- person_prompts\n";

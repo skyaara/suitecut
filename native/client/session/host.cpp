@@ -490,6 +490,7 @@ void Host::CloseTab(const std::string& owner, int page) {
   std::lock_guard lock(state_);
   if (tabs_.erase(page)) Emit(owner, Json{{"type", "tab.closed"}, {"page", page}});
   views_.erase(page);
+  scales_.erase(page);
   Changed();
 }
 
@@ -564,8 +565,8 @@ Tab Host::TabOf(const std::string& owner, int page) {
   return Owned(owner, page);
 }
 
-int Host::Attach(const std::string& owner, int page, const std::string& port, bool replace,
-                 bool exclusive) {
+AttachedView Host::Attach(const std::string& owner, int page, const std::string& port, bool replace,
+                          bool exclusive, const ViewOptions& view) {
   {
     std::lock_guard lock(state_);
     Owned(owner, page);
@@ -574,10 +575,16 @@ int Host::Attach(const std::string& owner, int page, const std::string& port, bo
   }
   const auto pid = transport_->process_id();
   if (!pid) throw Refused("unsupported", "This engine can't share frames");
-  Engine(page, Json{{"command", "surfaceOutput"}, {"port", port}});
+  const int fps = view.fps ? view.fps : options_.view_fps;
+  // The scale first, so the first frame the viewer gets is already at it.
+  const double scale = view.scale
+                           ? Rescale(page, Json{{"command", "viewport"}, {"scale", *view.scale}})
+                           : ScaleOf(page);
+  Engine(page,
+         Json{{"command", "surfaceOutput"}, {"port", port}, {"format", view.format}, {"fps", fps}});
   std::lock_guard lock(state_);
   views_.insert(page);
-  return *pid;
+  return AttachedView{*pid, scale, fps, view.format};
 }
 
 void Host::Detach(const std::string& owner, int page) {
@@ -615,13 +622,32 @@ Json Host::Screenshot(const std::string& owner, int page) {
   return Json{{"base64", shot.at("data")}, {"mimeType", "image/png"}};
 }
 
-void Host::Resize(const std::string& owner, int page, int width, int height) {
+double Host::Resize(const std::string& owner, int page, int width, int height,
+                    std::optional<double> scale) {
   {
     std::lock_guard lock(state_);
     Owned(owner, page);
   }
   // No suitecut size cap; the engine and CEF enforce theirs.
-  Engine(page, Json{{"command", "viewport"}, {"width", width}, {"height", height}});
+  Json fields{{"command", "viewport"}, {"width", width}, {"height", height}};
+  if (scale) fields["scale"] = *scale;
+  return Rescale(page, std::move(fields));
+}
+
+double Host::Rescale(int page, Json fields) {
+  const auto reply = Engine(page, std::move(fields));
+  std::lock_guard lock(state_);
+  // An engine that predates per-view scale leaves it out of its reply.
+  if (reply.is_object() && reply.contains("scale") && reply.at("scale").is_number())
+    scales_[page] = reply.at("scale").as_double();
+  const auto found = scales_.find(page);
+  return found == scales_.end() ? options_.launch.scale : found->second;
+}
+
+double Host::ScaleOf(int page) const {
+  std::lock_guard lock(state_);
+  const auto found = scales_.find(page);
+  return found == scales_.end() ? options_.launch.scale : found->second;
 }
 
 void Host::Input(const std::string& owner, int page, Json fields, bool takes) {
@@ -1192,6 +1218,7 @@ void Host::SyncPages(const std::string& owner, OwnerAgent& agent) {
       std::lock_guard lock(state_);
       if (tabs_.erase(id)) {
         views_.erase(id);
+        scales_.erase(id);
         Changed();
         Emit(owner, Json{{"type", "tab.closed"}, {"page", id}});
       }
@@ -1278,6 +1305,7 @@ void Host::Pump() {
             if (found->second.adopted) gone_[owner].push_back(page);
             tabs_.erase(found);
             views_.erase(page);
+            scales_.erase(page);
             DropPrompts(page, "closed");
             Changed();
             Emit(owner, Json{{"type", "tab.closed"}, {"page", page}});

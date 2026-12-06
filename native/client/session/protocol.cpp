@@ -44,6 +44,30 @@ std::string text_in(const Json& object, const char* key, const std::string& fall
   return object.contains(key) && object.at(key).is_string() ? object.at(key).as_string() : fallback;
 }
 
+// A view's scale: device pixels per CSS pixel, its window's backing scale.
+std::optional<double> scale_in(const Json& params) {
+  if (!params.contains("scale")) return std::nullopt;
+  return number_in(params, "scale", 0.25, 8);
+}
+
+// What view.attach asks of its frames: `scale`, `fps` (1 to 240, its
+// display's refresh rate) and `format` ("nv12", the default, or "bgra").
+ViewOptions view_options(const Json& params) {
+  ViewOptions view;
+  view.scale = scale_in(params);
+  if (params.contains("fps")) {
+    if (!params.at("fps").is_integer())
+      throw Refused("invalid_input", "fps is a whole number of frames per second");
+    view.fps = static_cast<int>(number_in(params, "fps", 1, 240));
+  }
+  if (params.contains("format")) {
+    view.format = text_in(params, "format");
+    if (view.format != "nv12" && view.format != "bgra")
+      throw Refused("unsupported", "A view's frames are nv12 or bgra");
+  }
+  return view;
+}
+
 // The engine command for a person's history step: the engine names each by
 // the Playwright call it is.
 Json history_fields(const std::string& history) {
@@ -337,7 +361,8 @@ Json Protocols::View0(const std::string& owner, const Json& view) {
         !safe_token(view.at("port").as_string(), 128))
       throw Refused("invalid_request", "Attach names the receiver's Mach port");
     // Protocol 0 moves the page's one output to the newest attach.
-    return Json{{"enginePid", host_.Attach(owner, page, view.at("port").as_string(), true, false)}};
+    return Json{
+        {"enginePid", host_.Attach(owner, page, view.at("port").as_string(), true, false).pid}};
   }
   if (op == "detach") {
     host_.Detach(owner, page);
@@ -449,6 +474,9 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
                                "input.text", "events", "agent.call",    "grants"};
 #ifdef __APPLE__
       capabilities.insert(capabilities.begin() + 2, Json("view.sink.mach-bootstrap"));
+      // view.attach's scale, fps and format:"bgra", and view.resize's scale.
+      for (const auto* name : {"view.scale", "view.fps", "view.format.bgra"})
+        capabilities.push_back(name);
 #endif
       capabilities.push_back("prompts");
       if (host_.Code()) capabilities.push_back("agent.code");
@@ -602,8 +630,12 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       if (!safe_token(name, 128))
         throw Refused("invalid_request", "The sink names the receiver's bootstrap service");
       const bool replace = params.contains("replace") && params.at("replace") == Json(true);
-      const int pid = host_.Attach(owner, page, name, replace, true);
-      result = Json{{"view", page}, {"engine", Json{{"pid", pid}}}};
+      const auto attached = host_.Attach(owner, page, name, replace, true, view_options(params));
+      result = Json{{"view", page},
+                    {"engine", Json{{"pid", attached.pid}}},
+                    {"scale", attached.scale},
+                    {"fps", attached.fps},
+                    {"format", attached.format}};
     } else if (op == "view.detach") {
       host_only(connection, op);
       host_.Detach(owner, page_of(params, "view"));
@@ -613,8 +645,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       const int view = page_of(params, "view");
       const int width = static_cast<int>(number_in(params, "width", 1, INT_MAX));
       const int height = static_cast<int>(number_in(params, "height", 1, INT_MAX));
-      host_.Resize(owner, view, width, height);
-      result = Json{{"width", width}, {"height", height}};
+      const double scale = host_.Resize(owner, view, width, height, scale_in(params));
+      result = Json{{"width", width}, {"height", height}, {"scale", scale}};
     } else if (op == "view.screenshot") {
       const int page = page_of(params);
       auto shot = host_.Screenshot(owner, page);

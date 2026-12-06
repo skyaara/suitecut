@@ -95,6 +95,23 @@ struct HostOptions {
   // keeps the driver's defaults.
   std::string ffmpeg, ffprobe;
   std::set<std::string> schemes{"http", "https"};  // what tabs.open and tabs.navigate accept
+  // A tab's frame rate while a view shows it, unless the view asks for its
+  // own: a ProMotion display's 120. Pages only paint when they change, so a
+  // still page costs nothing at any rate.
+  int view_fps = 120;
+};
+
+// What a view asks of the frames it is sent.
+struct ViewOptions {
+  std::optional<double> scale;  // device pixels per CSS pixel; none keeps the page's
+  int fps = 0;                  // 0: the session's view_fps
+  std::string format = "nv12";  // or "bgra"
+};
+struct AttachedView {
+  int pid = 0;
+  double scale = 0;
+  int fps = 0;
+  std::string format;
 };
 
 // An agent call's claim on its tab, per protocol.
@@ -157,11 +174,13 @@ class Host {
   std::string CheckedUrl(const Json& value) const;
 
   // Views. A view is identified by its page.
-  int Attach(const std::string& owner, int page, const std::string& port, bool replace,
-             bool exclusive);
+  AttachedView Attach(const std::string& owner, int page, const std::string& port, bool replace,
+                      bool exclusive, const ViewOptions& view = {});
   void Detach(const std::string& owner, int page);
   Json Screenshot(const std::string& owner, int page);
-  void Resize(const std::string& owner, int page, int width, int height);
+  // Returns the page's scale after the resize.
+  double Resize(const std::string& owner, int page, int width, int height,
+                std::optional<double> scale = std::nullopt);
   // Sends a viewer's input command; |takes| makes the tab the person's first.
   void Input(const std::string& owner, int page, Json fields, bool takes);
 
@@ -237,6 +256,9 @@ class Host {
   std::string Title(int page);
   void NavigateEngine(int page, Json fields);
   void TakeLocked(int page, Tab& tab);
+  // Sends a viewport command and keeps the scale the engine says it applied.
+  double Rescale(int page, Json fields);
+  double ScaleOf(int page) const;
   Json Engine(int page, Json fields,
               std::chrono::milliseconds timeout = std::chrono::milliseconds(10000));
   Tab& Owned(const std::string& owner, int page);
@@ -289,6 +311,8 @@ class Host {
   // the owner's profile can't change between choosing it and the tab.
   std::map<std::string, int> opening_;
   std::set<int> views_;  // pages with an attached view, for view_busy
+  // Each page's scale, once a resize or view set it; the launch scale before.
+  std::map<int, double> scales_;
   std::uint64_t version_ = 1;
   std::map<std::string, Events> events_;
   std::map<std::string, Grant> grants_;

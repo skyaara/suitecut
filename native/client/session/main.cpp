@@ -22,10 +22,11 @@ using suitecut::Json;
 
 int usage() {
   std::cerr << "usage: suitecut-session --session NAME --browser /absolute/suitecut-browser "
-               "--profile /absolute/profile [--scale 1|2] [--session-dir DIR] [--idle-ms N]\n"
-               "       [--tools GROUPS] [--code on|off] [--allow-schemes LIST]\n"
-               "       [--grants optional|required] [--ffmpeg FILE] [--ffprobe FILE]\n"
-               "       [--protocol-0 on|off] [--protocol-1 on|off] start|status|close\n"
+               "--profile /absolute/profile [--scale 1|2] [--view-fps 1-240]\n"
+               "       [--session-dir DIR] [--idle-ms N] [--tools GROUPS] [--code on|off]\n"
+               "       [--allow-schemes LIST] [--grants optional|required] [--ffmpeg FILE]\n"
+               "       [--ffprobe FILE] [--protocol-0 on|off] [--protocol-1 on|off]\n"
+               "       start|status|close\n"
                "       suitecut-session --version --json\n";
   return 2;
 }
@@ -89,7 +90,11 @@ int main(int argc, char** argv) {
         host.launch.profile = value();
       else if (argument == "--scale")
         host.launch.scale = static_cast<int>(Json::parse(value()).as_int());
-      else if (argument == "--idle-ms")
+      else if (argument == "--view-fps") {
+        host.view_fps = static_cast<int>(Json::parse(value()).as_int());
+        if (host.view_fps < 1 || host.view_fps > 240)
+          throw std::invalid_argument("--view-fps is 1 to 240");
+      } else if (argument == "--idle-ms")
         session.idle_ms = static_cast<int>(Json::parse(value()).as_int());
       else if (argument == "--tools")
         host.tools = value();
