@@ -292,7 +292,9 @@ auto Source::OnBeforeContextMenu(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFra
     return tab->OnBeforeContextMenu(browser, routed_arg1, routed_arg2, model);
   // Automation pages never show a menu; a person's Chrome window keeps one,
   // and so does a page whose host shows its menus (RunContextMenu sends it).
-  if (ChromeWindowMode()) {
+  // A layer page is a person's too: without host menus it shows Chromium's
+  // own, over the app's view, as its <select> does.
+  if (ChromeWindowMode() || (LayerPage() && !HostMenus())) {
     RemoveInspectionItems(model);
   } else if (HostMenus()) {
     RemoveInspectionItems(model);
@@ -343,7 +345,9 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
   const suitecut::NativeWorkOriginFrame native_creation(native_creation_origin_.Origin());
   browser_ = browser;
   own_browser_id_ = browser->GetIdentifier();
-  if (ChromeWindowMode()) ChromeScreencastUpdate();
+  // A window's page has no offscreen paints: frames for recordings, streams
+  // and frame subscribers come from Chromium's screencast.
+  if (ChromeWindowMode() || LayerPage()) ChromeScreencastUpdate();
   // A page opened with nothing watching it hides after the grace, as a tab
   // opened in the background does; it goes on loading while hidden.
   KeepLive();
@@ -863,6 +867,7 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   ready_ = show_popup_ = false;
   audio_valid_ = false;
   observer_ = nullptr;
+  LayerClosed();
   browser_ = nullptr;
   NativeTraceClear();
   NativeInspectorClosed(actual_browser->GetIdentifier());
@@ -886,7 +891,9 @@ auto Source::OnBeforePopup(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> ro
   if (!popup) return true;
   extra_info = engine_.BrowserInfo(popup->page_id_);
   // Chrome-style popups keep CEF's window so tab dispositions open as tabs.
-  if (!ChromeWindowMode()) ConfigurePageWindow(window, popup->width_, popup->height_);
+  // A layer page's popups are layer pages, which its app attaches as tabs.
+  if (!ChromeWindowMode() && !(LayerPage() && popup->UseLayerWindow(window)))
+    ConfigurePageWindow(window, popup->width_, popup->height_);
   client = popup;
   return false;
 }

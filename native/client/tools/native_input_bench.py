@@ -20,8 +20,12 @@ then, per check:
 
 Checks a session cannot do (an older one without the capability) are skipped.
 
+With --sink layer the tab is a remote-layer tab (tabs.open sink remote-layer,
+view.attach with a screenRect) instead of a Mach view; nothing shows it, which
+these checks don't need.
+
 usage: native_input_bench.py --session NAME --session-dir DIR
-           [--checks input,wheel,zoom,find,menus] [--json]
+           [--checks input,wheel,zoom,find,menus] [--sink mach|layer] [--json]
 
 The session must allow http (`--allow-schemes http,https,data`).
 """
@@ -246,20 +250,30 @@ class Bench:
         self.capabilities = set(self.host.hello["result"]["capabilities"])
         self.events = Events(self.path, self.owner)
         self.receiver = Receiver(f"com.suitecut.input-bench.{int(time.time() * 1000)}")
-        self.results = {"capabilities": sorted(self.capabilities)}
+        self.layer = args.sink == "layer"
+        if self.layer and "view.remoteLayer" not in self.capabilities:
+            raise RuntimeError("this session has no remote-layer views")
+        self.results = {"capabilities": sorted(self.capabilities), "sink": args.sink}
         self.page = None
 
     def open(self, menus=False):
         if self.page:
             self.host.call("tabs.close", {"page": self.page})
         reports = self.server.reports
-        self.page = self.host.result("tabs.open", {"url": self.url})["page"]
-        attach = {"page": self.page, "sink": {"kind": "mach-bootstrap", "name": self.receiver.name}}
-        if "view.scale" in self.capabilities:
-            attach.update({"scale": 1, "fps": 120})
+        if self.layer:
+            self.page = self.host.result("tabs.open", {"url": self.url,
+                                                       "sink": "remote-layer"})["page"]
+            attach = {"page": self.page, "sink": "remote-layer",
+                      "screenRect": {"x": 100, "y": 100, "width": 1280, "height": 800}}
+        else:
+            self.page = self.host.result("tabs.open", {"url": self.url})["page"]
+            attach = {"page": self.page,
+                      "sink": {"kind": "mach-bootstrap", "name": self.receiver.name}}
+            if "view.scale" in self.capabilities:
+                attach.update({"scale": 1, "fps": 120})
+            self.host.result("view.resize", {"view": self.page, "width": 1280, "height": 800})
         if menus:
             attach["menus"] = True
-        self.host.result("view.resize", {"view": self.page, "width": 1280, "height": 800})
         self.host.result("view.attach", attach)
         page_state(self.server, reports, 15)
         time.sleep(0.3)
@@ -440,11 +454,22 @@ class Bench:
         labels = lambda items: [i.get("label", "—") if i["type"] != "separator" else "—"
                                 for i in items]
         out = {}
-        # A context menu on the input, with its text selected.
+        # A context menu on the input, with its text selected: from sending
+        # the right press to the view.menu event, over a few tries.
         self.click(150, 85)
-        mark = self.events.mark()
-        self.click(150, 85, "right")
-        opened = self.events.wait(menu, mark)
+        times = []
+        for attempt in range(5):
+            mark = self.events.mark()
+            began = time.perf_counter()
+            self.click(150, 85, "right")
+            opened = self.events.wait(menu, mark)
+            if not opened:
+                break
+            times.append((time.perf_counter() - began) * 1000)
+            if attempt < 4:
+                self.host.result("menu.answer", {"view": self.page, "menu": opened["menu"]})
+                time.sleep(0.2)
+        out["contextMs"] = summary(times)
         out["context"] = opened and {"x": opened["x"], "y": opened["y"],
                                      "items": labels(opened["items"]),
                                      "context": opened.get("context")}
@@ -460,12 +485,23 @@ class Bench:
             else:
                 self.host.result("menu.answer", {"view": self.page, "menu": opened["menu"]})
         # A <select>: its popup comes as a menu, and answering picks the option.
-        mark = self.events.mark()
-        began = time.time()
-        self.click(120, 35)
-        opened = self.events.wait(menu, mark)
+        # On a layer tab Chromium opens its native menu, which the engine
+        # closes once it has read the select.
+        times = []
+        for attempt in range(5):
+            mark = self.events.mark()
+            began = time.perf_counter()
+            self.click(120, 35)
+            opened = self.events.wait(menu, mark)
+            if not opened:
+                break
+            times.append((time.perf_counter() - began) * 1000)
+            if attempt < 4:
+                self.host.result("menu.answer", {"view": self.page, "menu": opened["menu"]})
+                time.sleep(0.3)
+        out["selectMs"] = summary(times)
         out["select"] = opened and {
-            "kind": opened["kind"], "ms": round((time.time() - began) * 1000, 2),
+            "kind": opened["kind"], "ms": round(times[-1], 2),
             "rect": [opened.get(k) for k in ("x", "y", "width", "height")],
             "items": [(i.get("label"), i.get("id"), i.get("enabled"), i.get("checked"))
                       for i in opened["items"]]}
@@ -495,6 +531,7 @@ def main():
     parser.add_argument("--session", required=True)
     parser.add_argument("--session-dir", required=True)
     parser.add_argument("--checks", default="input,wheel,zoom,find,menus")
+    parser.add_argument("--sink", choices=["mach", "layer"], default="mach")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     bench = Bench(args)

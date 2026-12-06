@@ -76,6 +76,28 @@ ViewOptions view_options(const Json& params) {
   return view;
 }
 
+// A remote-layer view's screenRect: the host view's rectangle in Cocoa's
+// global screen points, {x, y, width, height}.
+ScreenRect screen_rect_in(const Json& params) {
+  if (!params.contains("screenRect") || !params.at("screenRect").is_object())
+    throw Refused("invalid_input", "A remote-layer view has a screenRect {x, y, width, height}");
+  const auto& rect = params.at("screenRect");
+  return ScreenRect{number_in(rect, "x", -1e7, 1e7), number_in(rect, "y", -1e7, 1e7),
+                    number_in(rect, "width", 1, 1e6), number_in(rect, "height", 1, 1e6)};
+}
+
+// A view.attach sink: "remote-layer" (or {kind: "remote-layer"}), or a
+// mach-bootstrap object. Returns the kind.
+std::string sink_kind(const Json& sink) {
+  if (sink.is_string()) return sink.as_string();
+  if (sink.is_object()) return text_in(sink, "kind");
+  return "";
+}
+
+Json layer_json(const LayerView& view) {
+  return Json{{"width", view.width}, {"height", view.height}, {"scale", view.scale}};
+}
+
 // The engine command for a person's history step: the engine names each by
 // the Playwright call it is.
 Json history_fields(const std::string& history) {
@@ -314,10 +336,13 @@ std::vector<InputStep> input_steps(const std::string& op, const Json& params) {
     if (action != "down" && action != "up")
       throw Refused("invalid_input", "A key action is down or up");
     if (text_in(params, "key").empty()) throw Refused("invalid_input", "A key names its key");
+    // backend cef: a windowed (remote-layer) page takes a viewer's keys as
+    // native events; an offscreen page as before.
     steps.push_back({"keyboard",
                      Json{{"command", "input"},
                           {"kind", "keyboard"},
                           {"action", action},
+                          {"backend", "cef"},
                           {"key", params.at("key")}},
                      action == "down"});
   } else if (op == "input.text") {
@@ -327,6 +352,7 @@ std::vector<InputStep> input_steps(const std::string& op, const Json& params) {
                      Json{{"command", "input"},
                           {"kind", "keyboard"},
                           {"action", "insertText"},
+                          {"backend", "cef"},
                           {"text", params.at("text")}},
                      true});
   } else {
@@ -680,6 +706,9 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       for (const auto* name : {"input.notify", "input.batch", "input.wheel.phase", "view.zoom"})
         capabilities.push_back(name);
       if (host_.Code()) capabilities.push_back("agent.code");
+      // Remote-layer views: only a host attaches one, so only a host hears of it.
+      if (host_.LayerViews() && role != "agent" && !bound.grant)
+        capabilities.push_back("view.remoteLayer");
       if (host_.HostEvents())
         for (const auto* name : {"tabs.stop", "tab.loading", "tab.title", "view.cursor",
                                  "input.ime", "input.edit", "prompts.person", "find", "view.menus"})
@@ -797,7 +826,18 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       }
       std::optional<std::string> url;
       if (params.contains("url")) url = host_.CheckedUrl(params.at("url"));
-      result = host_.Open(owner, control, url);
+      // A tab a person views through a remote layer is a windowed page from
+      // the start: CEF fixes windowed or offscreen when it makes the browser.
+      bool layer = false;
+      if (params.contains("sink")) {
+        host_only(connection, "tabs.open with a sink");
+        if (params.at("sink") != Json("remote-layer"))
+          throw Refused("unsupported", "A tab's sink is remote-layer");
+        if (!host_.LayerViews())
+          throw Refused("unsupported", "This session's engine has no remote-layer views");
+        layer = true;
+      }
+      result = host_.Open(owner, control, url, layer);
     } else if (op == "tabs.close") {
       const int page = page_of(params);
       if (connection.role != Role::host && host_.TabOf(owner, page).control != Control::agent)
@@ -822,8 +862,43 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       const int page = page_of(params);
       host_.TabOf(owner, page);
       const auto& sink = params.contains("sink") ? params.at("sink") : Json{};
+      const bool replace_view = params.contains("replace") && params.at("replace") == Json(true);
+      if (sink_kind(sink) == "remote-layer") {
+        // The page's own compositor output, hosted with a CALayerHost: the
+        // reply's contextId is a bearer capability to display the page,
+        // given only to a host.
+        if (!host_.LayerViews())
+          throw Refused("unsupported", "This session's engine has no remote-layer views");
+        const auto rect = screen_rect_in(params);
+        // The host's backing scale, if it says: the page renders at the scale
+        // of the screen under screenRect, which the reply gives.
+        (void)scale_in(params);
+        bool visible = true;
+        if (params.contains("visible")) {
+          if (!params.at("visible").is_bool())
+            throw Refused("invalid_input", "visible is true or false");
+          visible = params.at("visible").as_bool();
+        }
+        bool menus = false;
+        if (params.contains("menus")) {
+          if (!params.at("menus").is_bool())
+            throw Refused("invalid_input", "menus is true or false");
+          menus = params.at("menus").as_bool();
+          if (menus && !host_.HostEvents())
+            throw Refused("unsupported", "This session's engine sends no menus");
+        }
+        const auto view = host_.AttachLayer(owner, page, rect, visible, replace_view, menus);
+        result = layer_json(view);
+        result["view"] = page;
+        result["sink"] = "remote-layer";
+        result["contextId"] = static_cast<std::int64_t>(view.context_id);
+        result["engine"] = Json{{"pid", view.pid}};
+        if (params.contains("menus")) result["menus"] = menus;
+        return reply1(id, std::move(result));
+      }
       if (!sink.is_object() || text_in(sink, "kind") != "mach-bootstrap")
-        throw Refused("unsupported", "This session's views use a mach-bootstrap sink");
+        throw Refused("unsupported",
+                      "This session's views use a mach-bootstrap or remote-layer sink");
 #ifndef __APPLE__
       throw Refused("unsupported", "Mach sinks exist only on macOS");
 #endif
@@ -846,9 +921,29 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       host_only(connection, op);
       host_.Detach(owner, page_of(params, "view"));
       result = Json{{"detached", true}};
+    } else if (op == "view.place") {
+      // A remote-layer view's rectangle after its host window moved,
+      // resized or changed screens.
+      host_only(connection, op);
+      const int view = page_of(params, "view");
+      result = layer_json(host_.PlaceLayer(owner, view, screen_rect_in(params)));
+    } else if (op == "view.visible") {
+      // Whether the host shows a remote-layer view: hidden, the page stops
+      // drawing (once nothing else needs it) and its layer goes blank.
+      host_only(connection, op);
+      const int view = page_of(params, "view");
+      if (!params.contains("visible") || !params.at("visible").is_bool())
+        throw Refused("invalid_input", "visible is true or false");
+      host_.ShowLayer(owner, view, params.at("visible").as_bool());
+      result = Json{{"visible", params.at("visible")}};
     } else if (op == "view.resize") {
       host_only(connection, op);
       const int view = page_of(params, "view");
+      // A remote-layer tab is sized by its rectangle on screen.
+      if (host_.TabOf(owner, view).layer) {
+        result = layer_json(host_.PlaceLayer(owner, view, screen_rect_in(params)));
+        return reply1(id, std::move(result));
+      }
       const int width = static_cast<int>(number_in(params, "width", 1, INT_MAX));
       const int height = static_cast<int>(number_in(params, "height", 1, INT_MAX));
       const double scale = host_.Resize(owner, view, width, height, scale_in(params));

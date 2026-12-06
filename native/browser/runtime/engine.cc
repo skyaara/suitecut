@@ -220,8 +220,15 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     network_policy_.Closed(context);
     settings_.Drop(context);
   };
-  hooks.create_page = [this](int page, int context, CefRefPtr<CefRequestContext> cef) {
-    return CreatePage(page, context, cef);
+  hooks.create_page = [this](int page, int context, CefRefPtr<CefRequestContext> cef, bool layer) {
+    return CreatePage(page, context, cef, layer);
+  };
+  hooks.layer_pages = [] {
+#if defined(__APPLE__)
+    return !ChromeWindowMode();
+#else
+    return false;
+#endif
   };
   hooks.open_tab = [](CefRefPtr<CefBrowser> browser) {
     // Chrome's own New Tab command; the tab arrives through TabClient.
@@ -327,6 +334,9 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       found->second->closed_reason_ = reason;
       found->second->native_trace_page_closing_ = true;
       found->second->context_auth_open_ = false;
+      // A native menu over a layer page (its <select>'s is Chromium's own)
+      // tracks in a loop the close would wait behind: close it first.
+      found->second->LayerCloseMenus();
     }
   };
   hooks.seed_binding = [this](int page, Dict config, std::string& error) {

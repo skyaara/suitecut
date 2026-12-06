@@ -48,7 +48,7 @@ page's handler, and how long the host waited per event); trackpad wheel
 deltas; `view.zoom`; find in page; and context and `<select>` menus. It
 serves its own page, checks a Mach port in for the view and drops the
 frames. Checks a session doesn't offer are skipped, so it compares an older
-session too:
+session too. `--sink layer` runs the same checks on a remote-layer tab:
 
 ```sh
 suitecut-session --session bench --session-dir DIR --browser ENGINE \
@@ -56,3 +56,45 @@ suitecut-session --session bench --session-dir DIR --browser ENGINE \
 python3 native_input_bench.py --session bench --session-dir DIR \
   --checks input,wheel,zoom,find,menus
 ```
+
+## Remote-layer benchmark and checks (macOS)
+
+`remote_layer_bench.mm` is an embedding app's window on a shared session's
+tab, shown through either sink: `--sink layer` opens the tab with
+`sink: "remote-layer"` and shows the engine's context id with a
+`CALayerHost` (following the window with `view.place` and `view.visible`),
+`--sink mach` attaches a BGRA mach-bootstrap view at `--fps` and shows each
+IOSurface. Tests:
+
+- `latency`: presses (or keys, `--input key`) on `remote_layer_pages/toggle.html`,
+  each from sending it to ScreenCaptureKit's display time of the first frame
+  of this window that changed colour. Only the bench's own window is
+  captured.
+- `fps`: `anim.html` for `--seconds`: the page's rAF rate, the frames the
+  host got, the CPU of the engine's processes and of the host, and GPU
+  utilisation.
+- `checks` (layer only): keys, text and IME, wheel phases and notches, a
+  `<select>`'s native menu over the window, the native context menu (where
+  it opens, how soon, choosing from it, closing when the view hides),
+  a cross-site navigation after the window moved, `view.screenshot`,
+  hiding, showing and detaching, closing a tab with a menu open, and with
+  `menus: true` a `<select>` that never shows a native menu and one in a
+  cross-origin frame that does, agents' clicks (a cross-origin select's
+  too) opening no native menu, and another tab's hiding and closing
+  leaving a menu open; one
+  JSON line each, with PNG stills of the window in `--out`.
+- `tabs`: lists the session's tabs and closes them.
+
+Serve the pages over http (a second host name, such as `localhost`, for the
+cross-site check):
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1 -d native/client/tools/remote_layer_pages &
+suitecut-session --session bench --session-dir DIR --browser ENGINE \
+  --profile PROFILE --allow-schemes http,https,data --scale 1 start
+remote-layer-bench --session bench --session-dir DIR --base http://127.0.0.1:8765/ \
+  --other http://localhost:8765/ --sink layer --test checks --out OUT
+```
+
+The bench needs Screen Recording permission for its own window. Build it
+with the command in its header.

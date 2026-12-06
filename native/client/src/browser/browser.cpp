@@ -50,10 +50,13 @@ int resource_id(const Json& value, const char* field) {
     throw std::runtime_error("Invalid native resource identity");
   return static_cast<int>(id);
 }
-int new_page_id(const std::shared_ptr<Transport>& transport, int context, Timeout timeout) {
+int new_page_id(const std::shared_ptr<Transport>& transport, int context, Timeout timeout,
+                Json options = Json::object{}) {
   valid_timeout(timeout);
   const auto deadline = std::chrono::steady_clock::now() + timeout;
-  const auto reply = context_call(transport, "newPage", Json{{"contextId", context}}, timeout);
+  object(options);
+  options["contextId"] = context;
+  const auto reply = context_call(transport, "newPage", std::move(options), timeout);
   const int page = resource_id(reply, "pageId");
   try {
     const auto now = std::chrono::steady_clock::now();
@@ -890,6 +893,10 @@ Page Context::new_page(Timeout timeout) const {
   live(transport_, context_);
   return Page(transport_, new_page_id(transport_, context_, timeout), true);
 }
+Page Context::new_page(Json options, Timeout timeout) const {
+  live(transport_, context_);
+  return Page(transport_, new_page_id(transport_, context_, timeout, std::move(options)), true);
+}
 Json Context::pages(Timeout timeout) const {
   const auto result = command("pages", Json::object{}, timeout);
   return result.contains("pages") ? result.at("pages") : result;
@@ -998,6 +1005,12 @@ Page Browser::main_page() const {
 Page Browser::new_page(Timeout timeout) const {
   live(transport_, 1);
   return Page(transport_, new_page_id(transport_, default_context(transport_), timeout), true);
+}
+Page Browser::new_page(Json options, Timeout timeout) const {
+  live(transport_, 1);
+  return Page(transport_,
+              new_page_id(transport_, default_context(transport_), timeout, std::move(options)),
+              true);
 }
 Page Browser::page(int page_id) const {
   if (page_id < 2)

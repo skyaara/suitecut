@@ -12,6 +12,10 @@
 
 #include "page/source.h"
 
+#if defined(__APPLE__)
+#include "app/native_menu.h"
+#endif
+
 namespace suitecut::browser {
 namespace {
 // CEF's labels mark their mnemonic with '&' and write a literal one as "&&".
@@ -87,13 +91,13 @@ const char* MediaName(CefContextMenuParams::MediaType type) {
 
 // The focused <select> of the page or a same-origin frame in it, as the
 // popup Chromium just opened for it shows it. Cross-origin frames are not
-// read: their popup is drawn into the frame as before.
+// read ({crossOrigin: true}): their popup is drawn into the frame as before.
 constexpr char kReadSelect[] = R"JS((() => {
   let d = document, e = d.activeElement, x = 0, y = 0;
   while (e && (e.localName === 'iframe' || e.localName === 'frame')) {
     let inner = null;
     try { inner = e.contentDocument; } catch (_) {}
-    if (!inner) return null;
+    if (!inner) return {crossOrigin: true};
     const r = e.getBoundingClientRect();
     x += r.left + e.clientLeft; y += r.top + e.clientTop;
     d = inner; e = d.activeElement;
@@ -225,6 +229,29 @@ auto Source::RunContextMenu(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> f
                             CefRefPtr<CefRunContextMenuCallback> callback) -> bool {
   if (auto tab = AdoptedTab(browser))
     return tab->RunContextMenu(browser, frame, params, model, callback);
+#if defined(__APPLE__)
+  // A layer page without host menus: the engine's own native menu, at the
+  // press over the app's view (CEF's runner would open it at the system's
+  // pointer, which an app forwarding input needn't have moved there).
+  if (layer_ && !HostMenus()) {
+    // Not for an agent's right click: the menu would take the person's
+    // pointer and keyboard from whatever they are doing.
+    if (closing_page_ || !LayerPersonOpensMenu()) {
+      callback->Cancel();
+      return true;
+    }
+    auto value = CefValue::Create();
+    value->SetList(Items(model));
+    suitecut::PopUpNativeMenu(layer_->ContentView(), CefWriteJSON(value, JSON_WRITER_DEFAULT),
+                              params->GetXCoord(), params->GetYCoord(), [callback](int chosen) {
+                                if (chosen >= 0)
+                                  callback->Continue(chosen, EVENTFLAG_NONE);
+                                else
+                                  callback->Cancel();
+                              });
+    return true;
+  }
+#endif
   if (!HostMenus() || closing_page_) return false;
   CloseMenu("replaced");
   open_menu_ = ++menu_sequence_;
@@ -274,7 +301,7 @@ auto Source::SelectPopupOpened() -> void {
         const auto value = result && result->GetType("value") == VTYPE_DICTIONARY
                                ? result->GetDictionary("value")
                                : nullptr;
-        if (!value || !self->show_popup_ || !self->HostMenus()) {
+        if (!value || value->HasKey("crossOrigin") || !self->show_popup_ || !self->HostMenus()) {
           self->popup_held_ = false;
           if (self->show_popup_) self->browser_->GetHost()->Invalidate(PET_POPUP);
           return;
@@ -303,6 +330,45 @@ auto Source::SelectPopupOpened() -> void {
         self->HostEvent("menu", fields);
       },
       Now() + 2000);
+}
+
+// A layer page's <select> is about to run Chromium's native menu, which
+// waits for |show|: read the select as for a drawn popup and send it as a
+// menu instead. A select in a cross-origin frame can't be read: its native
+// menu runs.
+auto Source::LayerSelectMenu(std::function<void(bool show)> show) -> void {
+  const int menu = ++menu_sequence_;
+  auto params = CefDictionaryValue::Create();
+  params->SetString("expression", kReadSelect);
+  params->SetBool("returnByValue", true);
+  NativeNetworkSend(
+      "", "Runtime.evaluate", params,
+      [self = CefRefPtr<Source>(this), menu, show](bool ok, const std::string& json) {
+        if (!self->browser_ || self->closing_page_ || self->menu_sequence_ != menu ||
+            !self->HostMenus())
+          return show(false);
+        const auto result = Evaluated(ok, json);
+        const auto value = result && result->GetType("value") == VTYPE_DICTIONARY
+                               ? result->GetDictionary("value")
+                               : nullptr;
+        // Its native menu, but only for the person's own press: never
+        // over the app for an agent's click.
+        if (!value || value->HasKey("crossOrigin")) return show(self->LayerPersonOpensMenu());
+        show(false);
+        self->CloseMenu("replaced");
+        self->open_menu_ = menu;
+        self->select_options_ = value->GetInt("count");
+        auto fields = CefDictionaryValue::Create();
+        fields->SetInt("menu", menu);
+        fields->SetString("state", "opened");
+        fields->SetString("kind", "select");
+        for (const char* key : {"x", "y", "width", "height"})
+          fields->SetDouble(
+              key, value->GetType(key) == VTYPE_INT ? value->GetInt(key) : value->GetDouble(key));
+        fields->SetList("items", value->GetList("items")->Copy());
+        self->HostEvent("menu", fields);
+      },
+      Now() + 1000);
 }
 
 // {"command":"host","action":"menus","enabled":bool} or

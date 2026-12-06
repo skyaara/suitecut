@@ -63,6 +63,9 @@ struct Tab {
   std::string url = "about:blank";
   bool adopted = true;  // false until the owner's agent has a handle for a popup
   int opener = 0;       // the page that opened this popup, if any
+  // A windowed page shown through a remote layer (sink "remote-layer"),
+  // fixed when the tab opens; a popup has its opener's.
+  bool layer = false;
   // From the engine's host events (protocol 1 only).
   bool loading = false, can_go_back = false, can_go_forward = false;
   double progress = 0;
@@ -114,6 +117,18 @@ struct AttachedView {
   int fps = 0;
   std::string format;
 };
+// A remote-layer view's place: the host view's rectangle in Cocoa's global
+// screen points (origin at the primary display's bottom left, y up).
+struct ScreenRect {
+  double x = 0, y = 0, width = 0, height = 0;
+  Json Wire() const { return Json{{"x", x}, {"y", y}, {"width", width}, {"height", height}}; }
+};
+struct LayerView {
+  int pid = 0;
+  std::uint32_t context_id = 0;  // the engine's CAContext, for the host's CALayerHost
+  int width = 0, height = 0;     // CSS pixels: the rectangle's size
+  double scale = 0;              // the backing scale of the screen it lies on
+};
 
 // An agent call's claim on its tab, per protocol.
 enum class Claim {
@@ -160,7 +175,9 @@ class Host {
 
   // Tabs.
   Json List(const std::string& owner);
-  Json Open(const std::string& owner, Control control, const std::optional<std::string>& url);
+  // |layer|: a windowed page for a remote-layer view (macOS).
+  Json Open(const std::string& owner, Control control, const std::optional<std::string>& url,
+            bool layer = false);
   void CloseTab(const std::string& owner, int page);
   // A person's navigation: fields are the engine command and its arguments.
   Json Navigate(const std::string& owner, int page, Json fields);
@@ -178,6 +195,15 @@ class Host {
   AttachedView Attach(const std::string& owner, int page, const std::string& port, bool replace,
                       bool exclusive, const ViewOptions& view = {});
   void Detach(const std::string& owner, int page);
+  // Remote-layer views, on a layer tab: the engine's context id to host,
+  // the view's place as the host's window moves, and whether it is shown.
+  // Detach revokes the id.
+  LayerView AttachLayer(const std::string& owner, int page, const ScreenRect& rect, bool visible,
+                        bool replace, bool menus);
+  LayerView PlaceLayer(const std::string& owner, int page, const ScreenRect& rect);
+  void ShowLayer(const std::string& owner, int page, bool visible);
+  // Whether the engine can make layer pages (its ready says layerViews).
+  bool LayerViews() const { return layer_views_; }
   Json Screenshot(const std::string& owner, int page);
   // Returns the page's scale after the resize.
   double Resize(const std::string& owner, int page, int width, int height,
@@ -319,7 +345,8 @@ class Host {
   // Owners with a tab being opened: it counts as open for BindStorage, so
   // the owner's profile can't change between choosing it and the tab.
   std::map<std::string, int> opening_;
-  std::set<int> views_;  // pages with an attached view, for view_busy
+  std::set<int> views_;                 // pages with an attached view, for view_busy
+  std::set<int> layer_views_attached_;  // of those, remote-layer views
   // Each page's scale, once a resize or view set it; the launch scale before.
   std::map<int, double> scales_;
   std::uint64_t version_ = 1;
@@ -329,6 +356,7 @@ class Host {
   // SyncPages drops them.
   std::map<std::string, std::vector<int>> gone_;
   bool host_events_ = false;
+  bool layer_views_ = false;
   std::map<std::string, Prompt> prompts_;
   std::map<std::string, std::set<std::uint64_t>>
       prompt_hosts_;  // owner -> connections that show prompts

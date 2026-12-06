@@ -46,6 +46,11 @@
 // and one ending in /download starts a download. A
 // command for a page that is not open fails, as it does in the engine.
 //
+// With host events it also reports layerViews: `newPage {layer:true}` makes a
+// layer page, which refuses surfaceOutput with a port and takes `layerView`
+// attach/place (screenRect: the page takes its size, at scale 2), visible
+// and detach. Its contextId is 4000000001, a string as the engine sends it.
+//
 // On macOS, surfaceOutput with a bootstrap name sends a real IOSurface frame
 // there in the engine's 64-byte message, sized as the page's viewport times
 // its scale (--suitecut-scale until a viewport command sets one), and again
@@ -247,7 +252,10 @@ void packet(Json header, const std::string& data = {}) {
 bool host_events = false;
 void ready(int page) {
   Json capabilities{{"frameSubscription", true}};
-  if (host_events) capabilities["hostEvents"] = true;
+  if (host_events) {
+    capabilities["hostEvents"] = true;
+    capabilities["layerViews"] = true;
+  }
   packet(Json{{"type", "ready"},
               {"pageId", page},
               {"cefVersion", "session-fake"},
@@ -333,6 +341,7 @@ int main(int argc, char** argv) {
   std::map<int, std::pair<int, int>> viewports;  // CSS size per page
   std::map<int, double> scales;                  // device pixels per CSS pixel, per page
   std::set<int> bgra;                            // pages whose output asked for BGRA
+  std::set<int> layer_pages, layer_attached;     // remote-layer pages; with a view
   std::map<int, bool> person;                    // a person's prompts held, per page
   // Page zoom, find text, menus a host takes, and the open menu, per page.
   std::map<int, double> zooms;
@@ -431,6 +440,8 @@ int main(int argc, char** argv) {
             child_ready = ++next_page;
             titles[child_ready] = "";
             page_context[child_ready] = context;
+            if (params.contains("layer") && params.at("layer") == Json(true))
+              layer_pages.insert(child_ready);
             result = Json{{"pageId", child_ready}, {"contextId", params.at("contextId")}};
           }
         } else if (action == "create") {
@@ -705,6 +716,43 @@ int main(int argc, char** argv) {
                       {"height", size.second},
                       {"scale", scales.contains(page) ? scales[page] : double(scale)}};
         frames_for = page;
+      } else if (command == "surfaceOutput" && layer_pages.contains(page) &&
+                 request.contains("port") && request.at("port").is_string()) {
+        ok = false;
+        error = "Native layer pages have no offscreen frames; attach a layer view";
+      } else if (command == "layerView") {
+        const auto action = request.at("action").as_string();
+        if (!layer_pages.contains(page)) {
+          ok = false;
+          error = "Native page is not a layer page";
+        } else if (action == "attach" || action == "place") {
+          const auto& rect = request.contains("screenRect") ? request.at("screenRect") : Json{};
+          if (!rect.is_object() || !rect.contains("width") || !rect.contains("height")) {
+            ok = false;
+            error = "A layer view's screenRect has x, y, width and height";
+          } else if (action == "place" && !layer_attached.contains(page)) {
+            ok = false;
+            error = "The page has no layer view";
+          } else {
+            const int w = static_cast<int>(std::lround(rect.at("width").as_double()));
+            const int h = static_cast<int>(std::lround(rect.at("height").as_double()));
+            viewports[page] = {w, h};
+            result = Json{{"width", w}, {"height", h}, {"scale", 2.0}};
+            if (action == "attach") {
+              layer_attached.insert(page);
+              result["contextId"] = "4000000001";
+            }
+          }
+        } else if (action == "visible" || action == "detach") {
+          if (!layer_attached.contains(page)) {
+            ok = action == "detach";
+            if (!ok) error = "The page has no layer view";
+          }
+          if (action == "detach") layer_attached.erase(page);
+        } else {
+          ok = false;
+          error = "A layerView action is attach, place, visible, detach or describe";
+        }
       } else if (command == "surfaceOutput") {
         if (request.contains("port") && request.at("port").is_string()) {
           outputs[page] = request.at("port").as_string();

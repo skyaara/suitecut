@@ -68,7 +68,7 @@ bool Engine::StartupReady(int page) {
   startup_operations_.Finish(1);
   return !closing_;
 }
-bool Engine::CreatePage(int page, int, CefRefPtr<CefRequestContext> context) {
+bool Engine::CreatePage(int page, int, CefRefPtr<CefRequestContext> context, bool layer) {
   if (closing_) return false;
   const auto config = settings_.Get(contexts_->ContextId(page));
   const auto view = config && config->viewport ? *config->viewport
@@ -79,7 +79,12 @@ bool Engine::CreatePage(int page, int, CefRefPtr<CefRequestContext> context) {
   sources_[page] = source;
   if (page == 1) reader_source_ = source;
   CefWindowInfo window;
-  ConfigurePageWindow(window, view.width, view.height);
+  if (!layer) {
+    ConfigurePageWindow(window, view.width, view.height);
+  } else if (!source->UseLayerWindow(window)) {
+    sources_.erase(page);
+    return false;
+  }
   CefBrowserSettings settings;
   settings.windowless_frame_rate = fps_;
   // Chrome windows keep Chromium's white default like any other browser.

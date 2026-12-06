@@ -30,13 +30,15 @@ class LivenessTask : public CefTask {
 // visibilitychange each time, and pages that refetch or re-render on it
 // (TanStack Query and SWR do by default) would change under the agent.
 void Source::KeepLive(double ms) {
-  if (!hide_unneeded_ || ChromeWindowMode() || closing_page_) return;
+  // A layer page draws only while its app shows it, in any session.
+  if ((!hide_unneeded_ && !LayerPage()) || ChromeWindowMode() || closing_page_) return;
   live_until_ = std::max(live_until_, Now() + ms);
   if (page_hidden_) SetPageHidden(false);
   ScheduleLivenessCheck(live_until_ - Now() + 10);
 }
 
 bool Source::NeedsLive() {
+  if (layer_shown_) return true;
   const auto recordings = engine_.recordings();
   if (Now() < live_until_ || operations_.Size() || frame_transport_enabled_ ||
       recordings->HasRecording(page_id_) || recordings->NeedsFrame(page_id_) ||
@@ -82,6 +84,13 @@ void Source::SetPageHidden(bool hidden) {
   // captured page visible and drawing whatever its host says. A hidden page
   // needs no emulated focus; it gets it back before anything runs on it.
   SetFocusEmulation(!hidden);
+#if defined(__APPLE__)
+  // A windowed page stops drawing with its view hidden; WasHidden is OSR's.
+  if (layer_) {
+    layer_->SetDrawing(!hidden);
+    return;
+  }
+#endif
   const auto host = browser_->GetHost();
   host->WasHidden(hidden);
   // A shown page paints again at once, so a viewer or a capture never waits

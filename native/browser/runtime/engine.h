@@ -19,7 +19,10 @@ class Engine {
   // the browser; reported as engineDegraded in page diagnostics.
   void Degraded(const std::string& message) { ++degraded_[message]; }
   Dict VideoMetadata(int page) const;
-  bool CreatePage(int page, int context, CefRefPtr<CefRequestContext> request_context);
+  // |layer|: a windowed page shown through a remote layer (macOS), not an
+  // offscreen one.
+  bool CreatePage(int page, int context, CefRefPtr<CefRequestContext> request_context,
+                  bool layer = false);
   CefRefPtr<Source> PopupClient(int opener, int popup_id, const std::string& initial_url);
   CefRefPtr<Source> TabClient(int context, int width, int height);
   bool PageCreated(int page, CefRefPtr<CefBrowser> browser);

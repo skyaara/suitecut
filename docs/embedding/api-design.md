@@ -440,6 +440,198 @@ wheel events of 0.4 px scroll 20 px both ways. `view.zoom` answers in
 under 1 ms; a `<select>` popup reaches the host as a menu about 20 ms after
 the click.
 
+### Remote-layer views (macOS)
+
+A host can show a tab through the page's own Core Animation output instead
+of frames copied out of the engine. The engine keeps the page in a native
+window of its own that is never on screen and shares the window's layers
+with the host as a remote `CAContext`. The host shows that context with a
+`CALayerHost`. No pixels cross a process boundary: the window server
+composites the page's layers into the host's window. Measured below against
+the BGRA sink, this halves input-to-visible latency and lets the page run at
+the display's own rate.
+
+`hello` lists `view.remoteLayer` to a host when the engine has it: SuiteCut's
+own engine on macOS with host events, outside Chrome window mode. Agents
+never see it.
+
+**A windowed tab from the start.** CEF fixes windowed or offscreen when it
+makes a browser, so a tab shown this way is opened as one:
+
+```json
+{"v":1,"id":3,"op":"tabs.open","params":{"url":"https://example.com/","sink":"remote-layer"}}
+```
+
+Only a host may pass `sink`; its only value is `"remote-layer"`. The tab's
+JSON says `"sink":"remote-layer"`. Popups it opens are remote-layer tabs too.
+Agents work on such a tab as on any other (their `pages` tool has no way to
+open one). A remote-layer tab has no mach-bootstrap view, and an offscreen
+tab no remote-layer view: both are `unsupported`.
+
+**Attach, place, show, detach.**
+
+| Op | Params | Result |
+| -- | ------ | ------ |
+| `view.attach` | `page`, `sink:"remote-layer"` (or `{kind:"remote-layer"}`), `screenRect`, `scale?`, `visible?` (default true), `menus?`, `replace?` | `{view, sink, contextId, width, height, scale, engine:{pid}, menus?}` |
+| `view.place` | `view`, `screenRect` | `{width, height, scale}` |
+| `view.resize` | `view`, `screenRect` (a remote-layer view's resize is a place) | `{width, height, scale}` |
+| `view.visible` | `view`, `visible` | `{visible}` |
+| `view.detach` | `view` | `{detached:true}` |
+
+`screenRect` is `{x, y, width, height}`: the host view's rectangle in
+Cocoa's global screen points, origin at the bottom left of the primary
+display, y up, as `-[NSWindow convertRectToScreen:]` gives it. The page's
+CSS size is the rectangle's size, and it renders at the backing scale of the
+screen the rectangle is on; replies give the size and scale. `scale` is
+checked (0.25 to 8) but a windowed page can only render at its window's
+backing scale, so the reply's `scale` is the one that applies. A context
+that emulates a device keeps its own scale, as for other views.
+
+A host's duties:
+
+```objc
+NSRect inWindow = [view convertRect:view.bounds toView:nil];
+NSRect screenRect = [view.window convertRectToScreen:inWindow];
+// view.attach {page, sink:"remote-layer", screenRect} -> {contextId, ...}
+CALayerHost* layer = [NSClassFromString(@"CALayerHost") layer];  // private QuartzCore
+layer.contextId = (uint32_t)contextId;
+layer.anchorPoint = CGPointZero;
+layer.frame = view.bounds;  // in a geometry-flipped layer
+[view.layer addSublayer:layer];
+```
+
+- Send `view.place` whenever the rectangle changes on screen: the window
+  moved or resized (`NSWindowDidMoveNotification`,
+  `NSWindowDidResizeNotification`), the view's frame changed, or the window
+  changed screens or backing scale
+  (`NSWindowDidChangeBackingPropertiesNotification`). The engine keeps its
+  window's frame there: the page's native popups open over the host's view,
+  and the page renders at that screen's scale.
+- Send `view.visible false` while the host doesn't show the page (window
+  miniaturised, tab in the background, view off screen), and `true` again
+  when it does. Hidden, the layer goes blank, the page loses focus and, once
+  nothing else needs it (an agent call, a recording), stops drawing and runs
+  no `requestAnimationFrame`, like a background tab.
+- Forward input as for any view. Pointer events go through CEF. Keys, text,
+  wheel and IME composition go in as native `NSEvent`s and
+  `NSTextInputClient` calls, so they behave as a person's would in a
+  window: wheel `phase` and `momentum` travel on the native event, as a
+  trackpad's do, and `input.ime.*` composes in place.
+
+`contextId` is a bearer capability: any process in the user's login session
+that knows it can display the page (not interact with it). The session gives
+it only to the host that attached the view, in the `view.attach` reply; it
+is in no tab JSON, event or agent reply. `view.detach` (and closing the
+tab) revokes it: the engine drops its context and the id shows nothing from
+then on. A new attach gets a new id.
+
+The id stays the same while the page's own compositor changes underneath.
+The engine's context wraps Chromium's: after a cross-site navigation (a new
+renderer), a GPU process crash, or the page shown again after hiding,
+Chromium makes a new context and the engine points its inner host at it
+within one 20 ms poll (a GPU process crash: about a second, while Chromium
+restarts it). The host does nothing.
+
+**Menus.** Two ways, as the host chooses at `view.attach`:
+
+- `menus:true`: the page's context menus and `<select>` popups come as
+  `view.menu` events and are answered with `menu.answer`, as for other views.
+  A windowed page's `<select>` would open Chromium's own `NSMenu`: the
+  engine holds that menu back while it reads the select as it does a drawn
+  popup, then drops it (Chromium sees it dismissed) and sends the event, so
+  no native menu shows. A select it can't read (in a cross-origin frame)
+  gets its native menu, for the host's input only (as below).
+- Without `menus`: native menus over the host's view, in the engine process,
+  which a person uses directly. A context menu is the engine's own `NSMenu`
+  from Chromium's items (without the developer ones), at the press the host
+  forwarded; CEF's menu runner would open it at the system pointer instead,
+  wherever that is. A `<select>` opens Chromium's own menu at the select.
+  A native menu takes the person's pointer and keyboard until it closes, so
+  it opens only for the host's input (a press or key in the last 1.5 s):
+  an agent's right click or click on a select opens none.
+
+Either way, a native menu open when the host hides or detaches its view, or
+closes its tab, closes with it; another tab's menu stays open. A menu never
+opens over a view the host hid since the press.
+
+Measured on the same Mac, from sending the press (p50 of two runs): a
+`view.menu` event for a context menu in 2.9–3.6 ms (2.9–3.4 ms through an
+offscreen view) and for a select in 4.0–4.6 ms (13.6 ms offscreen, where the
+popup is drawn first); a native context menu on screen in 36–44 ms and a
+native `<select>` menu in 38–100 ms. A bare `NSMenu` takes AppKit 17–35 ms to reach
+the screen on this machine (60–70 ms for a process's first), so native menus
+are at AppKit's floor; `menus:true` is the fast path.
+
+**Screenshots, recordings and frame streams.** `view.screenshot` and agent
+screenshots use DevTools capture, as for every page, and work on a
+remote-layer tab. Recordings, live streams and frame subscriptions on a
+remote-layer tab use DevTools' screencast, as in Chrome window mode: about
+30 JPEG frames a second, only while one of them runs. Faster recording from
+the page's own frames is a follow-up.
+
+**How the engine does it.** `native/browser/app/layer_window.h`,
+`page/layer_view.cc`.
+
+- The page is a CEF Alloy windowed browser
+  (`CefWindowInfo::SetAsChild`, `CEF_RUNTIME_STYLE_ALLOY`) in a borderless
+  window that is never ordered in. Its frame is kept on `screenRect`. A
+  window ordered back off screen and moved came up blank after a cross-site
+  navigation; ordered out, it never did.
+- The engine runs with the Prohibited activation policy, which can own no
+  windows; the first remote-layer tab switches it to Accessory (no Dock
+  icon, not in the app switcher).
+- The window says it is key while the page is shown, so the page has focus
+  without the engine taking focus from the host.
+- CEF's `SendKeyEvent` and `SendMouseWheelEvent` reach nothing in a window
+  that isn't really key. Keys become `keyDown:`/`keyUp:`/`flagsChanged:`
+  `NSEvent`s sent to `RenderWidgetHostViewCocoa`, the wheel a
+  `CGEventCreateScrollWheelEvent2` event carrying phase, momentum and
+  precise deltas, text and IME `insertText:` and `setMarkedText:`.
+- CEF closes a windowed browser by sending its window `performClose:`; the
+  engine's window takes the browser's view out instead, which ends it.
+- A native menu tracks in a loop of its own, which a page's close would wait
+  behind (and CEF's dismissal of a context menu can outlive its browser): the
+  engine closes native menus first when a layer page closes or is hidden.
+
+**Measured** (Apple M4, 16 GB, 144 Hz 1080p display at scale 1, an 800x600 view,
+`native/client/tools/remote_layer_bench.mm`, the session in between as a host
+uses it; two rounds). Latency is from sending `input.batch` to
+ScreenCaptureKit's display time of the first frame of the host's window
+showing the change (60 inputs a run); fps runs a 10 s CSS animation plus a
+`requestAnimationFrame` counter.
+
+| | Remote layer | BGRA view, 120 fps |
+| --- | --- | --- |
+| Click to visible, p50 / p90 | 13.1–13.2 / 20.5–20.6 ms | 24.7–35.5 / 54–79 ms |
+| Key to visible, p50 / p90 | 11.8–12.5 / 19.0–20.8 ms | 20.4–23.3 / 29.5–37.8 ms |
+| Page rAF rate | 144 (the display's) | 120 (the view's `fps`) |
+| Frames the host got | – (the window server composites) | 118.4–118.5/s |
+| Engine CPU, all processes | 35–39% | 33–50% |
+| Engine CPU per page frame | 2.5–2.7 ms | 2.8–4.1 ms |
+| Host CPU | 5.4–5.7% | 5.6–9.1% |
+| GPU utilisation (whole machine) | 51–55% | 53–58% |
+
+Latency falls by about half and is steadier: the page's own compositor
+draws into the layer the window server shows, with no paint callback, copy,
+Mach message or host-side `contents` swap in between. The page runs at the
+display's rate for about the engine CPU the BGRA view uses at 120, so less
+per frame; the GPU does about the same work. Mach numbers vary more between
+rounds (the copy waits on CEF's paint thread).
+
+Limitations and follow-ups:
+
+- `CALayerHost` and `CAContext` are private QuartzCore API, as Chromium uses
+  them; the host needs `CALayerHost` too.
+- Accessibility: the page's AX tree is in the engine's window, which isn't
+  on screen; VoiceOver doesn't reach it through the host.
+- IME: compositions come from the host's `input.ime.*`; the engine's window
+  never gets the system's input method itself, so the candidate window is the
+  host's to place.
+- Native menus (without `menus`) take AppKit's 17–35 ms, and a process's
+  first 60–70 ms, to show.
+- Recordings and streams on a remote-layer tab run at the screencast's rate.
+- Windows and Linux have no remote-layer sink.
+
 ### Host events today
 
 The engine's handlers live in `native/browser/page/`. The session passes on
@@ -1196,13 +1388,16 @@ connections get the stricter rules below.
 | `session.grant`, `session.revoke` | host | above | `{grant}` / `{revoked:true}` |
 | `cookies.import` | host | `profile` (`default` or a saved profile's name), `cookies` (each as `addCookies` takes one) | `{imported, refused, profile}`; never echoes a cookie |
 | `tabs.list` | any | – | `{tabs:[Tab], cursor}` |
-| `tabs.open` | any | `url?`, `by?` (host only: `human`\|`agent`) | `Tab` |
+| `tabs.open` | any | `url?`, `by?` (host only: `human`\|`agent`), `sink?` (host only: `"remote-layer"`) | `Tab` |
 | `tabs.close` | host; agent on its tabs | `page` | `{closed:true}` |
 | `tabs.navigate` | host | `page`, `url` or `history` | `Tab`; takes the tab |
 | `tabs.take` | host | `page` | `Tab` |
 | `tabs.release` | host: `human`→`unclaimed`; agent: `agent`→`unclaimed` | `page` | `Tab` |
 | `view.attach` | host | `page`, `sink`, `scale?`, `fps?`, `format?`, `menus?`, `replace?` | `{view, engine:{pid}, scale, fps, format, menus?}` |
-| `view.resize` | host | `view`, `width`, `height` (CSS px), `scale?` | `{pixelWidth, pixelHeight}` |
+| `view.attach` (remote layer) | host | `page`, `sink:"remote-layer"`, `screenRect`, `scale?`, `visible?`, `menus?`, `replace?` | `{view, sink, contextId, width, height, scale, engine:{pid}, menus?}` |
+| `view.resize` | host | `view`, `width`, `height` (CSS px), `scale?`; a remote-layer view: `screenRect` | `{pixelWidth, pixelHeight}`; remote layer: `{width, height, scale}` |
+| `view.place` | host | `view`, `screenRect` (remote layer) | `{width, height, scale}` |
+| `view.visible` | host | `view`, `visible` (remote layer) | `{visible}` |
 | `view.focus` | host | `view`, `focused` | `{}` |
 | `view.detach` | host | `view` | `{detached:true}` |
 | `view.screenshot` | any | `page`, `format:"png"`, `to:"inline"`\|`{"file":ABS}` | `{base64,…}` or `{path,width,height}` |

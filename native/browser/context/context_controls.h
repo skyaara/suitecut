@@ -43,9 +43,13 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     std::function<bool(int, int, CefRefPtr<CefListValue>, double, std::string&)>
         validate_internal_cookies;
     std::function<bool(int, int, Dict, double, std::string&)> validate_internal_storage;
-    std::function<bool(int, int, CefRefPtr<CefRequestContext>)> create_page;
+    // The page, its context and CEF context, and whether the page is a
+    // windowed one shown through a remote layer (macOS).
+    std::function<bool(int, int, CefRefPtr<CefRequestContext>, bool)> create_page;
     std::function<bool(CefRefPtr<CefBrowser>)> open_tab;
     std::function<bool()> windows_by_default;
+    // Whether newPage may ask for a layer page.
+    std::function<bool()> layer_pages;
     std::function<bool(int, Dict, std::string&)> context_created;
     std::function<void(int)> context_removed;
     std::function<void(int)> context_gone;
