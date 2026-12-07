@@ -36,7 +36,7 @@ const formatStars = (count: number) =>
 ---
 
 <header class="site-header" data-site-header transition:persist="site-header">
-  <a class="wordmark" href={sitePath('/')} aria-label="suitecut home">
+  <a class="wordmark" href={sitePath('/')} aria-label="Suitecut home">
     <Logo />
   </a>
   <nav class="site-nav" id="site-nav" aria-label="Primary navigation" data-nav>
@@ -66,7 +66,7 @@ const formatStars = (count: number) =>
       data-repo={repository}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={stars === undefined ? 'suitecut on GitHub' : `suitecut on GitHub, ${stars} stars`}
+      aria-label={stars === undefined ? 'Suitecut on GitHub' : `Suitecut on GitHub, ${stars} stars`}
     >
       <span>GitHub</span>
       <span class="github-stars" data-stars hidden={stars === undefined}>
@@ -139,7 +139,7 @@ const formatStars = (count: number) =>
     if (!starsBox || !starsValue || !github) return
     starsValue.textContent = format(count)
     starsBox.hidden = false
-    github.setAttribute('aria-label', `suitecut on GitHub, ${count} stars`)
+    github.setAttribute('aria-label', `Suitecut on GitHub, ${count} stars`)
   }
   if (github) {
     const key = `stars:${github.dataset.repo}`

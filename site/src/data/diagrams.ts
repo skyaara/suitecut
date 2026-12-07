@@ -21,7 +21,7 @@ const engine: Explained = {
     width: 960,
     height: 470,
     title:
-      'A C++ SDK, its C ABI, command-line and MCP sessions and the macOS embed kit all drive the suitecut engine. Out of it come recordings, live streams, views in your own app, and screenshots, PDFs and HAR files.',
+      'A C++ SDK, its C ABI, command-line and MCP sessions and the macOS embed kit all drive the Suitecut engine. Out of it come recordings, live streams, views in your own app, and screenshots, PDFs and HAR files.',
     nodes: [
       { id: 'cpp', x: 16, y: 34, w: 214, h: 80, label: 'C++ SDK', detail: 'SuiteCut::Client' },
       { id: 'abi', x: 16, y: 136, w: 214, h: 80, label: 'C ABI', detail: 'any language' },
@@ -41,7 +41,7 @@ const engine: Explained = {
         y: 112,
         w: 300,
         h: 236,
-        label: 'suitecut engine',
+        label: 'Suitecut engine',
         detail: 'Chromium, CEF 156\npaint + audio callbacks',
         shape: 'window',
         fill: 'accent',
@@ -476,7 +476,7 @@ const nativeClient: Explained = {
     {
       nodes: ['engine', 'chrome', 'firefox'],
       title: 'Three browsers',
-      text: 'The suitecut engine, an installed Chrome over a private CDP pipe, or Firefox over WebDriver BiDi.',
+      text: 'The Suitecut engine, an installed Chrome over a private CDP pipe, or Firefox over WebDriver BiDi.',
     },
   ],
 }

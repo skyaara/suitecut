@@ -34,7 +34,7 @@ const engineDiagram: Diagram = {
   width: 960,
   height: 450,
   title:
-    'Your program sends commands to the suitecut engine, which runs Chromium. Frames and audio come out of the renderer and become a recording or a live stream.',
+    'Your program sends commands to the Suitecut engine, which runs Chromium. Frames and audio come out of the renderer and become a recording or a live stream.',
   nodes: [
     {
       id: 'program',
@@ -117,7 +117,7 @@ const nativeClientDiagram: Diagram = {
   width: 920,
   height: 410,
   title:
-    'A C++ app, any language through the C ABI, or an MCP client through the native-control CLI all use SuiteCut::Client, which drives the suitecut engine, Chrome or Firefox.',
+    'A C++ app, any language through the C ABI, or an MCP client through the native-control CLI all use SuiteCut::Client, which drives the Suitecut engine, Chrome or Firefox.',
   nodes: [
     {
       id: 'cpp',
@@ -161,7 +161,7 @@ const nativeClientDiagram: Diagram = {
       shape: 'round',
       fill: 'grey',
     },
-    { id: 'engine', x: 684, y: 8, w: 222, h: 112, label: 'suitecut engine', shape: 'window' },
+    { id: 'engine', x: 684, y: 8, w: 222, h: 112, label: 'Suitecut engine', shape: 'window' },
     {
       id: 'chrome',
       x: 684,
@@ -274,7 +274,7 @@ const embedDiagram: Diagram = {
       y: 28,
       w: 250,
       h: 176,
-      label: 'suitecut engine',
+      label: 'Suitecut engine',
       detail: 'inside your\napp bundle',
       shape: 'window',
     },
@@ -485,7 +485,7 @@ export const components: readonly Component[] = [
     status: 'macOS ARM64 · Linux',
     line: 'Browser control from C++ and any language, for the engine, Chrome and Firefox',
     intro: [
-      'SuiteCut::Client is a C++20 library with a versioned C ABI. It drives the suitecut engine, an installed Chrome or Chromium over a private CDP pipe, or Firefox over WebDriver BiDi, with no CEF headers and no automation library.',
+      'SuiteCut::Client is a C++20 library with a versioned C ABI. It drives the Suitecut engine, an installed Chrome or Chromium over a private CDP pipe, or Firefox over WebDriver BiDi, with no CEF headers and no automation library.',
       'Three agent tools: observe, act and wait.',
       'Browser, context, page and locator objects cover navigation, input, frames, uploads, downloads, network, HAR, storage and screenshots. The same library holds the agent driver behind suitecut-native-control and the embed API.',
     ],
@@ -502,7 +502,7 @@ export const components: readonly Component[] = [
         '0.1.1 archives',
         'Shared, with OpenSSL inside the library, or static, where your program supplies OpenSSL 3.5 or newer; both need macOS 14',
       ],
-      ['Backends', 'suitecut engine, Chrome or Chromium over CDP, Firefox over BiDi'],
+      ['Backends', 'Suitecut engine, Chrome or Chromium over CDP, Firefox over BiDi'],
       ['Attach', 'Connect to a running browser, with headers and TLS client certificates'],
       ['Agent tools', 'observe, act and wait; any number of actions in one act'],
       ['Refs', 'Short element refs, replaced on every observation; stale refs are rejected'],
@@ -530,7 +530,7 @@ export const components: readonly Component[] = [
     intro: [
       'suitecut-native-control is the agent driver from SuiteCut::Client as a program. A named session keeps a browser alive between shell commands, one request per line works for scripts, and --mcp serves the same tools to an MCP client over stdio.',
       'It is one native executable; your host brings the agent.',
-      'It launches or attaches to the suitecut engine, Chrome or Firefox. The default core group has the three agent tools and a few navigation and reading tools; tool groups add network, state, debug and media tools, up to the full 53-tool driver.',
+      'It launches or attaches to the Suitecut engine, Chrome or Firefox. The default core group has the three agent tools and a few navigation and reading tools; tool groups add network, state, debug and media tools, up to the full 53-tool driver.',
     ],
     diagram: controlDiagram,
     start: { title: 'Open a session', language: 'sh', code: controlStart },
@@ -543,7 +543,7 @@ export const components: readonly Component[] = [
       ['Transport', 'stdio MCP server, or one JSON request per line'],
       ['Catalogue', '53 native driver tools plus the three agent tools'],
       ['Groups', 'core by default; add network, state, debug, media or all'],
-      ['Backends', 'Launch or attach to Chrome, Firefox or the suitecut CEF engine'],
+      ['Backends', 'Launch or attach to Chrome, Firefox or the Suitecut CEF engine'],
       ['Sessions', 'Named sessions keep a browser alive; idle after ten minutes'],
       ['Artifacts', 'Screenshots as image content, PDFs as embedded resources'],
       ['Remote', 'Connection headers and TLS client certificates for remote browsers'],

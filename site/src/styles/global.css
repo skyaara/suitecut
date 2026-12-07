@@ -28,7 +28,7 @@
   --sheet: 80rem;
   --gutter: clamp(1rem, 3vw, 2.5rem);
   /* The floating bar, its gap from the top, and the room it takes. */
-  --bar-height: 2.75rem;
+  --bar-height: 3.25rem;
   --bar-gap: 0.625rem;
   --bar: calc(var(--bar-height) + 2 * var(--bar-gap));
   --side: 14rem;
@@ -134,10 +134,11 @@ a:hover {
   align-items: center;
   gap: 1.75rem;
   height: var(--bar-height);
-  margin: var(--bar-gap) calc(var(--gutter) * -0.5) 0;
-  padding: 0 0.3rem 0 0.9rem;
+  /* Its edges line up with the page's content, the same as the cards below it. */
+  margin: var(--bar-gap) 0 0;
+  padding: 0 0.5rem 0 1.1rem;
   border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  border-radius: 13px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--paper) 72%, transparent);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
   backdrop-filter: saturate(1.6) blur(18px);
@@ -160,10 +161,10 @@ a:hover {
 }
 
 .site-tools .tag {
-  margin-left: 0.25rem;
-  padding: 0.25rem 0.85rem;
+  margin-left: 0.35rem;
+  padding: 0.4rem 1rem;
   border-radius: 9px;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 22px;
 }
 
@@ -204,15 +205,15 @@ a:hover {
   align-items: center;
   gap: 0.6rem;
   color: var(--ink-strong);
-  font-size: 1.03rem;
+  font-size: 1.1rem;
   font-weight: 500;
   letter-spacing: -0.01em;
   text-decoration: none;
 }
 
 .logo-mark {
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.4rem;
+  height: 1.4rem;
   flex: none;
 }
 
@@ -225,10 +226,10 @@ a:hover {
 
 .site-nav a,
 .site-tools a {
-  padding: 0.2rem 0.65rem;
+  padding: 0.3rem 0.75rem;
   border-radius: var(--radius-pill);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 14.5px;
   line-height: 22px;
   text-decoration: none;
   white-space: nowrap;
@@ -258,7 +259,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.1rem 0.6rem;
+  padding: 0.2rem 0.7rem;
   border: 1px solid var(--line);
   font-size: 13px;
 }
@@ -285,7 +286,7 @@ a:hover {
   display: none;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.2rem 0.75rem;
+  padding: 0.35rem 0.9rem;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   color: var(--ink-strong);

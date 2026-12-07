@@ -74,12 +74,12 @@ const behind = columns.flatMap(([key, label, unit]) => {
       ? ' (browser-use reads only around the viewport)'
       : ''
   return leader
-    ? [`${label}: ${leader} ${show(best(key))} ${unit}, suitecut ${show(value)} ${unit}${partial}`]
+    ? [`${label}: ${leader} ${show(best(key))} ${unit}, Suitecut ${show(value)} ${unit}${partial}`]
     : []
 })
 ---
 
-<h2 id="agents">suitecut, agent-browser and browser-use</h2>
+<h2 id="agents">Suitecut, agent-browser and browser-use</h2>
 <p>
   The same {hosts.length} public pages and {tasks.length} read-only tasks, {hops} of them across several
   pages, run by each tool from a cold start. While each run goes, every process it starts is sampled for
@@ -87,7 +87,7 @@ const behind = columns.flatMap(([key, label, unit]) => {
   <a href={repo}>benchmarks/</a>, and the whole run is one command.
 </p>
 <p class="muted">
-  {String(env.date).slice(0, 10)} · {env.cpu} · {env.memoryGB} GB · {env.os} · suitecut {
+  {String(env.date).slice(0, 10)} · {env.cpu} · {env.memoryGB} GB · {env.os} · Suitecut {
     env.suitecut
   }
   ({env.commit}) · agent-browser {env.agentBrowser} · browser-use {env.browserUse} on {env.chrome} · {
@@ -147,7 +147,7 @@ const behind = columns.flatMap(([key, label, unit]) => {
 {
   behind.length > 0 && (
     <>
-      <h3>Where suitecut is behind</h3>
+      <h3>Where Suitecut is behind</h3>
       <ul>
         {behind.map((line) => (
           <li>{line}</li>
@@ -240,14 +240,14 @@ const behind = columns.flatMap(([key, label, unit]) => {
     3 times each; the tables use the median call.
   </li>
   <li>
-    The snapshot is the text each tool gives an agent: suitecut's interactive observation,
+    The snapshot is the text each tool gives an agent: Suitecut's interactive observation,
     agent-browser
     <code>snapshot -i</code> (the mode its documentation recommends) and browser-use
     <code>llm_representation()</code>. browser-use leaves out elements more than 1000 px outside the
     viewport, so its snapshot does not cover the whole page.
   </li>
   <li>
-    The published run (2026-11-09, suitecut 2.1.0) measured suitecut through its former Node.js
+    The published run (2026-11-09, Suitecut 2.1.0) measured Suitecut through its former Node.js
     package, with <code>ariaSnapshot(&#123; mode: 'ai', interactive: true &#125;)</code>. The
     adapter now drives <code>suitecut-native-control</code> and its <code>observe</code> tool; these numbers
     change when the benchmark is run again. On main the adapter reads the interactive outline.
@@ -285,7 +285,7 @@ const behind = columns.flatMap(([key, label, unit]) => {
   <a href={`${repo}/adapters/suitecut.mjs`}>suitecut</a>,
   <a href={`${repo}/adapters/agent-browser.mjs`}>agent-browser</a> and
   <a href={`${repo}/adapters/browser_use.py`}>browser-use</a> adapters, and
-  <a href={`${repo}/report.mjs`}>report.mjs</a>. What changed in suitecut is in the
+  <a href={`${repo}/report.mjs`}>report.mjs</a>. What changed in Suitecut is in the
   <a href="https://github.com/skyaara/suitecut/blob/main/CHANGELOG.md">changelog</a>.
 </p>
 

@@ -38,12 +38,12 @@ const benchmark: readonly (readonly string[])[] = [
 
 <DocsLayout
   title="How it works"
-  description="The moving parts of suitecut, from the paint callback to a recording, a live stream or an app's view."
+  description="The moving parts of Suitecut, from the paint callback to a recording, a live stream or an app's view."
   section="how-it-works"
 >
   <h1>How it works</h1>
   <p>
-    suitecut is a handful of native parts that hand each other frames and sound. This page follows a
+    Suitecut is a handful of native parts that hand each other frames and sound. This page follows a
     frame from the moment Chromium paints it to the moment it lands in a video, a live stream or an
     app's view.
   </p>
@@ -148,7 +148,7 @@ const benchmark: readonly (readonly string[])[] = [
   <h2 id="window-sound">Sound from a window</h2>
   <p>
     With <code>"audio": true</code>, CEF hands over the front tab's sound. CEF silences a page while
-    it captures it, so suitecut only asks for the sound while such a recording runs, and plays it
+    it captures it, so Suitecut only asks for the sound while such a recording runs, and plays it
     back to the speakers itself. The person using the window hears the page as usual.
   </p>
   <p>

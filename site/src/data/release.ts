@@ -41,7 +41,7 @@ export const archives: readonly Archive[] = [
   {
     name: `SuiteCutRuntime-${release.version}-macos-arm64`,
     holds:
-      'Everything in one folder: the SDK, the command line with a suitecut launcher, the engine on official CEF 156.0.30 and an LGPL FFmpeg, with its source, for recording',
+      'Everything in one folder: the SDK, the command line with a Suitecut launcher, the engine on official CEF 156.0.30 and an LGPL FFmpeg, with its source, for recording',
     needs: 'macOS 14',
     publicRelease: 'Yes',
   },
