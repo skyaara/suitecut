@@ -94,12 +94,12 @@ const streamingActions: Row[] = [
     <code>start</code> names the recording with <code>recordingId</code>, and any field the command
     doesn't know is rejected.
   </p>
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     {
       recordingActions.map(([key, value]) => (
         <li>
           <code>{key}</code>
-          <span class="dp-detail">{value}</span>
+          <span class="ui-detail">{value}</span>
         </li>
       ))
     }
@@ -137,12 +137,12 @@ const streamingActions: Row[] = [
     on Linux and macOS.
   </p>
   <CodeBlock code={stream} label="C++" lang="cpp" />
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     {
       streamingActions.map(([key, value]) => (
         <li>
           <code>{key}</code>
-          <span class="dp-detail">{value}</span>
+          <span class="ui-detail">{value}</span>
         </li>
       ))
     }
@@ -177,14 +177,14 @@ const streamingActions: Row[] = [
 
   <h2 id="known-issues">Known issues in 0.1.1</h2>
   <p>The 0.1.1 release recordings on macOS ARM64 came out like this:</p>
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     <li>
       <code>.mp4</code>
-      <span class="dp-detail">{recordingChecks.mp4}</span>
+      <span class="ui-detail">{recordingChecks.mp4}</span>
     </li>
     <li>
       <code>.webm</code>
-      <span class="dp-detail">{recordingChecks.webm}</span>
+      <span class="ui-detail">{recordingChecks.webm}</span>
     </li>
   </ul>
   <p>

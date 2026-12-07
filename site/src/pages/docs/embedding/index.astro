@@ -77,36 +77,36 @@ const control: Row[] = [
     socket.
   </p>
   <CodeBlock code={snippets.embedCode} label="C" lang="cpp" />
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     <li>
       <code>sc_runtime_inspect</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Checks the code signature, then asks the service for its version and protocol range</span
       >
     </li>
     <li>
       <code>sc_session_open</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         ><code>SC_SESSION_START</code> starts the service; <code>SC_SESSION_PROMPTS</code> holds the owner's
         dialogs for the app to answer</span
       >
     </li>
     <li>
       <code>sc_session_grant</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Gives an agent chosen tool groups for a set lifetime; <code>sc_session_revoke</code> takes them
         back</span
       >
     </li>
     <li>
       <code>sc_tab_open</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Opens a tab; <code>sc_tab_take</code> and <code>sc_tab_release</code> change who holds it</span
       >
     </li>
     <li>
       <code>sc_view_attach</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Attaches a view to a tab; <code>sc_view_next_frame</code> returns its newest frame</span
       >
     </li>
@@ -123,12 +123,12 @@ const control: Row[] = [
 
   <h2 id="sharing">Sharing a tab with an agent</h2>
   <Explainer explained={diagrams.together} />
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     {
       control.map(([key, value]) => (
         <li>
           <code>{key}</code>
-          <span class="dp-detail">{value}</span>
+          <span class="ui-detail">{value}</span>
         </li>
       ))
     }
@@ -253,28 +253,28 @@ const control: Row[] = [
   </p>
 
   <h3 id="window">What a browser window needs</h3>
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     <li>
       <code>view.zoom</code>
-      <span class="dp-detail">Chrome's zoom steps, or a factor</span>
+      <span class="ui-detail">Chrome's zoom steps, or a factor</span>
     </li>
     <li>
       <code>find.start</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Find in page, with <code>find.next</code>, <code>find.previous</code> and
         <code>find.stop</code>; <code>view.find</code> events count the matches</span
       >
     </li>
     <li>
       <code>menus: true</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Context menus and <code>&lt;select&gt;</code> popups arrive as <code>view.menu</code> events
         with their items; the host answers with <code>menu.answer</code></span
       >
     </li>
     <li>
       <code>profile</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >A session's <code>hello</code> names a saved profile or <code>incognito</code>;
         <code>cookies.import</code> lets the host bring cookies in</span
       >

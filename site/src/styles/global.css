@@ -497,32 +497,32 @@ a:hover {
 }
 
 /* Key and value rows, set for reading rather than for figures. */
-.prose .dp-rows {
+.prose .ui-rows {
   margin: var(--space-6) 0 var(--space-8);
   padding: 0;
   font-size: 16px;
   line-height: 26px;
 }
 
-.prose .dp-rows li {
+.prose .ui-rows li {
   grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
   gap: var(--space-6);
   margin: 0;
   padding: 0.7rem 0;
 }
 
-.prose .dp-rows li > :first-child:not(a) {
+.prose .ui-rows li > :first-child:not(a) {
   color: var(--heading);
   font-weight: 500;
 }
 
-.prose .dp-rows li > code:first-child {
+.prose .ui-rows li > code:first-child {
   justify-self: start;
   align-self: start;
   font-weight: 400;
 }
 
-.prose .dp-rows .dp-detail {
+.prose .ui-rows .ui-detail {
   text-align: left;
 }
 
@@ -1108,7 +1108,7 @@ a:hover {
     line-height: 1.75rem;
   }
 
-  .prose .dp-rows li,
+  .prose .ui-rows li,
   .specs > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.1rem;
@@ -1156,7 +1156,7 @@ h1,
 h2,
 h3,
 h4,
-.dp-card strong {
+.ui-card strong {
   font-weight: 500;
 }
 

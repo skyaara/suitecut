@@ -48,14 +48,14 @@ const embedHeader = embedSampleSource.slice(0, embedSampleSource.indexOf('#impor
     each builds into an executable of the same name. They take the browser's path as an argument and use
     only the public headers in <code>native/client/include/suitecut</code>.
   </p>
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     {
       featured.map(([href, title, detail]) => (
         <li>
-          <a class="dp-link" href={href}>
+          <a class="ui-link" href={href}>
             {title}
           </a>
-          <span class="dp-detail">{detail}</span>
+          <span class="ui-detail">{detail}</span>
         </li>
       ))
     }

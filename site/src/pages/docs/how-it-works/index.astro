@@ -59,12 +59,12 @@ const benchmark: readonly (readonly string[])[] = [
     In the offscreen engine Chromium draws into memory instead of a window, and hands over each
     frame as it paints:
   </p>
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     {
       engineRows.map(([key, value]) => (
         <li>
           <span>{key}</span>
-          <span class="dp-detail">{value}</span>
+          <span class="ui-detail">{value}</span>
         </li>
       ))
     }
@@ -78,12 +78,12 @@ const benchmark: readonly (readonly string[])[] = [
     whole-sample boundaries for each tick, so even 29.97 fps never drifts.
   </p>
   <ClockDiagram />
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     {
       clockRows.map(([key, value]) => (
         <li>
           <span>{key}</span>
-          <span class="dp-detail">{value}</span>
+          <span class="ui-detail">{value}</span>
         </li>
       ))
     }

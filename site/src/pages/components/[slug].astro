@@ -63,12 +63,12 @@ const next = components[(index + 1) % components.length]
   }
 
   <h2 id="facts">What you get</h2>
-  <ul class="dp-rows facts">
+  <ul class="ui-rows facts">
     {
       item.facts.map(([name, detail]) => (
         <li>
           <span>{name}</span>
-          <span class="dp-detail">{detail}</span>
+          <span class="ui-detail">{detail}</span>
         </li>
       ))
     }
@@ -80,19 +80,19 @@ const next = components[(index + 1) % components.length]
   </ul>
 
   <h2 id="more">Read more</h2>
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     {
       item.links.map(([label, href]) => (
         <li>
           <a
-            class="dp-link"
+            class="ui-link"
             href={external(href) ? href : sitePath(href)}
             target={external(href) ? '_blank' : undefined}
             rel={external(href) ? 'noopener noreferrer' : undefined}
           >
             {label}
           </a>
-          <span class="dp-detail">{external(href) ? 'GitHub' : 'Docs'}</span>
+          <span class="ui-detail">{external(href) ? 'GitHub' : 'Docs'}</span>
         </li>
       ))
     }
