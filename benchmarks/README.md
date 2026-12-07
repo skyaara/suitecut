@@ -116,8 +116,9 @@ descriptors and threads, and at the end the growth per cycle over the second hal
 run, after caches have filled. Work that repeats should level off; what keeps rising is a
 leak. It also prints the CPU time per cycle and the median time of each step, which makes it
 a steadier before-and-after measure than the public pages. It reads `/proc`, so it runs on
-Linux, and takes the same `SUITECUT_CONTROL` and `SUITECUT_BROWSER` as the benchmark;
-`--out FILE.json` keeps every sample.
+Linux, and takes the same `SUITECUT_CONTROL` and `SUITECUT_BROWSER` as the benchmark, with
+the Linux build's `.suitecut/native-build/suitecut-browser` as the engine when
+`SUITECUT_BROWSER` is not set; `--out FILE.json` keeps every sample.
 
 ## Running it
 

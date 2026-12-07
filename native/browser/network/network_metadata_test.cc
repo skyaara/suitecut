@@ -59,6 +59,45 @@ void JournalRetention(size_t payload) {
   controls.Diagnostics(diagnostics);
   assert(diagnostics->GetInt("networkJournal") == 0);
 }
+// A host that is sent no request events (--suitecut-network-events=off) cannot wait for one or
+// name a request, so the page keeps neither the event history nor a settled request's answer.
+// The events still reach the page, which routes and context observers read them from.
+void UnreadRequests() {
+  using Controls = suitecut::NetworkControls;
+  using Dict = Controls::Dict;
+  size_t emitted = 0;
+  Controls controls(
+      [](const std::string&, const std::string&, Dict, Controls::Result done) { done(true, ""); },
+      [&](Dict) { ++emitted; }, [](const std::string&) { assert(false); }, [] {}, [] { return 0; });
+  controls.SetRequestReads(false);
+  for (int i = 0; i < 300; ++i) {
+    auto data = CefDictionaryValue::Create();
+    data->SetString("requestId", "unread-" + std::to_string(i));
+    data->SetString("type", "Fetch");
+    auto request = CefDictionaryValue::Create();
+    request->SetString("url", "https://native.test/unread");
+    request->SetString("method", "GET");
+    request->SetDictionary("headers", CefDictionaryValue::Create());
+    data->SetDictionary("request", request);
+    controls.Event("Network.requestWillBeSent", data, "");
+    controls.Event("Network.loadingFinished", data, "");
+  }
+  auto diagnostics = CefDictionaryValue::Create();
+  controls.Diagnostics(diagnostics);
+  assert(emitted == 600 && diagnostics->GetInt("networkJournal") == 0 &&
+         diagnostics->GetInt("networkRequests") == 0 &&
+         diagnostics->GetInt("networkReleasedRequests") == 0 &&
+         diagnostics->GetDouble("networkRequestMetadataBytes") == 0);
+  auto query = CefDictionaryValue::Create();
+  query->SetString("action", "waitEvent");
+  query->SetString("event", "request");
+  query->SetDouble("afterSequence", 0);
+  bool refused = false;
+  controls.Command(902, query, [&](bool ok, const std::string& error, const std::string&) {
+    refused = !ok && error.find("--suitecut-network-events=off") != std::string::npos;
+  });
+  assert(refused);
+}
 }  // namespace
 
 int main() {
@@ -145,4 +184,5 @@ int main() {
   controls.Event("Network.requestWillBeSentExtraInfo", extra, "");
   JournalRetention(64);
   JournalRetention(30720);
+  UnreadRequests();
 }

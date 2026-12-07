@@ -696,8 +696,10 @@ are fixed and leave out the `network` and `debug` groups (MCP, JSON lines with
 session of page loads, and `--response-bodies` or `--no-response-bodies` says
 so explicitly. The same hosts cannot take an event off the queue or wait for a
 request, so the engine sends them no request or response events and the client
-holds none; `--events` or `--no-events` says so explicitly. A named session picks
-its tools per command and keeps both. Closing stdin retires
+holds none; `--events` or `--no-events` says so explicitly. Without events the
+client drops whatever a poll would have returned, a route's paused request and a
+dialog included, so a host that routes requests keeps them on. A named session
+picks its tools per command and keeps both. Closing stdin retires
 the session. MCP screenshots are image content; PDFs are embedded resources.
 Website observations and WebMCP descriptions/results are untrusted page data.
 On the tested Chrome 156 runtime, WebMCP uses the real

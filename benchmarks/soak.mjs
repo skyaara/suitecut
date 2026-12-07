@@ -31,15 +31,18 @@ const { values } = parseArgs({
     out: { type: 'string' },
   },
 })
+if (process.platform !== 'linux') throw new Error('The soak reads /proc, so it runs on Linux')
 const cycles = Number(values.cycles)
 const every = Number(values.every)
+if (!Number.isInteger(cycles) || cycles < 1 || !Number.isInteger(every) || every < 1)
+  throw new Error('--cycles and --every take a whole number of 1 or more')
 const control = resolve(
   process.env.SUITECUT_CONTROL ??
     resolve(root, '.suitecut/native-client-bench/suitecut-native-control'),
 )
+// On Linux, where this runs, the engine is the executable itself, not an app bundle.
 const engine = resolve(
-  process.env.SUITECUT_BROWSER ??
-    resolve(root, '.suitecut/bench-engine/suitecut-browser.app/Contents/MacOS/suitecut-browser'),
+  process.env.SUITECUT_BROWSER ?? resolve(root, '.suitecut/native-build/suitecut-browser'),
 )
 
 // The page: a few hundred controls and paragraphs, and subresources no cache
@@ -229,7 +232,6 @@ function slope(xs, ys) {
   return xs.reduce((sum, x, index) => sum + (x - x0) * ((ys[index] ?? 0) - y0), 0) / spread
 }
 
-if (process.platform !== 'linux') throw new Error('The soak reads /proc, so it runs on Linux')
 /** @type {{ cycle: number, cpu: number, kinds: Record<string, Usage> }[]} */
 const samples = []
 /** @type {Record<string, number[]>} */
@@ -262,7 +264,9 @@ let failure = ''
 try {
   await call('get', { kind: 'url' })
   for (let cycle = 0; cycle <= cycles; cycle++) {
-    if (cycle % every === 0) samples.push({ cycle, cpu: cpuSeconds(), kinds: usage() })
+    // The last cycle is always sampled, so the totals cover the whole run.
+    if (cycle % every === 0 || cycle === cycles)
+      samples.push({ cycle, cpu: cpuSeconds(), kinds: usage() })
     if (cycle === cycles) break
     const url = `${origin}/page/${String(cycle)}`
     await timed('load', () =>
@@ -311,8 +315,11 @@ for (const sample of samples)
       })
       .join('')}`,
   )
-// Growth over the second half: the first half fills caches and code pages.
-const late = samples.slice(Math.floor(samples.length / 2))
+// Growth over the second half: the first half fills caches and code pages. A
+// slope needs two samples, so a run too short to have a second half uses both ends.
+const late = samples.slice(
+  Math.max(0, Math.min(Math.floor(samples.length / 2), samples.length - 2)),
+)
 const xs = late.map((sample) => sample.cycle)
 /** @type {Record<string, { kibPerCycle: number, fdsPerCycle: number, threadsPerCycle: number }>} */
 const growth = {}
