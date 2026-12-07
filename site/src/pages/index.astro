@@ -3,6 +3,7 @@ import summary from '../../../benchmarks/results/summary.json'
 import CodeTabs, { type CodeTab } from '../components/CodeTabs.astro'
 import CompareFlow from '../components/CompareFlow.astro'
 import Explainer from '../components/Explainer.astro'
+import GitHubMark from '../components/GitHubMark.astro'
 import HeroVisual from '../components/HeroVisual.astro'
 import Icon, { type IconName } from '../components/Icon.astro'
 import { snippets } from '../data/components.js'
@@ -13,6 +14,25 @@ import { captureRuns, clientRuns } from '../lib/benchmarks.js'
 import { sitePath } from '../lib/paths.js'
 
 const repository = 'https://github.com/skyaara/suitecut'
+
+// Why any of this matters, for someone who doesn't build browsers.
+const matters: { icon: IconName; name: string; text: string }[] = [
+  {
+    icon: 'agent',
+    name: 'AI agents work on websites',
+    text: 'Booking, buying, research and forms all happen on web pages. An agent needs a real browser to see and use them. Suitecut puts one inside your product, where your users can watch it and step in.',
+  },
+  {
+    icon: 'app',
+    name: 'Your app gets a browser of its own',
+    text: 'Show live websites in your own windows, with your design around them, instead of sending people out to Chrome and hoping they come back.',
+  },
+  {
+    icon: 'video',
+    name: 'A record of what happened',
+    text: 'Record or stream what a person or an agent did on a page, as smooth video with sound, for reviews, support, training and demos.',
+  },
+]
 
 // The embed API's calls in the order an app makes them; the embedding guide has the whole program.
 const embedShort = `#include <suitecut/embed.h>
@@ -252,10 +272,7 @@ const ways = [
   <div class="home">
     <section class="hero">
       <div class="hero-text">
-        <h1 class="hero-title">
-          <span>Better Chromium,</span>
-          <span>inside your app.</span>
-        </h1>
+        <h1 class="hero-title">Better Chromium, inside your app.</h1>
         <p class="hero-lede">
           Suitecut is the CEF engine you embed. It turns the Chromium Embedded Framework into one
           library, so your product gets a real browser inside it: tabs drawn in your own views,
@@ -267,7 +284,7 @@ const ways = [
             Get started <Icon name="arrow" />
           </a>
           <a class="tag-outline tag-lg" href={repository} target="_blank" rel="noopener noreferrer"
-            >Star on GitHub</a
+            ><GitHubMark /> Star on GitHub</a
           >
         </p>
         <p class="hero-meta">
@@ -277,6 +294,29 @@ const ways = [
       <div class="hero-visual">
         <HeroVisual />
       </div>
+    </section>
+
+    <section class="section" id="matters">
+      <header class="section-head" data-reveal>
+        <h2>Why it matters</h2>
+        <p>
+          Software is starting to use the web the way people do. To do that well it needs a real
+          browser of its own, inside the product, not a copy of Chrome running somewhere else.
+        </p>
+      </header>
+      <ul class="matters">
+        {
+          matters.map((item, index) => (
+            <li data-reveal style={`--d:${index * 90}ms`}>
+              <span class="matters-icon">
+                <Icon name={item.icon} />
+              </span>
+              <h3>{item.name}</h3>
+              <p>{item.text}</p>
+            </li>
+          ))
+        }
+      </ul>
     </section>
 
     <section class="section" id="why">
@@ -542,22 +582,16 @@ const ways = [
     text-align: center;
   }
 
+  /* One line at every width: the size follows the page, up to a cap. */
   .hero-title {
     margin: 0 auto;
     color: var(--heading);
-    font-size: clamp(2.375rem, 4.8vw, 3.75rem);
+    font-size: min(4.25rem, 6.3vw);
     font-weight: 500;
     letter-spacing: -0.045em;
     line-height: 1.05;
-  }
-
-  .hero-title span {
-    display: block;
+    white-space: nowrap;
     animation: rise 900ms var(--ease-out) both;
-  }
-
-  .hero-title span + span {
-    animation-delay: 120ms;
   }
 
   .home .hero-lede {
@@ -616,6 +650,56 @@ const ways = [
   }
 
   /* The three compromises */
+  .matters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .matters li {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 1.75rem;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+  }
+
+  .matters-icon {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    margin-bottom: 0.4rem;
+    border-radius: 12px;
+    color: var(--on-ink);
+    background: var(--heading);
+  }
+
+  .matters-icon :global(.icon) {
+    width: 1.3rem;
+    height: 1.3rem;
+  }
+
+  .matters h3 {
+    margin: 0;
+    color: var(--heading);
+    font-size: 1.2rem;
+    letter-spacing: -0.02em;
+  }
+
+  .matters p {
+    margin: 0;
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
   .today {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1069,6 +1153,7 @@ const ways = [
   }
 
   @media (max-width: 52rem) {
+    .matters,
     .today,
     .versus {
       grid-template-columns: minmax(0, 1fr);
@@ -1088,7 +1173,7 @@ const ways = [
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero-title span,
+    .hero-title,
     .home .hero-lede,
     .home .hero-actions,
     .home .hero-meta {

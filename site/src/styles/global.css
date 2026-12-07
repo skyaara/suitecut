@@ -1088,7 +1088,7 @@ a:hover {
   }
 
   .site-nav .nav-extra {
-    display: block;
+    display: flex;
   }
 
   .site-footer {
@@ -1212,4 +1212,41 @@ html {
 
 ::-webkit-scrollbar-button {
   display: none;
+}
+
+/* GitHub's mark beside the links and buttons that go to the repository. */
+.github-mark {
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+}
+
+.site-tools .github,
+.footer-github,
+.tag-outline:has(.github-mark) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.site-nav .nav-extra {
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.site-tools .github .github-mark {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.site-tools .github .github-stars {
+  margin-left: 0;
+}
+
+/* Animated figures rest while they are off screen. */
+.is-offscreen,
+.is-offscreen *,
+.is-offscreen *::before,
+.is-offscreen *::after {
+  animation-play-state: paused !important;
 }

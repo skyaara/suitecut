@@ -1,6 +1,7 @@
 ---
 import { release } from '../data/release.js'
 import { sitePath } from '../lib/paths.js'
+import GitHubMark from './GitHubMark.astro'
 import Logo from './Logo.astro'
 
 export type Section = 'home' | 'about' | 'benchmarks' | 'docs' | 'examples' | 'components'
@@ -55,7 +56,7 @@ const formatStars = (count: number) =>
       class="nav-extra"
       href={`https://github.com/${repository}`}
       target="_blank"
-      rel="noopener noreferrer">GitHub</a
+      rel="noopener noreferrer"><GitHubMark /> GitHub</a
     >
   </nav>
   <div class="site-tools">
@@ -68,7 +69,7 @@ const formatStars = (count: number) =>
       rel="noopener noreferrer"
       aria-label={stars === undefined ? 'Suitecut on GitHub' : `Suitecut on GitHub, ${stars} stars`}
     >
-      <span>GitHub</span>
+      <GitHubMark />
       <span class="github-stars" data-stars hidden={stars === undefined}>
         <span data-stars-value>{stars === undefined ? '' : formatStars(stars)}</span>
       </span>

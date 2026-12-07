@@ -20,6 +20,7 @@ const { title, description, current, socialImage = '/favicon.svg' } = Astro.prop
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site)
 const socialImageUrl = new URL(sitePath(socialImage), Astro.site)
 const repository = 'https://github.com/skyaara/suitecut'
+import GitHubMark from '../components/GitHubMark.astro'
 ---
 
 <!doctype html>
@@ -72,7 +73,9 @@ const repository = 'https://github.com/skyaara/suitecut'
         </nav>
         <nav aria-label="Project">
           <h2>Project</h2>
-          <a href={repository} target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="footer-github" href={repository} target="_blank" rel="noopener noreferrer"
+            ><GitHubMark /> GitHub</a
+          >
           <a href={`${repository}/issues`} target="_blank" rel="noopener noreferrer">Issues</a>
           <a href={`${repository}/blob/main/CHANGELOG.md`} target="_blank" rel="noopener noreferrer"
             >Changelog</a
@@ -95,6 +98,39 @@ const repository = 'https://github.com/skyaara/suitecut'
         </p>
       </footer>
     </div>
+    <script>
+      // Smooth, eased scrolling for the wheel and trackpad, and loops that pause while off
+      // screen so they never compete with the scroll. Bundled scripts run once; the client
+      // router keeps this instance across pages.
+      import Lenis from 'lenis'
+      import 'lenis/dist/lenis.css'
+
+      const lenis = new Lenis({
+        autoRaf: true,
+        lerp: 0.12,
+        anchors: { offset: -96 },
+        allowNestedScroll: true,
+        respectReducedMotion: true,
+        stopInertiaOnNavigate: true,
+      })
+      document.addEventListener('astro:after-swap', () => lenis.resize())
+
+      let looping: IntersectionObserver | undefined
+      const watchLoops = () => {
+        looping?.disconnect()
+        looping = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries)
+              entry.target.classList.toggle('is-offscreen', !entry.isIntersecting)
+          },
+          { rootMargin: '120px 0px' },
+        )
+        document.querySelectorAll('.hv, .cf, .dg-figure').forEach((item) => looping?.observe(item))
+      }
+      // The first page-load event can fire before this module runs, so watch now as well.
+      watchLoops()
+      document.addEventListener('astro:page-load', watchLoops)
+    </script>
     <script is:inline>
       // Blocks marked data-reveal rise into place the first time they are scrolled to, and
       // numbers marked data-count count up to their value. The client router swaps pages

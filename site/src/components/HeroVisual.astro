@@ -1,28 +1,49 @@
 ---
-// The home page's picture of the product: what goes into suitecut, the engine
+// The home page's picture of the product: what goes into Suitecut, the engine
 // running a page, and what comes out, with signals running along the wires.
 import Icon, { type IconName } from './Icon.astro'
 
+// In plain words first; the technical name sits underneath.
 const inputs: { icon: IconName; name: string; detail: string }[] = [
-  { icon: 'app', name: 'Your Mac app', detail: 'suitecut/embed.h' },
-  { icon: 'code', name: 'C++ or C', detail: 'SuiteCut::Client' },
-  { icon: 'agent', name: 'AI agent', detail: 'MCP server' },
+  { icon: 'app', name: 'Your app', detail: 'a Mac app, embed kit' },
+  { icon: 'code', name: 'Your code', detail: 'C++ or C, a few lines' },
+  { icon: 'agent', name: 'Your AI agent', detail: 'over MCP' },
 ]
 
 const outputs: { icon: IconName; name: string; detail: string }[] = [
-  { icon: 'frames', name: 'Your views', detail: 'GPU frames' },
-  { icon: 'video', name: 'Recording', detail: 'MP4 or WebM' },
-  { icon: 'broadcast', name: 'Live stream', detail: 'RTMP' },
-  { icon: 'text', name: 'Page as text', detail: 'for the model' },
+  { icon: 'frames', name: 'Websites in your app', detail: 'in your own window' },
+  { icon: 'video', name: 'Video with sound', detail: 'MP4 or WebM files' },
+  { icon: 'broadcast', name: 'Live streams', detail: 'to Twitch, YouTube, RTMP' },
+  { icon: 'text', name: 'Pages AI can use', detail: 'read, click and type' },
 ]
+
+// The wires, in tenths of a rem: a chip is 3.75rem tall with 0.85rem between
+// chips, and the wire columns are 6rem wide. Each wire curves from its chip to
+// its own port on the engine's edge, the ports bunched around the middle.
+const chip = 37.5
+const gap = 8.5
+const span = 60
+const wires = (count: number, side: 'in' | 'out') => {
+  const height = count * chip + (count - 1) * gap
+  const paths = Array.from({ length: count }, (_, index) => {
+    const at = chip / 2 + index * (chip + gap)
+    const port = height / 2 + (index - (count - 1) / 2) * 24
+    const [y0, y1] = side === 'in' ? [at, port] : [port, at]
+    return { d: `M0 ${y0} C${span / 2} ${y0} ${span / 2} ${y1} ${span} ${y1}`, y0, y1 }
+  })
+  return { height, paths }
+}
+const wiresIn = wires(inputs.length, 'in')
+const wiresOut = wires(outputs.length, 'out')
 ---
 
 <div
   class="hv"
   role="img"
-  aria-label="Your Mac app, C++ or C code and an AI agent all drive the Suitecut engine, which runs Chromium on CEF 156. Out come GPU frames for your own views, recordings, live streams and the page as text for a model."
+  aria-label="Your app, your code or your AI agent tells Suitecut what to do. Suitecut runs a real Chromium browser inside your app. Out come websites shown in your own window, video with sound, live streams, and pages an AI can read and use."
 >
-  <ul class="hv-col" aria-hidden="true">
+  <p class="hv-label hv-label-in" aria-hidden="true"><b>1</b> You tell it what to do</p>
+  <ul class="hv-col hv-col-in" aria-hidden="true">
     {
       inputs.map((item, index) => (
         <li class="hv-chip" style={`--n:${index}`}>
@@ -39,14 +60,29 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
   </ul>
 
   <div class="hv-wires" aria-hidden="true">
-    {inputs.map((_, index) => <i style={`--n:${index}`} />)}
+    <svg viewBox={`0 0 ${span} ${wiresIn.height}`} style={`height:${wiresIn.height / 10}rem`}>
+      {
+        wiresIn.paths.map((wire, index) => (
+          <g style={`--n:${index + 0}`}>
+            <path class="hv-wire" d={wire.d} />
+            <path class="hv-signal" d={wire.d} pathLength="1" />
+            <circle class="hv-port" cx="0" cy={wire.y0} r="2.6" />
+            <circle class="hv-port" cx={span} cy={wire.y1} r="2.6" />
+          </g>
+        ))
+      }
+    </svg>
+    <span class="hv-down"><i></i><i></i></span>
   </div>
 
+  <p class="hv-label hv-label-mid" aria-hidden="true">
+    <b>2</b> A real browser runs inside your app
+  </p>
   <div class="hv-engine" aria-hidden="true">
     <div class="hv-bar">
       <span class="hv-dots"><i></i><i></i><i></i></span>
       <span class="hv-url">example.com/search</span>
-      <span class="hv-rec">REC 120 fps</span>
+      <span class="hv-rec">Recording</span>
     </div>
     <div class="hv-page">
       <div class="hv-head"></div>
@@ -62,23 +98,36 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
       >
       <div class="hv-log">
         <div>
-          <span>observe</span> 42 refs<br />
-          <span>act</span> fill e12, press Enter<br />
-          <span>wait</span> results visible
+          <span>AI agent</span><br />
+          looks at the page<br />
+          types, then clicks Search
         </div>
       </div>
     </div>
     <div class="hv-foot">
-      <b>Suitecut engine</b>
-      <span>Chromium 156 · CEF 156.0.30</span>
+      <b>Suitecut: the same engine as Chrome</b>
+      <span>Chromium 156 · CEF</span>
     </div>
   </div>
 
   <div class="hv-wires hv-wires-out" aria-hidden="true">
-    {outputs.map((_, index) => <i style={`--n:${index}`} />)}
+    <svg viewBox={`0 0 ${span} ${wiresOut.height}`} style={`height:${wiresOut.height / 10}rem`}>
+      {
+        wiresOut.paths.map((wire, index) => (
+          <g style={`--n:${index + 3}`}>
+            <path class="hv-wire" d={wire.d} />
+            <path class="hv-signal" d={wire.d} pathLength="1" />
+            <circle class="hv-port" cx="0" cy={wire.y0} r="2.6" />
+            <circle class="hv-port" cx={span} cy={wire.y1} r="2.6" />
+          </g>
+        ))
+      }
+    </svg>
+    <span class="hv-down"><i></i><i></i></span>
   </div>
 
-  <ul class="hv-col" aria-hidden="true">
+  <p class="hv-label hv-label-out" aria-hidden="true"><b>3</b> You get</p>
+  <ul class="hv-col hv-col-out" aria-hidden="true">
     {
       outputs.map((item, index) => (
         <li class="hv-chip" style={`--n:${index + 3}`}>
@@ -102,10 +151,67 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
     --loop: 7s;
     display: grid;
     grid-template-columns:
-      minmax(0, 15rem) minmax(2rem, 6rem) minmax(0, 36rem) minmax(2rem, 6rem)
-      minmax(0, 15rem);
+      minmax(0, 14rem) 6rem minmax(0, 36rem) 6rem
+      minmax(0, 14rem);
     align-items: center;
     justify-content: center;
+  }
+
+  /* The three steps, named over their columns. */
+  .hv-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0 0 1.1rem;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 20px;
+    animation: hv-rise 700ms var(--ease-out) both 150ms;
+  }
+
+  .hv-label b {
+    display: grid;
+    place-items: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 50%;
+    color: var(--on-ink);
+    background: var(--heading);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+
+  .hv-label-in {
+    grid-area: 1 / 1;
+  }
+
+  .hv-label-mid {
+    grid-area: 1 / 3;
+  }
+
+  .hv-label-out {
+    grid-area: 1 / 5;
+  }
+
+  .hv-col-in {
+    grid-area: 2 / 1;
+  }
+
+  .hv-wires {
+    grid-area: 2 / 2;
+  }
+
+  .hv-wires-out {
+    grid-area: 2 / 4;
+  }
+
+  .hv-engine {
+    grid-area: 2 / 3;
+  }
+
+  .hv-col-out {
+    grid-area: 2 / 5;
   }
 
   .hv-col {
@@ -176,46 +282,45 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
     height: 1.15rem;
   }
 
-  /* Wires: one line per chip, each with a bright signal running along it. */
+  /* Wires: a curve from each chip to its port on the engine, with a signal
+     running along it, inputs first and then the outputs. */
   .hv-wires {
     display: grid;
-    gap: var(--gap);
+    align-items: center;
   }
 
-  .hv-wires i {
-    position: relative;
+  .hv-wires svg {
     display: block;
-    height: var(--chip);
-    overflow: hidden;
+    width: 100%;
+    overflow: visible;
   }
 
-  .hv-wires i::before,
-  .hv-wires i::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 0;
-    height: 1px;
+  .hv-wire {
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 0.75;
+    opacity: 0.9;
   }
 
-  .hv-wires i::before {
-    right: 0;
-    background: var(--line-strong);
-    opacity: 0.45;
+  .hv-signal {
+    fill: none;
+    stroke: var(--heading);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-dasharray: 0.16 1;
+    stroke-dashoffset: 0.16;
+    animation: hv-signal 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    animation-delay: calc(var(--n) * 0.35s);
   }
 
-  .hv-wires i::after {
-    width: 40%;
-    height: 2px;
-    margin-top: -0.5px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, transparent, var(--heading));
-    animation: hv-signal 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-    animation-delay: calc(var(--n) * 0.45s);
+  .hv-port {
+    fill: var(--paper);
+    stroke: var(--heading);
+    stroke-width: 0.9;
   }
 
-  .hv-wires-out i::after {
-    animation-delay: calc(var(--n) * 0.35s + 1.2s);
+  .hv-down {
+    display: none;
   }
 
   /* The engine: a browser window running a page an agent is using. */
@@ -375,7 +480,7 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
     border-radius: 9px;
     color: color-mix(in srgb, var(--on-ink) 75%, transparent);
     background: color-mix(in srgb, var(--heading) 92%, transparent);
-    font: 500 11px / 17px var(--code);
+    font: 500 12px / 18px var(--sans);
     box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.5);
   }
 
@@ -417,12 +522,12 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
 
   @keyframes hv-signal {
     from {
-      transform: translateX(-100%);
+      stroke-dashoffset: 0.16;
     }
 
-    70%,
+    60%,
     to {
-      transform: translateX(260%);
+      stroke-dashoffset: -1;
     }
   }
 
@@ -548,7 +653,7 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
     }
 
     .hv-col {
-      grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
       width: 100%;
       max-width: 36rem;
     }
@@ -558,42 +663,52 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
       max-width: 34rem;
     }
 
-    .hv-wires {
+    .hv-wires svg {
+      display: none;
+    }
+
+    .hv-down {
       display: flex;
       justify-content: center;
       gap: 4rem;
       height: 2.5rem;
     }
 
-    .hv-wires i {
-      width: 2px;
-      height: 100%;
-    }
-
-    .hv-wires i:nth-child(n + 3) {
-      display: none;
-    }
-
-    .hv-wires i::before {
-      top: 0;
-      bottom: 0;
-      left: 0.5px;
+    .hv-down i {
+      position: relative;
       width: 1px;
-      height: auto;
+      overflow: hidden;
+      background: color-mix(in srgb, var(--line-strong) 55%, transparent);
     }
 
-    .hv-wires i::after {
-      top: 0;
-      left: 0;
+    .hv-down i::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto -0.5px;
       width: 2px;
       height: 50%;
-      margin: 0;
       background: linear-gradient(180deg, transparent, var(--heading));
-      animation-name: hv-signal-down;
+      animation: hv-signal-down 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+
+    .hv-down i + i::after {
+      animation-delay: 0.6s;
     }
 
     .hv-log {
       display: none;
+    }
+
+    .hv-label,
+    .hv-col,
+    .hv-wires,
+    .hv-wires-out,
+    .hv-engine {
+      grid-area: auto;
+    }
+
+    .hv-label {
+      margin-top: 0.4rem;
     }
   }
 
