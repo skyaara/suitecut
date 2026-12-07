@@ -124,8 +124,9 @@ from macOS 26. On Apple it now uses `strtod_l` in the C locale.
 
 ## Size
 
-The kit's files total 333 MB (318 MiB): the framework is 276 MiB, the
-session 7 MiB and the licences 5 MiB. Before thinning they total 381 MB.
+The codec kit's files total 336 MB (320 MiB): the framework is 277 MiB,
+the session 7 MiB and the licences 5 MiB. Before thinning they total
+383 MB. The official kit was 333 MB.
 - Thinning keeps only `en.lproj` of the framework's 220 locale folders.
   SwiftShader is kept.
 - Chromium falls back to en-US for any other language. On this Mac
@@ -173,7 +174,8 @@ python3 scripts/verify-embed-kit-macos.py --kit .suitecut/embed-kit \
 Build steps above run one at a time at `--parallel 2`; on a shared Mac, run
 them through its build-slot wrapper.
 
-`scripts/verify-embed-kit-macos.py` (2026-11-21, macOS 27 arm64): 56 of 56.
+`scripts/verify-embed-kit-macos.py` on the codec kit (2026-12-08, macOS 27
+arm64): 56 of 56. The official kit passed the same 56 on 2026-11-21.
 
 - **On the kit:**
   - `kit.json` lists exactly the kit's files, with the right sizes and
@@ -188,8 +190,8 @@ them through its build-slot wrapper.
 - **On a `cp -R` copy**, the way Napdock installs it, every check below ran
   against the copy:
   - The copy's signatures pass the same `codesign` check.
-  - `suitecut-native-cef_host_events` passed 64 of 64, and
-    `suitecut-native-cef_embed_frames` 23 of 23. These are the commands
+  - `suitecut-native-cef_host_events` passed 79 of 79, and
+    `suitecut-native-cef_embed_frames` 26 of 26. These are the commands
     `ctest -L embed-host-events` and `ctest -L embed-frames` run.
   - `scripts/verify-embed-sample-macos.py` passed.
   - Protocol 0, as browserhost speaks it: the session starts with
@@ -197,14 +199,17 @@ them through its build-slot wrapper.
     and title), `view screenshot` (a 1280x720 PNG with the page's colour) and
     `tabs close` all work, and `close` ends the session and its engine.
 
-The client's unit tests (`ctest -LE 'cef|embed'`) also pass at the 14.0
-target: 26 of 26.
+The client's unit tests (`ctest -LE 'cef|embed'`) also passed at the 14.0
+target: 26 of 26 (2026-11-21). On 2026-12-08 only the suites the crash and
+load-error change touched were run: `session_protocol_test`,
+`session_profiles_test`, `shared_session_test` and `embed_test`.
 
 **Not checked:**
 - macOS 14 itself. Only this macOS 27 Mac was available; the 14.0 minimum is
   checked in the load commands.
-- The `--cef codecs` kit. It needs an engine built against the codec SDK
-  with the static libraries.
+- The `--cef official` kit since 2026-11-21.
+- Codec playback in the kit itself: the codec SDK's playback was checked
+  on 2026-11-19 (`native/browser/CODECS.md`), not again through the kit.
 - Notarization, Gatekeeper and quarantine.
 - Linux, after the client changes. They are Apple-only (`#if __APPLE__`).
 - HTTPS through the static curl. The checks serve pages over HTTP on
