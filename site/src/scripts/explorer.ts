@@ -88,6 +88,10 @@ const iconUse = (name: string) =>
 const icons = {
   close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
   chevron: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
+  back: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>',
+  wrap: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h9a2.25 2.25 0 0 1 0 4.5H8.5M10 11 8.5 12.5 10 14M2.5 12.5h3"/></svg>',
+  copy: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/></svg>',
+  check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7"/></svg>',
   // GitHub's mark (Octicons, MIT).
   github:
     '<svg class="ex-gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>',
@@ -592,7 +596,9 @@ export function mountExplorer(): (() => void) | undefined {
   const wrapKey = 'suitecut-explorer-wrap'
   let wrapped = localStorage.getItem(wrapKey) === '1'
   const wrapButton = () =>
-    `<button type="button" data-wrap aria-pressed="${wrapped}" title="Wrap long lines">Wrap</button>`
+    `<button type="button" class="ex-icon-button" data-wrap aria-pressed="${wrapped}" aria-label="Wrap long lines" title="Wrap long lines">${icons.wrap}</button>`
+  const copyButton = () =>
+    `<button type="button" class="ex-icon-button" data-copy aria-label="Copy" title="Copy">${icons.copy}</button>`
   const setWrap = (value: boolean) => {
     wrapped = value
     localStorage.setItem(wrapKey, value ? '1' : '0')
@@ -617,7 +623,7 @@ export function mountExplorer(): (() => void) | undefined {
       )
       .join(
         '',
-      )}<span class="ex-code-tools">${wrapButton()}<button type="button" data-copy>Copy</button></span></div><div data-code-slot></div></div>`
+      )}<span class="ex-code-tools">${wrapButton()}${copyButton()}</span></div><div data-code-slot></div></div>`
 
   const fillCode = (key: string) => {
     const slot = panel.querySelector('[data-code-slot]')
@@ -625,10 +631,12 @@ export function mountExplorer(): (() => void) | undefined {
     if (slot && code) slot.replaceChildren(code)
   }
 
-  const head = (crumb: string, back?: { id: string; name: string }) =>
+  const head = (crumb: string, back?: { id: string; name: string }, tools = '') =>
     `<div class="ex-head"><div class="ex-crumb">${
-      back ? `<button type="button" data-goto="${back.id}">← ${escape(back.name)}</button>` : crumb
-    }</div><button type="button" class="ex-x" data-close aria-label="Close">${icons.close}</button></div>`
+      back
+        ? `<button type="button" class="ex-back" data-goto="${back.id}" title="Back to ${escape(back.name)}">${icons.back}<span>${escape(back.name)}</span></button>`
+        : crumb
+    }</div><div class="ex-head-tools">${tools}<button type="button" class="ex-x" data-close aria-label="Close" title="Close">${icons.close}</button></div></div>`
 
   const showPanel = (html: string, wide = false) => {
     panel.innerHTML = html
@@ -770,13 +778,19 @@ export function mountExplorer(): (() => void) | undefined {
     const folders = path.split('/').slice(0, -1)
     showPanel(
       `
-      ${head('', owner ? { id: owner.id, name: owner.name } : undefined)}
+      ${head(
+        '',
+        owner ? { id: owner.id, name: owner.name } : undefined,
+        wrapButton() + copyButton() + githubLink(github(path)),
+      )}
       <article class="ex-file">
         <h2 class="ex-file-name">${fileIcon(path)}<span>${escape(basename(path))}</span></h2>
-        <div class="ex-file-meta">
-          <p class="ex-crumb"><span class="ex-path" title="${escape(folders.join(' / '))}">${escape(folders.join(' / '))}</span><span data-lines></span></p>
-          <div class="ex-file-tools">${wrapButton()}<button type="button" data-copy>Copy</button>${githubLink(github(path))}</div>
-        </div>
+        <nav class="ex-path" aria-label="Folders">${folders
+          .map(
+            (name, i) =>
+              `<button type="button" data-folder="${escape(folders.slice(0, i + 1).join('/'))}">${escape(name)}</button>`,
+          )
+          .join('<span aria-hidden="true">/</span>')}</nav>
         <div data-file-body><p class="ex-file-state">Loading…</p></div>
       </article>`,
       true,
@@ -823,8 +837,6 @@ export function mountExplorer(): (() => void) | undefined {
       return
     }
     const lines = text.split('\n').length
-    const count = panel.querySelector('[data-lines]')
-    if (count) count.textContent = `${lines.toLocaleString('en')} lines`
     body.innerHTML = '<div class="ex-code"><div data-code-slot></div></div>'
     const slot = body.querySelector<HTMLElement>('[data-code-slot]')
     if (!slot) return
@@ -892,6 +904,21 @@ export function mountExplorer(): (() => void) | undefined {
     treeEl.querySelectorAll('.ex-row.is-current').forEach((el) => el.classList.remove('is-current'))
     if (!file) return
     treeEl.querySelector(`[data-file="${CSS.escape(file)}"]`)?.classList.add('is-current')
+  }
+
+  /** Opens a folder in the tree and brings it into view. */
+  function revealFolder(dir: string) {
+    const names = dir.split('/')
+    let row: HTMLElement | null = null
+    for (let i = 1; i <= names.length; i += 1) {
+      row = treeEl.querySelector<HTMLElement>(
+        `[data-dir="${CSS.escape(names.slice(0, i).join('/'))}"]`,
+      )
+      if (row) toggleFolder(row, true)
+    }
+    if (!row || !results.hidden) return
+    row.scrollIntoView({ block: 'nearest' })
+    row.focus({ preventScroll: true })
   }
 
   function revealFile(path: string) {
@@ -1088,6 +1115,7 @@ export function mountExplorer(): (() => void) | undefined {
       ['[data-zoom]', (el) => zoomCentre(Number(el.dataset.zoom) > 0 ? 1.25 : 0.8)],
       ['[data-fit]', () => fitAll()],
       ['[data-wrap]', () => setWrap(!wrapped)],
+      ['[data-folder]', (el) => revealFolder(el.dataset.folder ?? '')],
       [
         '[data-code-tab]',
         (el) => {
@@ -1100,10 +1128,17 @@ export function mountExplorer(): (() => void) | undefined {
       [
         '[data-copy]',
         (el) => {
-          const code = el.closest('.ex-code, .ex-file')?.querySelector('code')?.textContent ?? ''
+          const code =
+            (el.closest('.ex-code') ?? panel.querySelector('[data-file-body]'))?.querySelector(
+              'code',
+            )?.textContent ?? ''
           void navigator.clipboard?.writeText(code).then(() => {
-            el.textContent = 'Copied'
-            window.setTimeout(() => (el.textContent = 'Copy'), 1400)
+            el.innerHTML = icons.check
+            el.setAttribute('aria-label', 'Copied')
+            window.setTimeout(() => {
+              el.innerHTML = icons.copy
+              el.setAttribute('aria-label', 'Copy')
+            }, 1400)
           })
         },
       ],

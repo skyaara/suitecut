@@ -1105,11 +1105,18 @@ const data = {
     gap: 0.3rem;
     min-width: 0;
     color: var(--faint);
-    font: 500 12px / 1.4 var(--code);
+    font: 500 13px / 1.4 var(--sans);
   }
 
-  .ex-crumb button {
-    padding: 0;
+  /* Back to the part a file belongs to. */
+  .ex-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    height: 1.75rem;
+    margin-left: -0.4rem;
+    padding: 0 0.55rem 0 0.3rem;
     border: 0;
     color: var(--muted);
     background: none;
@@ -1117,16 +1124,34 @@ const data = {
     cursor: pointer;
   }
 
-  .ex-crumb button:hover {
+  .ex-back:hover {
     color: var(--heading);
+    background: var(--card-sunken);
+  }
+
+  .ex-back svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .ex-back span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .ex-x {
     display: grid;
     flex: none;
     place-items: center;
-    width: 1.9rem;
-    height: 1.9rem;
+    width: 1.75rem;
+    height: 1.75rem;
     border: 0;
     color: var(--muted);
     background: var(--card-sunken);
@@ -1200,43 +1225,13 @@ const data = {
     margin: -0.4rem 0;
   }
 
-  /* A file: its name, where it lives and its tools, then the code edge to edge. */
+  /* A file: its name and folders, then the code edge to edge. Its tools sit
+     in the header beside Close. */
   .ex-panel .ex-file-name {
-    margin-top: 0.5rem;
+    margin-top: 0.4rem;
   }
 
-  .ex-file-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-top: 0.3rem;
-  }
-
-  .ex-file-meta .ex-crumb {
-    flex-wrap: nowrap;
-    gap: 0;
-    margin: 0;
-    white-space: nowrap;
-  }
-
-  /* A long path gives way first; the line count stays beside it. */
-  .ex-path {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  [data-lines] {
-    flex: none;
-  }
-
-  [data-lines]:not(:empty)::before {
-    margin: 0 0.45rem;
-    content: '·';
-  }
-
-  .ex-file-tools,
+  .ex-head-tools,
   .ex-code-tools {
     display: flex;
     flex: none;
@@ -1248,19 +1243,66 @@ const data = {
     margin-left: auto;
   }
 
-  .ex-file-tools button {
-    padding: 0.25rem 0.55rem;
+  .ex-icon-button {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
     border: 0;
     color: var(--muted);
     background: transparent;
-    font: 500 12.5px / 18px var(--sans);
     cursor: pointer;
   }
 
-  .ex-file-tools button:hover,
-  .ex-file-tools button[aria-pressed='true'] {
+  .ex-icon-button:hover,
+  .ex-icon-button[aria-pressed='true'] {
     color: var(--heading);
     background: var(--card-sunken);
+  }
+
+  .ex-code-bar .ex-icon-button:hover,
+  .ex-code-bar .ex-icon-button[aria-pressed='true'] {
+    background: var(--paper);
+  }
+
+  .ex-icon-button svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The folders, each one opens in the tree. */
+  .ex-path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    margin-top: 0.2rem;
+    color: var(--faint);
+    font: 500 12px / 1.5 var(--code);
+  }
+
+  .ex-path button {
+    padding: 0;
+    border: 0;
+    color: var(--muted);
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .ex-path button:hover {
+    color: var(--heading);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .ex-path span {
+    margin: 0 0.25em;
   }
 
   .ex-code {
@@ -1294,7 +1336,7 @@ const data = {
     padding: 0.35rem 0.4rem 0;
   }
 
-  .ex-code-bar button {
+  .ex-code-bar button:not(.ex-icon-button) {
     padding: 0.25rem 0.6rem;
     border: 0;
     color: var(--muted);
@@ -1310,7 +1352,7 @@ const data = {
   }
 
   .ex-file .ex-code {
-    margin: 0.7rem -1rem -1rem;
+    margin: 0.6rem -1rem -1rem;
     border-inline: 0;
     border-bottom: 0;
   }
