@@ -25,7 +25,7 @@
   --space-10: 40px;
   --space-12: 48px;
   /* The page: wide enough for a page list, an article and its index side by side. */
-  --sheet: 120rem;
+  --sheet: 80rem;
   --gutter: clamp(1rem, 3vw, 2.5rem);
   /* The floating bar, its gap from the top, and the room it takes. */
   --bar-height: 2.75rem;
