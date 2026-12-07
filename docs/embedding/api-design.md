@@ -1435,8 +1435,10 @@ lists `crash` and `loadError`, and a `Tab` may add:
   "https://…"}` while the last main-frame load failed: Chromium's net error
   code, its `ERR_…` name (the number as text for a code CEF's list doesn't
   name) and the URL that failed. Never for `ERR_ABORTED`. It is cleared by
-  the next main-frame commit (a failed load's own error page commits before
-  its error, which sets it again) and by a recovery. Left out otherwise.
+  the next main-frame commit and by a recovery. Left out otherwise. With
+  the real engine (2026-12-08) a refused connection sends no commit of its
+  own, so the tab's `url` stays the page before; `loadError.url` is the one
+  that failed.
 
 Both reach a host through `tab.changed` and `tabs.list`; protocol 0 replies
 and older engines have neither. A client that doesn't know them ignores
