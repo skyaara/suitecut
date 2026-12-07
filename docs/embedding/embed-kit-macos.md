@@ -121,6 +121,10 @@ from macOS 26. On Apple it now uses `strtod_l` in the C locale.
 - `--cef official` packages the official archive instead, with no
   proprietary decoders. Either way the engine must be built against the
   same SDK; the packager checks the build's `CEF_ROOT`.
+- The release workflow (`.github/workflows/release.yml`) builds the engine a
+  second time against the codec SDK for the kit. The runtime archive keeps
+  the official build: its packager marks a codec build as held from
+  publication (`publicationHold`).
 
 ## Size
 

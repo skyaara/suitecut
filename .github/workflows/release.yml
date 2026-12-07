@@ -55,7 +55,7 @@ jobs:
     name: macOS arm64 archives
     needs: version
     runs-on: macos-26
-    timeout-minutes: 300
+    timeout-minutes: 360
     # The environment allows only native-v* tags and main and waits for a
     # reviewer; an empty name runs the job outside it, with no signing secrets.
     environment: ${{ (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && 'release' || '' }}
@@ -63,6 +63,9 @@ jobs:
       V: ${{ needs.version.outputs.version }}
       W: ${{ github.workspace }}/.suitecut/release
       SDK: ${{ github.workspace }}/.suitecut/release/cef-official-sdk
+      # The embed kit ships the codec build (docs/embedding/embed-kit-macos.md);
+      # the runtime archive stays on the official one.
+      CODEC_SDK: ${{ github.workspace }}/.suitecut/release/cef-codecs-sdk
       LIBYUV_ROOT: ${{ github.workspace }}/.suitecut/release/libyuv
       KIT_DEPS: ${{ github.workspace }}/.suitecut/release/kit-deps
       MEDIA: ${{ github.workspace }}/.suitecut/release/runtime-ffmpeg
@@ -124,9 +127,15 @@ jobs:
         with:
           path: ${{ env.SDK }}
           key: cef-macosarm64Official-${{ hashFiles('native/browser/cef-build.json') }}
-      - name: Fetch the pinned CEF SDK and libyuv
+      - name: Cache the codec CEF SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CODEC_SDK }}
+          key: cef-macosarm64-${{ hashFiles('native/browser/cef-build.json') }}
+      - name: Fetch the pinned CEF SDKs and libyuv
         run: |
           python3 scripts/fetch-cef-sdk.py --pin macosarm64Official --dest "$SDK"
+          python3 scripts/fetch-cef-sdk.py --pin macosarm64 --dest "$CODEC_SDK"
           commit=$(python3 -c "import json; print(json.load(open('native/browser/libyuv-build.json'))['commit'])")
           git init -q "$LIBYUV_ROOT"
           git -C "$LIBYUV_ROOT" fetch -q --depth=1 https://chromium.googlesource.com/libyuv/libyuv "$commit"
@@ -144,21 +153,26 @@ jobs:
           python3 scripts/build-runtime-ffmpeg-macos.py fetch --work "$MEDIA"
           python3 scripts/build-runtime-ffmpeg-macos.py build --work "$MEDIA" --openssl "$KIT_DEPS/prefix"
 
-      - name: Build the engine
+      # The same engine twice: against the official SDK for the runtime, and
+      # against the codec SDK for the embed kit.
+      - name: Build the engines
         run: |
           P=$KIT_DEPS/prefix
-          cmake -S native/browser -B "$W/engine" -DCMAKE_BUILD_TYPE=Release -DPROJECT_ARCH=arm64 \
-            -DCEF_ROOT="$SDK" -DLIBYUV_ROOT="$LIBYUV_ROOT" \
-            -DCMAKE_PREFIX_PATH=$P "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local" \
-            -DOPENSSL_ROOT_DIR=$P -DOPENSSL_USE_STATIC_LIBS=ON \
-            -DSUITECUT_PSL_INCLUDE_DIR=$P/include -DSUITECUT_PSL=$P/lib/libpsl.a \
-            -DSUITECUT_BROTLI_INCLUDE_DIR=$P/include \
-            -DSUITECUT_BROTLI_DECODER=$P/lib/libsuitecut-brotlidec.a \
-            -DSUITECUT_BROTLI_ENCODER=$P/lib/libsuitecut-brotlienc.a \
-            -DCMAKE_CXX_FLAGS=-D_LIBCPP_ENABLE_EXPERIMENTAL
-          cmake --build "$W/engine" --parallel 3
-          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$W/engine/suitecut-browser.app/Contents/Info.plist")
-          [ "$version" = "$V" ] || { echo "::error::The engine reports $version, not $V"; exit 1; }
+          for pair in "engine:$SDK" "engine-codecs:$CODEC_SDK"; do
+            dir=${pair%%:*} sdk=${pair#*:}
+            cmake -S native/browser -B "$W/$dir" -DCMAKE_BUILD_TYPE=Release -DPROJECT_ARCH=arm64 \
+              -DCEF_ROOT="$sdk" -DLIBYUV_ROOT="$LIBYUV_ROOT" \
+              -DCMAKE_PREFIX_PATH=$P "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local" \
+              -DOPENSSL_ROOT_DIR=$P -DOPENSSL_USE_STATIC_LIBS=ON \
+              -DSUITECUT_PSL_INCLUDE_DIR=$P/include -DSUITECUT_PSL=$P/lib/libpsl.a \
+              -DSUITECUT_BROTLI_INCLUDE_DIR=$P/include \
+              -DSUITECUT_BROTLI_DECODER=$P/lib/libsuitecut-brotlidec.a \
+              -DSUITECUT_BROTLI_ENCODER=$P/lib/libsuitecut-brotlienc.a \
+              -DCMAKE_CXX_FLAGS=-D_LIBCPP_ENABLE_EXPERIMENTAL
+            cmake --build "$W/$dir" --parallel 3
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$W/$dir/suitecut-browser.app/Contents/Info.plist")
+            [ "$version" = "$V" ] || { echo "::error::The $dir build reports $version, not $V"; exit 1; }
+          done
 
       - name: Build, test and install the clients
         run: |
@@ -194,8 +208,8 @@ jobs:
       - name: Package and verify the embed kit
         run: |
           kit=$W/out/embed-kit/suitecut-embed-kit-$V-macos-arm64
-          python3 scripts/package-embed-kit-macos.py package --cef official --cef-sdk "$SDK" \
-            --engine-build "$W/engine" --session "$W/client-static/suitecut-session" \
+          python3 scripts/package-embed-kit-macos.py package --cef codecs --cef-sdk "$CODEC_SDK" \
+            --engine-build "$W/engine-codecs" --session "$W/client-static/suitecut-session" \
             --deps "$KIT_DEPS" --output "$kit" --replace $NOTARIZE
           python3 scripts/verify-embed-kit-macos.py --kit "$kit" --client-build "$W/client-static" \
             --output "$W/proof-kit"
