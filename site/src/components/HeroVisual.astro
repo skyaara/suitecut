@@ -1,6 +1,8 @@
 ---
 // The home page's picture of the product: what goes into Suitecut, the engine
 // running a page, and what comes out, with signals running along the wires.
+import '@fontsource-variable/dancing-script/wght.css'
+
 import Icon, { type IconName } from './Icon.astro'
 
 // In plain words first; the technical name sits underneath.
@@ -42,22 +44,24 @@ const wiresOut = wires(outputs.length, 'out')
   role="img"
   aria-label="Your app, your code or your AI agent tells Suitecut what to do. Suitecut runs a real Chromium browser inside your app. Out come websites shown in your own window, video with sound, live streams, and pages an AI can read and use."
 >
-  <p class="hv-label hv-label-in" aria-hidden="true"><b>1</b> You tell it what to do</p>
-  <ul class="hv-col hv-col-in" aria-hidden="true">
-    {
-      inputs.map((item, index) => (
-        <li class="hv-chip" style={`--n:${index}`}>
-          <span class="hv-icon">
-            <Icon name={item.icon} />
-          </span>
-          <span>
-            <b>{item.name}</b>
-            <small>{item.detail}</small>
-          </span>
-        </li>
-      ))
-    }
-  </ul>
+  <div class="hv-stack hv-stack-in">
+    <p class="hv-label hv-label-in" aria-hidden="true"><b>1</b> You tell it what to do</p>
+    <ul class="hv-col hv-col-in" aria-hidden="true">
+      {
+        inputs.map((item, index) => (
+          <li class="hv-chip" style={`--n:${index}`}>
+            <span class="hv-icon">
+              <Icon name={item.icon} />
+            </span>
+            <span>
+              <b>{item.name}</b>
+              <small>{item.detail}</small>
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
 
   <div class="hv-wires" aria-hidden="true">
     <svg viewBox={`0 0 ${span} ${wiresIn.height}`} style={`height:${wiresIn.height / 10}rem`}>
@@ -75,39 +79,38 @@ const wiresOut = wires(outputs.length, 'out')
     <span class="hv-down"><i></i><i></i></span>
   </div>
 
-  <p class="hv-label hv-label-mid" aria-hidden="true">
-    <b>2</b> A real browser runs inside your app
-  </p>
-  <div class="hv-engine" aria-hidden="true">
-    <div class="hv-bar">
-      <span class="hv-dots"><i></i><i></i><i></i></span>
-      <span class="hv-url">example.com/search</span>
-      <span class="hv-rec">Recording</span>
-    </div>
-    <div class="hv-page">
-      <div class="hv-head"></div>
-      <div class="hv-search">
-        <span class="hv-typed">mechanical keyboard</span>
-        <span class="hv-go">Search</span>
+  <div class="hv-stack hv-stack-mid">
+    <p class="hv-label hv-label-mid" aria-hidden="true">
+      <b>2</b> A real browser runs inside your app
+    </p>
+    <div class="hv-engine" aria-hidden="true">
+      <div class="hv-bar">
+        <span class="hv-dots"><i></i><i></i><i></i></span>
+        <span class="hv-url">example.com/search</span>
+        <span class="hv-rec">Recording</span>
       </div>
-      <div class="hv-results">
-        <i></i><i></i><i></i>
-      </div>
-      <svg class="hv-cursor" viewBox="0 0 24 24"
-        ><path d="M5 3l13 8.5-6 1.2-3.2 5.6L5 3Z"></path></svg
-      >
-      <div class="hv-log">
-        <div>
-          <span>AI agent</span><br />
-          looks at the page<br />
-          types, then clicks Search
+      <div class="hv-page">
+        <div class="hv-head"></div>
+        <div class="hv-search">
+          <span class="hv-typed">mechanical keyboard</span>
+          <span class="hv-go">Search</span>
+        </div>
+        <div class="hv-results">
+          <i></i><i></i><i></i>
+        </div>
+        <svg class="hv-cursor" viewBox="0 0 24 24"
+          ><path d="M5 3l13 8.5-6 1.2-3.2 5.6L5 3Z"></path></svg
+        >
+        <div class="hv-log">
+          <div>
+            <span>AI agent</span><br />
+            looks at the page<br />
+            types, then clicks Search
+          </div>
         </div>
       </div>
     </div>
-    <div class="hv-foot">
-      <b>Suitecut: the same engine as Chrome</b>
-      <span>Chromium 156 · CEF</span>
-    </div>
+    <p class="hv-caption" aria-hidden="true">Suitecut: the same engine as Chrome</p>
   </div>
 
   <div class="hv-wires hv-wires-out" aria-hidden="true">
@@ -126,22 +129,24 @@ const wiresOut = wires(outputs.length, 'out')
     <span class="hv-down"><i></i><i></i></span>
   </div>
 
-  <p class="hv-label hv-label-out" aria-hidden="true"><b>3</b> You get</p>
-  <ul class="hv-col hv-col-out" aria-hidden="true">
-    {
-      outputs.map((item, index) => (
-        <li class="hv-chip" style={`--n:${index + 3}`}>
-          <span class="hv-icon">
-            <Icon name={item.icon} />
-          </span>
-          <span>
-            <b>{item.name}</b>
-            <small>{item.detail}</small>
-          </span>
-        </li>
-      ))
-    }
-  </ul>
+  <div class="hv-stack hv-stack-out">
+    <p class="hv-label hv-label-out" aria-hidden="true"><b>3</b> You get</p>
+    <ul class="hv-col hv-col-out" aria-hidden="true">
+      {
+        outputs.map((item, index) => (
+          <li class="hv-chip" style={`--n:${index + 3}`}>
+            <span class="hv-icon">
+              <Icon name={item.icon} />
+            </span>
+            <span>
+              <b>{item.name}</b>
+              <small>{item.detail}</small>
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
 </div>
 
 <style>
@@ -155,6 +160,43 @@ const wiresOut = wires(outputs.length, 'out')
       minmax(0, 14rem);
     align-items: center;
     justify-content: center;
+    padding: 2.4rem 0 3.4rem;
+  }
+
+  /* Each step is named right over its own column, and the engine has a handwritten
+     caption under it. Both sit outside the flow, so the columns stay centred on each
+     other and the wires meet their ports. */
+  .hv-stack {
+    position: relative;
+    min-width: 0;
+  }
+
+  .hv-stack .hv-label {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    justify-content: flex-start;
+    margin: 0 0 0.9rem;
+  }
+
+  .hv-stack-mid .hv-label {
+    justify-content: center;
+  }
+
+  .hv-caption {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    margin: 0.85rem 0 0;
+    color: var(--heading);
+    font-family: 'Dancing Script Variable', 'Snell Roundhand', cursive;
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    animation: hv-rise 700ms var(--ease-out) both 450ms;
   }
 
   /* The three steps, named over their columns. */
@@ -182,36 +224,24 @@ const wiresOut = wires(outputs.length, 'out')
     border-radius: 50%;
   }
 
-  .hv-label-in {
+  .hv-stack-in {
     grid-area: 1 / 1;
   }
 
-  .hv-label-mid {
+  .hv-wires {
+    grid-area: 1 / 2;
+  }
+
+  .hv-stack-mid {
     grid-area: 1 / 3;
   }
 
-  .hv-label-out {
-    grid-area: 1 / 5;
-  }
-
-  .hv-col-in {
-    grid-area: 2 / 1;
-  }
-
-  .hv-wires {
-    grid-area: 2 / 2;
-  }
-
   .hv-wires-out {
-    grid-area: 2 / 4;
+    grid-area: 1 / 4;
   }
 
-  .hv-engine {
-    grid-area: 2 / 3;
-  }
-
-  .hv-col-out {
-    grid-area: 2 / 5;
+  .hv-stack-out {
+    grid-area: 1 / 5;
   }
 
   .hv-col {
@@ -481,29 +511,6 @@ const wiresOut = wires(outputs.length, 'out')
     color: var(--on-ink);
   }
 
-  .hv-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
-    padding: 0.65rem 0.9rem;
-    border-top: 1px solid var(--line);
-    font-size: 13px;
-    line-height: 20px;
-  }
-
-  .hv-foot b {
-    color: var(--heading);
-    font-weight: 500;
-  }
-
-  .hv-foot span {
-    color: var(--muted);
-    font-family: var(--code);
-    font-size: 12px;
-  }
-
   @keyframes hv-rise {
     from {
       opacity: 0;
@@ -690,16 +697,31 @@ const wiresOut = wires(outputs.length, 'out')
       display: none;
     }
 
-    .hv-label,
-    .hv-col,
+    .hv {
+      padding: 0;
+    }
+
+    .hv-stack,
     .hv-wires,
-    .hv-wires-out,
-    .hv-engine {
+    .hv-wires-out {
       grid-area: auto;
     }
 
-    .hv-label {
-      margin-top: 0.4rem;
+    .hv-stack {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      width: 100%;
+    }
+
+    .hv-stack .hv-label,
+    .hv-caption {
+      position: static;
+    }
+
+    .hv-stack .hv-label {
+      justify-content: center;
+      margin: 0.4rem 0 1rem;
     }
   }
 
