@@ -71,7 +71,7 @@ const ways = [
     slug: 'engine',
     verb: 'Spawn the engine',
     name: 'suitecut-browser',
-    text: 'A sandboxed child process: JSON commands on stdin, frames and sound back on stdout.',
+    text: 'The CEF program itself, as a sandboxed child process: JSON on stdin, frames and sound on stdout.',
     status: 'macOS ARM64 · Linux x64',
   },
   {
@@ -131,6 +131,25 @@ const engineSpecs: Spec[] = [
   ['Backpressure', 'Callbacks never wait on pipes; one pending frame, audio queued whole'],
 ]
 
+// What being CEF means for the person embedding it, and what they no longer do themselves.
+const cefSpecs: Spec[] = [
+  [
+    'Chromium',
+    'CEF 156.0.30 on Chromium 156.0.8078.96, stable channel; the official build by default',
+  ],
+  ['You link', 'SuiteCut::Client or its C ABI; your code never includes a CEF header'],
+  ['Done for you', 'CEF\u2019s app and handler classes, the framework bundle and its helper apps'],
+  [
+    'Its own process',
+    'CEF runs in a sandboxed engine your program starts and owns, not inside yours',
+  ],
+  [
+    'Frames and sound',
+    'CefRenderHandler::OnPaint and CefAudioHandler, not screenshots or a debugging port',
+  ],
+  ['In a Mac app', 'The signed kit carries the CEF framework; tabs reach your views as IOSurfaces'],
+]
+
 const platformSpecs: Spec[] = [
   ['Release', `${release.name} for ${release.platform}; interfaces can still change before 1.0`],
   ['macOS', 'All four archives, the full runtime included, need macOS 14'],
@@ -153,21 +172,23 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
 ---
 
 <BaseLayout
-  title="suitecut · the embeddable browser engine"
-  description="An embeddable Chromium: a C++ library with a C ABI, an engine you ship inside your own Mac app, native recording and streaming, and an MCP server for agents."
+  title="suitecut · the CEF engine you embed"
+  description="CEF, the Chromium Embedded Framework, packaged to embed: a pinned CEF engine behind a C++ library with a C ABI, a kit for Mac apps, native recording and streaming, and an MCP server for agents."
   current="home"
 >
   <div class="home prose">
     <section class="hero">
       <div class="hero-text">
-        <h1>The browser engine you embed</h1>
+        <h1>The CEF engine you embed</h1>
         <p class="lede">
-          suitecut is Chromium packaged to be built into other software, the way libghostty is a
-          terminal you build into yours. Link a C++ library or its C ABI, ship the engine inside
-          your own Mac app, and <span class="dp-marker dp-marker-red dp-marker-inline"
-            >draw its tabs in your own views</span
-          > while an agent works in them. Video and sound come straight from the renderer, so the same
-          engine records and streams what it draws.
+          suitecut is CEF, the Chromium Embedded Framework, packaged to be built into other
+          software, the way libghostty is a terminal you build into yours. You get real Chromium on
+          a pinned CEF 156 build behind a C++ library and a C ABI, and <span
+            class="dp-marker dp-marker-red dp-marker-inline"
+            >your code never includes a CEF header</span
+          >. Ship the engine inside your own Mac app and draw its tabs in your own views while an
+          agent works in them. Video and sound come straight from CEF's renderer, so the same engine
+          records and streams what it draws.
         </p>
         <p class="hero-actions">
           <a class="tag" href={sitePath('/docs')}>Get started</a>
@@ -182,9 +203,34 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
       </div>
     </section>
 
+    <section class="feature" id="cef">
+      <div class="feature-text">
+        <h2>It is CEF, with the CEF work done</h2>
+        <p>
+          The engine is a Chromium Embedded Framework program, so pages get the Chromium that the
+          stable channel ships. suitecut writes the CEF side once, pins the build and puts a library
+          in front of it, so embedding Chromium is a link line instead of a CEF integration.
+        </p>
+        <p class="feature-more">
+          <a href={sitePath('/components/engine')}>The engine</a>
+          <a href={sitePath('/docs/how-it-works')}>How it works</a>
+        </p>
+      </div>
+      <dl class="specs">
+        {
+          cefSpecs.map(([key, value]) => (
+            <div>
+              <dt>{key}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
     <section class="band" id="components">
       <header class="band-head">
-        <h2>Four ways to put a browser in your software</h2>
+        <h2>Four ways to build CEF into your software</h2>
         <p>
           Each is a component with its own page: a diagram, a quick start, what you get and its
           limits.
