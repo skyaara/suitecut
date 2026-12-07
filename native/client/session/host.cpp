@@ -19,8 +19,16 @@ namespace suitecut::session {
 namespace {
 using Clock = std::chrono::steady_clock;
 // The engine's refusal of a command on a page whose renderer died
-// (native/browser/page/commands.cc).
+// (native/browser/page/commands.cc), and of a recovery on a live page
+// (recovery_controller.inc).
 constexpr const char* kRendererTerminated = "Browser renderer terminated";
+constexpr const char* kRecoveryNotNeeded = "requires a failed, open page";
+// What a host or agent is told for a command on a crashed tab.
+constexpr const char* kPageCrashed =
+    "The page crashed. Navigate or reload the tab to recover it.";
+// How long a recovery waits for the engine's pagerecovered to reach Pump,
+// once the engine has answered; it is sent before the answer.
+constexpr auto kRecoveredWait = std::chrono::seconds(5);
 
 // Why |path| cannot answer a chooser in |mode|, or "". A path to read is
 // absolute, exists and is a readable regular file, or a directory for a
@@ -104,6 +112,12 @@ Host::Host(HostOptions options)
                    ready.at("capabilities").at("hostEvents") == Json(true);
     layer_views_ = host_events_ && ready.at("capabilities").contains("layerViews") &&
                    ready.at("capabilities").at("layerViews") == Json(true);
+    // An engine from before these sends no loaderror and reloads whatever a
+    // recoverPage names.
+    load_errors_ = host_events_ && ready.at("capabilities").contains("loadErrors") &&
+                   ready.at("capabilities").at("loadErrors") == Json(true);
+    recover_target_ = host_events_ && ready.at("capabilities").contains("recoverTarget") &&
+                      ready.at("capabilities").at("recoverTarget") == Json(true);
   } catch (...) {
   }
   // Page 1 is the engine's main page; it stays blank and belongs to nobody.
@@ -240,6 +254,40 @@ Host::CallResult Host::Agent(const std::string& owner, int page, const std::stri
   }
   agent.driver->call("pages", Json{{"action", "switch"}, {"pageId", page}});
   CallResult out;
+  const auto seen = CrashesSeen(page);
+  try {
+    AgentCall(agent, page, tool, arguments, claim, held, allowed, out);
+  } catch (const Refused&) {
+    throw;
+  } catch (const std::exception& error) {
+    // Any other call on a page whose renderer died: say so plainly, and the
+    // tab shows crashed even before the engine's packet arrives.
+    if (std::string(error.what()).find(kRendererTerminated) == std::string::npos) throw;
+    MarkCrashed(page, seen);
+    throw Refused("page_crashed", kPageCrashed);
+  }
+  std::lock_guard lock(state_);
+  const auto found = tabs_.find(page);
+  if (claim == Claim::after) {
+    if (found != tabs_.end() && found->second.control == Control::unclaimed) {
+      found->second.control = Control::agent;
+      ++found->second.generation;
+      Changed();
+      EmitTab(page, found->second);
+    }
+  } else {
+    // A person who took the tab meanwhile did not cancel the call (the engine
+    // cannot preempt one), but the agent should know it no longer holds it.
+    out.control_lost = found == tabs_.end() || found->second.control != Control::agent ||
+                       found->second.generation != held;
+  }
+  out.generation = found != tabs_.end() ? found->second.generation : held;
+  return out;
+}
+
+void Host::AgentCall(OwnerAgent& agent, int page, const std::string& tool, const Json& arguments,
+                     Claim claim, std::uint64_t held, const std::set<std::string>* allowed,
+                     CallResult& out) {
   if (tool == "code") {
     // One script, many calls, all on this tab and under this owner's lock.
     // Each call asks again whose tab it is: a person who takes it stops the
@@ -265,26 +313,52 @@ Host::CallResult Host::Agent(const std::string& owner, int page, const std::stri
       }
       return Run(agent, name, input);
     });
+  } else if (const auto recovery = AgentRecovery(tool, arguments)) {
+    // A navigation recovers a crashed tab, for an agent as for a person:
+    // the recovery goes where the call goes, and its answer is the call's.
+    bool recover = Crashed(page);
+    if (!recover) {
+      const auto seen = CrashesSeen(page);
+      try {
+        out.result = Run(agent, tool, arguments);
+      } catch (const std::exception& error) {
+        if (std::string(error.what()).find(kRendererTerminated) == std::string::npos) throw;
+        MarkCrashed(page, seen);
+        recover = true;
+      }
+    }
+    if (recover) {
+      if (auto recovered = RecoverEngine(page, recovery->first, recovery->second))
+        out.result = std::move(*recovered);
+      else
+        out.result = Run(agent, tool, arguments);
+    }
   } else {
     out.result = Run(agent, tool, arguments);
   }
-  std::lock_guard lock(state_);
-  const auto found = tabs_.find(page);
-  if (claim == Claim::after) {
-    if (found != tabs_.end() && found->second.control == Control::unclaimed) {
-      found->second.control = Control::agent;
-      ++found->second.generation;
-      Changed();
-      EmitTab(page, found->second);
-    }
-  } else {
-    // A person who took the tab meanwhile did not cancel the call (the engine
-    // cannot preempt one), but the agent should know it no longer holds it.
-    out.control_lost = found == tabs_.end() || found->second.control != Control::agent ||
-                       found->second.generation != held;
+}
+
+std::optional<std::pair<Json, std::string>> Host::AgentRecovery(const std::string& tool,
+                                                               const Json& arguments) const {
+  if (!arguments.is_object()) return std::nullopt;
+  auto text = [&](const char* key, const char* fallback) {
+    return arguments.contains(key) && arguments.at(key).is_string()
+               ? arguments.at(key).as_string()
+               : std::string(fallback);
+  };
+  const auto wait = text("waitUntil", "load");
+  if (tool == "navigate" && arguments.contains("url") && arguments.at("url").is_string()) {
+    // An engine that can't aim a recovery reloads the crashed page instead,
+    // so its agent navigates again once the tab is live.
+    if (!recover_target_) return std::nullopt;
+    return std::pair{Json{{"url", arguments.at("url")}}, wait};
   }
-  out.generation = found != tabs_.end() ? found->second.generation : held;
-  return out;
+  if (tool != "history") return std::nullopt;
+  const auto action = text("action", "");
+  if (action == "reload") return std::pair{Json::object{}, wait};
+  if ((action == "back" || action == "forward") && recover_target_)
+    return std::pair{Json{{"history", action}}, wait};
+  return std::nullopt;
 }
 
 Json Host::Run(OwnerAgent& agent, const std::string& name, const Json& arguments) {
@@ -538,7 +612,8 @@ Json Host::Navigate(const std::string& owner, int page, Json fields) {
 Json Host::Stop(const std::string& owner, int page) {
   if (!host_events_) throw Refused("unsupported", "This engine cannot stop a load for a host");
   Take(owner, page);
-  Engine(page, Json{{"command", "host"}, {"action", "stop"}});
+  // A crashed tab is loading nothing: there is nothing to stop.
+  if (!Crashed(page)) Engine(page, Json{{"command", "host"}, {"action", "stop"}});
   return Describe(page);
 }
 
@@ -786,9 +861,16 @@ void Host::Settle(suitecut::Request& request) {
   const auto packet = request.result.get();
   const auto header = Json::parse(packet.header);
   if (header.contains("ok") && header.at("ok").is_bool() && !header.at("ok").as_bool())
-    throw std::runtime_error(header.contains("error") && header.at("error").is_string()
-                                 ? header.at("error").as_string()
-                                 : std::string("Engine refused the command"));
+    EngineRefused(header);
+}
+
+void Host::EngineRefused(const Json& header) {
+  const auto message = header.contains("error") && header.at("error").is_string()
+                           ? header.at("error").as_string()
+                           : std::string("Engine refused the command");
+  if (message.find(kRendererTerminated) != std::string::npos)
+    throw Refused("page_crashed", kPageCrashed);
+  throw std::runtime_error(message);
 }
 
 Json Host::ViewCommand(const std::string& owner, int page, Json fields) {
@@ -1288,78 +1370,150 @@ void Host::NavigateEngine(int page, Json fields) {
   }
   fields["waitUntil"] = "commit";
   // A tab whose renderer died refuses every command until it is recovered.
-  // Recovery reloads the page, so for a reload it is the whole navigation;
-  // a URL, back or forward then runs on the recovered page.
-  const bool reload = fields.at("command") == Json("reload");
-  bool crashed = false;
-  {
-    std::lock_guard lock(state_);
-    if (const auto found = tabs_.find(page); found != tabs_.end()) crashed = found->second.crashed;
-  }
-  if (crashed) {
-    RecoverEngine(page);
-    if (reload) return;
-  }
-  try {
-    Engine(page, fields, std::chrono::milliseconds(30000));
-    return;
-  } catch (const std::exception& error) {
-    // The crash's packet may not have reached Pump yet: the engine's
-    // refusal says so first.
-    if (crashed || std::string(error.what()).find(kRendererTerminated) == std::string::npos)
+  // The crash packet may not have reached Pump yet: then the engine's
+  // refusal says so first.
+  if (!Crashed(page)) {
+    const auto seen = CrashesSeen(page);
+    try {
+      Engine(page, fields, std::chrono::milliseconds(30000));
+      return;
+    } catch (const Refused& refused) {
+      if (refused.code != "page_crashed") throw Refused("navigation_failed", refused.what());
+    } catch (const std::exception& error) {
       // A page that fails to load still changed; its URL comes from the
-      // engine's navigation events.
+      // engine's navigation and loaderror events.
       throw Refused("navigation_failed", error.what());
-  }
-  {
-    std::lock_guard lock(state_);
-    if (const auto found = tabs_.find(page); found != tabs_.end() && !found->second.crashed) {
-      found->second.crashed = true;
-      found->second.loading = false;
-      Changed();
-      EmitTab(page, found->second);
     }
+    MarkCrashed(page, seen);
   }
-  RecoverEngine(page);
-  if (reload) return;
+  // The recovery goes where the person is going, so a page that crashes as
+  // it loads is not loaded again on the way out. An engine that can't aim a
+  // recovery reloads the page, and the command then runs on it.
+  const auto& command = fields.at("command").as_string();
+  Json target = Json::object{};
+  if (recover_target_ && (command == "navigateFrame" || command == "navigate"))
+    target["url"] = fields.at("url");
+  else if (recover_target_ && command == "historyBack")
+    target["history"] = "back";
+  else if (recover_target_ && command == "historyForward")
+    target["history"] = "forward";
+  const bool done = command == "reload" || !target.as_object().empty();
+  // A recovery that another navigation made first leaves this one to run.
+  if (RecoverEngine(page, std::move(target), "commit") && done) return;
   try {
     Engine(page, std::move(fields), std::chrono::milliseconds(30000));
+  } catch (const Refused& refused) {
+    if (refused.code == "page_crashed")
+      throw Refused("navigation_failed", "The page crashed again before it could navigate");
+    throw Refused("navigation_failed", refused.what());
   } catch (const std::exception& error) {
     throw Refused("navigation_failed", error.what());
   }
 }
 
-void Host::RecoverEngine(int page) {
+bool Host::Crashed(int page) const {
+  std::lock_guard lock(state_);
+  const auto found = tabs_.find(page);
+  return found != tabs_.end() && found->second.crashed;
+}
+
+std::uint64_t Host::CrashesSeen(int page) const {
+  std::lock_guard lock(state_);
+  const auto found = tabs_.find(page);
+  return found != tabs_.end() ? found->second.crashes : 0;
+}
+
+void Host::MarkCrashed(int page, std::uint64_t seen) {
+  std::lock_guard lock(state_);
+  const auto found = tabs_.find(page);
+  // Once Pump has read the crash, its packets say whether the tab is still
+  // crashed: a recovery may already have come after it.
+  if (found != tabs_.end() && found->second.crashes == seen) CrashedLocked(page, found->second);
+}
+
+void Host::CrashedLocked(int page, Tab& tab) {
+  if (tab.crashed) return;
+  tab.crashed = true;
+  // Whatever was loading stopped with the renderer.
+  const bool was_loading = tab.loading;
+  tab.loading = false;
+  Changed();
+  EmitTab(page, tab);
+  if (was_loading) {
+    Emit(tab.owner, Json{{"type", "tab.loading"},
+                         {"page", page},
+                         {"loading", false},
+                         {"progress", tab.progress},
+                         {"canGoBack", tab.can_go_back},
+                         {"canGoForward", tab.can_go_forward}});
+  }
+}
+
+std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string& wait) {
+  // One recovery per tab at a time: the engine joins a second recoverPage to
+  // the first's load, which would drop the second one's target. A call that
+  // waited finds the tab live, and its own command runs.
+  {
+    std::unique_lock lock(state_);
+    changed_.wait(lock, [&] {
+      const auto found = tabs_.find(page);
+      return found == tabs_.end() || !found->second.recovering;
+    });
+    const auto found = tabs_.find(page);
+    if (found == tabs_.end() || !found->second.crashed) return std::nullopt;
+    found->second.recovering = true;
+  }
+  struct Done {
+    Host& host;
+    int page;
+    ~Done() {
+      std::lock_guard lock(host.state_);
+      if (const auto found = host.tabs_.find(page); found != host.tabs_.end())
+        found->second.recovering = false;
+      host.changed_.notify_all();
+    }
+  } done{*this, page};
+  fields["command"] = "recoverPage";
+  fields["waitUntil"] = wait;
+  std::optional<Json> reply;
   try {
-    Engine(page, Json{{"command", "recoverPage"}, {"waitUntil", "commit"}},
-           std::chrono::milliseconds(30000));
+    reply = Engine(page, std::move(fields), std::chrono::milliseconds(30000));
+  } catch (const Refused& refused) {
+    // The renderer died again while the recovery loaded.
+    if (refused.code == "page_crashed")
+      throw Refused("navigation_failed", "The page crashed again while the tab was recovering");
+    throw Refused("navigation_failed", refused.what());
   } catch (const std::exception& error) {
     const std::string message = error.what();
-    // Another navigation recovered it first: it is live again.
-    if (message.find("requires a failed, open page") != std::string::npos) return;
-    throw Refused("navigation_failed", "The page crashed and could not be reloaded: " + message);
+    // Another navigation recovered it first: it is live again, and this
+    // one's command still has to run.
+    if (message.find(kRecoveryNotNeeded) == std::string::npos)
+      throw Refused("navigation_failed", "The crashed page could not be recovered: " + message);
   }
-  // The engine sends pagerecovered before it answers; Pump may not have
-  // read it yet, and the tab is live either way.
-  std::lock_guard lock(state_);
-  if (const auto found = tabs_.find(page); found != tabs_.end() && found->second.crashed) {
-    found->second.crashed = false;
-    found->second.load_error.reset();
+  // The engine sends pagerecovered before it answers. Pump marks the tab
+  // live when it reads it, after any crash packet still queued before it,
+  // so the tab never shows live and then crashed again.
+  std::unique_lock lock(state_);
+  const auto live = [&] {
+    const auto found = tabs_.find(page);
+    return found == tabs_.end() || !found->second.crashed;
+  };
+  if (!changed_.wait_for(lock, kRecoveredWait, live)) {
+    auto& tab = tabs_.at(page);  // live() is false only while the tab is open
+    tab.crashed = false;
+    tab.load_error.reset();
     Changed();
-    EmitTab(page, found->second);
+    EmitTab(page, tab);
   }
+  return reply;
 }
 
 Json Host::Engine(int page, Json fields, std::chrono::milliseconds timeout) {
   fields["pageId"] = page;
   const auto packet = transport_->call_json(std::move(fields), timeout);
   const auto header = Json::parse(packet.header);
-  if (header.contains("ok") && header.at("ok").is_bool() && !header.at("ok").as_bool()) {
-    const auto message = header.contains("error") && header.at("error").is_string()
-                             ? header.at("error").as_string()
-                             : std::string("Engine refused the command");
-    throw std::runtime_error(message);
-  }
+  if (header.contains("ok") && header.at("ok").is_bool() && !header.at("ok").as_bool())
+    EngineRefused(header);
   if (packet.payload.empty()) return Json::object{};
   return Json::parse(std::string(packet.payload.begin(), packet.payload.end()));
 }
@@ -1476,8 +1630,7 @@ void Host::Pump() {
         std::lock_guard lock(state_);
         if (auto found = tabs_.find(page); found != tabs_.end()) {
           // A main-frame commit: a new document, so the last load's failure
-          // is over. A failed load's error page commits before its
-          // loaderror, which sets it again.
+          // is over. (A failed load's error page sends none.)
           found->second.url = header.at("url").as_string();
           found->second.load_error.reset();
           Changed();
@@ -1488,18 +1641,18 @@ void Host::Pump() {
         // tab stays open, showing nothing live, until tabs.navigate
         // recovers it.
         const int page = static_cast<int>(header.at("pageId").as_int());
-        const bool crashed = type == "pagecrash";
         std::lock_guard lock(state_);
         if (auto found = tabs_.find(page); found != tabs_.end()) {
           auto& tab = found->second;
-          tab.crashed = crashed;
-          if (crashed) {
-            tab.loading = false;
-          } else {
+          if (type == "pagecrash") {
+            ++tab.crashes;
+            CrashedLocked(page, tab);
+          } else if (tab.crashed || tab.load_error) {
+            tab.crashed = false;
             tab.load_error.reset();
+            Changed();
+            EmitTab(page, tab);
           }
-          Changed();
-          EmitTab(page, tab);
         }
       } else if (type == "context" && !packet->payload.empty()) {
         const auto event = Json::parse(std::string(packet->payload.begin(), packet->payload.end()));
@@ -1628,16 +1781,22 @@ std::optional<std::string> Host::HostPacket(int page, const Json& event) {
     Emit(tab.owner, Json{{"type", "tab.title"}, {"page", page}, {"title", event.at("title")}});
   } else if (name == "loaderror") {
     // A failed main-frame load (never an abort): the host shows an error
-    // page until the next commit.
+    // page until the next commit. Chromium's error page stands at the URL
+    // that failed, though the engine reports no commit for it, so the tab's
+    // URL is that one, as an address bar shows it.
     const auto code = event.contains("code") && event.at("code").is_integer()
                           ? event.at("code").as_int()
                           : std::int64_t{-2};  // net::ERR_FAILED
-    tab.load_error = Json{
-        {"code", code},
-        {"name", event.contains("name") && event.at("name").is_string()
-                     ? event.at("name")
-                     : Json(std::to_string(code))},
-        {"url", event.contains("url") && event.at("url").is_string() ? event.at("url") : Json("")}};
+    const auto url = event.contains("url") && event.at("url").is_string()
+                         ? event.at("url").as_string()
+                         : std::string();
+    tab.load_error = Json{{"code", code},
+                          {"name", event.contains("name") && event.at("name").is_string() &&
+                                           !event.at("name").as_string().empty()
+                                       ? event.at("name")
+                                       : Json(std::to_string(code))},
+                          {"url", url}};
+    if (!url.empty()) tab.url = url;
     Changed();
     EmitTab(page, tab);
   } else if (name == "cursor") {

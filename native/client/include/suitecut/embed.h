@@ -146,9 +146,10 @@ SC_API void sc_tab_init(sc_tab* tab);
 /* {"tabs":[{page, control, generation, url, title}], "cursor"}. With host
  * events (capability "tab.loading"), each tab also has loading, canGoBack
  * and canGoForward, and a popup its opener's page as "opener". With the
- * capabilities "crash" and "loadError", a tab whose renderer died has
- * "crashed":true (navigating it recovers it), and one whose last main-frame
- * load failed has "loadError":{code, name, url}. */
+ * capability "crash", a tab whose renderer died has "crashed":true
+ * (navigating it recovers it; other calls on it are refused as
+ * "page_crashed"); with "loadError", one whose last main-frame load failed
+ * has "loadError":{code, name, url}. */
 SC_API sc_status sc_tab_list(sc_session* session, sc_json** out, sc_error* error);
 /* |url| NULL opens a blank tab. A host's tab opens unclaimed unless
  * for_agent != 0; an agent's opens held by the agent. */

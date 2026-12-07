@@ -217,6 +217,10 @@ auto Source::MaybeReady() -> void {
   // does not know.
   if (HostEventsEnabled()) {
     capabilities->SetBool("hostEvents", true);
+    // A failed main-frame load is a loaderror host event, and recoverPage
+    // takes a url or history target.
+    capabilities->SetBool("loadErrors", true);
+    capabilities->SetBool("recoverTarget", true);
 #if defined(__APPLE__)
     // Windowed pages shown through a remote layer (newPage layer, layerView).
     if (!ChromeWindowMode()) capabilities->SetBool("layerViews", true);

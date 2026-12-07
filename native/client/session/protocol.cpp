@@ -711,12 +711,14 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       if (host_.LayerViews() && role != "agent" && !bound.grant)
         capabilities.push_back("view.remoteLayer");
       if (host_.HostEvents())
-        // crash: a tab's `crashed` field, and tabs.navigate recovering it;
-        // loadError: a tab's `loadError` field.
+        // crash: a tab's `crashed` field, `page_crashed`, and tabs.navigate
+        // recovering a crashed tab.
         for (const auto* name :
              {"tabs.stop", "tab.loading", "tab.title", "view.cursor", "input.ime", "input.edit",
-              "prompts.person", "find", "view.menus", "crash", "loadError"})
+              "prompts.person", "find", "view.menus", "crash"})
           capabilities.push_back(name);
+      // A tab's `loadError` field, from an engine that reports failed loads.
+      if (host_.LoadErrors()) capabilities.push_back("loadError");
       Json::array groups;
       for (std::size_t begin = 0; begin <= bound.groups.size();) {
         const auto end = bound.groups.find(',', begin);

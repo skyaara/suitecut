@@ -72,6 +72,8 @@ struct Tab {
   // The page's renderer died (the engine's pagecrash) and hasn't been
   // recovered (pagerecovered). tabs.navigate recovers it.
   bool crashed = false;
+  std::uint64_t crashes = 0;  // pagecrash packets Pump has read for it
+  bool recovering = false;    // a recoverPage for it is with the engine
   // The last main-frame load's failure, {code, name, url}, until the next
   // main-frame commit or a recovery (protocol 1's host events only).
   std::optional<Json> load_error;
@@ -251,6 +253,8 @@ class Host {
 
   // Whether the engine sends host events (loading, titles, cursors, IME).
   bool HostEvents() const { return host_events_; }
+  // Whether failed main-frame loads reach tabs as loadError.
+  bool LoadErrors() const { return load_errors_; }
 
   // Prompts. While an owner has a connection that said it shows prompts,
   // that owner's pages hold their dialogs for an answer (the engine's 30 s
@@ -294,11 +298,32 @@ class Host {
 
   OwnerAgent& AgentOf(const std::string& owner);
   Json Run(OwnerAgent& agent, const std::string& name, const Json& arguments);
+  // Runs one agent call (a tool, or a script of them) on |page|.
+  void AgentCall(OwnerAgent& agent, int page, const std::string& tool, const Json& arguments,
+                 Claim claim, std::uint64_t held, const std::set<std::string>* allowed,
+                 CallResult& out);
+  // For an agent's navigate or history call that can recover a crashed tab:
+  // the recovery's target and load state.
+  std::optional<std::pair<Json, std::string>> AgentRecovery(const std::string& tool,
+                                                            const Json& arguments) const;
   std::string Title(int page);
   void NavigateEngine(int page, Json fields);
-  // Restarts a crashed tab's renderer by reloading its page, returning at
-  // the commit; Refused navigation_failed if it can't.
-  void RecoverEngine(int page);
+  // Restarts a crashed tab's renderer: |fields| names the recovery's target
+  // (url, or history back or forward; none reloads the page that crashed),
+  // and |wait| its load state. Returns the engine's answer once the tab is
+  // live, or none when another navigation had recovered it already (the
+  // caller's own command still has to run); Refused navigation_failed if it
+  // can't be recovered.
+  std::optional<Json> RecoverEngine(int page, Json fields, const std::string& wait);
+  bool Crashed(int page) const;
+  std::uint64_t CrashesSeen(int page) const;
+  // Marks the tab crashed, from the engine's refusal before its packet:
+  // only while Pump has read no crash since |seen|.
+  void MarkCrashed(int page, std::uint64_t seen);
+  // With state_ held: marks |tab| crashed and ends its load.
+  void CrashedLocked(int page, Tab& tab);
+  // Throws an engine refusal: page_crashed for a crashed page's.
+  [[noreturn]] static void EngineRefused(const Json& header);
   void TakeLocked(int page, Tab& tab);
   // Sends a viewport command and keeps the scale the engine says it applied.
   double Rescale(int page, Json fields);
@@ -366,6 +391,8 @@ class Host {
   std::map<std::string, std::vector<int>> gone_;
   bool host_events_ = false;
   bool layer_views_ = false;
+  // The engine's ready says it sends loaderror, and aims a recovery.
+  bool load_errors_ = false, recover_target_ = false;
   std::map<std::string, Prompt> prompts_;
   std::map<std::string, std::set<std::uint64_t>>
       prompt_hosts_;  // owner -> connections that show prompts

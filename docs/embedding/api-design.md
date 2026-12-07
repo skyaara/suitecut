@@ -146,6 +146,7 @@ given:
 | `invalid_input` | a malformed input event |
 | `unsupported` | no engine process id, so no frames |
 | `navigation_failed` | the navigation did not commit |
+| `page_crashed` | the tab's renderer crashed; navigating recovers it (protocol 1) |
 | `engine_exited` | the engine connection died |
 | `failed` | any other exception |
 | `busy` | the connection limit (`control_session.cpp:349`) |
@@ -658,7 +659,7 @@ events, and drops everything else (`shared_session.cpp:515-567`).
 | Clipboard | Partly: `clipboard-write` permission only; no host clipboard bridge | `native/browser/context/context_controls.cc:449` |
 | Drag and drop | Missing for the person (`StartDragging` not implemented); the agent's `drag` tool exists | – |
 | Accessibility | Missing for the platform (no `OnAccessibilityTreeChange`); the agent reads CDP snapshots | – |
-| Crash and recovery | Supported in the engine; the session reports only `engine_exited` | `navigation.cc` (`OnRenderProcessTerminated`), `shared_session.cpp:118-126` |
+| Crash and recovery | Supported: a crashed tab is `crashed`, other calls are `page_crashed`, and navigating recovers it (2026-12-08) | `navigation.cc` (`OnRenderProcessTerminated`), `recovery_controller.inc`, `session/host.cpp` |
 | Recording | Needs FFmpeg: every recording validates an absolute FFmpeg path, and Napdock's bundle has none | [media_pipeline.cc:457-458](../../native/browser/media/media_pipeline.cc) |
 
 ### MCP: `suitecut-native-control` and `browserhost mcp`
@@ -1423,26 +1424,49 @@ capabilities `tab.loading` and `tab.history` it adds
 `loading, canGoBack, canGoForward`, and with `tab.favicon`, `favicon`.
 
 **Crashed tabs and failed loads** (2026-12-08). With host events, `hello`
-lists `crash` and `loadError`, and a `Tab` may add:
+lists `crash`, and `loadError` when the engine reports failed loads. A `Tab`
+may add:
 
 - `"crashed": true` while the tab's renderer is dead: the engine's
-  `pagecrash`, until its `pagerecovered`. Left out otherwise. The tab stays
-  open and its view shows nothing live. `tabs.navigate` recovers it: the
-  session first sends the engine `recoverPage` (which reloads the page,
-  returning at its commit), then the URL, `back` or `forward`; for `reload`
-  the recovery is the reload. A recovery that fails is `navigation_failed`.
+  `pagecrash` (or its refusal of a command, if that comes first), until its
+  `pagerecovered`. Left out otherwise. A crash ends the tab's load: a
+  `tab.loading` with `loading:false` follows if it was loading. The tab
+  stays open, its view stays attached and shows nothing live, and the
+  session, the engine and the owner's other tabs carry on.
 - `"loadError": {"code": -105, "name": "ERR_NAME_NOT_RESOLVED", "url":
   "https://…"}` while the last main-frame load failed: Chromium's net error
   code, its `ERR_…` name (the number as text for a code CEF's list doesn't
-  name) and the URL that failed. Never for `ERR_ABORTED`. It is cleared by
-  the next main-frame commit and by a recovery. Left out otherwise. With
-  the real engine (2026-12-08) a refused connection sends no commit of its
-  own, so the tab's `url` stays the page before; `loadError.url` is the one
-  that failed.
+  name) and the URL that failed. Never for `ERR_ABORTED`. The tab's `url`
+  becomes the failed URL, where Chromium's error page stands. It is cleared
+  by the next main-frame commit and by a recovery. Left out otherwise.
 
 Both reach a host through `tab.changed` and `tabs.list`; protocol 0 replies
-and older engines have neither. A client that doesn't know them ignores
-them.
+leave them out. A client that doesn't know them ignores them.
+
+**Recovering a crashed tab.** A host's `tabs.navigate` recovers it:
+
+- The session sends the engine `recoverPage` aimed where the navigation
+  goes: `{url}`, `{history:"back"}` or `{history:"forward"}`, or nothing
+  for `reload`, which reloads the page that crashed. A page that crashes
+  its renderer as it loads is never loaded again on the way out. With no
+  history entry that way, the recovery reloads.
+- An engine that can't aim a recovery (its `ready` lacks `recoverTarget`)
+  reloads the page, and the navigation then runs on it.
+- One recovery runs per tab at a time. A navigation that arrives while
+  another is recovering the tab waits for it, then runs its own command on
+  the live tab. (The engine refuses a second aimed `recoverPage` while one
+  is under way, "Native renderer recovery is already in progress", rather
+  than drop its target; a plain one joins the first. It refuses a `url` it
+  would not navigate to, as `navigateFrame` does.)
+- An agent's `navigate` and `history` (`back`, `forward`, `reload`) calls
+  recover the tab the same way, with their own `waitUntil`; the call's
+  result is the recovery's.
+- A recovery that fails is `navigation_failed` with a plain message: the
+  page crashed again, or could not be recovered (the engine's reason). The
+  tab stays crashed. When the recovery's own load failed, the tab has both
+  `crashed` and `loadError`; the next navigation recovers it again.
+- Any other call on a crashed tab, a host's or an agent's, is refused as
+  `page_crashed`. `tabs.stop` answers, as there is nothing to stop.
 
 **Profiles** (2026-11-29). Where an owner's tabs keep cookies and site data:
 
@@ -1572,6 +1596,7 @@ been added. Imports run one at a time.
 | `stale_generation` | `expectGeneration` does not match |
 | `prompt_gone` | already answered or expired |
 | `reply_too_large` | over the client's `maxMessageBytes`; for screenshots use `to:{file}` |
+| `page_crashed` | the tab's renderer crashed; navigating it recovers it |
 | `navigation_failed`, `engine_exited`, `unsupported`, `busy`, `failed` | as protocol 0 |
 
 **Ownership and control rules (normative).**
