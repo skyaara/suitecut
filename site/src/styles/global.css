@@ -115,6 +115,10 @@ a:hover {
   padding: 0 var(--gutter);
 }
 
+.sheet.is-wide {
+  width: min(100%, 110rem);
+}
+
 .sheet > main {
   flex: 1;
   min-width: 0;

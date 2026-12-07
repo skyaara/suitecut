@@ -66,6 +66,9 @@ importers:
       lenis:
         specifier: ^1.3.30
         version: 1.3.30
+      shiki:
+        specifier: 4.4.3
+        version: 4.4.3
     devDependencies:
       '@astrojs/check':
         specifier: ^0.9.10

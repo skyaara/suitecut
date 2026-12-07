@@ -1,0 +1,6 @@
+# Cloudflare Pages response headers.
+# The code explorer is not for crawlers or AI agents.
+/explore
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noai, noimageai
+/explore/*
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noai, noimageai

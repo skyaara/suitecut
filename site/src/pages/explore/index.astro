@@ -1,0 +1,1233 @@
+---
+// The codebase explorer: Suitecut on one map. Each area starts closed, a black
+// box you open to see its parts; each part opens its code and its files, and
+// any file in the repository opens highlighted. The ways to use Suitecut light
+// their path through the map. File lists are read from git at build time.
+import { Code } from 'astro:components'
+import { examples, groups, links, parts, regions, views, world } from '../../data/explorer.js'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import { sitePath } from '../../lib/paths.js'
+import { allFiles, repoFiles } from '../../lib/repo-files.js'
+
+const repo = 'https://github.com/skyaara/suitecut'
+
+const boxes = parts.map((part) => ({ ...part, w: part.w ?? 220, h: part.h ?? 96 }))
+const inside = (box: { x: number; y: number }) =>
+  regions.find((r) => box.x >= r.x && box.x < r.x + r.w && box.y >= r.y && box.y < r.y + r.h)
+
+const isFolder = (path: string) => allFiles.some((file) => file.startsWith(`${path}/`))
+
+const partData = boxes.map((box) => ({
+  id: box.id,
+  region: inside(box)?.id ?? '',
+  group: box.group,
+  name: box.name,
+  kind: box.kind,
+  plain: box.plain,
+  paths: (box.paths ?? []).map((path) => ({ path, folder: isFolder(path) })),
+  files: repoFiles(box.paths ?? []),
+  doc: box.doc ? { label: box.doc.label, href: sitePath(box.doc.href) } : undefined,
+  code: !!examples[box.id],
+  x: box.x,
+  y: box.y,
+  w: box.w,
+  h: box.h,
+}))
+
+const regionData = regions.map((region) => {
+  const members = partData.filter((part) => part.region === region.id)
+  return {
+    ...region,
+    parts: members.map((part) => part.id),
+    files: new Set(members.flatMap((part) => part.files)).size,
+  }
+})
+
+// Everything the browser needs to draw wires, fill the panel and search.
+const data = {
+  repo,
+  groups,
+  parts: partData,
+  regions: regionData,
+  links,
+  views: views.map(({ id, name, line, parts: path, code }) => ({
+    id,
+    name,
+    line,
+    parts: path,
+    tabs: code.map((item) => item.label),
+  })),
+  files: allFiles,
+  world,
+}
+---
+
+<BaseLayout
+  title="Explore the code · Suitecut"
+  description="A map of Suitecut's codebase. Open any part to see what it does, its code and every file in it."
+  current="explore"
+  robots="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai"
+  wide
+>
+  <div class="ex" data-explorer>
+    <aside class="ex-side" aria-label="Files">
+      <h1>Explore the code</h1>
+      <label class="ex-search">
+        <span class="visually-hidden">Search parts and files</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"
+          ><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg
+        >
+        <input
+          type="search"
+          placeholder={`Search ${allFiles.length.toLocaleString('en')} files`}
+          autocomplete="off"
+          spellcheck="false"
+          data-search
+        />
+        <kbd>/</kbd>
+      </label>
+      <div class="ex-scroll" data-lenis-prevent>
+        <div class="ex-results" data-results hidden></div>
+        <div class="ex-tree" data-tree role="tree" aria-label="Every file"></div>
+      </div>
+    </aside>
+
+    <div
+      class="ex-stage"
+      data-stage
+      data-lenis-prevent
+      tabindex="0"
+      aria-label="Map of the codebase. Click a black box to open it."
+    >
+      <div class="ex-world" data-world style={`width:${world.width}px;height:${world.height}px`}>
+        {
+          regionData.map((region) => (
+            <div
+              class:list={['ex-region', `ex-region-${region.group}`]}
+              data-region={region.id}
+              style={`left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px`}
+            >
+              <span class="ex-region-name">
+                {region.name}
+                {region.path ? <code>{region.path}</code> : null}
+              </span>
+              {region.box ? (
+                <button
+                  type="button"
+                  class="ex-region-close"
+                  data-close-box={region.id}
+                  aria-label={`Close ${region.name}`}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 4l8 8M12 4l-8 8" />
+                  </svg>
+                </button>
+              ) : null}
+            </div>
+          ))
+        }
+        <svg
+          class="ex-wires"
+          viewBox={`0 0 ${world.width} ${world.height}`}
+          width={world.width}
+          height={world.height}
+          aria-hidden="true"
+          data-wires
+        >
+          <defs>
+            <marker
+              id="ex-head"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"><path d="M0 1 9 5 0 9Z"></path></marker
+            >
+            <marker
+              id="ex-head-lit"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"><path d="M0 1 9 5 0 9Z"></path></marker
+            >
+          </defs>
+          <g data-wire-layer></g>
+        </svg>
+        {
+          partData.map((box) => (
+            <button
+              type="button"
+              class:list={['ex-part', `ex-part-${box.group}`, { 'is-tile': box.w < 200 }]}
+              data-part={box.id}
+              style={`left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`}
+              aria-label={`${box.name}: ${box.kind}`}
+            >
+              <b>{box.name}</b>
+              <small>{box.kind}</small>
+            </button>
+          ))
+        }
+        {
+          regionData
+            .filter((region) => region.box)
+            .map((region) => (
+              <button
+                type="button"
+                class:list={['ex-box', { 'is-small': region.h < 400 }]}
+                data-box={region.id}
+                style={`left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px`}
+                aria-label={`Open ${region.name}`}
+              >
+                <span class="ex-box-name">{region.name}</span>
+                <span class="ex-box-line">{region.box?.line}</span>
+                <span class="ex-box-meta">
+                  {region.parts.length} {region.parts.length === 1 ? 'part' : 'parts'} ·{' '}
+                  {region.files.toLocaleString('en')} files
+                </span>
+                <span class="ex-box-open" aria-hidden="true">
+                  <svg viewBox="0 0 16 16">
+                    <path d="M8 3v10M3 8h10" />
+                  </svg>
+                </span>
+              </button>
+            ))
+        }
+      </div>
+
+      <div class="ex-views" role="toolbar" aria-label="How you use it">
+        <button type="button" data-view="" aria-pressed="true">Everything</button>
+        {
+          views.map((view) => (
+            <button type="button" data-view={view.id} aria-pressed="false" title={view.line}>
+              {view.name}
+            </button>
+          ))
+        }
+      </div>
+
+      <div class="ex-tools" aria-label="Map controls">
+        <button type="button" data-zoom="-1" aria-label="Zoom out">−</button>
+        <output data-zoom-level>100%</output>
+        <button type="button" data-zoom="1" aria-label="Zoom in">+</button>
+        <button type="button" data-fit aria-label="Close every box and fit the map">Fit</button>
+      </div>
+
+      <aside class="ex-panel" data-panel data-lenis-prevent aria-live="polite" hidden></aside>
+    </div>
+  </div>
+
+  <div hidden>
+    {
+      Object.entries(examples).map(([id, example]) => (
+        <template data-code={`part:${id}`}>
+          <Code code={example.code} lang={example.lang} theme="one-light" />
+        </template>
+      ))
+    }
+    {
+      views.flatMap((view) =>
+        view.code.map((example, index) => (
+          <template data-code={`view:${view.id}:${index}`}>
+            <Code code={example.code} lang={example.lang} theme="one-light" />
+          </template>
+        )),
+      )
+    }
+  </div>
+
+  <script is:inline type="application/json" id="explorer-data" set:html={JSON.stringify(data)} />
+</BaseLayout>
+
+<script>
+  import { mountExplorer } from '../../scripts/explorer.js'
+
+  let unmount: (() => void) | undefined
+  const mount = () => {
+    unmount?.()
+    unmount = mountExplorer()
+  }
+  // The first page-load event can fire before this module runs.
+  mount()
+  document.addEventListener('astro:page-load', mount)
+  document.addEventListener('astro:before-swap', () => {
+    unmount?.()
+    unmount = undefined
+  })
+</script>
+
+<style>
+  .ex {
+    --side: 17rem;
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    gap: 0.75rem;
+    height: calc(100svh - var(--bar) - 1.25rem);
+    min-height: 34rem;
+    margin-top: 0.75rem;
+  }
+
+  /* Left: the title, search and every file. */
+  .ex-side {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 0.85rem;
+    min-height: 0;
+  }
+
+  .ex-side h1 {
+    margin: 0.4rem 0 0;
+    color: var(--heading);
+    font-size: 1.45rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+
+  .ex-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.4rem;
+    padding: 0 0.5rem 0 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--paper);
+    transition: border-color 150ms;
+  }
+
+  .ex-search:focus-within {
+    border-color: var(--heading);
+  }
+
+  .ex-search svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .ex-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    color: var(--heading);
+    background: transparent;
+    font: 500 14px / 1 var(--sans);
+  }
+
+  .ex-search input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .ex-search kbd {
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--faint);
+    font: 500 12px / 18px var(--code);
+  }
+
+  .ex-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-right: -0.4rem;
+    padding-right: 0.4rem;
+  }
+
+  .ex-scroll [hidden] {
+    display: none;
+  }
+
+  /* The map. */
+  .ex-stage {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    outline: none;
+  }
+
+  .ex-stage:focus-visible {
+    border-color: var(--heading);
+  }
+
+  .ex-stage.is-dragging {
+    cursor: grabbing;
+  }
+
+  .ex-world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  .ex-world.is-flying {
+    transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ex-region {
+    position: absolute;
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--card-sunken) 55%, transparent);
+    transition: opacity 300ms;
+  }
+
+  .ex-region-you {
+    background: transparent;
+  }
+
+  .ex-region-outside {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  .ex-region-name {
+    position: absolute;
+    top: 0.85rem;
+    left: 1.1rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    color: var(--heading);
+    font-size: calc(15px * max(1, min(3.4, 0.8 / var(--zoom, 1))));
+    white-space: nowrap;
+  }
+
+  .ex-region code {
+    color: var(--faint);
+    font: 500 12px / 1 var(--code);
+  }
+
+  .ex-region-close {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    display: grid;
+    place-items: center;
+    width: calc(2rem * max(1, min(2.6, 0.62 / var(--zoom, 1))));
+    aspect-ratio: 1;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--paper);
+    cursor: pointer;
+  }
+
+  .ex-region-close:hover {
+    border-color: var(--heading);
+  }
+
+  .ex-region-close svg {
+    width: 45%;
+    fill: none;
+    stroke: var(--heading);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  .ex-wires {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  #ex-head path {
+    fill: var(--line-strong);
+  }
+
+  #ex-head-lit path {
+    fill: var(--heading);
+  }
+
+  .ex-part {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    padding: 0 1rem;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    color: inherit;
+    background: var(--paper);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.04),
+      0 8px 22px -16px rgb(0 0 0 / 0.3);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 200ms,
+      box-shadow 200ms,
+      opacity 250ms,
+      transform 200ms;
+  }
+
+  .ex-part:hover {
+    border-color: var(--line-strong);
+    transform: translateY(-2px);
+  }
+
+  .ex-part:focus-visible,
+  .ex-box:focus-visible {
+    outline: 2px solid var(--heading);
+    outline-offset: 3px;
+  }
+
+  .ex-part b {
+    overflow: hidden;
+    color: var(--heading);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ex-part small {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ex-part.is-tile {
+    padding: 0 0.85rem;
+    border-radius: 14px;
+  }
+
+  .ex-part.is-tile b {
+    font-size: 14.5px;
+  }
+
+  .ex-part.is-tile small {
+    font-size: 12px;
+  }
+
+  .ex-part-you {
+    border: 1.5px solid var(--heading);
+  }
+
+  .ex-part-outside {
+    border-style: dashed;
+    border-color: var(--line-strong);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* A closed area: a black box over its parts until someone opens it. */
+  .ex-box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: calc(0.6rem * var(--grow, 1));
+    padding: calc(2rem * var(--grow, 1));
+    border: 0;
+    border-radius: 26px;
+    color: var(--on-ink);
+    background: var(--heading);
+    box-shadow: 0 24px 50px -30px rgb(0 0 0 / 0.55);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      opacity 320ms,
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s;
+    --grow: max(1, min(3, 0.6 / var(--zoom, 1)));
+  }
+
+  .ex-box:hover {
+    transform: scale(1.006);
+  }
+
+  .ex-box-name {
+    font-size: calc(26px * var(--grow));
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .ex-box-line {
+    max-width: 30ch;
+    color: color-mix(in srgb, var(--on-ink) 72%, transparent);
+    font-size: calc(15px * var(--grow));
+    line-height: 1.4;
+  }
+
+  .ex-box-meta {
+    color: color-mix(in srgb, var(--on-ink) 50%, transparent);
+    font: 500 calc(12.5px * var(--grow)) / 1 var(--code);
+  }
+
+  .ex-box-open {
+    position: absolute;
+    top: calc(1.2rem * var(--grow));
+    right: calc(1.2rem * var(--grow));
+    display: grid;
+    place-items: center;
+    width: calc(2.2rem * var(--grow));
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--on-ink) 14%, transparent);
+    transition: background 200ms;
+  }
+
+  .ex-box:hover .ex-box-open {
+    background: color-mix(in srgb, var(--on-ink) 26%, transparent);
+  }
+
+  .ex-box-open svg {
+    width: 45%;
+    fill: none;
+    stroke: var(--on-ink);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  .ex-box.is-small {
+    --grow: max(1, min(1.7, 0.5 / var(--zoom, 1)));
+    padding: calc(1.4rem * var(--grow));
+  }
+
+  .ex-box.is-small .ex-box-line {
+    font-size: calc(14px * var(--grow));
+  }
+
+  .is-mid .ex-box.is-small .ex-box-line,
+  .is-mid .ex-box.is-small .ex-box-meta {
+    display: none;
+  }
+
+  .ex-box.is-open {
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.985);
+    pointer-events: none;
+    transition:
+      opacity 320ms,
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s 320ms;
+  }
+
+  .ex-region.is-closed .ex-region-close {
+    display: none;
+  }
+
+  .ex-part.is-boxed {
+    visibility: hidden;
+  }
+
+  /* Semantic zoom: far out, names grow and second lines step back. */
+  .is-mid .ex-part small,
+  .is-mid .ex-region code {
+    opacity: 0;
+  }
+
+  .is-mid .ex-part b {
+    display: -webkit-box;
+    font-size: calc(16px * min(2.4, 0.8 / var(--zoom)));
+    line-height: 1.12;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .is-mid .ex-part.is-tile b {
+    font-size: calc(14.5px * min(1.7, 0.62 / var(--zoom)));
+  }
+
+  .is-far .ex-part.is-tile b {
+    opacity: 0;
+  }
+
+  /* Lit and dimmed: a selection, a way of using it, or a search. */
+  [data-explorer].is-focused .ex-part:not(.is-lit) {
+    opacity: 0.28;
+  }
+
+  [data-explorer].is-focused .ex-box:not(.is-lit) {
+    opacity: 0.35;
+  }
+
+  [data-explorer].is-focused .ex-box.is-open {
+    opacity: 0;
+  }
+
+  .ex-part.is-lit {
+    border-color: var(--heading);
+    box-shadow:
+      0 0 0 1px var(--heading),
+      0 14px 30px -18px rgb(0 0 0 / 0.45);
+  }
+
+  .ex-part.is-selected {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--heading) 18%, transparent),
+      0 0 0 1px var(--heading),
+      0 18px 36px -18px rgb(0 0 0 / 0.5);
+  }
+
+  /* Map controls: the ways to use it, and zoom. */
+  .ex-tools,
+  .ex-views {
+    position: absolute;
+    top: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px -12px rgb(0 0 0 / 0.3);
+  }
+
+  .ex-views {
+    left: 0.75rem;
+  }
+
+  .ex-tools {
+    right: 0.75rem;
+  }
+
+  .ex-tools button,
+  .ex-views button {
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.7rem;
+    border: 0;
+    border-radius: 9px;
+    color: var(--muted);
+    background: transparent;
+    font: 500 13.5px / 1 var(--sans);
+    cursor: pointer;
+    transition:
+      color 150ms,
+      background 150ms;
+  }
+
+  .ex-tools button {
+    color: var(--heading);
+  }
+
+  .ex-tools button:hover,
+  .ex-views button:hover {
+    color: var(--heading);
+    background: var(--card-sunken);
+  }
+
+  .ex-views button[aria-pressed='true'] {
+    color: var(--on-ink);
+    background: var(--heading);
+  }
+
+  .ex-tools output {
+    min-width: 3rem;
+    color: var(--muted);
+    font: 500 12px / 1 var(--code);
+    text-align: center;
+  }
+
+  /* The panel: what is selected, over the right of the map. */
+  .ex-panel {
+    position: absolute;
+    top: 3.85rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    width: min(26rem, calc(100% - 1.5rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.25rem 1.3rem 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.4);
+    cursor: auto;
+    user-select: text;
+    animation: ex-panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ex-panel[hidden] {
+    display: none;
+  }
+
+  .ex-panel.is-wide {
+    width: min(44rem, calc(100% - 1.5rem));
+  }
+
+  @keyframes ex-panel-in {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+
+  @media (max-width: 64rem) {
+    .ex {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 70svh;
+      height: auto;
+    }
+
+    .ex-side {
+      grid-template-rows: auto auto;
+    }
+
+    .ex-scroll {
+      display: none;
+    }
+
+    .ex-side:focus-within .ex-scroll {
+      display: block;
+      max-height: 50svh;
+    }
+
+    .ex-stage {
+      height: 70svh;
+    }
+
+    .ex-views {
+      right: 0.75rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .ex-tools {
+      top: auto;
+      bottom: 0.75rem;
+    }
+
+    .ex-panel {
+      top: auto;
+      max-height: 58%;
+    }
+
+    .ex-stage:has(.ex-panel:not([hidden])) .ex-tools {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ex-world.is-flying,
+    .ex-box {
+      transition: none;
+    }
+
+    .ex-panel {
+      animation: none;
+    }
+  }
+</style>
+
+<style is:global>
+  /* The wires, the file tree, search results and the panel are drawn by the
+     explorer script, so their styles are global. */
+  .ex-wire-line {
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 1.4;
+    marker-end: url(#ex-head);
+    transition:
+      stroke 250ms,
+      opacity 250ms;
+  }
+
+  .ex-wire-line.is-both {
+    marker-start: url(#ex-head);
+  }
+
+  .ex-wire-line.is-dashed {
+    stroke-dasharray: 5 6;
+  }
+
+  .ex-wire-flow {
+    fill: none;
+    stroke: var(--heading);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-dasharray: 2 16;
+    opacity: 0;
+    transition: opacity 250ms;
+  }
+
+  .ex-wire-label rect {
+    fill: var(--paper);
+    stroke: var(--line);
+  }
+
+  .ex-wire-label text {
+    fill: var(--muted);
+    font: 500 12px var(--code);
+  }
+
+  .is-mid .ex-wire-label {
+    opacity: 0;
+  }
+
+  [data-explorer].is-focused .ex-wire:not(.is-lit) {
+    opacity: 0.16;
+  }
+
+  .ex-wire.is-lit .ex-wire-line {
+    stroke: var(--heading);
+    marker-end: url(#ex-head-lit);
+  }
+
+  .ex-wire.is-lit .ex-wire-line.is-both {
+    marker-start: url(#ex-head-lit);
+  }
+
+  .ex-wire.is-lit .ex-wire-flow {
+    opacity: 1;
+    animation: ex-flow 900ms linear infinite;
+  }
+
+  .ex-wire.is-lit .ex-wire-label text {
+    fill: var(--heading);
+  }
+
+  @keyframes ex-flow {
+    to {
+      stroke-dashoffset: -18;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ex-wire.is-lit .ex-wire-flow {
+      animation: none;
+    }
+  }
+
+  /* The file tree and search results. */
+  .ex-tree ul,
+  .ex-results ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ex-tree li,
+  .ex-results li {
+    margin: 0;
+  }
+
+  .ex-tree ul ul {
+    margin-left: 0.7rem;
+    padding-left: 0.45rem;
+    border-left: 1px solid var(--line);
+  }
+
+  .ex-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.22rem 0.45rem;
+    border: 0;
+    border-radius: 7px;
+    color: var(--muted);
+    background: transparent;
+    font: 500 13px / 20px var(--sans);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ex-row:hover,
+  .ex-row.is-current {
+    color: var(--heading);
+    background: var(--card-sunken);
+  }
+
+  .ex-row > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ex-row svg {
+    flex: none;
+    width: 0.8rem;
+    height: 0.8rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 150ms;
+  }
+
+  .ex-row[aria-expanded='true'] svg {
+    transform: rotate(90deg);
+  }
+
+  .ex-row.is-folder {
+    color: var(--heading);
+  }
+
+  .ex-row.is-file {
+    padding-left: calc(0.45rem + 1.2rem);
+  }
+
+  .ex-row small {
+    margin-left: auto;
+    color: var(--faint);
+    font: 500 11px / 1 var(--code);
+  }
+
+  .ex-results h2 {
+    margin: 0.6rem 0.45rem 0.25rem;
+    color: var(--faint);
+    font: 500 12px / 1 var(--sans);
+  }
+
+  .ex-results h2:first-child {
+    margin-top: 0;
+  }
+
+  .ex-results .ex-row.is-file {
+    padding-left: 0.45rem;
+    font-family: var(--code);
+    font-size: 12px;
+  }
+
+  .ex-results .ex-row small {
+    flex: none;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    direction: rtl;
+  }
+
+  .ex-results p {
+    margin: 0.4rem 0.45rem;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  /* The panel. */
+  .ex-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .ex-crumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 0;
+    color: var(--faint);
+    font: 500 12px / 1.4 var(--code);
+  }
+
+  .ex-crumb button {
+    padding: 0;
+    border: 0;
+    color: var(--muted);
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .ex-crumb button:hover {
+    color: var(--heading);
+  }
+
+  .ex-x {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 0;
+    border-radius: 50%;
+    color: var(--muted);
+    background: var(--card-sunken);
+    cursor: pointer;
+  }
+
+  .ex-x:hover {
+    color: var(--heading);
+  }
+
+  .ex-x svg {
+    width: 0.8rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .ex-panel h2 {
+    margin: 0.7rem 0 0;
+    color: var(--heading);
+    font-size: 1.3rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
+  .ex-panel .ex-plain {
+    margin: 0.5rem 0 0;
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .ex-panel h3 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 1.3rem 0 0.4rem;
+    color: var(--heading);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .ex-panel h3 a {
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .ex-code {
+    position: relative;
+    margin-top: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card-sunken);
+  }
+
+  .ex-code .astro-code,
+  .ex-code .shiki {
+    margin: 0;
+    padding: 0.85rem 1rem;
+    overflow-x: auto;
+    background: transparent !important;
+    font: 400 12.5px / 20px var(--code);
+    tab-size: 2;
+    scrollbar-width: thin;
+  }
+
+  .ex-code code {
+    display: block;
+    min-width: max-content;
+    font: inherit;
+  }
+
+  .ex-code-bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0.35rem 0.4rem 0;
+  }
+
+  .ex-code-bar button {
+    padding: 0.25rem 0.6rem;
+    border: 0;
+    border-radius: 7px;
+    color: var(--muted);
+    background: transparent;
+    font: 500 12.5px / 18px var(--sans);
+    cursor: pointer;
+  }
+
+  .ex-code-bar button:hover,
+  .ex-code-bar button[aria-pressed='true'] {
+    color: var(--heading);
+    background: var(--paper);
+  }
+
+  .ex-code-bar [data-copy] {
+    margin-left: auto;
+  }
+
+  .ex-file .ex-code {
+    margin-top: 0.9rem;
+  }
+
+  .ex-file .shiki code {
+    counter-reset: line;
+  }
+
+  .ex-file .shiki .line::before {
+    display: inline-block;
+    width: 2.6rem;
+    margin-right: 1rem;
+    color: var(--faint);
+    text-align: right;
+    content: counter(line);
+    counter-increment: line;
+  }
+
+  .ex-file-state {
+    margin: 1rem 0 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .ex-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .ex-chips button {
+    padding: 0.28rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--heading);
+    background: var(--paper);
+    font: 500 13px / 18px var(--sans);
+    cursor: pointer;
+  }
+
+  .ex-chips button:hover {
+    border-color: var(--heading);
+  }
+
+  .ex-files {
+    max-height: 18rem;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ex-files li {
+    margin: 0;
+  }
+
+  .ex-files .ex-row {
+    padding-left: 0.45rem;
+    font: 500 12.5px / 20px var(--code);
+  }
+
+  .ex-doc {
+    display: inline-block;
+    margin-top: 1.3rem;
+    color: var(--heading);
+    font-size: 14px;
+  }
+</style>

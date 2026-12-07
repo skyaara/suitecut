@@ -14,9 +14,20 @@ interface Props {
   description: string
   current?: Section
   socialImage?: string
+  /** A wider page, for app-like pages such as the explorer. */
+  wide?: boolean
+  /** Tells search engines and AI crawlers what they may do with this page. */
+  robots?: string
 }
 
-const { title, description, current, socialImage = '/favicon.svg' } = Astro.props
+const {
+  title,
+  description,
+  current,
+  socialImage = '/favicon.svg',
+  wide = false,
+  robots,
+} = Astro.props
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site)
 const socialImageUrl = new URL(sitePath(socialImage), Astro.site)
 const repository = 'https://github.com/skyaara/suitecut'
@@ -29,6 +40,7 @@ import GitHubMark from '../components/GitHubMark.astro'
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
+    {robots ? <meta name="robots" content={robots} /> : null}
     <meta name="theme-color" content="#fcfcfb" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
@@ -49,7 +61,7 @@ import GitHubMark from '../components/GitHubMark.astro'
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <div class="sheet">
+    <div class:list={['sheet', { 'is-wide': wide }]}>
       {current ? <SiteHeader current={current} /> : <SiteHeader />}
       <main id="main-content" data-section={current} transition:animate="fade"><slot /></main>
       <footer class="site-footer" transition:persist="site-footer">

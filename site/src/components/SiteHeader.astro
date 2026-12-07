@@ -4,7 +4,8 @@ import { sitePath } from '../lib/paths.js'
 import GitHubMark from './GitHubMark.astro'
 import Logo from './Logo.astro'
 
-export type Section = 'home' | 'about' | 'benchmarks' | 'docs' | 'examples' | 'components'
+export type Section =
+  'home' | 'about' | 'benchmarks' | 'docs' | 'examples' | 'components' | 'explore'
 
 interface Props {
   current?: Section
@@ -15,6 +16,7 @@ const repository = 'skyaara/suitecut'
 const links: { label: string; href: string; key: Section }[] = [
   { label: 'Docs', href: sitePath('/docs'), key: 'docs' },
   { label: 'Components', href: sitePath('/components'), key: 'components' },
+  { label: 'Explore', href: sitePath('/explore'), key: 'explore' },
   { label: 'Examples', href: sitePath('/examples'), key: 'examples' },
   { label: 'Benchmarks', href: sitePath('/benchmarks'), key: 'benchmarks' },
   { label: 'About', href: sitePath('/about'), key: 'about' },

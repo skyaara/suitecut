@@ -402,6 +402,11 @@ const ways = [
           No separate browser to install and no window to manage. Your app is the host: it owns the
           session, shows the tabs, answers the prompts and decides what an agent may do.
         </p>
+        <p class="section-link">
+          <a href={sitePath('/explore?view=embed')} rel="nofollow"
+            >See it on the code map <Icon name="arrow" /></a
+          >
+        </p>
       </header>
       <div data-reveal>
         <Explainer explained={diagrams.embed} />
@@ -634,6 +639,25 @@ const ways = [
   /* Sections */
   .section {
     padding: var(--section) 0 0;
+  }
+
+  .section-link a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--heading);
+    font-size: 15.5px;
+    text-decoration: none;
+  }
+
+  .section-link a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .section-link :global(.icon) {
+    width: 1rem;
+    height: 1rem;
   }
 
   .section-head {
