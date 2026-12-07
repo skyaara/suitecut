@@ -1,4 +1,4 @@
-/* suitecut site on Deli Paper v3 (design-system.aakashreddy.com) tokens: Manrope
+/* Suitecut site styles on the tokens from tokens.css: Manrope
    throughout, warm greys and one red accent, on a plain full-width page under a
    floating bar. The short names below map onto the tokens from tokens.css. */
 
@@ -142,7 +142,6 @@ a:hover {
   margin: var(--bar-gap) 0 0;
   padding: 0 0.5rem 0 1.1rem;
   border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  border-radius: 16px;
   background: color-mix(in srgb, var(--paper) 72%, transparent);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
   backdrop-filter: saturate(1.6) blur(18px);
@@ -167,7 +166,6 @@ a:hover {
 .site-tools .tag {
   margin-left: 0.35rem;
   padding: 0.4rem 1rem;
-  border-radius: 9px;
   font-size: 14px;
   line-height: 22px;
 }
@@ -231,7 +229,6 @@ a:hover {
 .site-nav a,
 .site-tools a {
   padding: 0.3rem 0.75rem;
-  border-radius: var(--radius-pill);
   color: var(--muted);
   font-size: 14.5px;
   line-height: 22px;
@@ -272,8 +269,8 @@ a:hover {
   content: '';
   width: 0.4rem;
   height: 0.4rem;
-  border-radius: 50%;
   background: var(--accent);
+  border-radius: 50%;
 }
 
 .github-stars {
@@ -292,7 +289,6 @@ a:hover {
   gap: 0.5rem;
   padding: 0.35rem 0.9rem;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
   color: var(--ink-strong);
   background: transparent;
   font: 500 14px / 22px var(--sans);
@@ -300,7 +296,7 @@ a:hover {
   touch-action: manipulation;
 }
 
-/* The ink button from Deli Paper, and its outlined partner. */
+/* The ink button, and its outlined partner. */
 .tag,
 .tag-outline {
   display: inline-flex;
@@ -308,7 +304,6 @@ a:hover {
   align-items: center;
   gap: 0.5rem;
   padding: 0.55rem 1.2rem;
-  border-radius: var(--radius-pill);
   font: 500 16px / 24px var(--sans);
   text-decoration: none;
   white-space: nowrap;
@@ -479,7 +474,6 @@ a:hover {
   margin: var(--space-6) 0;
   padding: 0.9rem 1.1rem;
   border-left: 3px solid var(--line-strong);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
   color: var(--ink);
   background: var(--panel);
   font-size: 15.5px;
@@ -496,14 +490,13 @@ a:hover {
 
 .prose code:not(pre code) {
   padding: 0.1rem 0.32rem;
-  border-radius: var(--radius-sm);
   color: var(--heading);
   background: var(--card-sunken);
   font: 400 0.84em / 1.2 var(--code);
   overflow-wrap: anywhere;
 }
 
-/* Key and value rows: Deli Paper's rows, set for reading rather than for figures. */
+/* Key and value rows, set for reading rather than for figures. */
 .prose .dp-rows {
   margin: var(--space-6) 0 var(--space-8);
   padding: 0;
@@ -562,7 +555,6 @@ a:hover {
   margin: var(--space-6) 0 var(--space-8);
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
   overscroll-behavior-x: contain;
 }
 
@@ -621,7 +613,6 @@ a:hover {
   margin: var(--space-6) 0 var(--space-8);
   padding: 1.25rem 1.4rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
   background: var(--panel);
 }
 
@@ -636,14 +627,12 @@ a:hover {
   position: relative;
   height: 0.5rem;
   overflow: hidden;
-  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--line-strong) 28%, transparent);
 }
 
 .bar-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: inherit;
   background: var(--chrome-bar);
 }
 
@@ -665,7 +654,6 @@ a:hover {
   margin: var(--space-5) 0 var(--space-8);
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
   background: var(--card-sunken);
 }
 
@@ -690,7 +678,6 @@ a:hover {
   flex: none;
   padding: 0.15rem 0.6rem;
   border: 0;
-  border-radius: var(--radius-sm);
   color: var(--muted);
   background: transparent;
   font: inherit;
@@ -814,7 +801,6 @@ a:hover {
 .side a {
   flex: none;
   padding: 0.3rem 0.7rem;
-  border-radius: var(--radius-pill);
   color: var(--muted);
   font-size: 15px;
   line-height: 24px;
@@ -843,7 +829,6 @@ a:hover {
 .toc-fold {
   margin: 0 0 var(--space-8);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
   font-size: 15px;
   line-height: 24px;
 }
@@ -885,7 +870,6 @@ a:hover {
   gap: 0.1rem;
   padding: 0.9rem 1.1rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
   color: var(--ink-strong);
   font-size: 16px;
   font-weight: 500;
@@ -971,7 +955,6 @@ a:hover {
   .side a {
     margin-left: -0.7rem;
     padding: 0.3rem 0.7rem;
-    border-radius: var(--radius-md);
     white-space: normal;
   }
 }
@@ -1066,7 +1049,6 @@ a:hover {
     margin: 0;
     padding: 0.4rem 1.1rem 0.6rem;
     border: 1px solid var(--line);
-    border-radius: 16px;
     background: var(--paper);
     box-shadow: 0 24px 40px -24px rgba(0, 0, 0, 0.35);
   }
@@ -1078,7 +1060,6 @@ a:hover {
   .site-nav a {
     padding: 0.7rem 0;
     border-bottom: 1px solid var(--line);
-    border-radius: 0;
     font-size: 17px;
   }
 
@@ -1202,7 +1183,6 @@ html {
 
 ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
-  border-radius: 999px;
   background: color-mix(in srgb, var(--heading) 20%, transparent) padding-box;
 }
 

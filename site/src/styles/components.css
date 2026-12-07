@@ -1,5 +1,4 @@
-/* Deli Paper components, copied from design-system.aakashreddy.com/files/bundle.css (v3). Do not edit here; update the design system and copy it again. */
-/* Deli Paper components. Colours, spacing, radii, durations and easings come from tokens.css;
+/* Shared components. Colours, spacing, durations and easings come from tokens.css;
    type comes from its classes (.body, .title, …). The marker strokes are SVG data, which cannot
    read variables, so their colours are the marker-* tokens written out per theme. */
 
@@ -8,6 +7,13 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+/* Square corners everywhere, the browser's own controls included. */
+*,
+*::before,
+*::after {
+  border-radius: 0;
 }
 
 /* Paper: the checked sheet behind the card. Fixed to the window, or filling its parent. */
@@ -230,7 +236,6 @@ html {
 }
 .dp-button-ink {
   padding: 0.5rem 1.15rem;
-  border-radius: var(--radius-pill);
   background: var(--heading);
   color: var(--on-ink);
   transition:
@@ -240,7 +245,6 @@ html {
 .dp-button-outline {
   padding: calc(0.5rem - 1px) calc(1.15rem - 1px);
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--heading);
 }
@@ -433,7 +437,6 @@ html {
   max-width: 100%;
   height: auto;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-phone) / 5.5%;
   box-shadow: var(--shadow-phone);
 }
 .dp-phone figcaption {
@@ -468,7 +471,6 @@ html {
 /* Code: sunken wells; mono at 0.85em inline, 0.9rem in blocks. */
 .dp-code {
   padding: 0.1rem 0.3rem;
-  border-radius: var(--radius-sm);
   background: var(--card-sunken);
   font-family: var(--font-mono);
   font-size: 0.85em;
@@ -477,7 +479,6 @@ html {
   margin: 0;
   padding: 1.25rem;
   overflow-x: auto;
-  border-radius: var(--radius-md);
   background: var(--card-sunken);
   color: var(--heading);
   font-family: var(--font-mono);
@@ -493,7 +494,6 @@ html {
   gap: 0.35rem;
   padding: 0.1rem 0.55rem;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--muted);
 }
@@ -502,8 +502,8 @@ html {
   flex: none;
   width: 0.4rem;
   height: 0.4rem;
-  border-radius: 50%;
   background: currentColor;
+  border-radius: 50%;
 }
 .dp-badge-neutral::before {
   display: none;
@@ -528,7 +528,6 @@ html {
   height: 2.75rem;
   padding: 0 0.85rem;
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-md);
   background: var(--card);
   color: var(--text);
   font: inherit;

@@ -126,9 +126,8 @@ function node(item: DiagramNode, order: number) {
     )
     return parts.join('')
   }
-  const radius = shape === 'round' ? h / 2 : 14
   parts.push(
-    `<rect class="dg-shape" x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" rx="${round(radius)}"/>`,
+    `<rect class="dg-shape" x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}"/>`,
   )
   let top = y
   if (shape === 'window') {

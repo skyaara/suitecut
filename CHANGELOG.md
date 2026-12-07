@@ -802,7 +802,7 @@ in 0.1.0.
   explanations on the home page, About and the docs; colour each diagram node
   inside its own outline; add a Shared browser docs page; and return to the wide
   page layout.
-- Move the site onto Deli Paper, add a page per package under `/packages` with a
+- Move the site onto a new design system, add a page per package under `/packages` with a
   hand-drawn diagram, quick start and limits, and add an explainer film for each
   package that suitecut records, narrates and renders itself
   (`scripts/record-site-films.mjs`).
