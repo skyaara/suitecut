@@ -88,6 +88,9 @@ const iconUse = (name: string) =>
 const icons = {
   close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
   chevron: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
+  // GitHub's mark (Octicons, MIT).
+  github:
+    '<svg class="ex-gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>',
 }
 
 // ---- Highlighting files, loaded only when a file is opened ----
@@ -249,6 +252,28 @@ export function mountExplorer(): (() => void) | undefined {
   const worldEl = pick<HTMLElement>('[data-world]')
   const wireLayer = pick<SVGGElement>('[data-wire-layer]')
   const panel = pick<HTMLElement>('[data-panel]')
+  const handle = pick<HTMLElement>('[data-resize]')
+
+  // The panel's width, set by dragging its left edge, kept apart for parts and
+  // files and remembered between visits.
+  const widthKey = 'suitecut-explorer-panel'
+  const widths: { part?: string; file?: string } = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(widthKey) ?? '{}') as { part?: string; file?: string }
+    } catch {
+      return {}
+    }
+  })()
+  /** Puts the drag handle on the panel's left edge; only beside a wide map. */
+  const kind = () => (panel.classList.contains('is-wide') ? 'file' : 'part')
+  const placeHandle = () => {
+    const side = stage.clientWidth > 900
+    // A saved width applies beside the map, never to the sheet a narrow map uses.
+    if (!handle.classList.contains('is-dragging'))
+      panel.style.width = side ? (widths[kind()] ?? '') : ''
+    handle.hidden = panel.hidden || !side
+    if (!handle.hidden) handle.style.right = `${stage.clientWidth - panel.offsetLeft - 5}px`
+  }
   const search = pick<HTMLInputElement>('[data-search]')
   const results = pick<HTMLElement>('[data-results]')
   const treeEl = pick<HTMLElement>('[data-tree]')
@@ -560,6 +585,23 @@ export function mountExplorer(): (() => void) | undefined {
   const github = (path: string, folder = false) =>
     `${data.repo}/${folder ? 'tree' : 'blob'}/main/${path.split('/').map(encodeURIComponent).join('/')}`
 
+  const githubLink = (href: string) =>
+    `<a class="ex-gh" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="Open on GitHub" title="Open on GitHub">${icons.github}</a>`
+
+  // Word wrap for code, remembered between visits.
+  const wrapKey = 'suitecut-explorer-wrap'
+  let wrapped = localStorage.getItem(wrapKey) === '1'
+  const wrapButton = () =>
+    `<button type="button" data-wrap aria-pressed="${wrapped}" title="Wrap long lines">Wrap</button>`
+  const setWrap = (value: boolean) => {
+    wrapped = value
+    localStorage.setItem(wrapKey, value ? '1' : '0')
+    panel.classList.toggle('is-wrapped', value)
+    panel
+      .querySelectorAll('[data-wrap]')
+      .forEach((el) => el.setAttribute('aria-pressed', String(value)))
+  }
+
   const codeFrom = (key: string) => {
     const template = root.parentElement?.querySelector<HTMLTemplateElement>(
       `template[data-code="${key}"]`,
@@ -573,7 +615,9 @@ export function mountExplorer(): (() => void) | undefined {
         (tab, index) =>
           `<button type="button" data-code-tab="${index}" aria-pressed="${index === 0}">${escape(tab)}</button>`,
       )
-      .join('')}<button type="button" data-copy>Copy</button></div><div data-code-slot></div></div>`
+      .join(
+        '',
+      )}<span class="ex-code-tools">${wrapButton()}<button type="button" data-copy>Copy</button></span></div><div data-code-slot></div></div>`
 
   const fillCode = (key: string) => {
     const slot = panel.querySelector('[data-code-slot]')
@@ -589,12 +633,15 @@ export function mountExplorer(): (() => void) | undefined {
   const showPanel = (html: string, wide = false) => {
     panel.innerHTML = html
     panel.classList.toggle('is-wide', wide)
+    panel.classList.toggle('is-wrapped', wrapped)
     panel.hidden = false
     panel.scrollTop = 0
+    placeHandle()
   }
 
   const closePanel = () => {
     panel.hidden = true
+    handle.hidden = true
     panel.innerHTML = ''
     selected = undefined
     file = undefined
@@ -628,9 +675,7 @@ export function mountExplorer(): (() => void) | undefined {
       ${
         part.files.length
           ? `<h3>${part.files.length} ${part.files.length === 1 ? 'file' : 'files'}${
-              folder
-                ? `<a href="${github(folder.path, folder.folder)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>`
-                : ''
+              folder ? githubLink(github(folder.path, folder.folder)) : ''
             }</h3><ul class="ex-files">${part.files
               .map(
                 (path) =>
@@ -728,8 +773,10 @@ export function mountExplorer(): (() => void) | undefined {
       ${head('', owner ? { id: owner.id, name: owner.name } : undefined)}
       <article class="ex-file">
         <h2 class="ex-file-name">${fileIcon(path)}<span>${escape(basename(path))}</span></h2>
-        <p class="ex-crumb">${escape(folders.join(' / '))}</p>
-        <h3><span></span><a href="${github(path)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a></h3>
+        <div class="ex-file-meta">
+          <p class="ex-crumb"><span class="ex-path" title="${escape(folders.join(' / '))}">${escape(folders.join(' / '))}</span><span data-lines></span></p>
+          <div class="ex-file-tools">${wrapButton()}<button type="button" data-copy>Copy</button>${githubLink(github(path))}</div>
+        </div>
         <div data-file-body><p class="ex-file-state">Loading…</p></div>
       </article>`,
       true,
@@ -776,11 +823,13 @@ export function mountExplorer(): (() => void) | undefined {
       return
     }
     const lines = text.split('\n').length
-    const heading = panel.querySelector('.ex-file h3 span')
-    if (heading) heading.textContent = `${lines.toLocaleString('en')} lines`
-    body.innerHTML = codeBlock()
-    const slot = body.querySelector('[data-code-slot]')
+    const count = panel.querySelector('[data-lines]')
+    if (count) count.textContent = `${lines.toLocaleString('en')} lines`
+    body.innerHTML = '<div class="ex-code"><div data-code-slot></div></div>'
+    const slot = body.querySelector<HTMLElement>('[data-code-slot]')
     if (!slot) return
+    // The line numbers' column fits the longest number.
+    slot.style.setProperty('--digits', String(String(lines).length))
     slot.innerHTML = `<pre class="shiki"><code>${escape(text)}</code></pre>`
     try {
       const html = await highlight(text.replace(/\n$/, ''), languageOf(path))
@@ -929,7 +978,34 @@ export function mountExplorer(): (() => void) | undefined {
   const pointers = new Map<number, { x: number; y: number }>()
   let dragged = false
   let pinch: { distance: number; k: number } | undefined
-  const overlay = '.ex-panel, .ex-tools, .ex-views'
+  const overlay = '.ex-panel, .ex-tools, .ex-views, .ex-resize'
+
+  // Dragging the panel's edge: wider to the left, down to 20rem.
+  on(handle, 'pointerdown', (event: PointerEvent) => {
+    event.preventDefault()
+    handle.setPointerCapture(event.pointerId)
+    handle.classList.add('is-dragging')
+    const move = (next: PointerEvent) => {
+      const rect = stage.getBoundingClientRect()
+      const width = clamp(rect.right - 12 - next.clientX, 320, rect.width - 160)
+      panel.style.width = `${Math.round(width)}px`
+      placeHandle()
+    }
+    const stop = () => {
+      handle.classList.remove('is-dragging')
+      handle.removeEventListener('pointermove', move)
+      widths[kind()] = panel.style.width
+      localStorage.setItem(widthKey, JSON.stringify(widths))
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', stop, { once: true })
+    handle.addEventListener('pointercancel', stop, { once: true })
+  })
+  on(handle, 'dblclick', () => {
+    delete widths[kind()]
+    localStorage.setItem(widthKey, JSON.stringify(widths))
+    placeHandle()
+  })
 
   on(stage, 'pointerdown', (event: PointerEvent) => {
     if ((event.target as Element).closest(overlay)) return
@@ -1011,6 +1087,7 @@ export function mountExplorer(): (() => void) | undefined {
       ['[data-view]', (el) => (el.dataset.view ? showView(el.dataset.view) : reset())],
       ['[data-zoom]', (el) => zoomCentre(Number(el.dataset.zoom) > 0 ? 1.25 : 0.8)],
       ['[data-fit]', () => fitAll()],
+      ['[data-wrap]', () => setWrap(!wrapped)],
       [
         '[data-code-tab]',
         (el) => {
@@ -1023,7 +1100,7 @@ export function mountExplorer(): (() => void) | undefined {
       [
         '[data-copy]',
         (el) => {
-          const code = el.closest('.ex-code')?.querySelector('code')?.textContent ?? ''
+          const code = el.closest('.ex-code, .ex-file')?.querySelector('code')?.textContent ?? ''
           void navigator.clipboard?.writeText(code).then(() => {
             el.textContent = 'Copied'
             window.setTimeout(() => (el.textContent = 'Copy'), 1400)
@@ -1077,7 +1154,10 @@ export function mountExplorer(): (() => void) | undefined {
     }
   })
 
-  const resize = new ResizeObserver(() => apply())
+  const resize = new ResizeObserver(() => {
+    apply()
+    placeHandle()
+  })
   resize.observe(stage)
 
   // ---- Start: from the address bar, or every box closed ----

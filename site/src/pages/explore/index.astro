@@ -223,6 +223,7 @@ const data = {
       </div>
 
       <aside class="ex-panel" data-panel data-lenis-prevent aria-live="polite" hidden></aside>
+      <div class="ex-resize" data-resize hidden aria-hidden="true" title="Drag to resize"></div>
     </div>
   </div>
 
@@ -468,7 +469,7 @@ const data = {
     flex-direction: column;
     justify-content: center;
     gap: 0.2rem;
-    padding: 0.6rem 1rem;
+    padding: 0.5rem 1rem;
     border: 1px solid var(--line);
     color: inherit;
     background: var(--paper);
@@ -641,7 +642,11 @@ const data = {
   }
 
   /* Semantic zoom: far out, names grow and second lines step back. */
-  .is-mid .ex-part small,
+  /* The second line leaves the layout too, so the name has the whole box. */
+  .is-mid .ex-part small {
+    display: none;
+  }
+
   .is-mid .ex-region code {
     opacity: 0;
   }
@@ -649,7 +654,7 @@ const data = {
   .is-mid .ex-part b {
     display: -webkit-box;
     font-size: calc(16px * min(2, 0.8 / var(--zoom)));
-    line-height: 1.12;
+    line-height: 1.18;
     white-space: normal;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -757,10 +762,11 @@ const data = {
     right: 0.75rem;
     bottom: 0.75rem;
     width: min(26rem, calc(100% - 1.5rem));
+    max-width: calc(100% - 1.5rem);
     overflow-y: auto;
     scrollbar-gutter: stable;
     overscroll-behavior: contain;
-    padding: 1.25rem 1.3rem 1.5rem;
+    padding: 0.85rem 1rem 1rem;
     border: 1px solid var(--line);
     background: var(--paper);
     box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.4);
@@ -775,6 +781,38 @@ const data = {
 
   .ex-panel.is-wide {
     width: min(44rem, calc(100% - 1.5rem));
+  }
+
+  /* The panel's left edge, which drags to resize it. */
+  .ex-resize {
+    position: absolute;
+    top: 3.85rem;
+    bottom: 0.75rem;
+    z-index: 4;
+    width: 10px;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+
+  .ex-resize[hidden] {
+    display: none;
+  }
+
+  .ex-resize::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 2px;
+    background: var(--heading);
+    opacity: 0;
+    content: '';
+    transition: opacity 150ms;
+  }
+
+  .ex-resize:hover::after,
+  .ex-resize.is-dragging::after {
+    opacity: 1;
   }
 
   @keyframes ex-panel-in {
@@ -1137,6 +1175,94 @@ const data = {
     font-size: 12.5px;
   }
 
+  .ex-gh {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    color: var(--muted);
+  }
+
+  .ex-gh:hover {
+    color: var(--heading);
+    background: var(--card-sunken);
+  }
+
+  .ex-gh-mark {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+
+  .ex-panel h3 .ex-gh {
+    align-self: center;
+    margin: -0.4rem 0;
+  }
+
+  /* A file: its name, where it lives and its tools, then the code edge to edge. */
+  .ex-panel .ex-file-name {
+    margin-top: 0.5rem;
+  }
+
+  .ex-file-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.3rem;
+  }
+
+  .ex-file-meta .ex-crumb {
+    flex-wrap: nowrap;
+    gap: 0;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  /* A long path gives way first; the line count stays beside it. */
+  .ex-path {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-lines] {
+    flex: none;
+  }
+
+  [data-lines]:not(:empty)::before {
+    margin: 0 0.45rem;
+    content: '·';
+  }
+
+  .ex-file-tools,
+  .ex-code-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .ex-code-tools {
+    margin-left: auto;
+  }
+
+  .ex-file-tools button {
+    padding: 0.25rem 0.55rem;
+    border: 0;
+    color: var(--muted);
+    background: transparent;
+    font: 500 12.5px / 18px var(--sans);
+    cursor: pointer;
+  }
+
+  .ex-file-tools button:hover,
+  .ex-file-tools button[aria-pressed='true'] {
+    color: var(--heading);
+    background: var(--card-sunken);
+  }
+
   .ex-code {
     position: relative;
     margin-top: 1rem;
@@ -1183,12 +1309,39 @@ const data = {
     background: var(--paper);
   }
 
-  .ex-code-bar [data-copy] {
-    margin-left: auto;
+  .ex-file .ex-code {
+    margin: 0.7rem -1rem -1rem;
+    border-inline: 0;
+    border-bottom: 0;
   }
 
-  .ex-file .ex-code {
-    margin-top: 0.9rem;
+  .ex-file .ex-code .shiki {
+    padding: 0.6rem 0.75rem 1rem 0.5rem;
+  }
+
+  /* Wrapped: long lines fold inside the panel, under their own text. */
+  .ex-panel.is-wrapped .ex-code .shiki,
+  .ex-panel.is-wrapped .ex-code .astro-code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .ex-panel.is-wrapped .ex-code code {
+    min-width: 0;
+  }
+
+  .ex-panel.is-wrapped .ex-file .shiki .line {
+    position: relative;
+    display: inline-block;
+    width: 100%;
+    /* An empty line keeps its height, so the numbers never stack. */
+    min-height: 1lh;
+    padding-left: calc(var(--digits, 2) * 1ch + 1.4ch);
+  }
+
+  .ex-panel.is-wrapped .ex-file .shiki .line::before {
+    position: absolute;
+    left: 0;
   }
 
   .ex-file .shiki code {
@@ -1197,8 +1350,8 @@ const data = {
 
   .ex-file .shiki .line::before {
     display: inline-block;
-    width: 2.6rem;
-    margin-right: 1rem;
+    width: calc(var(--digits, 2) * 1ch);
+    margin-right: 1.4ch;
     color: var(--faint);
     text-align: right;
     content: counter(line);
