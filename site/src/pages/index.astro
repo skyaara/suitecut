@@ -93,47 +93,47 @@ const codeTabs: CodeTab[] = [
   { label: 'Mac app', lang: 'cpp', code: embedShort },
 ]
 
-// Each job an app has when it embeds Chromium: what it takes on CEF alone, and what it
-// takes with Suitecut. The last row's Suitecut side is the CMake code itself.
+// Each job an app has when it embeds Chromium: the issue CEF alone leaves you with, and
+// how Suitecut solves it. The last row's Suitecut side is the CMake code itself.
 const versus: { job: string; cef: string; ours: string }[] = [
   {
     job: 'Your code',
-    cef: 'Subclass CefApp and CefClient and their handlers',
+    cef: 'You subclass CefApp, CefClient and their handlers before a page shows',
     ours: 'Link SuiteCut::Client, or call its C ABI',
   },
   {
     job: 'Drawing',
-    cef: 'Render off screen with CefRenderHandler::OnPaint',
+    cef: 'Off-screen frames land in OnPaint; getting them into your view is up to you',
     ours: 'Frames arrive in your view as IOSurfaces',
   },
   {
     job: 'Sound',
-    cef: 'Capture it with CefAudioHandler and keep it in step',
-    ours: 'Comes with the frames, on the same clock',
+    cef: 'CefAudioHandler hands you raw audio, with nothing to keep it in step with the picture',
+    ours: 'Sound comes with the frames, on the same clock',
   },
   {
     job: 'Shipping',
-    cef: 'Bundle the CEF framework and its helper apps, and sign each one',
+    cef: 'The framework and each helper app have to be bundled and signed by you',
     ours: 'Copy one signed folder into your app bundle',
   },
   {
     job: 'Input and prompts',
-    cef: 'Route pointer, keys, IME, dialogs, downloads and permissions',
+    cef: 'Pointer, keys, IME, dialogs, downloads and permissions all need routing',
     ours: 'Input passes straight through; prompts come to your app',
   },
   {
     job: 'Talking to it',
-    cef: 'Design a protocol between your app and the browser process',
+    cef: 'There is no protocol between your app and the browser process; you design one',
     ours: 'Open a session, open a tab, attach a view',
   },
   {
     job: 'Recording and agents',
-    cef: 'Build recording, streaming and agent tools on top',
+    cef: 'No recording, streaming or agent tools; you build them on top',
     ours: 'One call to record, stream or hand the tab to an agent',
   },
   {
     job: 'Your build',
-    cef: 'CMake for CEF, its wrapper library and each helper app',
+    cef: 'You write the CMake for CEF, its wrapper library and each helper app',
     ours: '',
   },
 ]
@@ -377,10 +377,10 @@ const gives: { icon: IconName; name: string; text: string }[] = [
 
     <section class="section" id="simpler">
       <header class="section-head" data-reveal>
-        <h2>CEF puts Chromium inside. Suitecut does the rest.</h2>
+        <h2>Just use CEF instead, right?</h2>
         <p>
-          CEF hands you the engine and leaves the work to you. Suitecut writes the CEF side once,
-          signs it and puts one library in front of it.
+          CEF gets Chromium into your app, but leaves the hard parts to you. These are the issues
+          you’d run into, and how Suitecut solves each one.
         </p>
       </header>
       <div class="versus-scroll" data-reveal>
@@ -388,8 +388,8 @@ const gives: { icon: IconName; name: string; text: string }[] = [
           <thead>
             <tr>
               <th scope="col"><span class="visually-hidden">Job</span></th>
-              <th scope="col" class="versus-cef">With CEF on its own</th>
-              <th scope="col" class="versus-ours">With Suitecut</th>
+              <th scope="col" class="versus-cef">The issue with CEF</th>
+              <th scope="col" class="versus-ours">How Suitecut solves it</th>
             </tr>
           </thead>
           <tbody>
@@ -734,6 +734,7 @@ const gives: { icon: IconName; name: string; text: string }[] = [
   .versus {
     width: 100%;
     margin: 0;
+    table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
     font-size: 16px;
@@ -758,8 +759,11 @@ const gives: { icon: IconName; name: string; text: string }[] = [
     letter-spacing: -0.015em;
   }
 
-  .versus tbody th {
+  .versus thead th:first-child {
     width: 12rem;
+  }
+
+  .versus tbody th {
     padding-left: 0;
     color: var(--muted);
     font-size: 14.5px;
@@ -768,10 +772,6 @@ const gives: { icon: IconName; name: string; text: string }[] = [
 
   .versus tbody tr:last-child > * {
     border-bottom: 0;
-  }
-
-  .versus td {
-    width: calc((100% - 12rem) / 2);
   }
 
   .versus td.versus-cef {
