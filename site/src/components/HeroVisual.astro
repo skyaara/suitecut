@@ -102,8 +102,8 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
     --loop: 7s;
     display: grid;
     grid-template-columns:
-      minmax(0, 13rem) minmax(2rem, 4.5rem) minmax(0, 30rem) minmax(2rem, 4.5rem)
-      minmax(0, 13rem);
+      minmax(0, 15rem) minmax(2rem, 6rem) minmax(0, 36rem) minmax(2rem, 6rem)
+      minmax(0, 15rem);
     align-items: center;
     justify-content: center;
   }
@@ -150,7 +150,7 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
   .hv-chip b {
     color: var(--heading);
     font-size: 14.5px;
-    font-weight: 550;
+    font-weight: 500;
     line-height: 20px;
   }
 
@@ -215,7 +215,6 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
   }
 
   .hv-wires-out i::after {
-    background: linear-gradient(90deg, transparent, var(--accent));
     animation-delay: calc(var(--n) * 0.35s + 1.2s);
   }
 
@@ -227,31 +226,9 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
     border-radius: 18px;
     background: var(--paper);
     box-shadow:
-      0 0 0 6px color-mix(in srgb, var(--accent) 5%, transparent),
       0 2px 4px rgb(0 0 0 / 0.04),
       0 30px 60px -30px rgb(0 0 0 / 0.35);
     animation: hv-rise 800ms var(--ease-out) both 100ms;
-  }
-
-  .hv-engine::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    z-index: 2;
-    border-radius: inherit;
-    padding: 1px;
-    background: conic-gradient(
-      from var(--hv-angle, 0deg),
-      transparent 0deg,
-      var(--accent) 40deg,
-      transparent 90deg
-    );
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    animation: hv-orbit 6s linear infinite;
-    pointer-events: none;
   }
 
   .hv-bar {
@@ -295,7 +272,7 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
     align-items: center;
     gap: 0.35rem;
     color: var(--accent);
-    font: 600 11px / 16px var(--code);
+    font: 500 11px / 16px var(--code);
     letter-spacing: 0.02em;
   }
 
@@ -348,7 +325,7 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
     border-radius: 8px;
     color: var(--on-ink);
     background: var(--heading);
-    font: 550 12.5px / 18px var(--sans);
+    font: 500 12.5px / 18px var(--sans);
     animation: hv-press var(--loop) ease infinite;
   }
 
@@ -422,25 +399,13 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
 
   .hv-foot b {
     color: var(--heading);
-    font-weight: 550;
+    font-weight: 500;
   }
 
   .hv-foot span {
     color: var(--muted);
     font-family: var(--code);
     font-size: 12px;
-  }
-
-  @property --hv-angle {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 0deg;
-  }
-
-  @keyframes hv-orbit {
-    to {
-      --hv-angle: 360deg;
-    }
   }
 
   @keyframes hv-rise {
@@ -625,10 +590,6 @@ const outputs: { icon: IconName; name: string; detail: string }[] = [
       margin: 0;
       background: linear-gradient(180deg, transparent, var(--heading));
       animation-name: hv-signal-down;
-    }
-
-    .hv-wires-out i::after {
-      background: linear-gradient(180deg, transparent, var(--accent));
     }
 
     .hv-log {

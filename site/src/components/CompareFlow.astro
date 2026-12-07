@@ -1,0 +1,649 @@
+---
+// Two ways a frame gets from a page to your code, drawn as tracks a frame
+// travels along. Over the DevTools protocol each frame becomes a JPEG in base64,
+// waits for an acknowledgement and some never arrive; in suitecut every painted
+// frame goes straight from CEF to your view, with the sound beside it.
+import Icon from './Icon.astro'
+
+const slow = [
+  { name: 'Chrome paints', detail: 'a separate browser' },
+  { name: 'JPEG encode', detail: 'lossy, on the CPU' },
+  { name: 'Base64 in JSON', detail: 'a third larger' },
+  { name: 'Debugging port', detail: 'waits for an ack' },
+  { name: 'Parse and decode', detail: 'back to pixels' },
+  { name: 'Your code', detail: 'a picture, late' },
+]
+
+const fast = [
+  { name: 'CEF paints', detail: 'OnPaint, inside your app' },
+  { name: 'IOSurface', detail: 'stays on the GPU' },
+  { name: 'Your view', detail: 'every frame, on time' },
+]
+
+const costs = [
+  'Commands and pictures share one JSON channel, usually a debugging port',
+  'Frames arrive as JPEG or PNG images, base64-encoded inside JSON',
+  'The browser waits for each acknowledgement, so frames in between never arrive',
+  'No page sound: recordings made this way are silent',
+]
+
+const gains = [
+  'No debugging port: commands travel over a private pipe',
+  'Every painted frame, from CEF’s own paint callback, with its paint ID',
+  'Frames stay on the GPU as IOSurfaces on macOS; nothing is re-encoded',
+  'Sound as 48 kHz PCM on the same clock as the frames',
+]
+---
+
+<div class="cf" data-reveal>
+  <article class="cf-lane cf-slow">
+    <header class="cf-head">
+      <div>
+        <h3>Chrome over the DevTools protocol</h3>
+        <p>How Puppeteer, Playwright and most agent tools see a page</p>
+      </div>
+      <span class="cf-badge">6 hops · pictures</span>
+    </header>
+    <div class="cf-scroll">
+      <div class="cf-track" style={`--stages:${slow.length}`} aria-hidden="true">
+        <div class="cf-rail"></div>
+        {
+          slow.map((stage) => (
+            <div class="cf-stage">
+              <b>{stage.name}</b>
+              <small>{stage.detail}</small>
+            </div>
+          ))
+        }
+        {
+          [0, 1, 2, 3].map((index) => (
+            <div class:list={['cf-move', { 'is-lost': index === 2 }]} style={`--n:${index}`}>
+              <span class="cf-token">
+                <span class="cf-raw" />
+                <span class="cf-jpeg">JPEG</span>
+              </span>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+    <ul class="cf-list">
+      {
+        costs.map((item) => (
+          <li>
+            <Icon name="cross" />
+            {item}
+          </li>
+        ))
+      }
+    </ul>
+  </article>
+
+  <article class="cf-lane cf-fast">
+    <header class="cf-head">
+      <div>
+        <h3>suitecut</h3>
+        <p>CEF inside your app, frames and sound from the renderer itself</p>
+      </div>
+      <span class="cf-badge">2 hops · every frame</span>
+    </header>
+    <div class="cf-scroll">
+      <div class="cf-track" style={`--stages:${fast.length}`} aria-hidden="true">
+        <div class="cf-rail"></div>
+        {
+          fast.map((stage) => (
+            <div class="cf-stage">
+              <b>{stage.name}</b>
+              <small>{stage.detail}</small>
+            </div>
+          ))
+        }
+        {
+          Array.from({ length: 8 }, (_, index) => (
+            <div class="cf-move" style={`--n:${index}`}>
+              <span class="cf-token">
+                <span class="cf-raw" />
+              </span>
+            </div>
+          ))
+        }
+      </div>
+      <div class="cf-track cf-sound" style={`--stages:${fast.length}`} aria-hidden="true">
+        <div class="cf-rail"></div>
+        <div class="cf-stage">
+          <b>Audio callback</b>
+          <small>48 kHz PCM</small>
+        </div>
+        <div class="cf-stage">
+          <b>Same clock</b>
+          <small>timestamped with frames</small>
+        </div>
+        <div class="cf-stage">
+          <b>Recording or stream</b>
+          <small>MP4, WebM, RTMP</small>
+        </div>
+        {
+          Array.from({ length: 6 }, (_, index) => (
+            <div class="cf-move" style={`--n:${index}`}>
+              <span class="cf-wave">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+    <ul class="cf-list">
+      {
+        gains.map((item) => (
+          <li>
+            <Icon name="check" />
+            {item}
+          </li>
+        ))
+      }
+    </ul>
+  </article>
+</div>
+
+<style>
+  .cf {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .cf-lane {
+    display: grid;
+    min-width: 0;
+    padding: 2rem 2.25rem;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+  }
+
+  .cf-slow {
+    background: var(--card-sunken);
+  }
+
+  .cf-fast {
+    border-color: var(--heading);
+    background: var(--paper);
+    box-shadow: 0 28px 60px -40px rgb(0 0 0 / 0.45);
+  }
+
+  .cf-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+  }
+
+  .cf-head h3 {
+    margin: 0;
+    color: var(--heading);
+    font-size: 1.25rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
+  .cf-head p {
+    margin: 0.3rem 0 0;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .cf-badge {
+    flex: none;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-pill);
+    color: var(--muted);
+    font: 500 12.5px / 18px var(--code);
+    white-space: nowrap;
+  }
+
+  .cf-fast .cf-badge {
+    border-color: var(--heading);
+    color: var(--on-ink);
+    background: var(--heading);
+  }
+
+  /* A track: stages spaced evenly along a rail, with frames travelling over it. */
+  .cf-scroll {
+    margin: 1.75rem -0.25rem 0;
+    padding: 0 0.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .cf-track {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--stages), minmax(0, 1fr));
+    gap: 0.5rem;
+    min-width: 40rem;
+    padding: 3.1rem 0 0;
+    /* The moving boxes slide past the end; only the frames on them should show. */
+    overflow: clip;
+  }
+
+  .cf-sound {
+    margin-top: 1.25rem;
+  }
+
+  .cf-rail {
+    position: absolute;
+    top: 1.35rem;
+    right: calc(50% / var(--stages));
+    left: calc(50% / var(--stages));
+    height: 0;
+    border-top: 1.5px dashed var(--line-strong);
+  }
+
+  .cf-fast .cf-rail {
+    border-top-style: solid;
+    border-color: var(--heading);
+  }
+
+  .cf-sound .cf-rail {
+    border-top-style: dotted;
+  }
+
+  .cf-stage {
+    position: relative;
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.6rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    text-align: center;
+  }
+
+  /* The stop on the rail above each stage. */
+  .cf-stage::before {
+    content: '';
+    position: absolute;
+    top: -2.05rem;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    margin-left: -4.5px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--paper);
+  }
+
+  .cf-fast .cf-stage::before {
+    border-color: var(--heading);
+  }
+
+  .cf-stage b {
+    overflow: hidden;
+    color: var(--heading);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 19px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cf-stage small {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  /* A frame: a box spanning the track, moved across it, carrying the token. */
+  .cf-move {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2.7rem;
+    pointer-events: none;
+  }
+
+  .cf-token,
+  .cf-wave {
+    position: absolute;
+    top: 1.35rem;
+    left: 0;
+    translate: -50% -50%;
+  }
+
+  .cf-token {
+    display: grid;
+    width: 1.9rem;
+    height: 1.4rem;
+  }
+
+  .cf-raw,
+  .cf-jpeg {
+    grid-area: 1 / 1;
+    border-radius: 5px;
+  }
+
+  .cf-raw {
+    border: 1.5px solid var(--heading);
+    background: var(--paper);
+  }
+
+  .cf-raw::after {
+    content: '';
+    display: block;
+    width: 60%;
+    height: 3px;
+    margin: 4px auto 0;
+    border-radius: 2px;
+    background: var(--heading);
+  }
+
+  .cf-jpeg {
+    display: grid;
+    place-items: center;
+    border: 1.5px dashed var(--muted);
+    color: var(--muted);
+    background:
+      repeating-linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--muted) 18%, transparent) 0 4px,
+        transparent 4px 8px
+      ),
+      var(--card-sunken);
+    font: 600 8px / 1 var(--code);
+    letter-spacing: 0.04em;
+    opacity: 0;
+  }
+
+  /* Over the DevTools protocol: a frame stops at each hop, turns into a JPEG at the
+     encoder, and waits at the port. One in four never makes it. */
+  .cf-slow .cf-move {
+    --loop: 6.4s;
+    animation: cf-slow var(--loop) cubic-bezier(0.6, 0, 0.4, 1) infinite;
+    animation-delay: calc(var(--n) * var(--loop) / -4);
+  }
+
+  .cf-slow .cf-raw {
+    animation: cf-encode var(--loop) linear infinite;
+    animation-delay: inherit;
+  }
+
+  .cf-slow .cf-jpeg {
+    animation: cf-decode var(--loop) linear infinite;
+    animation-delay: inherit;
+  }
+
+  .cf-slow .cf-token {
+    animation: cf-fade var(--loop) linear infinite;
+    animation-delay: inherit;
+  }
+
+  .cf-slow .is-lost .cf-token {
+    animation-name: cf-lost;
+  }
+
+  .cf-move > *,
+  .cf-token > * {
+    animation-delay: inherit;
+  }
+
+  @keyframes cf-slow {
+    0% {
+      transform: translateX(calc(100% / 12));
+    }
+
+    10% {
+      transform: translateX(calc(100% / 12));
+    }
+
+    22%,
+    34% {
+      transform: translateX(calc(300% / 12));
+    }
+
+    44%,
+    50% {
+      transform: translateX(calc(500% / 12));
+    }
+
+    60%,
+    74% {
+      transform: translateX(calc(700% / 12));
+    }
+
+    84%,
+    88% {
+      transform: translateX(calc(900% / 12));
+    }
+
+    98%,
+    100% {
+      transform: translateX(calc(1100% / 12));
+    }
+  }
+
+  @keyframes cf-encode {
+    0%,
+    26% {
+      opacity: 1;
+    }
+
+    32%,
+    86% {
+      opacity: 0;
+    }
+
+    90%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes cf-decode {
+    0%,
+    26% {
+      opacity: 0;
+    }
+
+    32%,
+    86% {
+      opacity: 1;
+    }
+
+    90%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes cf-fade {
+    0%,
+    2% {
+      opacity: 0;
+    }
+
+    6%,
+    96% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /* Dropped while it waited for the acknowledgement. */
+  @keyframes cf-lost {
+    0%,
+    2% {
+      opacity: 0;
+      scale: 1;
+    }
+
+    6%,
+    62% {
+      opacity: 1;
+      scale: 1;
+    }
+
+    70%,
+    100% {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+
+  /* In suitecut: an even stream, every frame from paint to view. */
+  .cf-fast .cf-move {
+    --loop: 2.4s;
+    animation: cf-fast var(--loop) linear infinite;
+    animation-delay: calc(var(--n) * var(--loop) / -8);
+  }
+
+  .cf-fast .cf-token {
+    animation: cf-fade-fast var(--loop) linear infinite;
+    animation-delay: inherit;
+  }
+
+  .cf-sound .cf-move {
+    --loop: 2.4s;
+    animation-delay: calc(var(--n) * var(--loop) / -6);
+  }
+
+  @keyframes cf-fast {
+    from {
+      transform: translateX(calc(100% / 6));
+    }
+
+    to {
+      transform: translateX(calc(500% / 6));
+    }
+  }
+
+  @keyframes cf-fade-fast {
+    0% {
+      opacity: 0;
+    }
+
+    8%,
+    92% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  .cf-wave {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 1.2rem;
+    animation: cf-fade-fast var(--loop) linear infinite;
+    animation-delay: inherit;
+  }
+
+  .cf-wave i {
+    width: 3px;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--heading);
+    animation: cf-bar 0.8s ease-in-out infinite alternate;
+  }
+
+  .cf-wave i:nth-child(2) {
+    animation-delay: -0.2s;
+  }
+
+  .cf-wave i:nth-child(3) {
+    animation-delay: -0.4s;
+  }
+
+  .cf-wave i:nth-child(4) {
+    animation-delay: -0.6s;
+  }
+
+  @keyframes cf-bar {
+    from {
+      scale: 1 0.3;
+    }
+  }
+
+  /* What each way costs or gives. */
+  .cf-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 0.8rem 2.5rem;
+    margin: 1.75rem 0 0;
+    padding: 1.4rem 0 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+  }
+
+  .cf-list li {
+    display: flex;
+    gap: 0.65rem;
+    margin: 0;
+    font-size: 15.5px;
+    line-height: 1.5;
+  }
+
+  .cf-list :global(.icon) {
+    flex: none;
+    width: 1.2rem;
+    height: 1.2rem;
+    margin-top: 0.1rem;
+    padding: 0.15rem;
+    border-radius: 50%;
+    stroke-width: 2.2;
+  }
+
+  .cf-slow .cf-list li {
+    color: var(--muted);
+  }
+
+  .cf-slow .cf-list :global(.icon) {
+    color: var(--muted);
+    background: color-mix(in srgb, var(--line) 80%, transparent);
+  }
+
+  .cf-fast .cf-list li {
+    color: var(--heading);
+  }
+
+  .cf-fast .cf-list :global(.icon) {
+    color: var(--on-ink);
+    background: var(--heading);
+  }
+
+  @media (max-width: 52rem) {
+    .cf-list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .cf-lane {
+      padding: 1.4rem 1.25rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cf *,
+    .cf *::before,
+    .cf *::after {
+      animation: none !important;
+    }
+
+    .cf-move {
+      display: none;
+    }
+  }
+</style>

@@ -1,6 +1,7 @@
 ---
 import summary from '../../../benchmarks/results/summary.json'
 import CodeTabs, { type CodeTab } from '../components/CodeTabs.astro'
+import CompareFlow from '../components/CompareFlow.astro'
 import Explainer from '../components/Explainer.astro'
 import HeroVisual from '../components/HeroVisual.astro'
 import Icon, { type IconName } from '../components/Icon.astro'
@@ -252,7 +253,6 @@ const ways = [
 >
   <div class="home">
     <section class="hero">
-      <div class="hero-glow" aria-hidden="true"></div>
       <div class="hero-text">
         <h1 class="hero-title">
           <span>Real Chromium,</span>
@@ -282,6 +282,18 @@ const ways = [
       <ul class="built-on" aria-label="Built on">
         {builtOn.map((name) => <li>{name}</li>)}
       </ul>
+    </section>
+
+    <section class="section" id="why">
+      <header class="section-head" data-reveal>
+        <h2>Why not just drive Chrome?</h2>
+        <p>
+          Most browser tools run Chrome beside your product and watch it through the DevTools
+          protocol: commands over a debugging port, and the page sent back as pictures. suitecut
+          runs CEF inside your app and takes each frame and its sound from the renderer itself.
+        </p>
+      </header>
+      <CompareFlow />
     </section>
 
     <section class="section" id="problem">
@@ -518,7 +530,7 @@ const ways = [
     margin: 0;
     color: var(--heading);
     font-size: 1.1875rem;
-    font-weight: 550;
+    font-weight: 500;
     letter-spacing: -0.015em;
     line-height: 1.4;
   }
@@ -533,33 +545,6 @@ const ways = [
     isolation: isolate;
     padding: clamp(4rem, 9vw, 7.5rem) 0 clamp(3rem, 6vw, 4.5rem);
     text-align: center;
-  }
-
-  .hero-glow {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    z-index: -1;
-    width: min(60rem, 90vw);
-    height: 22rem;
-    border-radius: 50%;
-    opacity: 0.7;
-    background:
-      radial-gradient(
-        closest-side,
-        color-mix(in srgb, var(--accent) 16%, transparent),
-        transparent
-      ),
-      radial-gradient(closest-side at 70% 60%, rgb(80 130 220 / 0.12), transparent);
-    filter: blur(40px);
-    transform: translateX(-50%);
-    animation: glow 12s ease-in-out infinite alternate;
-  }
-
-  @keyframes glow {
-    to {
-      transform: translateX(-46%) translateY(1.5rem) scale(1.08);
-    }
   }
 
   .hero-title {
@@ -582,7 +567,7 @@ const ways = [
   }
 
   .home .hero-lede {
-    max-width: 44rem;
+    max-width: 56rem;
     margin: 1.75rem auto 0;
     color: var(--muted);
     font-size: clamp(1.0625rem, 1.4vw, 1.1875rem);
@@ -620,7 +605,7 @@ const ways = [
     padding: 0;
     color: color-mix(in srgb, var(--muted) 85%, var(--paper));
     font-size: 15px;
-    font-weight: 550;
+    font-weight: 500;
     letter-spacing: -0.01em;
     list-style: none;
   }
@@ -642,7 +627,7 @@ const ways = [
   }
 
   .section-head {
-    max-width: 48rem;
+    max-width: 64rem;
     margin-bottom: clamp(2rem, 4vw, 3.25rem);
   }
 
@@ -677,7 +662,7 @@ const ways = [
 
   .today-n {
     color: var(--accent);
-    font: 600 13px / 1 var(--code);
+    font: 500 13px / 1 var(--code);
   }
 
   .today li > p {
@@ -714,9 +699,8 @@ const ways = [
   .versus-after {
     position: relative;
     background: var(--paper);
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
-      0 24px 50px -30px color-mix(in srgb, var(--accent) 60%, transparent);
+    border-color: var(--heading);
+    box-shadow: 0 24px 50px -32px rgb(0 0 0 / 0.35);
   }
 
   .versus ul {
@@ -774,7 +758,7 @@ const ways = [
   }
 
   .versus-code span {
-    color: color-mix(in srgb, var(--accent) 70%, var(--on-ink));
+    color: color-mix(in srgb, var(--on-ink) 60%, transparent);
   }
 
   /* The items in each list come in one by one once the list is in view. */
@@ -823,13 +807,13 @@ const ways = [
   .compare thead th {
     color: var(--heading);
     font-size: 14.5px;
-    font-weight: 550;
+    font-weight: 500;
   }
 
   .compare tbody th {
     width: 14rem;
     color: var(--heading);
-    font-weight: 550;
+    font-weight: 500;
   }
 
   .compare td {
@@ -844,7 +828,7 @@ const ways = [
   }
 
   .compare td.yes :global(.icon) {
-    color: #2f8f5b;
+    color: var(--heading);
   }
 
   .compare td.no :global(.icon) {
@@ -929,7 +913,7 @@ const ways = [
     margin-top: 0.4rem;
     color: var(--heading);
     font-size: 14.5px;
-    font-weight: 550;
+    font-weight: 500;
   }
 
   .uses-more :global(.icon) {
@@ -1030,7 +1014,7 @@ const ways = [
 
   .ways b {
     color: var(--heading);
-    font-weight: 550;
+    font-weight: 500;
   }
 
   .ways code {
@@ -1061,13 +1045,7 @@ const ways = [
     padding: clamp(3.5rem, 7vw, 5.5rem) 1.5rem;
     border-radius: 28px;
     color: var(--on-ink);
-    background:
-      radial-gradient(
-        ellipse 60% 80% at 50% 0%,
-        color-mix(in srgb, var(--accent) 35%, transparent),
-        transparent
-      ),
-      var(--heading);
+    background: var(--heading);
     text-align: center;
   }
 
@@ -1134,7 +1112,6 @@ const ways = [
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero-glow,
     .hero-title span,
     .home .hero-lede,
     .home .hero-actions,
