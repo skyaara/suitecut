@@ -160,11 +160,6 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
   <div class="home prose">
     <section class="hero">
       <div class="hero-text">
-        <p class="hero-release">
-          <a class="release-chip" href={sitePath('/docs#release')}>
-            {release.name} · {release.platform}
-          </a>
-        </p>
         <h1>The browser engine you embed</h1>
         <p class="lede">
           suitecut is Chromium packaged to be built into other software, the way libghostty is a
@@ -224,7 +219,6 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
 
     <section class="feature" id="embed">
       <div class="feature-text">
-        <p class="feature-kind">macOS embed kit</p>
         <h2>The engine ships in your bundle</h2>
         <p>
           The kit is one folder of signed files an app copies into itself. Through
@@ -259,7 +253,6 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
 
     <section class="feature" id="sdk">
       <div class="feature-text">
-        <p class="feature-kind">SuiteCut::Client</p>
         <h2>One library, C++ or plain C</h2>
         <p>
           <code>SuiteCut::Client</code> is the library everything else is made of. Find it with CMake
@@ -289,7 +282,6 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
 
     <section class="feature" id="agents">
       <div class="feature-text">
-        <p class="feature-kind">Agents and MCP</p>
         <h2>An agent in the same tabs as a person</h2>
         <p>
           The library's simple agent gives a model three tools. Embed it in your own program, or run
@@ -324,7 +316,6 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
 
     <section class="feature" id="media">
       <div class="feature-text">
-        <p class="feature-kind">Recording and streaming</p>
         <h2>It records what it draws</h2>
         <p>
           Capture, resampling, encoding and publishing run natively on one clock, from the
@@ -370,7 +361,6 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
 
     <section class="feature" id="engine">
       <div class="feature-text">
-        <p class="feature-kind">suitecut-browser</p>
         <h2>Or drive the engine yourself</h2>
         <p>
           Under the library is a Chromium Embedded Framework program your process starts and owns.
@@ -423,7 +413,6 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
 
     <section class="feature" id="platforms">
       <div class="feature-text">
-        <p class="feature-kind">Platforms</p>
         <h2>Where it runs today</h2>
         <p>
           suitecut is native code with no Node.js package. The {release.name} is qualified on Apple silicon;
@@ -481,28 +470,6 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
     line-height: 1.02;
   }
 
-  .hero-release {
-    margin: 0 0 var(--space-6);
-  }
-
-  .hero-release .release-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.2rem 0.8rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 24px;
-    text-decoration: none;
-  }
-
-  .hero-release .release-chip:hover {
-    border-color: var(--line-strong);
-    color: var(--ink-strong);
-  }
-
   .hero .lede {
     margin-top: var(--space-6);
   }
@@ -539,7 +506,7 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
   }
 
   .band-head {
-    max-width: 44rem;
+    max-width: 52rem;
     margin-bottom: var(--space-8);
   }
 
@@ -599,7 +566,7 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
   .card-name {
     color: var(--heading);
     font-size: 1.125rem;
-    font-weight: 650;
+    font-weight: 550;
     letter-spacing: -0.01em;
     line-height: 1.625rem;
     overflow-wrap: anywhere;
@@ -624,13 +591,6 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
     gap: 2rem 4rem;
     padding: clamp(3rem, 7vw, 5rem) 0;
     border-top: 1px solid var(--line);
-  }
-
-  .feature-kind {
-    margin: 0 0 var(--space-3);
-    color: var(--muted);
-    font-size: 15px;
-    line-height: 24px;
   }
 
   .feature .specs {
@@ -661,7 +621,7 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
     gap: 0.25rem 1.5rem;
     margin: 0;
     font-size: 15.5px;
-    font-weight: 600;
+    font-weight: 550;
   }
 
   .feature-more a::after {
@@ -692,7 +652,7 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
     margin: 0;
     color: var(--heading);
     font-size: clamp(1.75rem, 3.2vw, 2.5rem);
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.04em;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
@@ -718,7 +678,7 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
   }
 
   .closing p:not(.hero-actions) {
-    max-width: 44rem;
+    max-width: 52rem;
     color: var(--muted);
   }
 

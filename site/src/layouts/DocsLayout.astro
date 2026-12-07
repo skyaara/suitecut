@@ -1,7 +1,7 @@
 ---
 // A documentation page: the article layout with the page list beside it.
 import ArticleLayout from './ArticleLayout.astro'
-import { docsNav, type DocsKey } from '../data/nav.js'
+import { type DocsKey } from '../data/nav.js'
 
 interface Props {
   title: string
@@ -10,15 +10,8 @@ interface Props {
 }
 
 const { title, description, section } = Astro.props
-const group = docsNav.find((entry) => entry.pages.some((page) => page.key === section))
 ---
 
-<ArticleLayout
-  title={title}
-  description={description}
-  current="docs"
-  docs={section}
-  trail={[{ label: 'Docs', href: '/docs' }, ...(group ? [{ label: group.title }] : [])]}
->
+<ArticleLayout title={title} description={description} current="docs" docs={section}>
   <slot />
 </ArticleLayout>

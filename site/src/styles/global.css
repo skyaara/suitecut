@@ -23,12 +23,12 @@
   --space-10: 40px;
   --space-12: 48px;
   /* The sheet: wide enough for a page list, an article and its index side by side. */
-  --sheet: 84rem;
+  --sheet: 100rem;
   --edge: clamp(0rem, 2vw, 2rem);
   --gutter: clamp(1.25rem, 4vw, 3.5rem);
   --bar: 3.75rem;
-  --side: 13rem;
-  --rail: 12rem;
+  --side: 14rem;
+  --rail: 13rem;
   font-family: var(--sans);
   font-weight: 500;
   color: var(--ink);
@@ -145,7 +145,7 @@ a:hover {
   gap: 0.6rem;
   color: var(--ink-strong);
   font-size: 1.125rem;
-  font-weight: 600;
+  font-weight: 550;
   letter-spacing: -0.01em;
   text-decoration: none;
 }
@@ -316,7 +316,7 @@ a:hover {
   margin: 0 0 0.35rem;
   color: var(--ink-strong);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 550;
   line-height: 24px;
 }
 
@@ -352,7 +352,7 @@ a:hover {
   margin: 0;
   color: var(--heading);
   font-size: clamp(2.1rem, 4.6vw, 3rem);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.04em;
   line-height: 1.08;
   text-wrap: balance;
@@ -362,7 +362,7 @@ a:hover {
   margin: var(--space-16) 0 var(--space-4);
   color: var(--heading);
   font-size: 1.625rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.025em;
   line-height: 2rem;
   text-wrap: balance;
@@ -372,7 +372,7 @@ a:hover {
   margin: var(--space-10) 0 var(--space-3);
   color: var(--heading);
   font-size: 1.1875rem;
-  font-weight: 600;
+  font-weight: 550;
   letter-spacing: -0.01em;
   line-height: 1.75rem;
 }
@@ -402,7 +402,7 @@ a:hover {
 
 .prose strong {
   color: var(--heading);
-  font-weight: 650;
+  font-weight: 550;
 }
 
 .prose .muted {
@@ -455,7 +455,7 @@ a:hover {
 
 .prose .dp-rows li > :first-child:not(a) {
   color: var(--heading);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .prose .dp-rows li > code:first-child {
@@ -515,7 +515,7 @@ a:hover {
   color: var(--muted);
   background: var(--panel);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 550;
   line-height: 20px;
   text-align: left;
   vertical-align: bottom;
@@ -538,7 +538,7 @@ a:hover {
 
 .prose td.accent {
   color: var(--ink-strong);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .table-nowrap :is(th, td) {
@@ -584,7 +584,7 @@ a:hover {
 
 .bar-value {
   color: var(--ink-strong);
-  font: 600 15px / 1 var(--sans);
+  font: 550 15px / 1 var(--sans);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -696,30 +696,8 @@ a:hover {
   border-bottom: 1px solid var(--line);
 }
 
-.trail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0 0 var(--space-4);
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 24px;
-}
-
-.trail a {
-  text-decoration: none;
-}
-
-.trail a:hover {
-  color: var(--ink-strong);
-}
-
-.trail span[aria-hidden] {
-  color: var(--line-strong);
-}
-
 .prose .lede {
-  max-width: 44rem;
+  max-width: 52rem;
   margin: var(--space-5) 0 0;
   color: var(--ink);
   font-size: 1.1875rem;
@@ -789,7 +767,7 @@ a:hover {
 .side a[aria-current='page'] {
   color: var(--ink-strong);
   background: var(--panel);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 /* This page's sections */
@@ -808,7 +786,7 @@ a:hover {
 .toc-fold summary {
   padding: 0.6rem 1rem;
   color: var(--ink-strong);
-  font-weight: 600;
+  font-weight: 550;
   cursor: pointer;
 }
 
@@ -845,7 +823,7 @@ a:hover {
   border-radius: var(--radius-md);
   color: var(--ink-strong);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 550;
   line-height: 24px;
   text-decoration: none;
   transition:
@@ -921,7 +899,7 @@ a:hover {
     margin: 0 0 0.35rem;
     color: var(--ink-strong);
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 550;
     line-height: 22px;
   }
 
@@ -935,7 +913,7 @@ a:hover {
 
 @media (min-width: 76rem) {
   .shell {
-    grid-template-columns: minmax(0, 58rem) var(--rail);
+    grid-template-columns: minmax(0, 66rem) var(--rail);
     justify-content: space-between;
   }
 
@@ -963,7 +941,7 @@ a:hover {
   .rail > p {
     margin: 0 0 0.6rem;
     color: var(--ink-strong);
-    font-weight: 600;
+    font-weight: 550;
     line-height: 22px;
   }
 
@@ -1044,7 +1022,7 @@ a:hover {
 
   .site-nav a[aria-current='page'] {
     background: transparent;
-    font-weight: 600;
+    font-weight: 550;
   }
 
   .site-nav .nav-extra {

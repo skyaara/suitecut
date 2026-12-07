@@ -6,24 +6,17 @@ import { type Section } from '../components/SiteHeader.astro'
 import { docsNav, docsPages, type DocsKey } from '../data/nav.js'
 import { sitePath } from '../lib/paths.js'
 
-interface Crumb {
-  label: string
-  href?: string
-}
-
 interface Props {
   title: string
   description: string
   current: Section
-  /** Where the page sits, shown above its title. */
-  trail?: Crumb[]
   /** The documentation page this is; shows the page list and the previous and next links. */
   docs?: DocsKey
   /** Short facts under the opening line, such as a component's kind and platforms. */
   meta?: string[]
 }
 
-const { title, description, current, trail = [], docs, meta = [] } = Astro.props
+const { title, description, current, docs, meta = [] } = Astro.props
 
 // The page writes its <h1> and opening paragraph first; they become the page's head.
 const content = await Astro.slots.render('default')
@@ -65,22 +58,6 @@ const next = index >= 0 ? docsPages[index + 1] : undefined
     }
     <article class="shell-article">
       <header class="page-head prose">
-        {
-          trail.length > 0 && (
-            <p class="trail">
-              {trail.map((crumb, position) => (
-                <>
-                  {position > 0 && <span aria-hidden="true">/</span>}
-                  {crumb.href === undefined ? (
-                    <span>{crumb.label}</span>
-                  ) : (
-                    <a href={sitePath(crumb.href)}>{crumb.label}</a>
-                  )}
-                </>
-              ))}
-            </p>
-          )
-        }
         <h1 set:html={heading} />
         {lede !== undefined && <p class="lede" set:html={lede} />}
         {
