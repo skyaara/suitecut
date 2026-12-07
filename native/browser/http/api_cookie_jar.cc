@@ -582,5 +582,4 @@ bool NativeAPICookieJar::Clear(const Clock& clock, std::string& error) {
 }
 size_t NativeAPICookieJar::Size() const { return impl_->entries.size(); }
 size_t NativeAPICookieJar::AllocatedBytes() const { return impl_->resource.current; }
-size_t NativeAPICookieJar::PeakAllocatedBytes() const { return impl_->resource.peak; }
 }  // namespace suitecut

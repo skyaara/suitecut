@@ -70,7 +70,6 @@ class NativeAPICookieJar {
   bool Clear(const Clock& clock, std::string& error);
   size_t Size() const;
   size_t AllocatedBytes() const;
-  size_t PeakAllocatedBytes() const;
 
  private:
   struct Impl;

@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Bounded native-session IPC fuzzing with an explicitly supplied test engine.
+"""Fuzzes the control CLI's session worker over its Unix socket.
 
-Run under the repository proof supervisor; it owns/reaps the persistent worker.
-The engine must speak the SuiteCut protocol. This is not CEF execution evidence.
+Opens a session against a test engine that speaks the SuiteCut protocol, then
+sends the worker malformed and well-formed frames. Every answer must be one
+framed JSON object with a boolean "ok"; a frame the worker cannot have parsed
+must be refused; a well-formed request must be answered; and the worker must
+keep its pid, descriptors and threads and not grow. The seed is fixed unless
+--seed says otherwise, so a failure reproduces. This is not CEF execution
+evidence.
 """
 import argparse
 import errno
@@ -17,18 +22,25 @@ import tempfile
 import time
 
 
+def seed_argument(text):
+    """A seed as the report and the failure messages print it: 0x-prefixed hex, or decimal."""
+    return int(text, 0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cli', required=True, type=Path)
     parser.add_argument('--engine', required=True, type=Path)
     parser.add_argument('--iterations', type=int, default=10000)
+    parser.add_argument('--seed', type=seed_argument, default=0x53455353494F4E,
+                        help='Random seed (default: the fixed seed CI runs)')
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--exchange-timeout', type=float, default=3.0, metavar='SECONDS',
                         help='How long one exchange may wait for the worker; raise it on shared CI runners')
     args = parser.parse_args()
     if not 1 <= args.iterations <= 1000000:
         parser.error('iterations must be 1..1000000')
-    rng = random.Random(0x53455353494F4E)
+    rng = random.Random(args.seed)
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='sc-fuzz-') as directory:
         os.chmod(directory, 0o700)
@@ -58,6 +70,7 @@ def main():
             return {'rss': rss, 'fds': sum(line.startswith('f') for line in fds), 'threads': len(threads) - 1}
 
         def exchange(wire):
+            """Sends one connection's bytes; returns the worker's answer, or None for no answer."""
             with socket.socket(socket.AF_UNIX) as client:
                 client.settimeout(args.exchange_timeout)
                 client.connect(directory+'/fuzz.sock')
@@ -78,11 +91,14 @@ def main():
                     data.extend(part)
                     if len(data) > 8*1024*1024+4:
                         raise AssertionError('Response exceeded byte budget')
-                if data:
-                    assert len(data) >= 4
-                    size, = struct.unpack('<I', data[:4])
-                    assert size == len(data)-4
-                    assert isinstance(json.loads(data[4:]), dict)
+                if not data:
+                    return None
+                assert len(data) >= 4, 'Answer shorter than its length prefix'
+                size, = struct.unpack('<I', data[:4])
+                assert size == len(data)-4, 'Answer length prefix differs from its body'
+                answer = json.loads(data[4:])
+                assert isinstance(answer, dict) and isinstance(answer.get('ok'), bool), answer
+                return answer
 
         cli('--backend', 'cef', '--browser', str(args.engine.resolve()),
             '--browser-arg', '--simple-test-engine', 'open')
@@ -95,13 +111,21 @@ def main():
                      {'request': {'tool': 'profiles'}, 'profiles': 'all'},
                      {'request': {'tool': 'evaluate', 'arguments': {'expression': 'forbidden'}}, 'profiles': 'core'},
                      {'request': {'tool': '_session_status'}}]
+            previous = 'nothing sent yet'
             for iteration in range(args.iterations):
-                payload = json.dumps(rng.choice(seeds), separators=(',', ':')).encode()
+                seed = rng.choice(seeds)
+                payload = json.dumps(seed, separators=(',', ':')).encode()
                 mode = iteration % 7
+                # unparsable: the worker cannot have read a request from these bytes.
+                # intact: the bytes are one whole frame holding the seed.
+                unparsable = intact = False
                 if mode == 0:
                     wire = struct.pack('<I', rng.choice([0, 0xffffffff, 4194305]))
+                    unparsable = True
                 elif mode == 1:
-                    wire = struct.pack('<I', len(payload))+payload[:rng.randrange(len(payload)+1)]
+                    kept = rng.randrange(len(payload)+1)
+                    wire = struct.pack('<I', len(payload))+payload[:kept]
+                    unparsable, intact = kept < len(payload), kept == len(payload)
                 elif mode == 2:
                     payload = bytearray(payload)
                     for _ in range(rng.randrange(1, 7)):
@@ -109,17 +133,38 @@ def main():
                     wire = struct.pack('<I', len(payload))+payload
                 elif mode == 3:
                     wire = bytes(rng.randrange(256) for _ in range(rng.randrange(4)))
+                    unparsable = True
                 else:
                     wire = struct.pack('<I', len(payload))+payload
+                    intact = True
+                where = f'iteration {iteration} (seed {args.seed:#x}, mode {mode}, sent {wire[:64].hex()})'
+                answer = None
                 try:
-                    exchange(wire)
+                    answer = exchange(wire)
                 except (ConnectionResetError, BrokenPipeError):
                     # Rejecting an oversized prefix may leave unread caller
                     # bytes, or close before the rest is sent.
-                    pass
+                    assert not intact, f'Worker dropped a well-formed request at {where}'
                 except TimeoutError:
-                    raise TimeoutError(f'Worker gave no answer within {args.exchange_timeout} s at iteration '
-                                       f'{iteration} (mode {mode}, {len(wire)} bytes sent)') from None
+                    raise TimeoutError(f'Worker gave no answer within {args.exchange_timeout} s at {where}') from None
+                except (AssertionError, ValueError) as error:
+                    raise AssertionError(f'Malformed answer at {where}: {error}') from None
+                except OSError as error:
+                    # The socket is gone: what killed the worker was sent before this.
+                    raise RuntimeError(f'Worker unreachable at {where}: {error}; before it, {previous}') from None
+                previous = where
+                if unparsable:
+                    assert answer is None or not answer['ok'], f'Worker accepted unparsable bytes at {where}: {answer}'
+                if intact:
+                    assert answer is not None, f'Worker gave a well-formed request no answer at {where}'
+                    # Only _session_status is a request the worker itself must grant.
+                    granted = isinstance(seed, dict) and seed.get('request') == {'tool': '_session_status'}
+                    refused = not isinstance(seed, dict) or not isinstance(seed.get('request'), dict) \
+                        or not isinstance(seed['request'].get('tool'), str)
+                    if granted:
+                        assert answer['ok'] and answer['result']['pid'] == pid, f'Wrong status at {where}: {answer}'
+                    if refused:
+                        assert not answer['ok'], f'Worker accepted a request with no tool at {where}: {answer}'
                 if iteration in {min(499, args.iterations//3), args.iterations-1}:
                     assert cli('status')['pid'] == pid
                     samples.append(memory(pid))
@@ -133,7 +178,7 @@ def main():
                 cli('close')
             except Exception:
                 pass
-    report = {'ok': True, 'seed': '53455353494f4e', 'iterations': args.iterations,
+    report = {'ok': True, 'seed': f'{args.seed:#x}', 'iterations': args.iterations,
               'seconds': round(time.monotonic()-started, 3), 'workerSamples': samples,
               'scope': 'Controlled native engine/IPC; bounded retention samples, not whole-browser leak proof'}
     args.output.parent.mkdir(parents=True, exist_ok=True)

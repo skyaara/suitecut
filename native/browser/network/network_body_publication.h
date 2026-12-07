@@ -161,11 +161,6 @@ class NativeNetworkBodyPublication {
             if (fields && fields->HasKey(name))
               request->SetValue(name, fields->GetValue(name)->Copy());
           }
-          auto wrapper = CefValue::Create();
-          wrapper->SetDictionary(event.value->Copy(false));
-          const auto bytes = CefWriteJSON(wrapper, JSON_WRITER_DEFAULT).ToString().size();
-          event_bytes_ = event_bytes_ - event.bytes + bytes;
-          event.bytes = bytes;
         }
         event.preparation = 0;
       }
@@ -173,9 +168,6 @@ class NativeNetworkBodyPublication {
     return true;
   }
   bool Queue(Dict event, uint64_t preparation = 0) {
-    auto wrapped = CefValue::Create();
-    wrapped->SetDictionary(event);
-    const auto bytes = CefWriteJSON(wrapped, JSON_WRITER_DEFAULT).ToString().size();
     if (queued_serial_ >= 9007199254740991ULL) {
       Fail("Native network metadata publication serial exhausted");
       return false;
@@ -186,8 +178,7 @@ class NativeNetworkBodyPublication {
       request->Remove("postDataBodyId");
       request->SetBool("postDataUnavailable", true);
     }
-    events_.push_back({event->Copy(false), bytes, ++queued_serial_, preparation, -1.0});
-    event_bytes_ += bytes;
+    events_.push_back({event->Copy(false), ++queued_serial_, preparation, -1.0});
     Pump();
     return true;
   }
@@ -244,7 +235,7 @@ class NativeNetworkBodyPublication {
     canceled_.clear();
     waiters_.clear();
     taken_.clear();
-    reserved_bytes_ = event_bytes_ = 0;
+    reserved_bytes_ = 0;
     failed_ = false;
   }
   uint64_t QueuedCursor() const { return queued_serial_; }
@@ -288,7 +279,6 @@ class NativeNetworkBodyPublication {
   };
   struct Event {
     Dict value;
-    size_t bytes;
     uint64_t serial, preparation = 0;
     double seen = -1;
   };
@@ -313,7 +303,6 @@ class NativeNetworkBodyPublication {
       }
       auto event = std::move(events_.front());
       events_.pop_front();
-      event_bytes_ -= event.bytes;
       publish_(event.value);
       published_serial_ = std::max(published_serial_, event.serial);
     }
@@ -360,6 +349,6 @@ class NativeNetworkBodyPublication {
   std::map<uint64_t, Reservation> reservations_;
   std::map<uint64_t, double> canceled_;
   std::deque<Event> events_;
-  size_t reserved_bytes_ = 0, event_bytes_ = 0;
+  size_t reserved_bytes_ = 0;
 };
 }  // namespace suitecut

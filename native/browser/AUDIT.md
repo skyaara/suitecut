@@ -2684,3 +2684,119 @@ observer and robust shutdown finalizer to every helper launch in those scripts.
 The reconnect verifier already observes stderr. New matching-binary actual runs
 will establish strict diagnostics separately; independently instrumented quiet
 media/capture proofs retain their own original evidence.
+
+## Build records moved from the engine README
+
+These summaries sat in `README.md` until December 2026. Paragraphs this ledger
+already held word for word were not copied again.
+
+### Historical callback retry build a238fec
+
+### Previous native build 64cc681
+
+The preceding incremental Runner `1a7dafcc` and merge tool `8ac59db7` pass all native
+build targets, strict frontend compilation and 29 affected native checks. All 1,229
+SDK tests in 159 files, types and lint pass. Native fail-on-flaky policy preserves
+actual retry and scheduling outcomes while controlling final run status. Prior
+poll/report performance improvements remain integrated. Source `4f8fefac` is
+unchanged. Earlier timeout and cleanup negatives remain open; see the active
+workboard for exact scopes, measured limits and pending features.
+
+The preceding common Source `4f8fefac` passes matching HAR11 and clock11 browser
+checks. Its common native run is 490 pass / 2 fail, with the corrected directory
+checker scope passing separately and one output-preparation timeout unresolved.
+SDK1,196/type/lint and all native builds pass. This is unsealed evidence; see
+the [validation ledger](AUDIT.md) for exact limits and current feature work.
+
+The latest sealed Linux candidate is `0d116d39`: all eight checks pass afresh,
+with 423 native checks and 1,133 SDK tests in 150 files. Independent audit verifies
+3,096 sealed files and 230 assets, complete before-gate inputs and unchanged SDK
+outputs. Matching process-registration5 passes; deadline body/hook cases and a
+declared navigation-promise fixture variant pass on exact sealed native/SDK bytes.
+Unchanged original soft6 also passes, including its original 40 ms cleanup
+mismatch case. Listing29 and attachment mutation8 pass in full CTest. Browser child reuse and
+full parity remain unfinished. See [the validation ledger](AUDIT.md) for the
+reader/fixture corrections, original negatives and exact runtime boundaries.
+Previously sealed `b873192a` retains its scoped URL matcher6/HAR chronology6 and
+mutable-array worker reuse4 evidence; these are separate earlier invocations.
+Previously sealed `f01357a7`:395/395 native checks pass, with
+1,048 SDK tests in 139 files. Strict native frontend/build, diff validation and full CTest are fresh;
+four SDK gates/API reuse original passing evidence after exact SDK inputs and all 620
+emitted artifacts match. The immutable manifest contains 2,156 hashes plus 230 assets.
+The original global-timeout cleanup regressions and two new cleanup scopes pass;
+real soft/reuse/fixture layers and HAR MIME/ZIP changes are integrated. Matching
+browser proofs remain separately scoped. See [the validation ledger](AUDIT.md).
+Previously sealed Linux candidate `4ba1c9d9`: all eight checks pass, with
+373 native checks and 986 SDK tests in 133 files. Full native CTest and lint are
+fresh; successful SDK and native compilation evidence is inherited after complete
+input/artifact equality. The immutable inventory contains 2,075 hashes and 230
+runtime assets. Native HAR aggregation/cookies, document/frame debugger binding,
+and cached assertion deadline publication are compiled; matching browser checks
+are pending. See [the validation ledger](AUDIT.md) for exact proof boundaries.
+Previously sealed Linux candidate `9cffe672`: all eight checks pass, with
+361 native checks and 984 SDK tests in 133 files. All SDK gates and full native
+CTest are fresh; strict native compilation is explicitly reused after exact native
+input equality. Its immutable inventory contains 2,046 hashes and 230 assets.
+Combined checks include anonymous-file parallel groups and native attachment
+append/read declarations. Exact changing-screenshot2 passes; unchanged HAR10 is
+6 pass / 4 fail with actual archive ordering and remaining negatives preserved.
+See [the validation ledger](AUDIT.md) for proof scopes and pending work.
+Previously sealed Linux candidate `b074f3e2`: all346 fresh native checks pass;
+SDK964/130 and strict native compilation are transparently inherited from exact
+unchanged R2 inputs/artifacts. The manifest records2002 hashes plus 230 runtime
+assets. Exact drag5, Page/Context route removal9, script inventory6 and evaluation8
+pass cleanly. Declared held-Drop3 proves real callback retention through cancellation
+and genuine late-ACK retirement of all16 fields. Original drag19+2skips preserves
+its66-byte Fontconfig warning; request387/popup478 and five HAR failures remain
+visible. See [the validation ledger](AUDIT.md) for exact evidence and pending work.
+The previously sealed Linux candidate is `ff9863a9`: all331 native checks and946 SDK
+tests in128 files pass, with1951 recorded hashes plus 230 runtime assets. Matching
+recursive JSON9/YAML7, unchanged accessibility79, checkbox/select50, chooser3,
+context route removal4 and paused evaluation8 pass with empty native stderr and
+complete immutable audits. Two reviewed checker-only description/wait variants
+pass5 each; original checker failures remain recorded. See [the validation
+ledger](AUDIT.md) for native compile evidence reuse and remaining gaps, including
+coordinator emergency cleanup and deferred vendor capabilities.
+Previously sealed `fb2068e8` passed320 native and903 SDK tests/121files, with its
+own trusted drag5, original drag19+2skips, route8 and breakpoint8 scopes retained.
+Previously sealed `97916950` passed 307 native and 877 SDK tests in 117 files;
+its matching shared-snapshot publication passed 8/8 and prior ARIA negatives remain
+recorded independently.
+The previous sealed Linux candidate is `e38ddd29`:294 native checks and845 SDK tests
+in114 files pass with all eight fresh gates and1804 hashes plus 230 runtime assets.
+Matching locator predicates12, bounding boxes12 and unchanged predicate10 pass,
+with empty native stderr, exact immutable audits and confirmed physical retirement.
+Matching root debugger10 also passes; post-open page-owner abort needs a
+following SDK cleanup fix.
+The previous sealed Linux candidate is `31a44e69`:280 native checks and810 SDK tests
+in110 files pass, all eight gates are fresh, with1761 recorded hashes plus 230
+pinned runtime assets. Exact sealed highlighting12, bounding-box12 and actual
+worker coverage9, fullquery110 and unchanged original bounding-box9 pass. The new
+request-header wire6 remains1/6; raw receipt diagnostics identify absent post-redirect
+ExtraInfo from pinned CEF. A separate held-selection group-transfer followup remains
+uncompiled; same-process opaque child dispatch is still under repair.
+The previous sealed Linux candidate is `c6fbefa8`:270 native checks and798 SDK tests
+in107 files pass, with all eight fresh gates successful and1731 recorded hashes
+plus 230 pinned runtime assets. Matching sibling bootstrap4 and unchanged
+ownerFrame10 pass. The new highlight checker exposes a real loading-document
+selector error after its first9 groups; follow-up repair remains pending.
+Previous d9b5f817 has its own separate passing runtime scopes. Matching pristine10, dispatch12, unchanged
+original dispatch17 and worker ownership/reattachment/history12 pass. Native
+runner attachments, pending-attachment skip and EOF/kill retirement also have
+matching sealed process evidence. Matching browser proofs are scope-specific;
+see [the validation ledger](AUDIT.md) before treating a capability as verified.
+
+### Installed controller completion build
+
+The native browser and matching browser-only SDK compiled and installed from
+`9e7ad4180a259d722c2fd1c0b89ab1e3d4985ffa`. All 976 selected source inputs stayed
+unchanged during compilation. The emitted SDK contains 226 files; its 43 runtime
+exports and page/context WebSocket APIs import successfully. Dynamic libraries
+resolve. Native and SDK build supervisors retired their descendants normally.
+
+The installed binary SHA-256 is
+`1bd2b22c7f16656f92ac923b1433aa2f7d96357962476b54aca52553c43653f1`.
+The authoritative receipt is `.suitecut/diagnostics/native-browser-build.json`.
+This supersedes the earlier installed-build entries above. Custom CEF compilation
+and broad E2E/fuzz remain deferred; prepared upstream reports remain unpublished
+because the GitHub integration returned HTTP 403.

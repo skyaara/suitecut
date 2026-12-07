@@ -24,7 +24,7 @@ values and rejects invalid, fractional, future, and unsafe values.
 The CEF-free observer component covers cancellation, exact leases, capacity,
 original deadlines, cursor rejection, and reentrant callbacks. The CEF-value
 component proves the integer/double boundary. The official
-`verify-native-context-worker-replacement.mjs` checker requires actual broker
+`verify-native-context-worker-replacement.mjs` checker (on the `archive/node` branch) requires actual broker
 closure, preserved author state, a new genuine ready owner, inherited cursor,
 old-handle rejection, and final context cleanup. Its live result must be recorded
 against a matching compiled epoch; component success alone does not prove broker

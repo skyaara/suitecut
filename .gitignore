@@ -29,6 +29,11 @@ compile_commands.json
 
 # Local tools, environment and signing credentials
 .DS_Store
+.venv*/
+.wrangler/
+# Agent worktrees are whole checkouts; launch.json holds machine-local paths.
+.claude/worktrees/
+.claude/launch.json
 .env
 .env.*
 !.env.example

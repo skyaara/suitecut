@@ -47,12 +47,13 @@ void response(int id, std::string body = {}, bool fragmented = false, bool ok = 
 }  // namespace
 int main(int argc, char** argv) {
   std::string mode, profile;
-  bool on_demand = false;
+  bool on_demand = false, network_events = true;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg.starts_with("--transport-test-mode=")) mode = arg.substr(22);
     if (arg.starts_with("--suitecut-profile=")) profile = arg.substr(19);
     if (arg == "--suitecut-frame-transport=on-demand") on_demand = true;
+    if (arg == "--suitecut-network-events=off") network_events = false;
   }
   if (mode == "stderr-silent") {
     std::string diagnostic(256 * 1024, 'x');
@@ -73,6 +74,7 @@ int main(int argc, char** argv) {
   packet(Json::object{{"type", "ready"},
                       {"pageId", 1},
                       {"profile", profile},
+                      {"networkEvents", network_events},
                       {"onDemand", on_demand},
                       {"pid", getpid()}});
   if (mode == "closed-input") {

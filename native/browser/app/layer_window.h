@@ -95,8 +95,6 @@ class LayerWindow {
 
   // Looks for Chromium's current context now, instead of at the next poll.
   void Retarget();
-  // Chromium's context the inner host shows, or 0.
-  uint32_t ChromiumContext() const;
 
   // Input. Each returns false when the page has no view to take it yet.
   bool SendKey(const Key& key);

@@ -156,9 +156,6 @@ class NativeHARCapture {
     } else if (method == "Network.loadingFinished" || method == "Network.loadingFailed")
       record.wire.Terminal(method == "Network.loadingFinished");
   }
-  // Kept for NetworkArchives::SetDegraded; suitecut no longer seals a capture
-  // on its own entry/byte caps, so nothing here invokes it.
-  std::function<void(const std::string&)> degraded;
   void Seal(int context) {
     pages_.Seal(context);
     const auto found = captures_.find(context);

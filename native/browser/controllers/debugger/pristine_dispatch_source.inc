@@ -45,7 +45,7 @@ std::map<std::string, NativePristineChild> native_pristine_children_;
 std::map<std::string, bool> native_pristine_child_waiting_;
 uint64_t native_pristine_renderer_epoch_ = 1, native_pristine_next_session_epoch_ = 0;
 double native_pristine_initial_deadline_ = 0;
-bool native_pristine_initial_started_ = false, native_pristine_initial_settled_ = false;
+bool native_pristine_initial_settled_ = false;
 std::optional<NativePristineKey> NativePristineOwner(const std::string& frame) const {
   const auto f = frame_states_.find(frame);
   if (f == frame_states_.end() || f->second.context <= 0 || f->second.context_identity.empty())
@@ -756,17 +756,6 @@ void NativePristineRendererFailed() {
   native_pristine_navigations_.clear();
   native_pristine_children_.clear();
   native_pristine_child_waiting_.clear();
-}
-void NativePristineClosing() {
-  if (native_pristine_factories_) {
-    std::vector<NativePristineKey> selected;
-    for (const auto& [id, record] : native_pristine_contexts_) selected.push_back(record.key);
-    for (const auto& key : selected) NativePristineRetireContext(key, "Native page closing");
-  }
-  if (native_debugger_domains_)
-    for (const auto& [id, session] : native_pristine_sessions_)
-      native_debugger_domains_->Release(session.lease, Now() + 30000,
-                                        [](bool, const std::string&) {});
 }
 void NativePristineClosed() {
   if (native_pristine_factories_) native_pristine_factories_->Closed();

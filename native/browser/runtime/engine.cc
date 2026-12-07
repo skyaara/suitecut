@@ -18,16 +18,16 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       });
   network_archive_ = std::make_unique<suitecut::NativeNetworkArchives>(
       [] { return Now(); }, [this](const std::string& error) { writer_.Error(error.c_str()); });
-  network_archive_->SetDegraded([this](const std::string& error) { Degraded(error); });
   context_routes_ = std::make_unique<suitecut::NativeContextRoutes>(
       [this](const std::string& owner, const std::string& error) {
         HARPolicyFailure(owner, error);
       },
       [] { return Now(); });
-  context_network_ = std::make_unique<suitecut::NativeContextNetworkControls>([this](Dict info) {
-    const auto json = Json(info);
-    writer_.Send(Header("contextnetwork"), std::vector<uint8_t>(json.begin(), json.end()));
-  });
+  context_network_ = std::make_unique<suitecut::NativeContextNetworkControls>(
+      [this](Dict, const std::string& json) {
+        writer_.Send(Header("contextnetwork"), std::vector<uint8_t>(json.begin(), json.end()));
+      },
+      network_events_);
   worker_network_ = std::make_unique<suitecut::NativeContextWorkerNetwork>(
       [this](int context, Dict worker, Dict event) {
         if (!context_network_->ObserveWorker(context, worker, event))

@@ -140,6 +140,20 @@
   say so explicitly. Over the benchmark's pages and tasks this takes about 2
   to 3.5 s off the browser's main thread. `--fps N` sets the engine's frame
   rate.
+- Agent sessions no longer grow with every request. The engine sent the
+  client eight events for each request and kept each one, and the client
+  queued them until a host polled; a host whose tools cannot poll (MCP, JSON
+  lines with `--tools`, `--simple`, unless they select `network`, `debug` or
+  `all`) never did. The engine now takes `--suitecut-network-events=off`
+  (`LaunchOptions::events`), and the control program starts those hosts with
+  it: the engine neither sends nor keeps request and response events, the
+  client holds none, and a wait for a request fails saying why; `--events`
+  and `--no-events` say so explicitly. Routes, interception and downloads are
+  unchanged. Over 300 rounds of [the leak soak](benchmarks/README.md#leak-soak)
+  (load, observe, screenshot, click, open and close two pages) the session
+  grew by 4.9 MB a round before and 0.23 MB after, the control program's own
+  memory stays flat where it reached 277 MB, and a round costs 7% less CPU.
+  Hosts that read events keep them all, as before.
 - Sessions that keep response bodies (named CLI and JSON lines sessions) load
   pages that make many requests faster; sessions without them, such as MCP and
   `--simple`, are unchanged. With response bodies kept, the engine looked

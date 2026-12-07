@@ -485,7 +485,6 @@ struct BidiBackend::Impl {
   std::map<int, Settings> settings;
   std::map<int, State> states;
   std::set<std::string> owned_contexts, owned_pages;
-  std::map<std::string, int> intercept_contexts;
   int next_id = 0, next_route = 0;
   bool closing = false, closed = false, attached = false, owns_session = false;
   std::string terminal_error;

@@ -87,21 +87,18 @@ int main() {
   extras.Tick(100);
   assert(extras.bytes() == 0);
   // No alias, chain, receipt or byte cap: nothing is evicted or dropped.
-  std::vector<std::string> degraded;
-  extras.degraded = [&](const auto& error) { degraded.push_back(error); };
   for (int i = 0; i < 5000; ++i) {
     assert(extras.Move("old\n" + std::to_string(i), "new\n" + std::to_string(i), 100));
   }
   assert(extras.Move("old\nover", "new\nover", 100));
-  assert(extras.aliases() == 5001 && failures.empty() && degraded.empty());
+  assert(extras.aliases() == 5001 && failures.empty());
   extras.Tick(100);
   assert(extras.bytes() == 0 && extras.aliases() == 0);
   auto large = Headers(std::string(1048563, 'a'));
   for (int i = 0; i < 9; ++i) assert(extras.Receive("\nlarge" + std::to_string(i), large, 100));
-  assert(extras.receipts() == 9 && extras.bytes() > 9 * 1048563 && failures.empty() &&
-         degraded.empty());
+  assert(extras.receipts() == 9 && extras.bytes() > 9 * 1048563 && failures.empty());
   assert(extras.Receive("\nhuge", Headers(std::string(1048577, 'a')), 100));
-  assert(extras.receipts() == 10 && degraded.empty());
+  assert(extras.receipts() == 10);
   extras.Clear();
   assert(extras.bytes() == 0);
   // A callback may clear its native owner while several receipts are pending.

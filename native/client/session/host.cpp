@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
-// See host.hpp. Moved from examples/shared_session.cpp; protocol 0's
-// behaviour is unchanged (tests/unit/shared_session_test.cpp pins it).
+// See host.hpp. tests/unit/shared_session_test.cpp pins protocol 0's behaviour.
 #include "host.hpp"
 #include <algorithm>
 #include <cctype>

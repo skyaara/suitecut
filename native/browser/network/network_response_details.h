@@ -3,7 +3,6 @@
 #include <cmath>
 #include <string>
 #include "include/cef_values.h"
-#include "network/observed_url.h"
 namespace suitecut {
 // Project only observed Chromium response metadata. Limits apply before any
 // UTF-8 conversion; the resulting DTO is charged by NetworkControls' existing
@@ -62,7 +61,7 @@ inline CefRefPtr<CefDictionaryValue> NativeResponseWireInfo(CefRefPtr<CefDiction
                                                             const std::string& method) {
   if (!source) return nullptr;
   auto info = CefDictionaryValue::Create();
-  info->SetString("url", NativeObservedURL(source->GetString("url").ToString()));
+  info->SetString("url", source->GetString("url").ToString());
   double status = 0;
   NativeResponseNumber(source, "status", status);
   info->SetInt("status", static_cast<int>(status));

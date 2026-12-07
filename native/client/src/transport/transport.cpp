@@ -299,6 +299,7 @@ struct Transport::Impl {
         ++it;
   }
   void queue_event_locked(Packet packet, bool disposable) {
+    if (!options.events) return;  // nothing polls: holding it would only grow the queue
     const std::size_t bytes = packet.header.size() + packet.payload.size();
     // No suitecut queue cap. Only a caller-set max_event_bytes (0 = no limit)
     // bounds the queue; then disposable media is lost before a dialog/binding/
@@ -587,6 +588,7 @@ struct Transport::Impl {
                                                              : "--suitecut-pixel-format=i420");
       args.push_back("--suitecut-frame-transport=on-demand");
       if (!options.response_bodies) args.push_back("--suitecut-private-bodies=off");
+      if (!options.events) args.push_back("--suitecut-network-events=off");
       args.push_back(std::string("--suitecut-headless=") + (options.headless ? "1" : "0"));
       args.push_back("--suitecut-profile=" + profile);
       if (!owned_profile) args.push_back("--suitecut-persistent-profile=1");

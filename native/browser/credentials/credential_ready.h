@@ -11,7 +11,6 @@
 #include "include/cef_request_context.h"
 #include "include/cef_resource_handler.h"
 namespace suitecut {
-inline constexpr const char* kCredentialReadyURL = "suitecut-init://registry/credentials-ready";
 // Source publishes real browser-owned device readiness on UI; the private
 // scheme consumes it on IO. Neither URL nor renderer-supplied IDs select state.
 class CredentialReadiness : public std::enable_shared_from_this<CredentialReadiness> {

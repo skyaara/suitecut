@@ -27,7 +27,7 @@ The manager has these integration hooks:
   Each attachment also gets a native generation; late old callbacks cannot
   acknowledge a replacement with the same owner string.
 - `Apply(Install|Remove, sharedRegistration, originalDeadline, ACK)` maps to
-  `NetworkControls::BindContextRoute` / `UnbindContextRoute`. The callback must
+  `NetworkControls::BindContextRoute` / `UnbindContextRoutePolicy`. The callback must
   report only an actual control ACK or actual channel destruction. It must use
   the existing bounded sender, retaining dispatched callbacks after timeout.
 - `Install(operation, context, sharedRegistration, deadline, reply)` and

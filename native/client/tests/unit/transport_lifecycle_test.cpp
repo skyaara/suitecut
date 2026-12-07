@@ -234,6 +234,25 @@ int main(int argc, char** argv) {
       check(transport->stats().pending == 0, "Overflow left pending futures");
     }
     {
+      // A host that never polls holds no event, however many arrive, and the
+      // engine is told not to publish request and response events.
+      check(
+          Json::parse(Transport::launch(options)->ready().header).at("networkEvents") == Json(true),
+          "Engine was told to stop network events by default");
+      auto unread = options;
+      unread.events = false;
+      unread.max_event_bytes = 150;
+      auto transport = Transport::launch(unread);
+      check(Json::parse(transport->ready().header).at("networkEvents") == Json(false),
+            "Engine was not told that nothing reads network events");
+      transport->call("{\"command\":\"flood-critical\",\"count\":100}");
+      transport->call("{\"command\":\"flood-media\",\"count\":100}");
+      check(!transport->poll() && transport->stats().queued_event_bytes == 0 &&
+                transport->stats().dropped_events == 0,
+            "Unpolled transport queued or counted events");
+      transport->close();
+    }
+    {
       // No suitecut writer cap: while the child never reads, 256 commands past
       // the old 64 KiB line limit (25 MiB, past the old 4 MiB writer) queue.
       auto blocked = options;

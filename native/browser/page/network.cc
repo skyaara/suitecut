@@ -83,7 +83,7 @@ auto Source::NativeStartPrivateResponseSession() -> void {
   // the fact. A host that will not read bodies (an agent session without the network tools) can
   // leave it out: each response is then reported once, not twice, and nothing buffers it. Body
   // reads that need the session say that it is off.
-  if (CefCommandLine::GetGlobalCommandLine()->GetSwitchValue("suitecut-private-bodies") == "off") {
+  if (!engine_.response_bodies()) {
     private_response_ready_ = true;
     private_response_error_ = "Private body session is off (--suitecut-private-bodies=off)";
     return;
@@ -133,6 +133,9 @@ auto Source::NativePrimaryBodyError(int owner, const std::string& json) -> std::
 
 auto Source::NativeImageStreamEvent(const std::string& method, Dict actual,
                                     const std::string& session) -> void {
+  // Streaming an image sends its bytes through DevTools a second time, as base64 text, so that
+  // a body read can still find them. A host that reads no bodies is spared that.
+  if (!engine_.response_bodies()) return;
   if (!image_streams_)
     image_streams_ = std::make_unique<suitecut::NativeResponseStreams>(
         [this](const std::string& session, const std::string& request, double deadline,
@@ -353,7 +356,9 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
     const auto frame = data->GetString("frameId").ToString();
     active_requests_[key] = {frame, Now()};
     NetworkActivity(frame);
-    {
+    // A navigation answers with its document's response; any other record is kept for a body
+    // read by request id, which a host that is sent no request events cannot ask for.
+    if (data->GetString("type") == "Document" || engine_.network_events()) {
       auto info = data->GetDictionary("request");
       if (!info) return;
       documents_[key] = {frame,

@@ -31,7 +31,6 @@ class Writer {
   explicit Writer(int output);
   ~Writer();
   void Stop();
-  std::shared_ptr<suitecut::AcceptedWriterWork> NativePublication() const noexcept;
   void WorkChanged() noexcept;
   suitecut::AcceptedPublicationAudit& PublicationAudit() noexcept;
   // Source must authenticate one actual Engine barrier before invoking this.
@@ -42,7 +41,6 @@ class Writer {
   WorkWatermarkIdentity(uint64_t barrier);
   bool WorkWatermarkWritten(uint64_t barrier, suitecut::NativeStreamCut reader,
                             suitecut::NativeStreamCut writer);
-  std::exception_ptr WorkWatermarkFailure();
   // Call only after the Engine receives the matching authenticated SDK receipt
   // for this original stdout packet; this is not a generic close/idle ACK.
   bool RetireWorkWatermark(uint64_t barrier, suitecut::NativeStreamCut reader,

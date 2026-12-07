@@ -1493,7 +1493,8 @@ class SuiteCutContextWorkers::Client : public CefClient,
   size_t journal_bytes_ = 0;
 #include "controllers/workers/worker_controller.inc"
   std::map<std::string, WorkerTarget> detached_targets_;
-#include "controllers/workers/context_worker_console_refs.inc"
+#include "controllers/workers/worker_console.inc"
+#include "controllers/workers/worker_console_attached.inc"
 #include "controllers/workers/context_worker_console.inc"
   std::map<int, DevToolsCall> devtools_;
   IMPLEMENT_REFCOUNTING(Client);

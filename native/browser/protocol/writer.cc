@@ -24,10 +24,6 @@ auto Writer::Stop() -> void {
   if (thread_.joinable()) thread_.join();
 }
 
-auto Writer::NativePublication() const noexcept -> std::shared_ptr<suitecut::AcceptedWriterWork> {
-  return publication_;
-}
-
 auto Writer::WorkChanged() noexcept -> void { cv_.notify_one(); }
 
 auto Writer::PublicationAudit() noexcept -> suitecut::AcceptedPublicationAudit& {
@@ -93,11 +89,6 @@ auto Writer::WorkWatermarkWritten(uint64_t barrier, suitecut::NativeStreamCut re
       return !watermark_failure_ && value->written && value->reader->Through(reader) &&
              publication_->Through(writer);
   return false;
-}
-
-auto Writer::WorkWatermarkFailure() -> std::exception_ptr {
-  std::lock_guard lock(mutex_);
-  return watermark_failure_;
 }
 
 auto Writer::RetireWorkWatermark(uint64_t barrier, suitecut::NativeStreamCut reader,
