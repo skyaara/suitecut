@@ -69,6 +69,12 @@ struct Tab {
   // From the engine's host events (protocol 1 only).
   bool loading = false, can_go_back = false, can_go_forward = false;
   double progress = 0;
+  // The page's renderer died (the engine's pagecrash) and hasn't been
+  // recovered (pagerecovered). tabs.navigate recovers it.
+  bool crashed = false;
+  // The last main-frame load's failure, {code, name, url}, until the next
+  // main-frame commit or a recovery (protocol 1's host events only).
+  std::optional<Json> load_error;
 };
 
 // A question the page asked. JavaScript dialogs ("dialog") go to a prompt
@@ -290,6 +296,9 @@ class Host {
   Json Run(OwnerAgent& agent, const std::string& name, const Json& arguments);
   std::string Title(int page);
   void NavigateEngine(int page, Json fields);
+  // Restarts a crashed tab's renderer by reloading its page, returning at
+  // the commit; Refused navigation_failed if it can't.
+  void RecoverEngine(int page);
   void TakeLocked(int page, Tab& tab);
   // Sends a viewport command and keeps the scale the engine says it applied.
   double Rescale(int page, Json fields);

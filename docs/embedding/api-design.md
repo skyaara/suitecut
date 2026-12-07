@@ -1422,6 +1422,26 @@ connections get the stricter rules below.
 capabilities `tab.loading` and `tab.history` it adds
 `loading, canGoBack, canGoForward`, and with `tab.favicon`, `favicon`.
 
+**Crashed tabs and failed loads** (2026-12-08). With host events, `hello`
+lists `crash` and `loadError`, and a `Tab` may add:
+
+- `"crashed": true` while the tab's renderer is dead: the engine's
+  `pagecrash`, until its `pagerecovered`. Left out otherwise. The tab stays
+  open and its view shows nothing live. `tabs.navigate` recovers it: the
+  session first sends the engine `recoverPage` (which reloads the page,
+  returning at its commit), then the URL, `back` or `forward`; for `reload`
+  the recovery is the reload. A recovery that fails is `navigation_failed`.
+- `"loadError": {"code": -105, "name": "ERR_NAME_NOT_RESOLVED", "url":
+  "https://…"}` while the last main-frame load failed: Chromium's net error
+  code, its `ERR_…` name (the number as text for a code CEF's list doesn't
+  name) and the URL that failed. Never for `ERR_ABORTED`. It is cleared by
+  the next main-frame commit (a failed load's own error page commits before
+  its error, which sets it again) and by a recovery. Left out otherwise.
+
+Both reach a host through `tab.changed` and `tabs.list`; protocol 0 replies
+and older engines have neither. A client that doesn't know them ignores
+them.
+
 **Profiles** (2026-11-29). Where an owner's tabs keep cookies and site data:
 
 - `default`: the engine's own profile, the `--profile` folder.

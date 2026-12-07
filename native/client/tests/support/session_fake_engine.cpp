@@ -41,6 +41,15 @@
 // commands, and reports held dialogs closed when a navigation resets them.
 // A host answer's password is written to commands.log as "<redacted>", so
 // tests can look for the real one anywhere else.
+// Evaluating "crash" kills the page's renderer: a pagecrash packet follows
+// the answer, and every later command on the page but recoverPage is refused
+// as the engine refuses it ("Browser renderer terminated"). "crash:late"
+// sends the pagecrash only after the first refused navigation. recoverPage on a crashed
+// page commits its URL again (navigation, then pagerecovered) and answers;
+// on a live page it is refused as the engine refuses it.
+// With host events, navigating to a URL containing "unresolved" commits an
+// error page: loading, navigation, a loaderror host event (-105,
+// ERR_NAME_NOT_RESOLVED) and loading again, then an engine error.
 // Navigating to a URL containing "fail" answers with an engine error; one
 // ending in /auth or /auth-agent then asks for a login (as auth, auth:agent),
 // and one ending in /download starts a download. A
@@ -357,6 +366,8 @@ int main(int argc, char** argv) {
   std::map<std::string, Held> held;  // a person's prompts: engine id -> page, opened event
   int prompt_sequence = 0, download_sequence = 0;
   std::map<int, std::string> outputs;  // bootstrap name per page with a view
+  std::set<int> crashed, crash_late;   // pages whose renderer died; of those, not yet reported
+  std::map<int, std::string> urls;     // each page's committed URL
   std::ofstream log;
   if (!profile.empty()) log.open(profile + "/commands.log", std::ios::app);
   try {
@@ -422,9 +433,30 @@ int main(int argc, char** argv) {
       int child_ready = 0, frames_for = 0;
       std::vector<Json> after;
       std::vector<std::pair<int, Json>> after_dialogs, after_host;
+      bool report_crash = false;
       if (command != "context" && !titles.contains(page)) {
         ok = false;
         error = "No page " + std::to_string(page);
+      } else if (command != "context" && command != "recoverPage" && crashed.contains(page)) {
+        ok = false;
+        error = "Browser renderer terminated";
+        // Late: only once a navigation is refused, so the session meets the
+        // refusal before the packet.
+        if (command == "navigate" || command == "navigateFrame" || command == "reload" ||
+            command == "historyBack" || command == "historyForward")
+          report_crash = crash_late.erase(page) > 0;
+      } else if (command == "recoverPage") {
+        if (!crashed.contains(page)) {
+          ok = false;
+          error = "Native renderer recovery requires a failed, open page";
+        } else {
+          crashed.erase(page);
+          crash_late.erase(page);
+          packet(Json{{"type", "navigation"},
+                      {"pageId", page},
+                      {"url", urls.contains(page) ? urls[page] : "about:blank"}});
+          packet(Json{{"type", "pagerecovered"}, {"pageId", page}, {"rendererGeneration", 2}});
+        }
       } else if (command == "context") {
         const auto action = request.at("action").as_string();
         const auto& params = request.at("params");
@@ -531,10 +563,28 @@ int main(int argc, char** argv) {
         }
       } else if (command == "navigate" || command == "navigateFrame") {
         const auto url = request.at("url").as_string();
-        if (url.find("fail") != std::string::npos) {
+        if (url.find("unresolved") != std::string::npos && host_events) {
+          host_event(page, Json{{"event", "loading"},
+                                {"loading", true},
+                                {"canGoBack", false},
+                                {"canGoForward", false}});
+          urls[page] = url;
+          packet(Json{{"type", "navigation"}, {"pageId", page}, {"url", url}});
+          host_event(page, Json{{"event", "loaderror"},
+                                {"code", -105},
+                                {"name", "ERR_NAME_NOT_RESOLVED"},
+                                {"url", url}});
+          host_event(page, Json{{"event", "loading"},
+                                {"loading", false},
+                                {"canGoBack", true},
+                                {"canGoForward", false}});
+          ok = false;
+          error = "net::ERR_NAME_NOT_RESOLVED";
+        } else if (url.find("fail") != std::string::npos) {
           ok = false;
           error = "net::ERR_NAME_NOT_RESOLVED";
         } else {
+          urls[page] = url;
           titles[page] = "Title of " + url;
           reset_dialogs(page, after_dialogs);
           // A navigation drops a file chooser, as the engine's reset does.
@@ -617,6 +667,10 @@ int main(int argc, char** argv) {
           continue;
         }
         if (expression == "exit") std::_Exit(0);
+        if (expression == "crash" || expression == "crash:late") {
+          crashed.insert(page);
+          if (expression == "crash:late") crash_late.insert(page);
+        }
         if (expression == "popup" || expression == "popup-close-self") {
           const int popup = ++next_page;
           titles[popup] = "";
@@ -938,6 +992,12 @@ int main(int argc, char** argv) {
         error = "Unexpected session-fake command: " + command;
       }
       respond(id, ok, error, result);
+      // The engine reports a crash once, whenever the renderer dies.
+      if ((command == "evaluate" && request.at("expression") == Json("crash")) || report_crash)
+        packet(Json{{"type", "pagecrash"},
+                    {"pageId", page},
+                    {"error", "Browser renderer terminated"},
+                    {"sequence", 1}});
 #ifdef __APPLE__
       if (frames_for && outputs.contains(frames_for)) {
         const auto size =

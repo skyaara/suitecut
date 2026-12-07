@@ -18,6 +18,9 @@
 namespace suitecut::session {
 namespace {
 using Clock = std::chrono::steady_clock;
+// The engine's refusal of a command on a page whose renderer died
+// (native/browser/page/commands.cc).
+constexpr const char* kRendererTerminated = "Browser renderer terminated";
 
 // Why |path| cannot answer a chooser in |mode|, or "". A path to read is
 // absolute, exists and is a readable regular file, or a directory for a
@@ -1244,6 +1247,9 @@ Json Host::TabJson(int page, const Tab& tab, const std::string& title) const {
     out["loading"] = tab.loading;
     out["canGoBack"] = tab.can_go_back;
     out["canGoForward"] = tab.can_go_forward;
+    // Only while true or set: older clients ignore unknown fields.
+    if (tab.crashed) out["crashed"] = true;
+    if (tab.load_error) out["loadError"] = *tab.load_error;
   }
   return out;
 }
@@ -1281,12 +1287,66 @@ void Host::NavigateEngine(int page, Json fields) {
     fields["api"] = "page.goto";
   }
   fields["waitUntil"] = "commit";
+  // A tab whose renderer died refuses every command until it is recovered.
+  // Recovery reloads the page, so for a reload it is the whole navigation;
+  // a URL, back or forward then runs on the recovered page.
+  const bool reload = fields.at("command") == Json("reload");
+  bool crashed = false;
+  {
+    std::lock_guard lock(state_);
+    if (const auto found = tabs_.find(page); found != tabs_.end()) crashed = found->second.crashed;
+  }
+  if (crashed) {
+    RecoverEngine(page);
+    if (reload) return;
+  }
+  try {
+    Engine(page, fields, std::chrono::milliseconds(30000));
+    return;
+  } catch (const std::exception& error) {
+    // The crash's packet may not have reached Pump yet: the engine's
+    // refusal says so first.
+    if (crashed || std::string(error.what()).find(kRendererTerminated) == std::string::npos)
+      // A page that fails to load still changed; its URL comes from the
+      // engine's navigation events.
+      throw Refused("navigation_failed", error.what());
+  }
+  {
+    std::lock_guard lock(state_);
+    if (const auto found = tabs_.find(page); found != tabs_.end() && !found->second.crashed) {
+      found->second.crashed = true;
+      found->second.loading = false;
+      Changed();
+      EmitTab(page, found->second);
+    }
+  }
+  RecoverEngine(page);
+  if (reload) return;
   try {
     Engine(page, std::move(fields), std::chrono::milliseconds(30000));
   } catch (const std::exception& error) {
-    // A page that fails to load still changed; its URL comes from the
-    // engine's navigation events.
     throw Refused("navigation_failed", error.what());
+  }
+}
+
+void Host::RecoverEngine(int page) {
+  try {
+    Engine(page, Json{{"command", "recoverPage"}, {"waitUntil", "commit"}},
+           std::chrono::milliseconds(30000));
+  } catch (const std::exception& error) {
+    const std::string message = error.what();
+    // Another navigation recovered it first: it is live again.
+    if (message.find("requires a failed, open page") != std::string::npos) return;
+    throw Refused("navigation_failed", "The page crashed and could not be reloaded: " + message);
+  }
+  // The engine sends pagerecovered before it answers; Pump may not have
+  // read it yet, and the tab is live either way.
+  std::lock_guard lock(state_);
+  if (const auto found = tabs_.find(page); found != tabs_.end() && found->second.crashed) {
+    found->second.crashed = false;
+    found->second.load_error.reset();
+    Changed();
+    EmitTab(page, found->second);
   }
 }
 
@@ -1415,9 +1475,31 @@ void Host::Pump() {
         const int page = static_cast<int>(header.at("pageId").as_int());
         std::lock_guard lock(state_);
         if (auto found = tabs_.find(page); found != tabs_.end()) {
+          // A main-frame commit: a new document, so the last load's failure
+          // is over. A failed load's error page commits before its
+          // loaderror, which sets it again.
           found->second.url = header.at("url").as_string();
+          found->second.load_error.reset();
           Changed();
           EmitTab(page, found->second);
+        }
+      } else if ((type == "pagecrash" || type == "pagerecovered") && header.contains("pageId")) {
+        // The page's renderer died, or a recovery reloaded it. A crashed
+        // tab stays open, showing nothing live, until tabs.navigate
+        // recovers it.
+        const int page = static_cast<int>(header.at("pageId").as_int());
+        const bool crashed = type == "pagecrash";
+        std::lock_guard lock(state_);
+        if (auto found = tabs_.find(page); found != tabs_.end()) {
+          auto& tab = found->second;
+          tab.crashed = crashed;
+          if (crashed) {
+            tab.loading = false;
+          } else {
+            tab.load_error.reset();
+          }
+          Changed();
+          EmitTab(page, tab);
         }
       } else if (type == "context" && !packet->payload.empty()) {
         const auto event = Json::parse(std::string(packet->payload.begin(), packet->payload.end()));
@@ -1544,6 +1626,20 @@ std::optional<std::string> Host::HostPacket(int page, const Json& event) {
     Emit(tab.owner, loading());
   } else if (name == "title") {
     Emit(tab.owner, Json{{"type", "tab.title"}, {"page", page}, {"title", event.at("title")}});
+  } else if (name == "loaderror") {
+    // A failed main-frame load (never an abort): the host shows an error
+    // page until the next commit.
+    const auto code = event.contains("code") && event.at("code").is_integer()
+                          ? event.at("code").as_int()
+                          : std::int64_t{-2};  // net::ERR_FAILED
+    tab.load_error = Json{
+        {"code", code},
+        {"name", event.contains("name") && event.at("name").is_string()
+                     ? event.at("name")
+                     : Json(std::to_string(code))},
+        {"url", event.contains("url") && event.at("url").is_string() ? event.at("url") : Json("")}};
+    Changed();
+    EmitTab(page, tab);
   } else if (name == "cursor") {
     Json out{{"type", "view.cursor"}, {"view", page}, {"cursor", event.at("cursor")}};
     for (const auto* key : {"hotspotX", "hotspotY", "width", "height"})

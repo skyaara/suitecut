@@ -1369,6 +1369,153 @@ void host_events(Service& service) {
   host.call("tabs.close", Json{{"page", page}});
 }
 
+// A tab whose renderer died reports `crashed` and recovers by navigating;
+// a failed main-frame load reports `loadError` until the next commit.
+void crashes_and_load_errors(Service& service) {
+  const std::string owner = "crashing";
+  Client host(service, Client::host(owner));
+  std::set<std::string> capabilities;
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    capabilities.insert(name.as_string());
+  check(capabilities.contains("crash") && capabilities.contains("loadError"),
+        "with host events, hello lists crash and loadError");
+  Reader reader(service, owner);
+  const int page = page_of(host.result("tabs.open", Json{{"url", "https://crash.test/one"}}));
+  check(!tab_of(host, page).contains("crashed") && !tab_of(host, page).contains("loadError"),
+        "a live tab that loaded has neither field");
+  // The tab a matching tab.changed carries, or null.
+  const auto changed = [&](const std::function<bool(const Json&)>& match) {
+    const auto event = reader.wait_for([&](const Json& event) {
+      return is(event, "tab.changed") && event.at("tab").at("page") == Json(page) &&
+             match(event.at("tab"));
+    });
+    return event.is_object() ? event.at("tab") : Json{};
+  };
+  const auto crashed = [](const Json& tab) {
+    return tab.contains("crashed") && tab.at("crashed") == Json(true);
+  };
+  const auto live = [](const Json& tab) { return !tab.contains("crashed"); };
+  const auto crash = [&](const char* how) {
+    host.call("agent.call", Json{{"page", page},
+                                 {"tool", "evaluate"},
+                                 {"arguments", Json{{"expression", how}}}});
+    host.call("tabs.release", Json{{"page", page}});
+  };
+  const auto navigations = [&] {
+    std::size_t count = 0;
+    for (const auto& command : commands_named(service, "navigateFrame"))
+      if (command.at("pageId") == Json(page)) ++count;
+    return count;
+  };
+  const auto recoveries = [&] {
+    std::size_t count = 0;
+    for (const auto& command : commands_named(service, "recoverPage"))
+      if (command.at("pageId") == Json(page)) {
+        check(command.at("waitUntil") == Json("commit"), "a recovery returns at its commit");
+        ++count;
+      }
+    return count;
+  };
+
+  // A crash, then reload: the recovery is the reload.
+  crash("crash");
+  const auto dead = changed(crashed);
+  check(dead.is_object() && dead.at("loading") == Json(false),
+        "a renderer crash is tab.changed with crashed:true, not loading");
+  check(crashed(tab_of(host, page)), "tabs.list shows the tab crashed");
+  const auto reloads_before = commands_named(service, "reload").size();
+  check(ok(host.call("tabs.navigate", Json{{"page", page}, {"history", "reload"}})),
+        "reloading a crashed tab answers");
+  check(recoveries() == 1 && commands_named(service, "reload").size() == reloads_before,
+        "reloading a crashed tab sends recoverPage and no second reload");
+  check(changed(live).is_object() && live(tab_of(host, page)),
+        "the recovered tab is tab.changed without crashed");
+  host.call("tabs.release", Json{{"page", page}});
+
+  // A crash, then a URL: recovered first, then navigated.
+  crash("crash");
+  check(changed(crashed).is_object(), "a second crash is reported");
+  const auto before = navigations();
+  const auto moved = host.call("tabs.navigate", Json{{"page", page}, {"url", "https://crash.test/two"}});
+  check(ok(moved) && recoveries() == 2 && navigations() == before + 1,
+        "navigating a crashed tab recovers it, then navigates");
+  check(eventually([&] {
+          const auto tab = tab_of(host, page);
+          return live(tab) && tab.at("url") == Json("https://crash.test/two");
+        }),
+        "the recovered tab shows the new URL");
+  host.call("tabs.release", Json{{"page", page}});
+
+  // The engine refuses before its crash packet arrives: the refusal is enough.
+  crash("crash:late");
+  check(!crashed(tab_of(host, page)), "a crash not reported yet leaves the tab live");
+  const auto late =
+      host.call("tabs.navigate", Json{{"page", page}, {"url", "https://crash.test/three"}});
+  check(ok(late) && recoveries() == 3, "a refusal for a dead renderer recovers the tab");
+  check(eventually([&] {
+          const auto tab = tab_of(host, page);
+          return live(tab) && tab.at("url") == Json("https://crash.test/three");
+        }),
+        "the late crash's packet leaves the tab live and navigated");
+  host.call("tabs.release", Json{{"page", page}});
+
+  // A failed load, then a later commit.
+  const auto failed =
+      host.call("tabs.navigate", Json{{"page", page}, {"url", "https://unresolved.test/"}});
+  check(code(failed) == "navigation_failed", "a failed load's navigate is navigation_failed");
+  const auto erred = changed([](const Json& tab) { return tab.contains("loadError"); });
+  check(erred.is_object() &&
+            erred.at("loadError") == Json{{"code", -105},
+                                          {"name", "ERR_NAME_NOT_RESOLVED"},
+                                          {"url", "https://unresolved.test/"}},
+        "a failed main-frame load is tab.changed with loadError {code, name, url}");
+  const auto listed = tab_of(host, page);
+  check(listed.contains("loadError") && listed.at("loadError").at("code") == Json(-105) &&
+            listed.at("url") == Json("https://unresolved.test/"),
+        "tabs.list keeps the load error after the error page commits");
+  check(ok(host.call("tabs.navigate", Json{{"page", page}, {"url", "https://crash.test/four"}})),
+        "navigating away answers");
+  check(changed([](const Json& tab) { return !tab.contains("loadError"); }).is_object() &&
+            !tab_of(host, page).contains("loadError"),
+        "the next commit clears loadError");
+  host.call("tabs.release", Json{{"page", page}});
+
+  // A failed load, then a crash and its recovery: the recovery clears it.
+  host.call("tabs.navigate", Json{{"page", page}, {"url", "https://unresolved.test/again"}});
+  check(eventually([&] { return tab_of(host, page).contains("loadError"); }),
+        "a second failed load reports loadError");
+  host.call("tabs.release", Json{{"page", page}});
+  crash("crash");
+  check(changed(crashed).is_object(), "a crash after a failed load is reported");
+  check(ok(host.call("tabs.navigate", Json{{"page", page}, {"history", "reload"}})),
+        "reloading it answers");
+  check(eventually([&] {
+          const auto tab = tab_of(host, page);
+          return live(tab) && !tab.contains("loadError");
+        }),
+        "a recovery clears crashed and loadError");
+
+  // A live tab's reload is a plain reload, with no recovery.
+  const auto recovered = recoveries();
+  check(ok(host.call("tabs.navigate", Json{{"page", page}, {"history", "reload"}})) &&
+            recoveries() == recovered,
+        "a live tab's reload sends no recoverPage");
+  host.call("tabs.release", Json{{"page", page}});
+
+  // Protocol 0 never sees the fields.
+  crash("crash");
+  check(changed(crashed).is_object(), "crashed for protocol 0's check");
+  {
+    Connection old(service.socket());
+    const auto reply = old.call(Json{{"owner", owner}, {"tabs", Json{{"op", "list"}}}});
+    bool plain = ok(reply);
+    for (const auto& tab : plain ? reply.at("result").at("tabs").as_array() : Json::array{})
+      plain = plain && !tab.contains("crashed") && !tab.contains("loadError");
+    check(plain, "protocol 0 tabs carry neither crashed nor loadError");
+  }
+  host.call("tabs.close", Json{{"page", page}});
+}
+
 // Item 5: a person's prompts. They are held only for a host that shows
 // prompts, go only to a host, and are answered by today's policy when it
 // leaves.
@@ -1770,6 +1917,8 @@ int main(int argc, char** argv) {
 #endif
       std::cerr << "-- host_events\n";
       host_events(service);
+      std::cerr << "-- crashes_and_load_errors\n";
+      crashes_and_load_errors(service);
       std::cerr << "-- native_input\n";
       native_input(service);
       std::cerr << "-- person_prompts\n";

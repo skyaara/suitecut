@@ -5,7 +5,9 @@
 // load, JavaScript dialogs answered as prompts (and closed by a navigation),
 // the cursor over different elements, IME composition and edit commands, a
 // popup's opener, and a person's prompts: a file chooser, permission requests,
-// an HTTP login and where to save a download. No frames are needed: the view
+// an HTTP login and where to save a download. Then a renderer crash
+// (crashed, recovered by a reload and by a URL) and a failed load
+// (loadError, cleared by the next commit). No frames are needed: the view
 // is input-only.
 //
 // usage: suitecut-native-cef_host_events RUNTIME ARTIFACTS
@@ -903,6 +905,124 @@ int host_events_main(int argc, char** argv) {
     run.note("not exercised here",
              "client certificates (none in the profile), and a host leaving (see the fake engine "
              "tests)");
+
+    // A renderer crash: the tab reports crashed, and navigating recovers it.
+    // The view stays attached, as an app's would.
+    run.stage("crash");
+    const auto listed_tab = [&] {
+      sc_json* listing = nullptr;
+      if (sc_tab_list(session, &listing, &error) != SC_OK) throw std::runtime_error("list");
+      const auto all = Json::parse(text_of(listing));
+      for (const auto& entry : all.at("tabs").as_array())
+        if (entry.at("page") == Json(page)) return entry;
+      return Json{};
+    };
+    const auto changed_tab = [&](const std::function<bool(const Json&)>& match,
+                                 std::chrono::milliseconds limit = 15s) {
+      const auto event = events->wait(
+          [&](sc_event_kind kind, const Json& event) {
+            return kind == SC_EVENT_TAB_CHANGED && event.at("tab").at("page") == Json(page) &&
+                   match(event.at("tab"));
+          },
+          limit);
+      return event.is_object() ? event.at("tab") : Json{};
+    };
+    const auto is_crashed = [](const Json& tab) {
+      return tab.is_object() && tab.contains("crashed") && tab.at("crashed") == Json(true);
+    };
+    const auto crash_renderer = [&] {
+      sc_tab released;
+      sc_tab_init(&released);
+      sc_tab_release(session, page, &released, &error);
+      const auto arguments = Json{{"method", "Page.crash"}}.dump();
+      sc_json* reply = nullptr;
+      // The renderer dies under the call, so it may fail.
+      if (sc_agent_call(session, page, "devtools", arguments.data(), arguments.size(), 0, 0, &reply,
+                        &error) == SC_OK)
+        sc_json_destroy(reply);
+    };
+    run.check(has("crash") && has("loadError"), "hello lists crash and loadError",
+              hello.at("capabilities"));
+    events->mark();
+    run.check(sc_tab_navigate(session, page, pages.Url("/page").c_str(), &tab, &error) == SC_OK,
+              std::string("a live page before the crash: ") + error.message);
+    run.check(!listed_tab().contains("crashed") && !listed_tab().contains("loadError"),
+              "a live tab lists neither crashed nor loadError", listed_tab());
+    events->mark();
+    crash_renderer();
+    const auto dead = changed_tab(is_crashed);
+    run.check(dead.is_object() && dead.at("loading") == Json(false),
+              "a renderer crash is SC_EVENT_TAB_CHANGED with crashed:true", dead);
+    run.check(is_crashed(listed_tab()), "the crashed tab lists crashed:true", listed_tab());
+    events->mark();
+    const auto reloaded = sc_tab_history(session, page, SC_HISTORY_RELOAD, &tab, &error);
+    run.check(reloaded == SC_OK, std::string("reloading a crashed tab: ") + error.message);
+    const auto back = changed_tab([&](const Json& tab) { return !is_crashed(tab); });
+    run.check(back.is_object(), "the reload recovers it: SC_EVENT_TAB_CHANGED without crashed",
+              back);
+    bool titled_again = false;
+    for (int i = 0; i < 50 && !titled_again; ++i) {
+      const auto now = listed_tab();
+      titled_again = !is_crashed(now) && now.at("title") == Json("Host events");
+      if (!titled_again) std::this_thread::sleep_for(100ms);
+    }
+    run.check(titled_again, "the recovered page runs script again", listed_tab());
+    try {
+      run.note("an agent call after the recovery", Json(evaluate("String(1+1)")));
+    } catch (const std::exception& failure) {
+      run.note("an agent call after the recovery", Json(std::string("failed: ") + failure.what()));
+    }
+    events->mark();
+    crash_renderer();
+    run.check(changed_tab(is_crashed).is_object(), "a second crash is reported");
+    run.check(sc_tab_navigate(session, page, pages.Url("/files").c_str(), &tab, &error) == SC_OK,
+              std::string("navigating a crashed tab to a URL: ") + error.message);
+    bool moved = false;
+    for (int i = 0; i < 50 && !moved; ++i) {
+      const auto now = listed_tab();
+      moved = !is_crashed(now) && now.at("url") == Json(pages.Url("/files")) &&
+              now.at("title") == Json("Files");
+      if (!moved) std::this_thread::sleep_for(100ms);
+    }
+    run.check(moved, "the crashed tab recovers and loads the URL", listed_tab());
+
+    // A failed main-frame load: a port nothing listens on refuses the
+    // connection.
+    run.stage("loaderror");
+    int closed_port = 0;
+    {
+      const int probe = suitecut_test::socket();
+      sockaddr_in address{};
+      address.sin_family = AF_INET;
+      address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+      socklen_t size = sizeof address;
+      if (probe < 0 || ::bind(probe, reinterpret_cast<sockaddr*>(&address), sizeof address) ||
+          ::getsockname(probe, reinterpret_cast<sockaddr*>(&address), &size))
+        throw std::runtime_error("Cannot find a free port");
+      closed_port = ntohs(address.sin_port);
+      ::close(probe);
+    }
+    const auto refused_url = "http://127.0.0.1:" + std::to_string(closed_port) + "/nothing";
+    events->mark();
+    const auto failed_status = sc_tab_navigate(session, page, refused_url.c_str(), &tab, &error);
+    run.note("tabs.navigate to a refused port",
+             failed_status == SC_OK ? Json("ok") : Json(std::string(error.message)));
+    const auto erred = changed_tab([](const Json& tab) { return tab.contains("loadError"); });
+    run.check(erred.is_object() && erred.at("loadError").at("code") == Json(-102) &&
+                  erred.at("loadError").at("name") == Json("ERR_CONNECTION_REFUSED") &&
+                  erred.at("loadError").at("url") == Json(refused_url),
+              "a failed main-frame load is SC_EVENT_TAB_CHANGED with loadError {code, name, url}",
+              erred);
+    std::this_thread::sleep_for(1500ms);
+    const auto settled = listed_tab();
+    run.check(settled.contains("loadError") && settled.at("loadError").at("code") == Json(-102),
+              "the load error stays after the error page settles", settled);
+    events->mark();
+    run.check(sc_tab_navigate(session, page, pages.Url("/page").c_str(), &tab, &error) == SC_OK,
+              std::string("navigating away from the error: ") + error.message);
+    const auto cleared = changed_tab([](const Json& tab) { return !tab.contains("loadError"); });
+    run.check(cleared.is_object() && !listed_tab().contains("loadError"),
+              "the next commit clears loadError", listed_tab());
 
     sc_view_destroy(view);
     view = nullptr;
