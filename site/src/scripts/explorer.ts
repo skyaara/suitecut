@@ -59,6 +59,7 @@ interface ExplorerData {
   links: LinkData[]
   views: ViewData[]
   files: string[]
+  icons: { names: string[]; files: number[]; folders: Record<string, [number, number]> }
   world: { width: number; height: number }
 }
 
@@ -79,6 +80,10 @@ const escape = (text: string) =>
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 const round = (value: number) => Math.round(value * 10) / 10
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+
+/** A Material icon from the page's sprite. */
+const iconUse = (name: string) =>
+  `<svg class="ex-ficon" aria-hidden="true"><use href="#mi-${name}"/></svg>`
 
 const icons = {
   close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
@@ -227,6 +232,13 @@ export function mountExplorer(): (() => void) | undefined {
   if (!root || !source?.textContent) return undefined
   const data = JSON.parse(source.textContent) as ExplorerData
   const shell: HTMLElement = root
+  const iconByFile = new Map(
+    data.files.map((path, i) => [path, data.icons.names[data.icons.files[i] ?? -1] ?? 'file']),
+  )
+  const fileIcon = (path: string) => iconUse(iconByFile.get(path) ?? 'file')
+  const folderIconName = (path: string, expanded: boolean) =>
+    data.icons.names[data.icons.folders[path]?.[expanded ? 1 : 0] ?? -1] ??
+    (expanded ? 'folder-open' : 'folder')
 
   const pick = <T extends Element>(selector: string): T => {
     const found = root.querySelector<T>(selector)
@@ -389,17 +401,25 @@ export function mountExplorer(): (() => void) | undefined {
     let e: [number, number]
     let c1: [number, number]
     let c2: [number, number]
+    // Where the boxes face each other the wire runs level: it lands opposite its
+    // source, so wires into one big box arrive apart instead of on one point.
+    const level = (value: number, from: number, size: number) => {
+      const inset = Math.min(16, size / 2)
+      return clamp(value, from + inset, from + size - inset)
+    }
     if (sideways) {
       const sign = dx >= 0 ? 1 : -1
-      s = [sign > 0 ? a.x + a.w : a.x, acy]
-      e = [sign > 0 ? b.x : b.x + b.w, bcy]
+      const ey = level(acy, b.y, b.h)
+      s = [sign > 0 ? a.x + a.w : a.x, level(ey, a.y, a.h)]
+      e = [sign > 0 ? b.x : b.x + b.w, ey]
       const bend = Math.max(24, Math.abs(e[0] - s[0]) / 2)
       c1 = [s[0] + sign * bend, s[1]]
       c2 = [e[0] - sign * bend, e[1]]
     } else {
       const sign = dy >= 0 ? 1 : -1
-      s = [acx, sign > 0 ? a.y + a.h : a.y]
-      e = [bcx, sign > 0 ? b.y : b.y + b.h]
+      const ex = level(acx, b.x, b.w)
+      s = [level(ex, a.x, a.w), sign > 0 ? a.y + a.h : a.y]
+      e = [ex, sign > 0 ? b.y : b.y + b.h]
       const bend = Math.max(24, Math.abs(e[1] - s[1]) / 2)
       c1 = [s[0], s[1] + sign * bend]
       c2 = [e[0], e[1] - sign * bend]
@@ -436,7 +456,7 @@ export function mountExplorer(): (() => void) | undefined {
           <path class="ex-wire-flow" d="${path.d}"/>
           ${
             label
-              ? `<g class="ex-wire-label" transform="translate(${round(path.lx)} ${round(path.ly)})"><rect x="${-(label.length * 3.6 + 10)}" y="-11" width="${label.length * 7.2 + 20}" height="22" rx="11"/><text text-anchor="middle" dominant-baseline="central">${escape(label)}</text></g>`
+              ? `<g class="ex-wire-label" transform="translate(${round(path.lx)} ${round(path.ly)})"><rect x="${-(label.length * 3.6 + 10)}" y="-11" width="${label.length * 7.2 + 20}" height="22"/><text text-anchor="middle" dominant-baseline="central">${escape(label)}</text></g>`
               : ''
           }
         </g>`
@@ -614,7 +634,7 @@ export function mountExplorer(): (() => void) | undefined {
             }</h3><ul class="ex-files">${part.files
               .map(
                 (path) =>
-                  `<li><button type="button" class="ex-row is-file" data-file="${escape(path)}" title="${escape(path)}"><span>${escape(shortName(part, path))}</span></button></li>`,
+                  `<li><button type="button" class="ex-row is-file" data-file="${escape(path)}" title="${escape(path)}">${fileIcon(path)}<span>${escape(shortName(part, path))}</span></button></li>`,
               )
               .join('')}</ul>`
           : ''
@@ -707,7 +727,7 @@ export function mountExplorer(): (() => void) | undefined {
       `
       ${head('', owner ? { id: owner.id, name: owner.name } : undefined)}
       <article class="ex-file">
-        <h2>${escape(basename(path))}</h2>
+        <h2 class="ex-file-name">${fileIcon(path)}<span>${escape(basename(path))}</span></h2>
         <p class="ex-crumb">${escape(folders.join(' / '))}</p>
         <h3><span></span><a href="${github(path)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a></h3>
         <div data-file-body><p class="ex-file-state">Loading…</p></div>
@@ -793,11 +813,11 @@ export function mountExplorer(): (() => void) | undefined {
     list.innerHTML = [
       ...folders.map(
         (child) =>
-          `<li role="treeitem" aria-expanded="false"><button type="button" class="ex-row is-folder" data-dir="${escape(child.path)}" aria-expanded="false">${icons.chevron}<span>${escape(basename(child.path))}</span><small>${child.count}</small></button></li>`,
+          `<li role="treeitem" aria-expanded="false"><button type="button" class="ex-row is-folder" data-dir="${escape(child.path)}" aria-expanded="false">${icons.chevron}${iconUse(folderIconName(child.path, false))}<span>${escape(basename(child.path))}</span><small>${child.count}</small></button></li>`,
       ),
       ...folder.files.map(
         (path) =>
-          `<li role="treeitem"><button type="button" class="ex-row is-file" data-file="${escape(path)}" title="${escape(path)}"><span>${escape(basename(path))}</span></button></li>`,
+          `<li role="treeitem"><button type="button" class="ex-row is-file" data-file="${escape(path)}" title="${escape(path)}">${fileIcon(path)}<span>${escape(basename(path))}</span></button></li>`,
       ),
     ].join('')
     return list
@@ -811,6 +831,9 @@ export function mountExplorer(): (() => void) | undefined {
     const next = force ?? !expanded
     if (next === expanded) return
     button.setAttribute('aria-expanded', String(next))
+    button
+      .querySelector('.ex-ficon use')
+      ?.setAttribute('href', `#mi-${folderIconName(folder.path, next)}`)
     item.setAttribute('aria-expanded', String(next))
     if (next) item.append(renderFolder(folder))
     else item.querySelector(':scope > ul')?.remove()
@@ -875,7 +898,7 @@ export function mountExplorer(): (() => void) | undefined {
           ? `<h2>${files.length.toLocaleString('en')} ${files.length === 1 ? 'file' : 'files'}</h2><ul>${shown
               .map(
                 (path) =>
-                  `<li><button type="button" class="ex-row is-file" data-file="${escape(path)}" title="${escape(path)}"><span>${escape(basename(path))}</span><small>${escape(path.split('/').slice(-3, -1).join('/'))}</small></button></li>`,
+                  `<li><button type="button" class="ex-row is-file" data-file="${escape(path)}" title="${escape(path)}">${fileIcon(path)}<span>${escape(basename(path))}</span><small>${escape(path.split('/').slice(-3, -1).join('/'))}</small></button></li>`,
               )
               .join('')}</ul>`
           : ''

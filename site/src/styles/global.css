@@ -119,6 +119,12 @@ a:hover {
   width: min(100%, 110rem);
 }
 
+/* The bar keeps the usual page width on wide pages too. */
+.sheet.is-wide > .site-header {
+  width: min(100%, calc(var(--sheet) - 2 * var(--gutter)));
+  margin-inline: auto;
+}
+
 .sheet > main {
   flex: 1;
   min-width: 0;
@@ -925,8 +931,11 @@ a:hover {
     top: var(--bar);
     align-self: start;
     max-height: calc(100svh - var(--bar));
-    margin: 0;
+    /* Room on the left for the links' highlight, which reaches past their text. */
+    margin: 0 0 0 -0.7rem;
+    padding-left: 0.7rem;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     border-bottom: 0;
     scrollbar-width: thin;
   }
@@ -981,6 +990,7 @@ a:hover {
     max-height: calc(100svh - var(--bar));
     padding: clamp(2rem, 5vw, 3.5rem) 0 2rem;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     scrollbar-width: none;
     font-size: 14px;
     line-height: 20px;
@@ -1163,6 +1173,7 @@ h4,
 /* Scrollbars: a thin rounded thumb on no track, darker while held, in every
    scrolling box and the page itself. */
 html {
+  scrollbar-gutter: stable;
   scrollbar-color: color-mix(in srgb, var(--heading) 22%, transparent) transparent;
 }
 

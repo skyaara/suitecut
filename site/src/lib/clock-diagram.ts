@@ -65,7 +65,7 @@ export function renderClock(): string {
     const px = x(paint)
     const gone = skipped.has(paint)
     group(
-      `<rect class="dg-paint${gone ? ' is-skipped' : ''}" x="${round(px - 10)}" y="${paintY - 8}" width="20" height="16" rx="4"/>` +
+      `<rect class="dg-paint${gone ? ' is-skipped' : ''}" x="${round(px - 10)}" y="${paintY - 8}" width="20" height="16"/>` +
         (gone
           ? `<path class="dg-strike" d="M${round(px - 14)} ${paintY + 11} L${round(px + 14)} ${paintY - 11}"/>`
           : ''),
@@ -89,7 +89,7 @@ export function renderClock(): string {
     const tx = x(tick.ms)
     const top = tickY - box.h / 2
     const fresh = tick.paint !== undefined
-    let markup = `<rect class="dg-frame${fresh ? ' is-new' : ''}" x="${round(tx - box.w / 2)}" y="${top}" width="${box.w}" height="${box.h}" rx="7"/>${textBlock(tx, tickY, [fresh ? 'new' : 'held'], 14, fresh ? 'dg-label' : 'dg-detail')}`
+    let markup = `<rect class="dg-frame${fresh ? ' is-new' : ''}" x="${round(tx - box.w / 2)}" y="${top}" width="${box.w}" height="${box.h}"/>${textBlock(tx, tickY, [fresh ? 'new' : 'held'], 14, fresh ? 'dg-label' : 'dg-detail')}`
     if (tick.paint !== undefined) {
       const sx = x(tick.paint)
       const sy = paintY + 12
@@ -98,7 +98,7 @@ export function renderClock(): string {
     }
     // Lights up as the playhead passes; it crosses in the first 84% of the loop, then rests.
     const at = Number(((0.84 * tick.ms) / spanMs).toFixed(4))
-    markup += `<rect class="dg-flash" x="${round(tx - box.w / 2 - 5)}" y="${top - 5}" width="${box.w + 10}" height="${box.h + 10}" rx="10" opacity="0"><animate attributeName="opacity" dur="6s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;${Number(Math.max(0, at - 0.01).toFixed(4))};${at};${Number(Math.min(1, at + 0.06).toFixed(4))};1"/></rect>`
+    markup += `<rect class="dg-flash" x="${round(tx - box.w / 2 - 5)}" y="${top - 5}" width="${box.w + 10}" height="${box.h + 10}" opacity="0"><animate attributeName="opacity" dur="6s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;${Number(Math.max(0, at - 0.01).toFixed(4))};${at};${Number(Math.min(1, at + 0.06).toFixed(4))};1"/></rect>`
     group(markup)
   })
 
@@ -117,7 +117,7 @@ export function renderClock(): string {
           i === 2
             ? `<path class="dg-strike" d="M${lx - 3} ${legendY + 10} L${lx + 23} ${legendY - 10}"/>`
             : ''
-        return `<rect class="${className}" x="${lx}" y="${legendY - 8}" width="20" height="16" rx="4"/>${strike}${textBlock(lx + 32, legendY, [label], 15, 'dg-detail', 'start')}`
+        return `<rect class="${className}" x="${lx}" y="${legendY - 8}" width="20" height="16"/>${strike}${textBlock(lx + 32, legendY, [label], 15, 'dg-detail', 'start')}`
       })
       .join(''),
   )

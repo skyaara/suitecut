@@ -7,6 +7,7 @@ import { Code } from 'astro:components'
 import { examples, groups, links, parts, regions, views, world } from '../../data/explorer.js'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import { sitePath } from '../../lib/paths.js'
+import { iconIndex, iconSprite } from '../../lib/file-icons.js'
 import { allFiles, repoFiles } from '../../lib/repo-files.js'
 
 const repo = 'https://github.com/skyaara/suitecut'
@@ -14,6 +15,8 @@ const repo = 'https://github.com/skyaara/suitecut'
 const boxes = parts.map((part) => ({ ...part, w: part.w ?? 220, h: part.h ?? 96 }))
 const inside = (box: { x: number; y: number }) =>
   regions.find((r) => box.x >= r.x && box.x < r.x + r.w && box.y >= r.y && box.y < r.y + r.h)
+
+const fileIcons = iconIndex(allFiles)
 
 const isFolder = (path: string) => allFiles.some((file) => file.startsWith(`${path}/`))
 
@@ -36,9 +39,12 @@ const partData = boxes.map((box) => ({
 
 const regionData = regions.map((region) => {
   const members = partData.filter((part) => part.region === region.id)
+  // The space above the first part, which the area's name may grow into.
+  const room = Math.min(region.h, ...members.map((part) => part.y - region.y))
   return {
     ...region,
     parts: members.map((part) => part.id),
+    room,
     files: new Set(members.flatMap((part) => part.files)).size,
   }
 })
@@ -58,6 +64,7 @@ const data = {
     tabs: code.map((item) => item.label),
   })),
   files: allFiles,
+  icons: fileIcons,
   world,
 }
 ---
@@ -105,7 +112,7 @@ const data = {
             <div
               class:list={['ex-region', `ex-region-${region.group}`]}
               data-region={region.id}
-              style={`left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px`}
+              style={`left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px;--room:${region.room}px`}
             >
               <span class="ex-region-name">
                 {region.name}
@@ -238,6 +245,7 @@ const data = {
     }
   </div>
 
+  <Fragment set:html={iconSprite(fileIcons.names)} />
   <script is:inline type="application/json" id="explorer-data" set:html={JSON.stringify(data)} />
 </BaseLayout>
 
@@ -334,6 +342,7 @@ const data = {
   .ex-scroll {
     min-height: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     overscroll-behavior: contain;
     margin-right: -0.4rem;
     padding-right: 0.4rem;
@@ -393,13 +402,18 @@ const data = {
 
   .ex-region-name {
     position: absolute;
-    top: 0.85rem;
+    top: 0.6rem;
     left: 1.1rem;
     display: flex;
     align-items: baseline;
     gap: 0.6rem;
     color: var(--heading);
-    font-size: calc(15px * max(1, min(3.4, 0.8 / var(--zoom, 1))));
+    /* It grows as the map zooms out, but never past the space above the area's first part. */
+    font-size: min(
+      calc(15px * max(1, min(3.4, 0.8 / var(--zoom, 1)))),
+      calc((var(--room, 400px) - 1.25rem) / 1.2)
+    );
+    line-height: 1.2;
     white-space: nowrap;
   }
 
@@ -454,7 +468,7 @@ const data = {
     flex-direction: column;
     justify-content: center;
     gap: 0.2rem;
-    padding: 0 1rem;
+    padding: 0.6rem 1rem;
     border: 1px solid var(--line);
     color: inherit;
     background: var(--paper);
@@ -502,7 +516,7 @@ const data = {
   }
 
   .ex-part.is-tile {
-    padding: 0 0.85rem;
+    padding: 0.5rem 0.85rem;
   }
 
   .ex-part.is-tile b {
@@ -634,7 +648,7 @@ const data = {
 
   .is-mid .ex-part b {
     display: -webkit-box;
-    font-size: calc(16px * min(2.4, 0.8 / var(--zoom)));
+    font-size: calc(16px * min(2, 0.8 / var(--zoom)));
     line-height: 1.12;
     white-space: normal;
     -webkit-box-orient: vertical;
@@ -744,6 +758,7 @@ const data = {
     bottom: 0.75rem;
     width: min(26rem, calc(100% - 1.5rem));
     overflow-y: auto;
+    scrollbar-gutter: stable;
     overscroll-behavior: contain;
     padding: 1.25rem 1.3rem 1.5rem;
     border: 1px solid var(--line);
@@ -832,7 +847,8 @@ const data = {
   .ex-wire-line {
     fill: none;
     stroke: var(--line-strong);
-    stroke-width: 1.4;
+    /* Thicker as the map zooms out, so wires and their heads stay visible. */
+    stroke-width: calc(1.4px * max(1, min(3, 0.6 / var(--zoom, 1))));
     marker-end: url(#ex-head);
     transition:
       stroke 250ms,
@@ -951,7 +967,7 @@ const data = {
     white-space: nowrap;
   }
 
-  .ex-row svg {
+  .ex-row > svg:not(.ex-ficon) {
     flex: none;
     width: 0.8rem;
     height: 0.8rem;
@@ -963,8 +979,32 @@ const data = {
     transition: transform 150ms;
   }
 
-  .ex-row[aria-expanded='true'] svg {
+  .ex-row[aria-expanded='true'] > svg:not(.ex-ficon) {
     transform: rotate(90deg);
+  }
+
+  .ex-ficon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+
+  .ex-panel .ex-file-name {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .ex-file-name .ex-ficon {
+    width: 1.3rem;
+    height: 1.3rem;
+  }
+
+  .ex-file-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .ex-row.is-folder {
@@ -1193,6 +1233,7 @@ const data = {
   .ex-files {
     max-height: 18rem;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     margin: 0;
     padding: 0;
     list-style: none;
