@@ -100,6 +100,25 @@ choices are made for every tool. What is measured is what the browser layer cost
 - Real sites change from minute to minute and network time varies. Compare tools within one
   run and look at `load1` (the machine's load average) in `results.json`.
 
+## Leak soak
+
+```bash
+node benchmarks/soak.mjs --cycles 300
+```
+
+[`soak.mjs`](soak.mjs) runs suitecut alone against a page it serves from `127.0.0.1`, so
+nothing depends on the network. One control CLI and one engine repeat the same cycle: load a
+new document with its stylesheet, script, eight images and ten fetches, read both outlines,
+take a screenshot, click, then open and close a page in the profile and one in an incognito
+context. Every 10 cycles (`--every`) it records, for the CLI, the engine's browser process
+and each kind of Chromium child process, the memory (proportional set size), open
+descriptors and threads, and at the end the growth per cycle over the second half of the
+run, after caches have filled. Work that repeats should level off; what keeps rising is a
+leak. It also prints the CPU time per cycle and the median time of each step, which makes it
+a steadier before-and-after measure than the public pages. It reads `/proc`, so it runs on
+Linux, and takes the same `SUITECUT_CONTROL` and `SUITECUT_BROWSER` as the benchmark;
+`--out FILE.json` keeps every sample.
+
 ## Running it
 
 Build the suitecut engine as in [docs/building.md](../docs/building.md) and the native
@@ -177,6 +196,7 @@ free.
 
 - [`run.mjs`](run.mjs) runs every round and writes `results.json`.
 - [`tasks.mjs`](tasks.mjs) lists the pages and tasks.
+- [`soak.mjs`](soak.mjs) is the leak soak.
 - [`schema.mjs`](schema.mjs) defines what adapters receive and print.
 - [`adapters/`](adapters) has one adapter per tool. Each runs one cold session and prints
   one JSON line.
