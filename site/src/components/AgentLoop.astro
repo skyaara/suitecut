@@ -3,7 +3,36 @@
 // comes back, on the right the tab they act on. It looks at the page, searches, waits
 // for the results, and then a person takes the tab over and the agent's next call is
 // refused. The calls and replies follow the real formats in the agents guide.
-import Icon from './Icon.astro'
+
+// A small highlighter for the two formats on show: tool calls, and the outline replies.
+const escape = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+// One pass over the plain text: the first rule that matches at a place wins, and the
+// text between matches is left as it is, so no rule ever sees another rule's markup.
+const paint = (text: string, rules: readonly [string, string][]) => {
+  const pattern = new RegExp(rules.map(([source]) => `(${source})`).join('|'), 'gmu')
+  let html = ''
+  let last = 0
+  for (const match of text.matchAll(pattern)) {
+    const kind = rules[match.slice(1).findIndex((group) => group !== undefined)]?.[1]
+    html += escape(text.slice(last, match.index))
+    html += `<span class="t-${kind}">${escape(match[0])}</span>`
+    last = match.index + match[0].length
+  }
+  return html + escape(text.slice(last))
+}
+const callRules: [string, string][] = [
+  ['"[^"]*"', 'str'],
+  ['^\\w+(?=\\()', 'fn'],
+  ['\\b\\w+(?=:)', 'key'],
+]
+const replyRules: [string, string][] = [
+  ['"[^"]*"', 'str'],
+  ['\\[ref=e\\d+\\]', 'ref'],
+  ['\\[level=\\d\\]', 'attr'],
+  ['(?<=- )(?:main|heading|searchbox|button|link)\\b', 'role'],
+  ['^(?:reset|refused)(?=:)', 'key'],
+]
 
 const calls: { call: string; reply: string; refused?: boolean }[] = [
   {
@@ -46,9 +75,9 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
           <li class:list={{ 'is-refused': item.refused }}>
             <code class="al-call">
               <span class="al-prompt">→</span>
-              <span class="al-text">{item.call}</span>
+              <span class="al-text" set:html={paint(item.call, callRules)} />
             </code>
-            <pre class="al-reply">{item.reply}</pre>
+            <pre class="al-reply" set:html={paint(item.reply, replyRules)} />
           </li>
         ))
       }
@@ -87,8 +116,8 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
       </div>
     </div>
     <div class="al-control">
-      <span class="al-who al-who-agent"><Icon name="agent" />The agent has this tab</span>
-      <span class="al-who al-who-person"><Icon name="people" />You took over</span>
+      <span class="al-who al-who-agent"><i></i>The agent is in control</span>
+      <span class="al-who al-who-person"><i></i>You took over</span>
     </div>
   </div>
 </div>
@@ -163,12 +192,41 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
   }
 
   /* The agent's side: a dark console of calls and replies. */
+  /* The agent's console keeps its own dark colours in both themes. */
   .al-calls {
+    --c-bg: #141413;
+    --c-text: #ecebe6;
+    --c-dim: #8b8a84;
+    --c-rule: #2c2c29;
     display: grid;
     grid-template-rows: auto 1fr;
     min-width: 0;
-    color: var(--on-ink);
-    background: var(--heading);
+    color: var(--c-text);
+    background: var(--c-bg);
+  }
+
+  .al-calls :global(.t-fn) {
+    color: #8fb8ff;
+  }
+
+  .al-calls :global(.t-key) {
+    color: #c7b3f5;
+  }
+
+  .al-calls :global(.t-str) {
+    color: #9fd8b0;
+  }
+
+  .al-calls :global(.t-ref) {
+    color: #f2d277;
+  }
+
+  .al-calls :global(.t-role) {
+    color: #b3c8f1;
+  }
+
+  .al-calls :global(.t-attr) {
+    color: var(--c-dim);
   }
 
   .al-head {
@@ -176,14 +234,14 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
     align-items: center;
     justify-content: space-between;
     padding: 0.85rem 1.1rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--on-ink) 14%, transparent);
+    border-bottom: 1px solid var(--c-rule);
     font-size: 13.5px;
   }
 
   .al-head code {
     padding: 0.1rem 0.45rem;
-    border: 1px solid color-mix(in srgb, var(--on-ink) 25%, transparent);
-    color: color-mix(in srgb, var(--on-ink) 75%, transparent);
+    border: 1px solid var(--c-rule);
+    color: var(--c-dim);
     font: 500 11.5px / 1.4 var(--code);
   }
 
@@ -191,7 +249,7 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
     display: grid;
     align-content: start;
     gap: 0.9rem;
-    min-height: 22rem;
+    min-height: 0;
     margin: 0;
     padding: 1.1rem;
     list-style: none;
@@ -215,8 +273,9 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
   .al-call {
     display: flex;
     gap: 0.6rem;
-    color: var(--on-ink);
+    color: var(--c-text);
     font: inherit;
+    transition: opacity 300ms var(--ease-out);
   }
 
   .al-text {
@@ -224,39 +283,31 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
   }
 
   .al-prompt {
-    color: color-mix(in srgb, var(--on-ink) 45%, transparent);
+    color: var(--c-dim);
   }
 
+  /* Every reply keeps its space from the start and only fades in, so the demo never
+     changes height while it plays. */
   .al-reply {
-    max-height: 0;
-    margin: 0;
+    margin: 0.35rem 0 0;
     padding: 0 0 0 1.35rem;
-    overflow: hidden;
-    color: color-mix(in srgb, var(--on-ink) 60%, transparent);
+    color: var(--c-dim);
     font: inherit;
     white-space: pre-wrap;
     opacity: 0;
-    transition:
-      max-height 600ms var(--ease-out),
-      opacity 500ms var(--ease-out),
-      margin 600ms var(--ease-out);
+    transition: opacity 500ms var(--ease-out);
   }
 
   .is-answered .al-reply {
-    max-height: 9rem;
-    margin-top: 0.35rem;
     opacity: 1;
   }
 
   .al-calls li:not(.is-now) .al-call {
-    color: color-mix(in srgb, var(--on-ink) 70%, transparent);
+    opacity: 0.75;
   }
 
   .is-refused .al-reply {
-    color: var(--on-ink);
-    text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--on-ink) 40%, transparent);
-    text-underline-offset: 3px;
+    color: #ff8a7a;
   }
 
   /* The tab the agent works in. */
@@ -484,9 +535,17 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
       transform 400ms var(--ease-out);
   }
 
-  .al-who :global(.icon) {
-    width: 1rem;
-    height: 1rem;
+  .al-who i {
+    width: 8px;
+    height: 8px;
+    background: var(--credit);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--credit) 22%, transparent);
+  }
+
+  .al-who-person i {
+    background: var(--heading);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--heading) 15%, transparent);
   }
 
   .al-who-person {
@@ -568,10 +627,6 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
   @media (max-width: 52rem) {
     .al {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .al-calls ol {
-      min-height: 21rem;
     }
 
     .al-page {

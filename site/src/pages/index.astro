@@ -1,12 +1,11 @@
 ---
 import AgentLoop from '../components/AgentLoop.astro'
-import CodeTabs, { type CodeTab } from '../components/CodeTabs.astro'
 import CompareFlow from '../components/CompareFlow.astro'
 import GitHubMark from '../components/GitHubMark.astro'
 import HeroVisual from '../components/HeroVisual.astro'
 import Icon, { type IconName } from '../components/Icon.astro'
+import Products from '../components/Products.astro'
 import WaysDiagram, { type Way } from '../components/WaysDiagram.astro'
-import { snippets } from '../data/components.js'
 import { release } from '../data/release.js'
 import BaseLayout from '../layouts/BaseLayout.astro'
 import { sitePath } from '../lib/paths.js'
@@ -55,41 +54,6 @@ const guides: { icon: IconName; name: string; text: string; href: string }[] = [
     text: 'Small programs that do one thing each, ready to build and run.',
     href: '/docs/examples',
   },
-]
-
-// The embed API's calls in the order an app makes them; the embedding guide has the whole program.
-const embedShort = `#include <suitecut/embed.h>
-
-// Open a session on the kit inside your bundle.
-sc_runtime_inspect(&runtime_options, &runtime, &error);
-session_options.runtime = &runtime;
-session_options.flags = SC_SESSION_START | SC_SESSION_PROMPTS;
-sc_session_open(&session_options, &session, &error);
-
-// Open a tab and attach one of your views to it.
-sc_tab_open(session, "https://example.com/", 0, &tab, &error);
-view_options.page = tab.page;
-sc_view_attach(session, &view_options, &view, &error);
-
-// Each frame is an IOSurface in GPU memory.
-if (sc_view_next_frame(view, 200, &frame, &error) == SC_OK) {
-  // Show frame.surface in your layer, then hand it back.
-  sc_frame_release(&frame);
-}`
-
-const shell = `suitecut --session demo open https://example.com
-suitecut --session demo snapshot
-suitecut --session demo fill e12 'mechanical keyboard'
-suitecut --session demo press Enter
-suitecut --session demo screenshot --output /tmp/results.png
-suitecut --session demo close`
-
-const codeTabs: CodeTab[] = [
-  { label: 'MCP', lang: 'json', code: snippets.mcpConfig },
-  { label: 'Shell', lang: 'bash', code: shell },
-  { label: 'C++', lang: 'cpp', code: snippets.cppCode },
-  { label: 'C', lang: 'cpp', code: snippets.cCode },
-  { label: 'Mac app', lang: 'cpp', code: embedShort },
 ]
 
 // Each job an app has when it embeds Chromium: the issue CEF alone leaves you with, and
@@ -214,80 +178,94 @@ const compareRows: { label: string; cells: Cell[] }[] = [
   },
 ]
 
-// One way in per code tab, in the same order: choosing one lights its path in the
-// diagram and shows its code.
-const ways: (Way & { name: string; code: string; text: string; guide: string })[] = [
+// Every way in, and which product it goes through (`via`): choosing one in the drawing
+// turns the products below to that one.
+const ways: Way[] = [
   {
     who: 'An AI agent',
     whoDetail: 'any MCP client',
     wire: '--mcp',
     via: 0,
-    name: 'Hand it to an agent',
-    code: 'suitecut-native-control --mcp',
-    text: 'An MCP server over stdio. Tool groups decide what the model is offered.',
-    guide: '/docs/agents#mcp',
   },
   {
     who: 'A shell script',
     whoDetail: 'or a CI job',
     wire: '--session',
     via: 0,
-    name: 'Script it from a shell',
-    code: 'suitecut-native-control --session',
-    text: 'A named session keeps one browser alive between commands.',
-    guide: '/docs/agents#cli-sessions',
   },
   {
     who: 'A C++ app',
     whoDetail: 'C++20',
     wire: 'link',
     via: 1,
-    name: 'Link a library',
-    code: 'SuiteCut::Client',
-    text: 'C++20 headers, static or shared. One CMake target and no CEF headers.',
-    guide: '/components/native-sdk',
   },
   {
     who: 'Any other language',
     whoDetail: 'through C',
     wire: 'C ABI',
     via: 1,
-    name: 'Call it from any language',
-    code: 'suitecut/client.h',
-    text: 'A versioned C ABI for anything that can call C.',
-    guide: '/components/native-sdk',
   },
   {
     who: 'A Mac app',
     whoDetail: 'Swift or Objective-C',
     wire: 'copy in',
     via: 2,
-    name: 'Ship it in your Mac app',
-    code: 'embed kit',
-    text: 'One signed folder in your bundle. Tabs arrive in your own views as GPU frames.',
-    guide: '/docs/embedding',
   },
 ]
 
-// What Suitecut gives an agent, and the people around it.
-const gives: { icon: IconName; name: string; text: string }[] = [
+// The products, in the order of the drawing's middle column, with the engine they all
+// run last; `lights` are the ways in each one serves.
+const products = [
   {
-    icon: 'agent',
-    name: 'Tools made for models',
-    text: 'observe, act and wait. The page comes back as a short outline with stable refs, and an action returns only what changed.',
+    slug: 'native-control',
+    who: 'For agents and scripts',
+    facts: ['Transport', 'Groups', 'Sessions'],
+    example: 'Add it to an MCP client',
+    lights: [0, 1],
   },
   {
-    icon: 'people',
+    slug: 'native-sdk',
+    who: 'For C++ and any language',
+    facts: ['Library', 'Backends', 'Agent tools'],
+    example: 'Give an agent three tools',
+    lights: [2, 3],
+  },
+  {
+    slug: 'embed-kit',
+    who: 'For Mac apps',
+    facts: ['Contents', 'Frames', 'Control'],
+    example: 'Open a session, a tab and a view',
+    lights: [4],
+  },
+  {
+    slug: 'engine',
+    who: 'Under all of them',
+    facts: ['Pinned build', 'Protocol', 'Recording'],
+    example: 'Talk to it directly',
+    lights: [0, 1, 2, 3, 4],
+  },
+]
+
+// What Suitecut gives an agent, and the people around it, each with the words it
+// goes by in the docs.
+const gives: { tag: string; name: string; text: string }[] = [
+  {
+    tag: 'observe · act · wait',
+    name: 'Tools made for models',
+    text: 'The page comes back as a short outline with stable refs, and an action returns only what changed.',
+  },
+  {
+    tag: 'hand-off',
     name: 'A person can take over',
     text: 'The agent and your user share one tab, its cookies and storage. Whoever holds it acts; the other is refused.',
   },
   {
-    icon: 'video',
+    tag: 'MP4 · WebM · RTMP',
     name: 'Every run on video',
     text: 'Record or stream what the agent did, with the page’s sound, straight from the renderer.',
   },
   {
-    icon: 'app',
+    tag: 'embed kit',
     name: 'Inside your product',
     text: 'The tab lives in your app, not in a browser beside it, so your users see the agent work.',
   },
@@ -380,10 +358,10 @@ const gives: { icon: IconName; name: string; text: string }[] = [
 
     <section class="section" id="agents">
       <header class="section-head" data-reveal>
-        <h2>Built for agents first</h2>
+        <h2>Agents do the work. People stay in control.</h2>
         <p>
-          An agent works in a real Chromium tab through three tools. Your users can watch it, take
-          over, and play it back.
+          An agent works in a real Chromium tab through three tools. Your users watch it, take over
+          when they want, and can play every run back.
         </p>
       </header>
       <div data-reveal>
@@ -393,7 +371,7 @@ const gives: { icon: IconName; name: string; text: string }[] = [
         {
           gives.map((item, index) => (
             <li data-reveal style={`--d:${index * 80}ms`}>
-              <Icon name={item.icon} />
+              <code>{item.tag}</code>
               <h3>{item.name}</h3>
               <p>{item.text}</p>
             </li>
@@ -411,25 +389,12 @@ const gives: { icon: IconName; name: string; text: string }[] = [
         <div data-reveal>
           <WaysDiagram ways={ways} />
         </div>
-        <div class="dev">
-          <div class="ways-about" data-reveal>
-            {
-              ways.map((item, index) => (
-                <div class="ways-one" data-way-about={index} hidden={index !== 0}>
-                  <h3>{item.name}</h3>
-                  <code>{item.code}</code>
-                  <p>{item.text}</p>
-                  <a href={sitePath(item.guide)}>
-                    Read the guide <Icon name="arrow" />
-                  </a>
-                </div>
-              ))
-            }
-            <p class="ways-hint">Choose a program on the left of the drawing, or a tab.</p>
-          </div>
-          <div class="dev-code" data-reveal style="--d:120ms">
-            <CodeTabs tabs={codeTabs} label="Ways to use Suitecut" />
-          </div>
+        <div
+          data-reveal
+          style="--d:120ms"
+          data-lights={JSON.stringify(products.map((item) => item.lights))}
+        >
+          <Products picks={products} />
         </div>
       </div>
     </section>
@@ -522,25 +487,37 @@ const gives: { icon: IconName; name: string; text: string }[] = [
 </BaseLayout>
 
 <script>
-  // Choosing a way in, in the drawing or as a code tab, lights its path, shows its code
-  // and says what it is.
+  // The drawing and the products follow each other: choosing a program in the drawing
+  // turns the products to the one it goes through, and each product lights the ways in
+  // it serves.
   document.addEventListener('astro:page-load', () => {
     const root = document.querySelector<HTMLElement>('[data-ways]')
     if (!root || root.dataset.wired !== undefined) return
     root.dataset.wired = ''
-    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+    const products = root.querySelector<HTMLElement>('[data-products]')
+    const lights: number[][] = JSON.parse(
+      root.querySelector<HTMLElement>('[data-lights]')?.dataset.lights ?? '[]',
+    )
     const lit = [...root.querySelectorAll<SVGElement>('[data-ways]')]
-    const about = [...root.querySelectorAll<HTMLElement>('[data-way-about]')]
-    const choose = (index: number) => {
+    const light = (ways: number[]) => {
       for (const item of lit) {
-        const ways = (item.dataset.ways ?? '').split(' ')
-        item.classList.toggle('is-on', ways.includes(String(index)))
+        const own = (item.dataset.ways ?? '').split(' ').filter(Boolean).map(Number)
+        item.classList.toggle(
+          'is-on',
+          own.some((way) => ways.includes(way)),
+        )
       }
-      about.forEach((item, at) => (item.hidden = at !== index))
     }
+    // A program chosen in the drawing stays lit on its own while its product is shown.
+    let chosen: number | undefined
+    const productOf = (way: number) => lights.findIndex((ways) => ways.includes(way))
     for (const node of root.querySelectorAll<SVGElement>('[data-way]')) {
-      const index = Number(node.dataset.way)
-      const pick = () => tabs[index]?.click()
+      const way = Number(node.dataset.way)
+      const pick = () => {
+        chosen = way
+        light([way])
+        products?.dispatchEvent(new CustomEvent('products:go', { detail: productOf(way) }))
+      }
       node.addEventListener('click', pick)
       node.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return
@@ -548,11 +525,13 @@ const gives: { icon: IconName; name: string; text: string }[] = [
         pick()
       })
     }
-    tabs.forEach((tab, index) => {
-      tab.addEventListener('click', () => choose(index))
-      tab.addEventListener('focus', () => choose(index))
+    root.addEventListener('products:change', (event) => {
+      if (!(event instanceof CustomEvent)) return
+      if (chosen !== undefined && productOf(chosen) === event.detail) return
+      chosen = undefined
+      light(lights[event.detail] ?? [])
     })
-    choose(0)
+    light(lights[0] ?? [])
   })
 </script>
 
@@ -1024,11 +1003,13 @@ const gives: { icon: IconName; name: string; text: string }[] = [
     border-left: 0;
   }
 
-  .gives :global(.icon) {
-    width: 1.35rem;
-    height: 1.35rem;
-    margin-bottom: 0.35rem;
-    color: var(--heading);
+  .gives code {
+    justify-self: start;
+    margin-bottom: 0.4rem;
+    padding: 0.15rem 0.45rem;
+    color: var(--ledger-credit-ink);
+    background: var(--ledger-credit);
+    font-size: 12px;
   }
 
   .gives p {
@@ -1037,79 +1018,11 @@ const gives: { icon: IconName; name: string; text: string }[] = [
     line-height: 1.55;
   }
 
-  /* Ways in: the drawing, then what the chosen way is beside its code. */
-  .dev {
+  /* Ways in: the drawing, then the products it goes through. */
+  .ways {
     display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-    align-items: start;
-    gap: 2rem 3rem;
-    margin-top: 1rem;
-  }
-
-  .ways-about {
-    padding-top: 1.5rem;
-  }
-
-  .ways-one {
-    display: grid;
-    justify-items: start;
-    gap: 0.75rem;
-  }
-
-  .ways-one[hidden] {
-    display: none;
-  }
-
-  .ways-one h3 {
-    font-size: 1.375rem;
-  }
-
-  .ways-one code {
-    padding: 0.2rem 0.5rem;
-    color: var(--ledger-credit-ink);
-    background: var(--ledger-credit);
-    font-size: 13px;
-  }
-
-  .ways-one p {
-    color: var(--muted);
-    font-size: 16px;
-    line-height: 1.6;
-  }
-
-  .ways-one a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.25rem;
-    color: var(--heading);
-    font-size: 15px;
-    text-decoration: none;
-  }
-
-  .ways-one a:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-
-  .ways-one a :global(.icon) {
-    width: 1rem;
-    height: 1rem;
-  }
-
-  .home .ways-hint {
-    margin-top: 2rem;
-    color: var(--faint, var(--muted));
-    font-size: 13.5px;
-  }
-
-  .dev-code :global(.code-block) {
-    margin: 0;
-    box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.4);
-  }
-
-  .dev-code :global([role='tabpanel']) {
-    min-height: 22rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
   }
 
   /* Closing */
@@ -1156,10 +1069,6 @@ const gives: { icon: IconName; name: string; text: string }[] = [
   @media (max-width: 68rem) {
     .guides {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .dev {
-      grid-template-columns: minmax(0, 1fr);
     }
 
     .gives {
