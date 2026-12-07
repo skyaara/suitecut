@@ -1,0 +1,669 @@
+---
+// The home page's picture of the product: what goes into suitecut, the engine
+// running a page, and what comes out, with signals running along the wires.
+import Icon, { type IconName } from './Icon.astro'
+
+const inputs: { icon: IconName; name: string; detail: string }[] = [
+  { icon: 'app', name: 'Your Mac app', detail: 'suitecut/embed.h' },
+  { icon: 'code', name: 'C++ or C', detail: 'SuiteCut::Client' },
+  { icon: 'agent', name: 'AI agent', detail: 'MCP server' },
+]
+
+const outputs: { icon: IconName; name: string; detail: string }[] = [
+  { icon: 'frames', name: 'Your views', detail: 'GPU frames' },
+  { icon: 'video', name: 'Recording', detail: 'MP4 or WebM' },
+  { icon: 'broadcast', name: 'Live stream', detail: 'RTMP' },
+  { icon: 'text', name: 'Page as text', detail: 'for the model' },
+]
+---
+
+<div
+  class="hv"
+  role="img"
+  aria-label="Your Mac app, C++ or C code and an AI agent all drive the suitecut engine, which runs Chromium on CEF 156. Out come GPU frames for your own views, recordings, live streams and the page as text for a model."
+>
+  <ul class="hv-col" aria-hidden="true">
+    {
+      inputs.map((item, index) => (
+        <li class="hv-chip" style={`--n:${index}`}>
+          <span class="hv-icon">
+            <Icon name={item.icon} />
+          </span>
+          <span>
+            <b>{item.name}</b>
+            <small>{item.detail}</small>
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+
+  <div class="hv-wires" aria-hidden="true">
+    {inputs.map((_, index) => <i style={`--n:${index}`} />)}
+  </div>
+
+  <div class="hv-engine" aria-hidden="true">
+    <div class="hv-bar">
+      <span class="hv-dots"><i></i><i></i><i></i></span>
+      <span class="hv-url">example.com/search</span>
+      <span class="hv-rec">REC 120 fps</span>
+    </div>
+    <div class="hv-page">
+      <div class="hv-head"></div>
+      <div class="hv-search">
+        <span class="hv-typed">mechanical keyboard</span>
+        <span class="hv-go">Search</span>
+      </div>
+      <div class="hv-results">
+        <i></i><i></i><i></i>
+      </div>
+      <svg class="hv-cursor" viewBox="0 0 24 24"
+        ><path d="M5 3l13 8.5-6 1.2-3.2 5.6L5 3Z"></path></svg
+      >
+      <div class="hv-log">
+        <div>
+          <span>observe</span> 42 refs<br />
+          <span>act</span> fill e12, press Enter<br />
+          <span>wait</span> results visible
+        </div>
+      </div>
+    </div>
+    <div class="hv-foot">
+      <b>suitecut engine</b>
+      <span>Chromium 156 · CEF 156.0.30</span>
+    </div>
+  </div>
+
+  <div class="hv-wires hv-wires-out" aria-hidden="true">
+    {outputs.map((_, index) => <i style={`--n:${index}`} />)}
+  </div>
+
+  <ul class="hv-col" aria-hidden="true">
+    {
+      outputs.map((item, index) => (
+        <li class="hv-chip" style={`--n:${index + 3}`}>
+          <span class="hv-icon">
+            <Icon name={item.icon} />
+          </span>
+          <span>
+            <b>{item.name}</b>
+            <small>{item.detail}</small>
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  .hv {
+    --chip: 3.75rem;
+    --gap: 0.85rem;
+    --loop: 7s;
+    display: grid;
+    grid-template-columns:
+      minmax(0, 13rem) minmax(2rem, 4.5rem) minmax(0, 30rem) minmax(2rem, 4.5rem)
+      minmax(0, 13rem);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hv-col {
+    display: grid;
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hv-chip {
+    display: flex;
+    min-width: 0;
+    text-align: left;
+    align-items: center;
+    gap: 0.7rem;
+    height: var(--chip);
+    margin: 0;
+    padding: 0 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.04),
+      0 10px 24px -16px rgb(0 0 0 / 0.25);
+    animation: hv-rise 700ms var(--ease-out) both;
+    animation-delay: calc(var(--n) * 90ms + 200ms);
+  }
+
+  .hv-chip b,
+  .hv-chip small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hv-chip > span:last-child {
+    min-width: 0;
+  }
+
+  .hv-chip b {
+    color: var(--heading);
+    font-size: 14.5px;
+    font-weight: 550;
+    line-height: 20px;
+  }
+
+  .hv-chip small {
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+
+  .hv-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 9px;
+    color: var(--heading);
+    background: var(--card-sunken);
+  }
+
+  .hv-icon :global(.icon) {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+
+  /* Wires: one line per chip, each with a bright signal running along it. */
+  .hv-wires {
+    display: grid;
+    gap: var(--gap);
+  }
+
+  .hv-wires i {
+    position: relative;
+    display: block;
+    height: var(--chip);
+    overflow: hidden;
+  }
+
+  .hv-wires i::before,
+  .hv-wires i::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    height: 1px;
+  }
+
+  .hv-wires i::before {
+    right: 0;
+    background: var(--line-strong);
+    opacity: 0.45;
+  }
+
+  .hv-wires i::after {
+    width: 40%;
+    height: 2px;
+    margin-top: -0.5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--heading));
+    animation: hv-signal 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    animation-delay: calc(var(--n) * 0.45s);
+  }
+
+  .hv-wires-out i::after {
+    background: linear-gradient(90deg, transparent, var(--accent));
+    animation-delay: calc(var(--n) * 0.35s + 1.2s);
+  }
+
+  /* The engine: a browser window running a page an agent is using. */
+  .hv-engine {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--accent) 5%, transparent),
+      0 2px 4px rgb(0 0 0 / 0.04),
+      0 30px 60px -30px rgb(0 0 0 / 0.35);
+    animation: hv-rise 800ms var(--ease-out) both 100ms;
+  }
+
+  .hv-engine::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: 2;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(
+      from var(--hv-angle, 0deg),
+      transparent 0deg,
+      var(--accent) 40deg,
+      transparent 90deg
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    animation: hv-orbit 6s linear infinite;
+    pointer-events: none;
+  }
+
+  .hv-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--card-sunken);
+  }
+
+  .hv-dots {
+    display: flex;
+    gap: 5px;
+  }
+
+  .hv-dots i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--line-strong);
+    opacity: 0.45;
+  }
+
+  .hv-url {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0.15rem 0.6rem;
+    border-radius: 7px;
+    color: var(--muted);
+    background: var(--paper);
+    font: 500 12px / 20px var(--code);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hv-rec {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--accent);
+    font: 600 11px / 16px var(--code);
+    letter-spacing: 0.02em;
+  }
+
+  .hv-rec::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: hv-blink 1.2s ease-in-out infinite;
+  }
+
+  .hv-page {
+    position: relative;
+    height: 15.5rem;
+    padding: 1.1rem 1.2rem;
+  }
+
+  .hv-head {
+    width: 46%;
+    height: 0.8rem;
+    border-radius: 4px;
+    background: var(--heading);
+    opacity: 0.85;
+  }
+
+  .hv-search {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .hv-typed {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--heading);
+    font: 500 12.5px / 18px var(--sans);
+    white-space: nowrap;
+    /* Typed in letter by letter, then the loop starts again. */
+    clip-path: inset(0 100% 0 0);
+    animation: hv-type var(--loop) steps(19) infinite;
+  }
+
+  .hv-go {
+    padding: 0.35rem 0.8rem;
+    border-radius: 8px;
+    color: var(--on-ink);
+    background: var(--heading);
+    font: 550 12.5px / 18px var(--sans);
+    animation: hv-press var(--loop) ease infinite;
+  }
+
+  .hv-results {
+    display: grid;
+    gap: 0.55rem;
+    margin-top: 1rem;
+  }
+
+  .hv-results i {
+    display: block;
+    height: 2.1rem;
+    border-radius: 8px;
+    background:
+      linear-gradient(var(--line), var(--line)) 0.6rem 0.55rem / 45% 0.45rem no-repeat,
+      linear-gradient(var(--line), var(--line)) 0.6rem 1.25rem / 70% 0.35rem no-repeat,
+      var(--card-sunken);
+    opacity: 0;
+    animation: hv-result var(--loop) ease infinite;
+  }
+
+  .hv-results i:nth-child(2) {
+    animation-name: hv-result-2;
+  }
+
+  .hv-results i:nth-child(3) {
+    animation-name: hv-result-3;
+  }
+
+  .hv-cursor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 18px;
+    height: 18px;
+    fill: var(--heading);
+    stroke: var(--paper);
+    stroke-width: 1.5;
+    animation: hv-cursor var(--loop) cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
+  .hv-log {
+    position: absolute;
+    right: 0.8rem;
+    bottom: 0.8rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 9px;
+    color: color-mix(in srgb, var(--on-ink) 75%, transparent);
+    background: color-mix(in srgb, var(--heading) 92%, transparent);
+    font: 500 11px / 17px var(--code);
+    box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.5);
+  }
+
+  .hv-log span {
+    display: inline-block;
+    min-width: 3.9rem;
+    color: var(--on-ink);
+  }
+
+  .hv-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.65rem 0.9rem;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  .hv-foot b {
+    color: var(--heading);
+    font-weight: 550;
+  }
+
+  .hv-foot span {
+    color: var(--muted);
+    font-family: var(--code);
+    font-size: 12px;
+  }
+
+  @property --hv-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+  }
+
+  @keyframes hv-orbit {
+    to {
+      --hv-angle: 360deg;
+    }
+  }
+
+  @keyframes hv-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+
+  @keyframes hv-signal {
+    from {
+      transform: translateX(-100%);
+    }
+
+    70%,
+    to {
+      transform: translateX(260%);
+    }
+  }
+
+  @keyframes hv-blink {
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  @keyframes hv-type {
+    0%,
+    6% {
+      clip-path: inset(0 100% 0 0);
+    }
+
+    30%,
+    92% {
+      clip-path: inset(0 0 0 0);
+    }
+
+    100% {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
+
+  @keyframes hv-cursor {
+    0%,
+    8% {
+      transform: translate(30%, 11rem);
+    }
+
+    28%,
+    36% {
+      transform: translate(min(22rem, 78vw), 3.1rem);
+    }
+
+    31% {
+      transform: translate(min(22rem, 78vw), 3.1rem) scale(0.85);
+    }
+
+    60%,
+    100% {
+      transform: translate(40%, 7.5rem);
+    }
+  }
+
+  @keyframes hv-press {
+    0%,
+    30% {
+      transform: none;
+    }
+
+    32% {
+      transform: scale(0.94);
+    }
+
+    35%,
+    100% {
+      transform: none;
+    }
+  }
+
+  @keyframes hv-result {
+    0%,
+    37% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    42%,
+    92% {
+      opacity: 1;
+      transform: none;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes hv-result-2 {
+    0%,
+    41% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    46%,
+    92% {
+      opacity: 1;
+      transform: none;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes hv-result-3 {
+    0%,
+    45% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    50%,
+    92% {
+      opacity: 1;
+      transform: none;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /* Narrow: inputs over the engine over outputs, wires running down. */
+  @media (max-width: 62rem) {
+    .hv {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      gap: 0;
+    }
+
+    .hv-col {
+      grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+      width: 100%;
+      max-width: 36rem;
+    }
+
+    .hv-engine {
+      width: 100%;
+      max-width: 34rem;
+    }
+
+    .hv-wires {
+      display: flex;
+      justify-content: center;
+      gap: 4rem;
+      height: 2.5rem;
+    }
+
+    .hv-wires i {
+      width: 2px;
+      height: 100%;
+    }
+
+    .hv-wires i:nth-child(n + 3) {
+      display: none;
+    }
+
+    .hv-wires i::before {
+      top: 0;
+      bottom: 0;
+      left: 0.5px;
+      width: 1px;
+      height: auto;
+    }
+
+    .hv-wires i::after {
+      top: 0;
+      left: 0;
+      width: 2px;
+      height: 50%;
+      margin: 0;
+      background: linear-gradient(180deg, transparent, var(--heading));
+      animation-name: hv-signal-down;
+    }
+
+    .hv-wires-out i::after {
+      background: linear-gradient(180deg, transparent, var(--accent));
+    }
+
+    .hv-log {
+      display: none;
+    }
+  }
+
+  @keyframes hv-signal-down {
+    from {
+      transform: translateY(-100%);
+    }
+
+    70%,
+    to {
+      transform: translateY(220%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hv *,
+    .hv *::before,
+    .hv *::after {
+      animation: none !important;
+    }
+
+    .hv-typed {
+      clip-path: none;
+    }
+
+    .hv-results i {
+      opacity: 1;
+    }
+
+    .hv-cursor {
+      transform: translate(40%, 7.5rem);
+    }
+  }
+</style>

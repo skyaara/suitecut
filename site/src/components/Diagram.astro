@@ -1,0 +1,439 @@
+---
+// An architecture diagram. Its boxes and wires come in the first time it is in
+// view, then a pulse runs along each wire. Pointing at a box lights it and its
+// wires and fades the rest; a click or tap keeps it lit. Inside an explainer, a
+// box and the step that explains it light up together.
+import { renderDiagram, type Diagram } from '../lib/diagram.js'
+
+interface Props {
+  diagram: Diagram
+  class?: string
+}
+
+const { diagram, class: className } = Astro.props
+---
+
+<figure class:list={['dg-figure', className]} data-diagram set:html={renderDiagram(diagram)} />
+
+<script>
+  function watch() {
+    const figures = document.querySelectorAll<HTMLElement>('[data-diagram]:not(.is-drawn)')
+    if (!('IntersectionObserver' in window)) {
+      figures.forEach((figure) => figure.classList.add('is-drawn'))
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.classList.add('is-drawn')
+          observer.unobserve(entry.target)
+        }
+      },
+      { rootMargin: '0px 0px -12% 0px' },
+    )
+    // A diagram already on screen starts at once; the rest wait to be scrolled to.
+    figures.forEach((figure) => {
+      const box = figure.getBoundingClientRect()
+      if (box.top < window.innerHeight * 0.88 && box.bottom > 0) figure.classList.add('is-drawn')
+      else observer.observe(figure)
+    })
+  }
+
+  interface Choice {
+    /** The step this is in an explainer, or -1. */
+    step: number
+    ids: readonly string[]
+  }
+
+  function explore(figure: HTMLElement) {
+    if (figure.dataset.wired !== undefined) return
+    figure.dataset.wired = ''
+    const nodes = [...figure.querySelectorAll<SVGGElement>('[data-node]')]
+    if (nodes.length === 0) return
+    figure.classList.add('is-live')
+    const wires = [...figure.querySelectorAll<SVGGElement>('[data-edge]')]
+    const steps = [
+      ...(figure
+        .closest('[data-explainer]')
+        ?.querySelectorAll<HTMLButtonElement>('button[data-nodes]') ?? []),
+    ]
+    // A step lights the boxes it names and its own number on the diagram.
+    const stepIds = steps.map((step, index) => [
+      ...(step.dataset.nodes ?? '').split(' ').filter(Boolean),
+      `step-${index + 1}`,
+    ])
+    const choose = (id: string): Choice => {
+      const step = stepIds.findIndex((ids) => ids.includes(id))
+      return { step, ids: stepIds[step] ?? [id] }
+    }
+    const same = (a: Choice | undefined, b: Choice) =>
+      a !== undefined && a.step === b.step && a.ids.join() === b.ids.join()
+
+    let kept: Choice | undefined
+    const show = (choice: Choice | undefined) => {
+      const ids = new Set(choice?.ids)
+      const near = new Set<string>()
+      figure.classList.toggle('is-exploring', ids.size > 0)
+      for (const wire of wires) {
+        const from = wire.dataset.from ?? ''
+        const to = wire.dataset.to ?? ''
+        const hot = ids.has(from) || ids.has(to)
+        wire.classList.toggle('is-hot', hot)
+        if (hot) near.add(from).add(to)
+      }
+      for (const node of nodes) {
+        const id = node.dataset.node ?? ''
+        node.classList.toggle('is-focus', ids.has(id))
+        node.classList.toggle('is-near', near.has(id))
+      }
+      steps.forEach((step, index) => {
+        step.classList.toggle('is-current', choice?.step === index)
+        step.setAttribute('aria-pressed', String(kept?.step === index))
+      })
+    }
+    const keep = (choice: Choice) => {
+      kept = same(kept, choice) ? undefined : choice
+      show(kept)
+    }
+
+    for (const node of nodes) {
+      const choice = choose(node.dataset.node ?? '')
+      node.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'mouse') show(choice)
+      })
+      node.addEventListener('pointerleave', (event) => {
+        if (event.pointerType === 'mouse') show(kept)
+      })
+      node.addEventListener('click', (event) => {
+        event.stopPropagation()
+        keep(choice)
+        if (kept) steps[kept.step]?.scrollIntoView({ block: 'nearest' })
+      })
+    }
+    // A click between the boxes lets go.
+    figure.addEventListener('click', () => {
+      kept = undefined
+      show(kept)
+    })
+    steps.forEach((step, index) => {
+      const choice: Choice = { step: index, ids: stepIds[index] ?? [] }
+      step.addEventListener('pointerenter', () => show(choice))
+      step.addEventListener('pointerleave', () => show(kept))
+      step.addEventListener('focus', () => show(choice))
+      step.addEventListener('blur', () => show(kept))
+      step.addEventListener('click', () => keep(choice))
+    })
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    watch()
+    document.querySelectorAll<HTMLElement>('[data-diagram]').forEach(explore)
+  })
+</script>
+
+<style is:global>
+  .dg-figure {
+    --dg-ink: var(--heading);
+    --dg-line: color-mix(in srgb, var(--rule-strong) 70%, var(--rule));
+    --dg-blue: #3b6fb6;
+    margin: 0;
+  }
+
+  /* On a phone the diagram keeps a readable size and scrolls sideways instead. */
+  @media (max-width: 720px) {
+    .dg-figure {
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+    }
+
+    .dg-figure .dg {
+      min-width: 600px;
+    }
+  }
+
+  .dg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: var(--font-sans);
+  }
+
+  /* Boxes */
+  .dg-hit {
+    fill: transparent;
+    stroke: none;
+  }
+
+  .dg-shape {
+    fill: var(--paper);
+    stroke: var(--dg-line);
+    stroke-width: 1.5;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.04)) drop-shadow(0 6px 14px rgb(0 0 0 / 0.06));
+    transition:
+      stroke var(--duration-hover) var(--ease-hover),
+      fill var(--duration-hover) var(--ease-hover);
+  }
+
+  .dg-bar {
+    fill: none;
+    stroke: var(--rule);
+    stroke-width: 1.5;
+  }
+
+  .dg-dot {
+    fill: var(--rule);
+  }
+
+  .dg-label {
+    fill: var(--dg-ink);
+    font-weight: 550;
+    letter-spacing: -0.01em;
+  }
+
+  .dg-detail {
+    fill: var(--muted);
+    font-weight: 500;
+  }
+
+  .dg-ink .dg-shape {
+    fill: var(--heading);
+    stroke: var(--heading);
+  }
+
+  .dg-ink .dg-label {
+    fill: var(--on-ink);
+  }
+
+  .dg-ink .dg-detail {
+    fill: color-mix(in srgb, var(--on-ink) 70%, transparent);
+  }
+
+  .dg-ink .dg-bar {
+    stroke: color-mix(in srgb, var(--on-ink) 18%, transparent);
+  }
+
+  .dg-ink .dg-dot {
+    fill: color-mix(in srgb, var(--on-ink) 35%, transparent);
+  }
+
+  .dg-accent .dg-shape {
+    fill: color-mix(in srgb, var(--accent) 7%, var(--paper));
+    stroke: var(--accent);
+  }
+
+  .dg-accent .dg-dot {
+    fill: color-mix(in srgb, var(--accent) 45%, var(--paper));
+  }
+
+  .dg-accent .dg-bar {
+    stroke: color-mix(in srgb, var(--accent) 30%, var(--paper));
+  }
+
+  .dg-blue .dg-shape {
+    fill: color-mix(in srgb, var(--dg-blue) 7%, var(--paper));
+    stroke: color-mix(in srgb, var(--dg-blue) 60%, var(--paper));
+  }
+
+  .dg-grey .dg-shape {
+    fill: var(--card-sunken);
+  }
+
+  .dg-badge .dg-shape {
+    fill: var(--heading);
+    stroke: var(--paper);
+    stroke-width: 3;
+  }
+
+  .dg-badge .dg-label {
+    fill: var(--on-ink);
+  }
+
+  /* Wires */
+  .dg-wire {
+    fill: none;
+    stroke: var(--dg-line);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    transition: stroke var(--duration-hover) var(--ease-hover);
+  }
+
+  .dg-wire.is-dashed {
+    stroke-dasharray: 0.012 0.012;
+  }
+
+  .dg-head {
+    fill: var(--dg-line);
+    transition: fill var(--duration-hover) var(--ease-hover);
+  }
+
+  .dg-chip {
+    fill: var(--paper);
+    stroke: var(--rule);
+    stroke-width: 1.2;
+  }
+
+  .dg-chip-text {
+    fill: var(--dg-ink);
+    font-weight: 550;
+  }
+
+  /* A short bright dash that runs along each wire, one wave after another. */
+  .dg-pulse {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-dasharray: 0.07 1.07;
+    stroke-dashoffset: 0.07;
+    opacity: 0;
+  }
+
+  .dg-pulse-command {
+    stroke: var(--heading);
+  }
+
+  .dg-pulse-sound {
+    stroke: var(--dg-blue);
+  }
+
+  .is-drawn .dg-pulse {
+    opacity: 1;
+    animation: dg-travel 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    animation-delay: calc(var(--depth, 0) * 0.7s + 1.1s);
+  }
+
+  @keyframes dg-travel {
+    from {
+      stroke-dashoffset: 0.07;
+    }
+
+    55%,
+    to {
+      stroke-dashoffset: -1;
+    }
+  }
+
+  /* The clock */
+  .dg-wire.is-axis {
+    stroke: var(--rule);
+    stroke-width: 2;
+  }
+
+  .dg-paint,
+  .dg-frame {
+    fill: var(--paper);
+    stroke: var(--dg-line);
+    stroke-width: 1.4;
+  }
+
+  .dg-paint,
+  .dg-frame.is-new {
+    fill: color-mix(in srgb, var(--accent) 14%, var(--paper));
+    stroke: var(--accent);
+  }
+
+  .dg-paint.is-skipped {
+    fill: var(--paper);
+    stroke: var(--dg-line);
+  }
+
+  .dg-strike {
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .dg-flash {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.5;
+  }
+
+  .dg-playhead {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 6;
+  }
+
+  /* Coming in: boxes rise and fade in one after another, wires draw from end to end. */
+  .js [data-diagram] .dg-node {
+    opacity: 0;
+    transform: translateY(10px);
+    transform-box: fill-box;
+    transition:
+      opacity 500ms var(--ease-out) calc(var(--i) * 70ms),
+      transform 600ms var(--ease-out) calc(var(--i) * 70ms);
+  }
+
+  .js [data-diagram] .dg-edge .dg-wire:not(.is-dashed) {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+    transition:
+      stroke-dashoffset 700ms var(--ease-out) calc(var(--i) * 70ms),
+      stroke var(--duration-hover) var(--ease-hover);
+  }
+
+  .js [data-diagram] .dg-edge :is(.dg-head, .dg-chip, .dg-chip-text, .is-dashed) {
+    opacity: 0;
+    transition: opacity 400ms var(--ease-out) calc(var(--i) * 70ms + 300ms);
+  }
+
+  .js [data-diagram].is-drawn .dg-node {
+    opacity: 1;
+    transform: none;
+  }
+
+  .js [data-diagram].is-drawn .dg-edge .dg-wire:not(.is-dashed) {
+    stroke-dashoffset: 0;
+  }
+
+  .js [data-diagram].is-drawn .dg-edge :is(.dg-head, .dg-chip, .dg-chip-text, .is-dashed) {
+    opacity: 1;
+  }
+
+  /* Pointing at a box: it and its wires light up, and what it doesn't touch fades. */
+  .is-live [data-node] {
+    cursor: pointer;
+  }
+
+  .is-live.is-drawn :is([data-node], [data-edge]) {
+    transition: opacity var(--duration-hover) var(--ease-hover);
+  }
+
+  .is-exploring [data-node]:not(.is-focus, .is-near),
+  .is-exploring [data-edge]:not(.is-hot) {
+    opacity: 0.2 !important;
+  }
+
+  .is-live [data-node]:hover .dg-shape,
+  .dg [data-node].is-focus .dg-shape {
+    stroke: var(--accent);
+  }
+
+  .dg [data-edge].is-hot .dg-wire {
+    stroke: var(--accent);
+  }
+
+  .dg [data-edge].is-hot .dg-head {
+    fill: var(--accent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dg-pulse,
+    .dg-flash,
+    .dg-playhead {
+      display: none;
+    }
+
+    .js [data-diagram] .dg-node,
+    .js [data-diagram] .dg-edge .dg-wire:not(.is-dashed),
+    .js [data-diagram] .dg-edge :is(.dg-head, .dg-chip, .dg-chip-text, .is-dashed) {
+      opacity: 1;
+      transform: none;
+      stroke-dashoffset: 0;
+      transition: none;
+    }
+  }
+</style>

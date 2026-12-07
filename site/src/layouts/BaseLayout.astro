@@ -1,6 +1,5 @@
 ---
 import { ClientRouter } from 'astro:transitions'
-import DeliPaper from '../components/DeliPaper.astro'
 import Logo from '../components/Logo.astro'
 import SiteHeader, { type Section } from '../components/SiteHeader.astro'
 import { docsPages } from '../data/nav.js'
@@ -49,7 +48,6 @@ const repository = 'https://github.com/skyaara/suitecut'
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <DeliPaper />
     <div class="sheet">
       {current ? <SiteHeader current={current} /> : <SiteHeader />}
       <main id="main-content" data-section={current} transition:animate="fade"><slot /></main>
@@ -98,30 +96,55 @@ const repository = 'https://github.com/skyaara/suitecut'
       </footer>
     </div>
     <script is:inline>
-      // Deli Paper's Marker without React: cover the stroke, then draw it in once it is in view.
-      // The client router swaps pages without reloading, so this runs on every page load.
+      // Blocks marked data-reveal rise into place the first time they are scrolled to, and
+      // numbers marked data-count count up to their value. The client router swaps pages
+      // without reloading, so this runs on every page load.
       ;(() => {
-        if (!('IntersectionObserver' in window)) return
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-        const observer = new IntersectionObserver((entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue
-            entry.target.setAttribute('data-in', '')
-            observer.unobserve(entry.target)
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+        const count = (element) => {
+          const target = Number(element.dataset.count)
+          const decimals = Number(element.dataset.decimals || 0)
+          if (still || !Number.isFinite(target)) return
+          const start = performance.now()
+          const step = (now) => {
+            const t = Math.min(1, (now - start) / 1400)
+            const eased = 1 - Math.pow(1 - t, 4)
+            element.textContent = (target * eased).toFixed(decimals)
+            if (t < 1) requestAnimationFrame(step)
           }
-        })
+          element.textContent = (0).toFixed(decimals)
+          requestAnimationFrame(step)
+        }
+        const show = (element) => {
+          element.classList.add('is-in')
+          element.querySelectorAll('[data-count]').forEach(count)
+        }
+        let observer
         const arm = () => {
-          document.querySelectorAll('.dp-marker:not([data-armed])').forEach((marker) => {
-            marker.setAttribute('data-armed', '')
-            // A line already on screen is drawn on the next frame; the rest when scrolled to.
-            const box = marker.getBoundingClientRect()
-            const shown = box.top < window.innerHeight && box.bottom > 0
-            requestAnimationFrame(() =>
-              shown ? marker.setAttribute('data-in', '') : observer.observe(marker),
-            )
-          })
+          const items = document.querySelectorAll('[data-reveal]:not(.is-in)')
+          if (still || !('IntersectionObserver' in window)) {
+            items.forEach((element) => element.classList.add('is-in'))
+            return
+          }
+          observer ??= new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (!entry.isIntersecting) continue
+                show(entry.target)
+                observer.unobserve(entry.target)
+              }
+            },
+            { rootMargin: '0px 0px -10% 0px' },
+          )
+          items.forEach((element) => observer.observe(element))
         }
         document.addEventListener('astro:page-load', arm)
+
+        // The floating bar gains a shadow once the page has scrolled under it.
+        const lift = () =>
+          document.documentElement.classList.toggle('is-scrolled', window.scrollY > 8)
+        addEventListener('scroll', lift, { passive: true })
+        document.addEventListener('astro:page-load', lift)
       })()
     </script>
   </body>

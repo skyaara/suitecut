@@ -1,6 +1,6 @@
 // Every part suitecut ships: what it is, its diagram, a quick start, facts and
 // limits. The component pages, the home page and the diagrams all read from here.
-import { type Doodle } from '../lib/doodle.js'
+import { type Diagram } from '../lib/diagram.js'
 
 export type Spec = readonly [string, string]
 
@@ -18,10 +18,8 @@ export interface Component {
   readonly kind: string
   readonly status: string
   readonly line: string
-  /** The one sentence on the page that carries the highlighter. */
-  readonly marker: string
   readonly intro: readonly string[]
-  readonly doodle: Doodle
+  readonly diagram: Diagram
   /** The quickest way in. */
   readonly start: Example
   readonly examples: readonly Example[]
@@ -32,10 +30,9 @@ export interface Component {
 
 const repo = 'https://github.com/skyaara/suitecut/blob/main'
 
-const engineDoodle: Doodle = {
+const engineDiagram: Diagram = {
   width: 960,
-  height: 420,
-  seed: 7,
+  height: 450,
   title:
     'Your program sends commands to the suitecut engine, which runs Chromium. Frames and audio come out of the renderer and become a recording or a live stream.',
   nodes: [
@@ -47,7 +44,7 @@ const engineDoodle: Doodle = {
       h: 104,
       label: 'your program',
       detail: 'JSON commands\non stdin',
-      fill: 'yellow',
+      fill: 'ink',
     },
     {
       id: 'engine',
@@ -58,7 +55,7 @@ const engineDoodle: Doodle = {
       label: 'Chromium',
       detail: 'inside the\nengine',
       shape: 'window',
-      fill: 'chrome',
+      fill: 'grey',
     },
     {
       id: 'frames',
@@ -100,7 +97,7 @@ const engineDoodle: Doodle = {
       h: 100,
       label: 'recording',
       detail: 'MP4 or WebM',
-      fill: 'red',
+      fill: 'accent',
     },
     { id: 'live', x: 776, y: 196, w: 168, h: 100, label: 'live stream', detail: 'RTMP or TCP' },
   ],
@@ -111,14 +108,14 @@ const engineDoodle: Doodle = {
     { from: 'engine', to: 'packets', carries: 'command' },
     { from: 'frames', to: 'video' },
     { from: 'audio', to: 'live', carries: 'sound' },
-    { from: 'packets', to: 'program', bend: 30, dashed: true, carries: 'command' },
+    // Back under the engine, not through it.
+    { from: 'packets', to: 'program', bend: -150, dashed: true, carries: 'command' },
   ],
 }
 
-const nativeClientDoodle: Doodle = {
+const nativeClientDiagram: Diagram = {
   width: 920,
   height: 410,
-  seed: 59,
   title:
     'A C++ app, any language through the C ABI, or an MCP client through the native-control CLI all use SuiteCut::Client, which drives the suitecut engine, Chrome or Firefox.',
   nodes: [
@@ -130,7 +127,7 @@ const nativeClientDoodle: Doodle = {
       h: 92,
       label: 'C++ app',
       detail: 'C++20 headers',
-      fill: 'yellow',
+      fill: 'ink',
     },
     { id: 'abi', x: 12, y: 160, w: 196, h: 92, label: 'any language', detail: 'through the C ABI' },
     {
@@ -162,7 +159,7 @@ const nativeClientDoodle: Doodle = {
       label: 'SuiteCut::Client',
       detail: 'no CEF headers',
       shape: 'round',
-      fill: 'chrome',
+      fill: 'grey',
     },
     { id: 'engine', x: 684, y: 8, w: 222, h: 112, label: 'suitecut engine', shape: 'window' },
     {
@@ -197,10 +194,9 @@ const nativeClientDoodle: Doodle = {
   ],
 }
 
-const controlDoodle: Doodle = {
+const controlDiagram: Diagram = {
   width: 960,
   height: 400,
-  seed: 33,
   title:
     'A shell runs one command per call against a named session, and an MCP client talks to the same executable over stdio. Both reach one browser that stays alive between calls.',
   nodes: [
@@ -212,7 +208,7 @@ const controlDoodle: Doodle = {
       h: 100,
       label: 'a shell',
       detail: 'one command\na call',
-      fill: 'yellow',
+      fill: 'ink',
     },
     {
       id: 'mcp',
@@ -233,7 +229,7 @@ const controlDoodle: Doodle = {
       label: 'native-control',
       detail: 'named sessions,\ntool groups',
       shape: 'round',
-      fill: 'chrome',
+      fill: 'grey',
     },
     {
       id: 'browser',
@@ -253,62 +249,63 @@ const controlDoodle: Doodle = {
   ],
 }
 
-const embedDoodle: Doodle = {
+const embedDiagram: Diagram = {
   width: 960,
   height: 440,
-  seed: 48,
   title:
     'Your Mac app opens a session with the session service, which owns the engine. Each tab’s frames come back to the app as IOSurfaces, and an agent the app grants access works in the same tabs.',
+  // The app and the engine face each other along the top, so frames cross straight
+  // over; commands go down through the session service.
   nodes: [
     {
       id: 'app',
       x: 16,
-      y: 40,
-      w: 236,
+      y: 28,
+      w: 250,
       h: 176,
       label: 'your Mac app',
       detail: 'shows the tab,\npasses on input',
       shape: 'window',
-      fill: 'yellow',
+      fill: 'ink',
+    },
+    {
+      id: 'engine',
+      x: 694,
+      y: 28,
+      w: 250,
+      h: 176,
+      label: 'suitecut engine',
+      detail: 'inside your\napp bundle',
+      shape: 'window',
+    },
+    {
+      id: 'session',
+      x: 356,
+      y: 290,
+      w: 248,
+      h: 120,
+      label: 'suitecut-session',
+      detail: 'tabs, owners,\nwho is in control',
+      shape: 'round',
+      fill: 'grey',
     },
     {
       id: 'agent',
-      x: 36,
+      x: 30,
       y: 300,
       w: 196,
       h: 100,
       label: 'agent',
       detail: 'joins with a grant',
-      shape: 'circle',
-      fill: 'blue',
-    },
-    {
-      id: 'session',
-      x: 352,
-      y: 160,
-      w: 236,
-      h: 120,
-      label: 'suitecut-session',
-      detail: 'tabs, owners,\nwho is in control',
       shape: 'round',
-      fill: 'chrome',
-    },
-    {
-      id: 'engine',
-      x: 690,
-      y: 110,
-      w: 254,
-      h: 220,
-      label: 'suitecut engine',
-      detail: 'inside your\napp bundle',
-      shape: 'window',
+      fill: 'blue',
     },
   ],
   edges: [
+    { from: 'engine', to: 'app', label: 'IOSurface frames' },
     { from: 'app', to: 'session', both: true, carries: 'command' },
     { from: 'agent', to: 'session', carries: 'command' },
     { from: 'session', to: 'engine', both: true, carries: 'command' },
-    { from: 'engine', to: 'app', label: 'IOSurface frames', bend: -40 },
   ],
 }
 
@@ -442,14 +439,12 @@ export const components: readonly Component[] = [
     kind: 'CEF 156 engine',
     status: 'macOS ARM64 · Linux x64',
     line: 'Chromium embedded through CEF, with frames and sound taken from the renderer',
-    marker:
-      'Each frame comes from the paint callback and the sound from the audio stream, so there is no screenshot loop.',
     intro: [
       'suitecut-browser is a Chromium Embedded Framework program pinned to CEF 156.0.30. Your program starts it and talks to it over stdin and stdout: newline-delimited JSON commands in, length-prefixed binary packets out.',
       'Each frame comes from the paint callback and the sound from the audio stream, so there is no screenshot loop.',
       'One launch owns one sandboxed engine that hosts isolated contexts and many pages. Recording and live publishing run inside it on one clock, through FFmpeg or, on macOS, the hardware H.264 encoder. Most programs drive it through SuiteCut::Client rather than the raw protocol.',
     ],
-    doodle: engineDoodle,
+    diagram: engineDiagram,
     start: { title: 'Build it on macOS ARM64', language: 'sh', code: engineStart },
     examples: [
       { title: 'Talk to it directly', language: 'json', code: engineProtocol },
@@ -489,13 +484,12 @@ export const components: readonly Component[] = [
     kind: 'C++20 library and C ABI',
     status: 'macOS ARM64 · Linux',
     line: 'Browser control from C++ and any language, for the engine, Chrome and Firefox',
-    marker: 'Three agent tools: observe, act and wait.',
     intro: [
       'SuiteCut::Client is a C++20 library with a versioned C ABI. It drives the suitecut engine, an installed Chrome or Chromium over a private CDP pipe, or Firefox over WebDriver BiDi, with no CEF headers and no automation library.',
       'Three agent tools: observe, act and wait.',
       'Browser, context, page and locator objects cover navigation, input, frames, uploads, downloads, network, HAR, storage and screenshots. The same library holds the agent driver behind suitecut-native-control and the embed API.',
     ],
-    doodle: nativeClientDoodle,
+    diagram: nativeClientDiagram,
     start: { title: 'Link it from CMake', language: 'cmake', code: clientStart },
     examples: [
       { title: 'Launch the engine and fill a form', language: 'cpp', code: cppCode },
@@ -533,13 +527,12 @@ export const components: readonly Component[] = [
     kind: 'CLI and MCP server',
     status: 'macOS ARM64 · Linux',
     line: 'A command line with persistent sessions that also runs as an MCP server',
-    marker: 'It is one native executable; your host brings the agent.',
     intro: [
       'suitecut-native-control is the agent driver from SuiteCut::Client as a program. A named session keeps a browser alive between shell commands, one request per line works for scripts, and --mcp serves the same tools to an MCP client over stdio.',
       'It is one native executable; your host brings the agent.',
       'It launches or attaches to the suitecut engine, Chrome or Firefox. The default core group has the three agent tools and a few navigation and reading tools; tool groups add network, state, debug and media tools, up to the full 53-tool driver.',
     ],
-    doodle: controlDoodle,
+    diagram: controlDiagram,
     start: { title: 'Open a session', language: 'sh', code: controlStart },
     examples: [
       { title: 'Use it from a shell', language: 'sh', code: cliCode },
@@ -574,14 +567,12 @@ export const components: readonly Component[] = [
     kind: 'Signed folder and embed.h',
     status: 'macOS ARM64',
     line: 'The engine inside your own Mac app, with tabs you can share with an agent',
-    marker:
-      'Each tab’s frames reach your app as IOSurfaces in GPU memory, so your window shows the page without screenshots.',
     intro: [
       'The embed kit is one folder of signed files: the engine’s app bundle, the suitecut-session service, licences and a kit.json manifest. An app copies it into its own bundle; there is no separate app to install. Napdock’s Browser extension is the first app that does.',
       'Each tab’s frames reach your app as IOSurfaces in GPU memory, so your window shows the page without screenshots.',
       'suitecut/embed.h, in the same client library, starts or joins a session, opens tabs, attaches views and passes on pointer, wheel, key, text and IME input. Your app answers dialogs, file choosers and permission prompts, and can grant an agent access to chosen tool groups. Each tab records whether the agent or the person is in control.',
     ],
-    doodle: embedDoodle,
+    diagram: embedDiagram,
     start: { title: 'Package the kit', language: 'sh', code: kitStart },
     examples: [{ title: 'Open a session, a tab and a view', language: 'c', code: embedCode }],
     facts: [

@@ -1,0 +1,12 @@
+---
+// The frame clock as a diagram: uneven paints in, even video frames out.
+import { renderClock } from '../lib/clock-diagram.js'
+---
+
+<figure class="dg-figure clock" data-diagram set:html={renderClock()} />
+
+<style>
+  .clock {
+    margin: var(--space-8) 0;
+  }
+</style>

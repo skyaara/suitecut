@@ -1,76 +1,93 @@
 ---
-// A hand-drawn diagram with its explanation: numbered steps under the drawing,
-// and the same numbers circled on the drawing. Pointing at a step inks the parts
-// of the diagram it talks about in red.
+// A diagram with its explanation: numbered steps beside or under it, and the same
+// numbers on the diagram. A step and the parts it talks
+// about light up together, from either side; the drawing's own script does it.
 import { type Explained } from '../data/diagrams.js'
-import { type Doodle as DoodleData, type DoodleNode } from '../lib/doodle.js'
-import Doodle from './Doodle.astro'
+import { type Diagram as DiagramData, type DiagramNode } from '../lib/diagram.js'
+import Diagram from './Diagram.astro'
 
 interface Props {
   explained: Explained
 }
 
 const { explained }: Props = Astro.props
-const byId = new Map(explained.doodle.nodes.map((node) => [node.id, node]))
-const badges: DoodleNode[] = explained.steps.flatMap((step, index) => {
+const byId = new Map(explained.diagram.nodes.map((node) => [node.id, node]))
+// A step's number sits on a corner of its first part: the corner the part's arrows
+// keep furthest from, so no arrow runs through the number.
+const centre = (node: DiagramNode) => [node.x + node.w / 2, node.y + node.h / 2] as const
+const badges: DiagramNode[] = explained.steps.flatMap((step, index) => {
   const node = step.nodes[0] === undefined ? undefined : byId.get(step.nodes[0])
   if (!node) return []
-  // Centred on the node's top-left corner, or top-right on a window so its dots show
-  // and on a crossed-out node so the cross doesn't cover it.
   const size = 38
-  const right = node.shape === 'window' || explained.doodle.crossed?.includes(node.id) === true
-  const cornerX = right ? node.x + node.w : node.x
-  const x = Math.min(Math.max(2, cornerX - size / 2), explained.doodle.width - size - 2)
+  const [cx, cy] = centre(node)
+  const arrows = (explained.diagram.edges ?? []).flatMap((edge) => {
+    const other = edge.from === node.id ? edge.to : edge.to === node.id ? edge.from : undefined
+    const far = other === undefined ? undefined : byId.get(other)
+    if (!far) return []
+    const [fx, fy] = centre(far)
+    return [Math.atan2(fy - cy, fx - cx)]
+  })
+  // Top corners first; a window's left one holds its dots.
+  const corners = (
+    [
+      [node.x, node.y],
+      [node.x + node.w, node.y],
+      [node.x + node.w, node.y + node.h],
+      [node.x, node.y + node.h],
+    ] as const
+  ).filter((_, corner) => !(corner === 0 && node.shape === 'window'))
+  const clear = ([x, y]: readonly [number, number]) => {
+    const angle = Math.atan2(y - cy, x - cx)
+    return Math.min(
+      Math.PI,
+      ...arrows.map((arrow) => {
+        const turn = Math.abs(arrow - angle) % (Math.PI * 2)
+        return Math.min(turn, Math.PI * 2 - turn)
+      }),
+    )
+  }
+  // The first corner that is clear enough, or the clearest of them.
+  const corner =
+    corners.find((at) => clear(at) > 0.6) ??
+    corners.reduce((best, at) => (clear(at) > clear(best) ? at : best))
   return [
     {
       id: `step-${index + 1}`,
-      x,
-      y: Math.max(2, node.y - size / 2),
+      x: Math.min(Math.max(2, corner[0] - size / 2), explained.diagram.width - size - 2),
+      y: Math.min(Math.max(2, corner[1] - size / 2), explained.diagram.height - size - 2),
       w: size,
       h: size,
       label: String(index + 1),
-      shape: 'circle',
-      fill: 'paper',
+      shape: 'badge',
     },
   ]
 })
-const doodle: DoodleData = { ...explained.doodle, nodes: [...explained.doodle.nodes, ...badges] }
+const diagram: DiagramData = {
+  ...explained.diagram,
+  nodes: [...explained.diagram.nodes, ...badges],
+}
 ---
 
 <div class="explainer-box">
   <div class="explainer" data-explainer>
-    <Doodle doodle={doodle} class="explainer-art" />
+    <div class="explainer-art">
+      <Diagram diagram={diagram} />
+      <p class="explainer-hint">Point at a box or a step to trace it. Click to keep it lit.</p>
+    </div>
     <ol class="explainer-steps">
       {
         explained.steps.map((step) => (
-          <li data-nodes={step.nodes.join(' ')}>
-            <strong>{step.title}</strong>
-            <span>{step.text}</span>
+          <li>
+            <button type="button" data-nodes={step.nodes.join(' ')} aria-pressed="false">
+              <strong>{step.title}</strong>
+              <span>{step.text}</span>
+            </button>
           </li>
         ))
       }
     </ol>
   </div>
 </div>
-
-<script>
-  function wire() {
-    for (const explainer of document.querySelectorAll<HTMLElement>('[data-explainer]')) {
-      if (explainer.dataset.wired) continue
-      explainer.dataset.wired = ''
-      for (const step of explainer.querySelectorAll<HTMLElement>('[data-nodes]')) {
-        const nodes = (step.dataset.nodes ?? '')
-          .split(' ')
-          .map((id) => explainer.querySelector(`[data-node="${CSS.escape(id)}"]`))
-        const mark = (on: boolean) =>
-          nodes.forEach((node) => node?.classList.toggle('is-focus', on))
-        step.addEventListener('pointerenter', () => mark(true))
-        step.addEventListener('pointerleave', () => mark(false))
-      }
-    }
-  }
-  document.addEventListener('astro:page-load', wire)
-</script>
 
 <style>
   /* The drawing sits over its steps; where the box is wide enough, beside them. */
@@ -81,13 +98,23 @@ const doodle: DoodleData = { ...explained.doodle, nodes: [...explained.doodle.no
 
   .explainer {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
   }
 
-  .explainer :global(.explainer-art) {
+  .explainer-art {
+    min-width: 0;
     padding: var(--space-4);
     border: 1px solid var(--rule);
     border-radius: var(--radius-md);
+  }
+
+  .explainer-hint {
+    margin: var(--space-3) 0 0;
+    color: var(--faint);
+    font-size: 14px;
+    line-height: 20px;
+    text-align: center;
   }
 
   .explainer-steps {
@@ -98,26 +125,39 @@ const doodle: DoodleData = { ...explained.doodle, nodes: [...explained.doodle.no
   }
 
   .explainer-steps li {
-    position: relative;
-    display: grid;
-    gap: 2px;
     margin: 0;
-    padding: var(--space-4) 0 var(--space-4) 2.75rem;
     border-top: 1px solid var(--rule);
     counter-increment: step;
-    font-size: 16px;
-    line-height: 26px;
   }
 
   .explainer-steps li:first-child {
     border-top: 0;
   }
 
-  .explainer-steps li::before {
+  .explainer-steps button {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    padding: var(--space-4) var(--space-3) var(--space-4) 3.25rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    font-size: 16px;
+    line-height: 26px;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color var(--duration-hover) var(--ease-hover);
+  }
+
+  .explainer-steps button::before {
     content: counter(step);
     position: absolute;
     top: calc(var(--space-4) + 1px);
-    left: 0;
+    left: var(--space-3);
     display: grid;
     place-items: center;
     width: 26px;
@@ -128,6 +168,10 @@ const doodle: DoodleData = { ...explained.doodle, nodes: [...explained.doodle.no
     font-size: 14px;
     font-weight: 550;
     line-height: 1;
+    transition:
+      color var(--duration-hover) var(--ease-hover),
+      border-color var(--duration-hover) var(--ease-hover),
+      background-color var(--duration-hover) var(--ease-hover);
   }
 
   .explainer-steps strong {
@@ -139,18 +183,39 @@ const doodle: DoodleData = { ...explained.doodle, nodes: [...explained.doodle.no
     color: var(--muted);
   }
 
+  .explainer-steps button.is-current {
+    background: var(--panel);
+  }
+
+  .explainer-steps button.is-current::before {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* A step that was clicked stays lit until it is clicked again. */
+  .explainer-steps button[aria-pressed='true']::before {
+    border-color: var(--accent);
+    color: var(--on-ink);
+    background: var(--accent);
+  }
+
   @container (min-width: 62rem) {
     .explainer {
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
       align-items: center;
-      gap: var(--space-12);
+      gap: var(--space-10);
     }
   }
 
-  @media (hover: hover) {
-    .explainer-steps li:hover::before {
-      border-color: var(--accent);
-      color: var(--accent);
+  /* No pointer to point with: say tap instead. */
+  @media (hover: none) {
+    .explainer-hint {
+      font-size: 0;
+    }
+
+    .explainer-hint::after {
+      content: 'Tap a box or a step to trace it.';
+      font-size: 14px;
     }
   }
 </style>

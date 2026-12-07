@@ -1,10 +1,9 @@
-/* suitecut site on Deli Paper v3 (design-system.aakashreddy.com): one sheet on the
-   chrome-checked paper, Manrope throughout, warm greys and one highlighter line per page.
-   The short names below map onto the design system's tokens from tokens.css. */
+/* suitecut site on Deli Paper v3 (design-system.aakashreddy.com) tokens: Manrope
+   throughout, warm greys and one red accent, on a plain full-width page under a
+   floating bar. The short names below map onto the tokens from tokens.css. */
 
 :root {
   color-scheme: light;
-  --desk: var(--page);
   --paper: var(--card);
   --panel: var(--card-sunken);
   --ink: var(--text);
@@ -22,17 +21,19 @@
   --space-4: 16px;
   --space-10: 40px;
   --space-12: 48px;
-  /* The sheet: wide enough for a page list, an article and its index side by side. */
+  /* The page: wide enough for a page list, an article and its index side by side. */
   --sheet: 100rem;
-  --edge: clamp(0rem, 2vw, 2rem);
   --gutter: clamp(1.25rem, 4vw, 3.5rem);
-  --bar: 3.75rem;
+  /* The floating bar, its gap from the top, and the room it takes. */
+  --bar-height: 3.5rem;
+  --bar-gap: 0.75rem;
+  --bar: calc(var(--bar-height) + 2 * var(--bar-gap));
   --side: 14rem;
   --rail: 13rem;
   font-family: var(--sans);
   font-weight: 500;
   color: var(--ink);
-  background: var(--desk);
+  background: var(--paper);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -49,7 +50,7 @@ html {
 body {
   min-width: 20rem;
   margin: 0;
-  background: var(--desk);
+  background: var(--paper);
 }
 
 ::selection {
@@ -99,17 +100,16 @@ a:hover {
   white-space: nowrap;
 }
 
-/* The sheet */
+/* The page */
 .sheet {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  width: min(100% - 2 * var(--edge), var(--sheet));
+  width: min(100%, var(--sheet));
   min-height: 100svh;
   margin: 0 auto;
   padding: 0 var(--gutter);
-  background: var(--paper);
 }
 
 .sheet > main {
@@ -122,20 +122,75 @@ a:hover {
   font: 500 15px / 24px var(--sans);
 }
 
-/* Header: one bar that stays at the top of the sheet. */
+/* Header: a bar that floats over the top of the page. */
 .site-header {
   position: sticky;
-  top: 0;
+  top: var(--bar-gap);
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 2rem;
-  height: var(--bar);
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 0 var(--gutter);
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px);
+  gap: 1.75rem;
+  height: var(--bar-height);
+  margin: var(--bar-gap) calc(var(--gutter) * -0.5) 0;
+  padding: 0 0.5rem 0 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
+  backdrop-filter: saturate(1.6) blur(18px);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  transition:
+    box-shadow 300ms var(--ease-out),
+    background-color 300ms var(--ease-out);
+}
+
+.is-scrolled .site-header {
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 14px 32px -18px rgb(0 0 0 / 0.28);
+}
+
+.site-tools .tag,
+.site-tools .tag:hover {
+  color: var(--on-ink);
+}
+
+.site-tools .tag {
+  margin-left: 0.25rem;
+  padding: 0.4rem 0.95rem;
+  font-size: 14.5px;
+}
+
+/* A larger button for the home page's calls to action. */
+.tag-lg {
+  padding: 0.75rem 1.4rem;
+  font-size: 16.5px;
+}
+
+.tag .icon,
+.tag-outline .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  transition: transform 300ms var(--ease-out);
+}
+
+.tag:hover .icon {
+  transform: translateX(3px);
+}
+
+/* Blocks that rise into place the first time they are scrolled to. */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 800ms var(--ease-out) var(--d, 0ms),
+    transform 900ms var(--ease-out) var(--d, 0ms);
+}
+
+.js [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
 }
 
 .wordmark {
@@ -351,20 +406,20 @@ a:hover {
 .prose h1 {
   margin: 0;
   color: var(--heading);
-  font-size: clamp(2.1rem, 4.6vw, 3rem);
+  font-size: clamp(1.875rem, 3.4vw, 2.375rem);
   font-weight: 500;
-  letter-spacing: -0.04em;
-  line-height: 1.08;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
   text-wrap: balance;
 }
 
 .prose h2 {
   margin: var(--space-16) 0 var(--space-4);
   color: var(--heading);
-  font-size: 1.625rem;
+  font-size: 1.4375rem;
   font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 2rem;
+  letter-spacing: -0.02em;
+  line-height: 1.875rem;
   text-wrap: balance;
 }
 
@@ -993,16 +1048,17 @@ a:hover {
 
   .site-nav {
     position: absolute;
-    top: 100%;
+    top: calc(100% + 0.5rem);
     right: 0;
     left: 0;
     display: none;
     gap: 0;
     margin: 0;
-    padding: 0.5rem var(--gutter) 1rem;
-    border-bottom: 1px solid var(--line);
+    padding: 0.4rem 1.1rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 16px;
     background: var(--paper);
-    box-shadow: 0 18px 30px -24px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 24px 40px -24px rgba(0, 0, 0, 0.35);
   }
 
   .menu-open .site-nav {
@@ -1045,10 +1101,6 @@ a:hover {
 }
 
 @media (max-width: 40rem) {
-  :root {
-    --edge: 0rem;
-  }
-
   .prose {
     font-size: 16px;
     line-height: 26px;
@@ -1089,5 +1141,17 @@ a:hover {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .js [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 26rem) {
+  .header-cta {
+    display: none;
   }
 }

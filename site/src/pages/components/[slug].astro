@@ -1,7 +1,7 @@
 ---
 import CodeBlock from '../../components/CodeBlock.astro'
 import ComponentRows from '../../components/ComponentRows.astro'
-import Doodle from '../../components/Doodle.astro'
+import Diagram from '../../components/Diagram.astro'
 import ArticleLayout from '../../layouts/ArticleLayout.astro'
 import { components, type Component, type Language } from '../../data/components.js'
 import { sitePath } from '../../lib/paths.js'
@@ -38,19 +38,9 @@ const next = components[(index + 1) % components.length]
   <p>{item.line}.</p>
 
   <h2 id="how">How it works</h2>
-  {
-    item.intro.map((paragraph) =>
-      paragraph === item.marker ? (
-        <p>
-          <span class="dp-marker dp-marker-red dp-marker-inline">{paragraph}</span>
-        </p>
-      ) : (
-        <p>{paragraph}</p>
-      ),
-    )
-  }
-  <div class="doodle-frame"><Doodle doodle={item.doodle} /></div>
-  <p class="doodle-caption">{item.doodle.title}</p>
+  {item.intro.map((paragraph) => <p>{paragraph}</p>)}
+  <div class="diagram-frame"><Diagram diagram={item.diagram} /></div>
+  <p class="diagram-caption">{item.diagram.title}</p>
 
   <h2 id="start">Quick start</h2>
   <h3>{item.start.title}</h3>
@@ -122,14 +112,14 @@ const next = components[(index + 1) % components.length]
 </ArticleLayout>
 
 <style>
-  .doodle-frame {
+  .diagram-frame {
     margin: var(--space-6) 0 var(--space-3);
     padding: var(--space-4);
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
   }
 
-  .doodle-caption {
+  .diagram-caption {
     color: var(--muted);
     font-size: 15px;
     line-height: 24px;

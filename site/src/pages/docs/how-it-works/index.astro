@@ -1,5 +1,5 @@
 ---
-import ClockDoodle from '../../../components/ClockDoodle.astro'
+import ClockDiagram from '../../../components/ClockDiagram.astro'
 import CodeBlock from '../../../components/CodeBlock.astro'
 import Explainer from '../../../components/Explainer.astro'
 import { diagrams } from '../../../data/diagrams.js'
@@ -77,7 +77,7 @@ const benchmark: readonly (readonly string[])[] = [
     repeats the last one. If several came, it keeps the newest and skips the others. Sound is cut at
     whole-sample boundaries for each tick, so even 29.97 fps never drifts.
   </p>
-  <ClockDoodle />
+  <ClockDiagram />
   <ul class="dp-rows">
     {
       clockRows.map(([key, value]) => (

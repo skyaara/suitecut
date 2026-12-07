@@ -1,7 +1,7 @@
 ---
 import CodeBlock from '../../components/CodeBlock.astro'
 import ComponentRows from '../../components/ComponentRows.astro'
-import Doodle from '../../components/Doodle.astro'
+import Diagram from '../../components/Diagram.astro'
 import ArticleLayout from '../../layouts/ArticleLayout.astro'
 import { components } from '../../data/components.js'
 import { sitePath } from '../../lib/paths.js'
@@ -18,10 +18,8 @@ const langs = { cpp: 'cpp', c: 'cpp', json: 'json', sh: 'bash', cmake: 'plaintex
   <h1>Components</h1>
   <p>
     suitecut is four native components around one engine, each a way to build a browser into your
-    own software: Chromium running inside a CEF program, <span
-      class="dp-marker dp-marker-red dp-marker-inline"
-      >recorded and driven without a debugging port</span
-    >.
+    own software: Chromium running inside a CEF program, recorded and driven without a debugging
+    port.
   </p>
   <ComponentRows />
 
@@ -36,8 +34,8 @@ const langs = { cpp: 'cpp', c: 'cpp', json: 'json', sh: 'bash', cmake: 'plaintex
           <span class="dp-badge dp-badge-neutral">{item.status}</span>
         </p>
         <p>{item.intro[0]}</p>
-        <div class="doodle-frame">
-          <Doodle doodle={item.doodle} />
+        <div class="diagram-frame">
+          <Diagram diagram={item.diagram} />
         </div>
         <CodeBlock
           code={item.start.code}
@@ -70,7 +68,7 @@ const langs = { cpp: 'cpp', c: 'cpp', json: 'json', sh: 'bash', cmake: 'plaintex
     line-height: 22px;
   }
 
-  .doodle-frame {
+  .diagram-frame {
     margin: var(--space-6) 0;
     padding: var(--space-4);
     border: 1px solid var(--line);

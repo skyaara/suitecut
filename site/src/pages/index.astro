@@ -1,15 +1,17 @@
 ---
-import CodeBlock from '../components/CodeBlock.astro'
+import summary from '../../../benchmarks/results/summary.json'
 import CodeTabs, { type CodeTab } from '../components/CodeTabs.astro'
 import Explainer from '../components/Explainer.astro'
+import HeroVisual from '../components/HeroVisual.astro'
+import Icon, { type IconName } from '../components/Icon.astro'
 import { snippets } from '../data/components.js'
 import { diagrams } from '../data/diagrams.js'
-import { recordingChecks, release } from '../data/release.js'
+import { release } from '../data/release.js'
 import BaseLayout from '../layouts/BaseLayout.astro'
 import { captureRuns, clientRuns } from '../lib/benchmarks.js'
 import { sitePath } from '../lib/paths.js'
 
-type Spec = [string, string]
+const repository = 'https://github.com/skyaara/suitecut'
 
 // The embed API's calls in the order an app makes them; the embedding guide has the whole program.
 const embedShort = `#include <suitecut/embed.h>
@@ -38,7 +40,7 @@ suitecut --session demo press Enter
 suitecut --session demo screenshot --output /tmp/results.png
 suitecut --session demo close`
 
-const heroTabs: CodeTab[] = [
+const codeTabs: CodeTab[] = [
   { label: 'Mac app', lang: 'cpp', code: embedShort },
   { label: 'C++', lang: 'cpp', code: snippets.cppCode },
   { label: 'C', lang: 'cpp', code: snippets.cCode },
@@ -46,205 +48,378 @@ const heroTabs: CodeTab[] = [
   { label: 'Shell', lang: 'bash', code: shell },
 ]
 
-const kitLayout = `suitecut-browser.app/   the engine, the CEF framework and its helper apps
-suitecut-session        the session service your app talks to
-licenses/               every licence the kit has to carry
-kit.json                versions, signing and each file's sha256`
+const builtOn = ['Chromium 156', 'CEF 156.0.30', 'Metal', 'VideoToolbox', 'FFmpeg', 'MCP']
 
-// The four components, by what you do with each to put a browser in your software.
+// The three ways products get a browser today, and what each costs.
+const today: { name: string; text: string; cost: string }[] = [
+  {
+    name: 'Integrate CEF yourself',
+    text: 'Chromium Embedded Framework is how most apps embed Chromium. It hands you the engine and leaves the rest to you.',
+    cost: 'App and handler classes, helper processes, off-screen rendering, signing, and a protocol to your app, all yours to build and keep current.',
+  },
+  {
+    name: 'Use the system web view',
+    text: 'A web view is easy to drop in, but on macOS it is WebKit, not Chromium.',
+    cost: 'You can show a page, but you can’t take its frames or sound, and pages built for Chrome may behave differently.',
+  },
+  {
+    name: 'Drive a separate browser',
+    text: 'Automation tools launch Chrome next to your product and steer it from outside.',
+    cost: 'The browser never lives inside your app, and video is built from screenshots or screencasts, without the page’s sound.',
+  },
+]
+
+// What you'd build on CEF alone, against what you do with suitecut.
+const withCef = [
+  'Subclass CefApp and CefClient and their handlers',
+  'Render off screen with CefRenderHandler::OnPaint',
+  'Capture sound with CefAudioHandler',
+  'Bundle the CEF framework and its helper apps, and sign each one',
+  'Route pointer, keys, IME, dialogs, downloads and permissions',
+  'Design a protocol between your app and the browser process',
+  'Build recording, streaming and agent tools on top',
+]
+const withSuitecut = [
+  'Link SuiteCut::Client, or call its C ABI',
+  'Copy one signed folder into your app bundle',
+  'Open a session, open a tab, attach a view',
+  'Frames arrive as IOSurfaces; prompts come to your app',
+  'Record, stream or hand the tab to an agent with one call',
+]
+
+// How it compares. The suitecut column comes first.
+type Cell = { yes?: boolean; no?: boolean; text: string }
+const compareHead = [
+  'suitecut',
+  'CEF on its own',
+  'Electron',
+  'System web view',
+  'Playwright, Puppeteer',
+]
+const compareRows: { label: string; cells: Cell[] }[] = [
+  {
+    label: 'Engine',
+    cells: [
+      { yes: true, text: 'Chromium 156 on CEF' },
+      { yes: true, text: 'Chromium' },
+      { yes: true, text: 'Chromium' },
+      { no: true, text: 'WebKit on macOS' },
+      { yes: true, text: 'Chromium, Firefox, WebKit' },
+    ],
+  },
+  {
+    label: 'Inside your own native app',
+    cells: [
+      { yes: true, text: 'Yes, in your views' },
+      { yes: true, text: 'Yes' },
+      { no: true, text: 'Your app becomes Electron' },
+      { yes: true, text: 'Yes' },
+      { no: true, text: 'A separate browser' },
+    ],
+  },
+  {
+    label: 'Browser code you write',
+    cells: [
+      { yes: true, text: 'Link one library' },
+      { no: true, text: 'Handlers, helpers, IPC' },
+      { yes: true, text: 'A JavaScript app shell' },
+      { yes: true, text: 'Little' },
+      { yes: true, text: 'Scripts' },
+    ],
+  },
+  {
+    label: 'Page video with sound',
+    cells: [
+      { yes: true, text: 'Built in: MP4, WebM, RTMP' },
+      { no: true, text: 'You build it' },
+      { no: true, text: 'You build it' },
+      { no: true, text: 'No' },
+      { no: true, text: 'Video without sound' },
+    ],
+  },
+  {
+    label: 'AI agent tools',
+    cells: [
+      { yes: true, text: 'observe, act, wait and MCP' },
+      { no: true, text: 'No' },
+      { no: true, text: 'No' },
+      { no: true, text: 'No' },
+      { text: 'Separate MCP package' },
+    ],
+  },
+  {
+    label: 'A person and an agent in one tab',
+    cells: [
+      { yes: true, text: 'Yes, with hand-off' },
+      { no: true, text: 'You build it' },
+      { no: true, text: 'You build it' },
+      { no: true, text: 'You build it' },
+      { no: true, text: 'No' },
+    ],
+  },
+]
+
+const uses: { icon: IconName; name: string; text: string; href: string }[] = [
+  {
+    icon: 'agent',
+    name: 'AI agents that browse',
+    text: 'Give a model three tools, observe, act and wait, over a real browser. Run it in your program or as an MCP server.',
+    href: '/docs/agents',
+  },
+  {
+    icon: 'app',
+    name: 'A browser inside your app',
+    text: 'Ship Chromium in your Mac app and draw each tab in your own views from GPU frames, with input passed straight through.',
+    href: '/docs/embedding',
+  },
+  {
+    icon: 'people',
+    name: 'People and agents together',
+    text: 'A person and an agent share the same tabs, cookies and storage, and hand control back and forth.',
+    href: '/docs/embedding',
+  },
+  {
+    icon: 'video',
+    name: 'Recording and live video',
+    text: 'Record what the page draws and plays to MP4 or WebM, or stream it live over RTMP, from the renderer itself.',
+    href: '/docs/recording',
+  },
+]
+
+const ours = (summary.tools as Record<string, { tasksPassed: number; tasksRun: number }>).suitecut
+const capture = captureRuns[0]
+const launch = clientRuns.find((row) => row.measure === 'Launch to ready')
+const evaluation = clientRuns.find((row) => row.measure === 'Small evaluation')
+const figures = [
+  {
+    value: capture?.fps ?? 0,
+    decimals: 0,
+    unit: 'fps',
+    label: 'sustained for two minutes at 1080p with page audio, on a 120 fps target',
+  },
+  {
+    value: launch?.native ?? 0,
+    decimals: 0,
+    unit: 'ms',
+    label: 'from launch to a ready engine, driven from C++',
+  },
+  {
+    value: evaluation?.native ?? 0,
+    decimals: 1,
+    unit: 'ms',
+    label: 'for a small JavaScript evaluation, round trip',
+  },
+  {
+    value: ours?.tasksPassed ?? 0,
+    decimals: 0,
+    unit: `/ ${ours?.tasksRun ?? 0}`,
+    label: 'agent tasks passed on public sites, against agent-browser and browser-use',
+  },
+]
+
 const ways = [
   {
     slug: 'native-sdk',
-    verb: 'Link a library',
-    name: 'SuiteCut::Client',
+    name: 'Link a library',
+    code: 'SuiteCut::Client',
     text: 'C++20 headers and a versioned C ABI, static or shared. One CMake target, no CEF headers.',
-    status: 'macOS ARM64 · Linux',
   },
   {
     slug: 'embed-kit',
-    verb: 'Ship it in your Mac app',
-    name: 'macOS embed kit',
+    name: 'Ship it in your Mac app',
+    code: 'macOS embed kit',
     text: 'One signed folder copied into your bundle. Tabs arrive in your own views as GPU frames.',
-    status: 'macOS ARM64',
   },
   {
     slug: 'engine',
-    verb: 'Spawn the engine',
-    name: 'suitecut-browser',
-    text: 'The CEF program itself, as a sandboxed child process: JSON on stdin, frames and sound on stdout.',
-    status: 'macOS ARM64 · Linux x64',
+    name: 'Run the engine',
+    code: 'suitecut-browser',
+    text: 'The CEF program as a sandboxed child process: JSON on stdin, frames and sound on stdout.',
   },
   {
     slug: 'native-control',
-    verb: 'Hand it to an agent',
-    name: 'suitecut-native-control',
+    name: 'Hand it to an agent',
+    code: 'suitecut-native-control',
     text: 'The same library as a command line with sessions, and as an MCP server over stdio.',
-    status: 'macOS ARM64 · Linux',
   },
-] as const
-
-const embedSpecs: Spec[] = [
-  ['The kit', 'One signed folder: the engine bundle, suitecut-session, licences and kit.json'],
-  ['API', 'suitecut/embed.h, a C header in the same SuiteCut::Client library'],
-  ['Frames', 'NV12 IOSurfaces converted by the engine with Metal, newest frame only'],
-  ['Input', 'Your app passes on pointer, wheel, key, text and IME input'],
-  ['Prompts', 'Dialogs, file choosers, downloads, permissions and logins go to your app'],
-  ['Sharing', 'Each tab is unclaimed, held by the agent or held by the person'],
-  ['Requires', 'macOS 14 or newer on Apple silicon; signed, not notarized'],
 ]
-
-const sdkSpecs: Spec[] = [
-  ['Library', 'C++20 headers and a versioned C ABI, as a static or a shared library'],
-  ['Any language', 'suitecut/client.h is plain C: launch, call, read packets, close'],
-  ['Objects', 'Browsers, contexts, pages and locators, with frames, uploads, network and HAR'],
-  ['Depends on', 'Threads, OpenSSL and ZLIB; no CEF headers and no automation library'],
-  ['Backends', 'The suitecut engine, Chrome or Chromium over a CDP pipe, Firefox over BiDi'],
-  ['Attach', 'Connect to a running browser, with headers and TLS client certificates'],
-]
-
-const agentSpecs: Spec[] = [
-  ['Tools', 'observe, act and wait, instead of fifty'],
-  ['Observations', 'The page as compact text a model can read, with optional limits'],
-  ['Refs', 'A short ref for every control; a ref whose element is gone is refused, never guessed'],
-  ['Deadlines', 'One shared deadline, 5 s by default and capped at 30 s'],
-  ['Safety', 'Mutations are never retried; password values are redacted'],
-  ['MCP', 'stdio server with tool groups: core by default, up to the 53-tool driver'],
-  ['Sessions', 'Named sessions keep a browser alive between shell commands'],
-]
-
-const mediaSpecs: Spec[] = [
-  ['Output rate', 'Any rate from 1, including 29.97 and 59.94'],
-  ['Resampling', 'The newest real image at each tick; never blended or interpolated'],
-  ['macOS path', 'IOSurface capture, Metal NV12 conversion, h264_videotoolbox'],
-  ['Files', 'WebM with page audio, or hardware H.264 MP4 on macOS'],
-  ['Publishing', 'RTMP, RTMPS or TCP, fixed bitrate, optional reconnect policy'],
-  ['Health', 'Held images, audio gaps, pauses and source switches are counted'],
-  [`${release.version} checks`, `MP4: ${recordingChecks.mp4}`],
-]
-
-const engineSpecs: Spec[] = [
-  ['Pinned build', 'CEF 156.0.30 on Chromium 156.0.8078.96, stable channel'],
-  ['Video', 'CefRenderHandler::OnPaint, BGRA8 or I420 frames with paint IDs'],
-  ['Audio', 'CefAudioHandler::OnAudioStreamPacket, 48 kHz stereo PCM'],
-  ['Not used', 'No screenshot loop, browser extension or open debugging port'],
-  ['Protocol', 'One JSON command per line on stdin, length-prefixed binary packets on stdout'],
-  ['Backpressure', 'Callbacks never wait on pipes; one pending frame, audio queued whole'],
-]
-
-// What being CEF means for the person embedding it, and what they no longer do themselves.
-const cefSpecs: Spec[] = [
-  [
-    'Chromium',
-    'CEF 156.0.30 on Chromium 156.0.8078.96, stable channel; the official build by default',
-  ],
-  ['You link', 'SuiteCut::Client or its C ABI; your code never includes a CEF header'],
-  ['Done for you', 'CEF\u2019s app and handler classes, the framework bundle and its helper apps'],
-  [
-    'Its own process',
-    'CEF runs in a sandboxed engine your program starts and owns, not inside yours',
-  ],
-  [
-    'Frames and sound',
-    'CefRenderHandler::OnPaint and CefAudioHandler, not screenshots or a debugging port',
-  ],
-  ['In a Mac app', 'The signed kit carries the CEF framework; tabs reach your views as IOSurfaces'],
-]
-
-const platformSpecs: Spec[] = [
-  ['Release', `${release.name} for ${release.platform}; interfaces can still change before 1.0`],
-  ['macOS', 'All four archives, the full runtime included, need macOS 14'],
-  ['Linux x64', `Builds from source, but was not tested for ${release.version}`],
-  ['Not yet', 'Windows runtime packaging and Safari or WebKit backends'],
-  ['From source', 'CMake, a C++20 compiler, FFmpeg for recording and a separately built engine'],
-  ['C++ SDK', 'Builds without CEF headers; drives Chrome or Firefox on its own'],
-  [
-    'Playback',
-    'H.264, AAC and HEVC play on macOS ARM64 through a third-party codec build; Linux and the embed kit use stock CEF without them',
-  ],
-]
-
-const highlights = clientRuns.filter((row) =>
-  ['Launch to ready', 'Small evaluation', 'Locator fill', 'Peak client memory'].includes(
-    row.measure,
-  ),
-)
-const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.round(value)))
 ---
 
 <BaseLayout
   title="suitecut · the CEF engine you embed"
-  description="CEF, the Chromium Embedded Framework, packaged to embed: a pinned CEF engine behind a C++ library with a C ABI, a kit for Mac apps, native recording and streaming, and an MCP server for agents."
+  description="suitecut turns the Chromium Embedded Framework into one library: real Chromium inside your app, recorded and streamed from the renderer, with AI agent tools and an MCP server built in."
   current="home"
 >
-  <div class="home prose">
+  <div class="home">
     <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
       <div class="hero-text">
-        <h1>The CEF engine you embed</h1>
-        <p class="lede">
-          suitecut is CEF, the Chromium Embedded Framework, packaged to be built into other
-          software, the way libghostty is a terminal you build into yours. You get real Chromium on
-          a pinned CEF 156 build behind a C++ library and a C ABI, and <span
-            class="dp-marker dp-marker-red dp-marker-inline"
-            >your code never includes a CEF header</span
-          >. Ship the engine inside your own Mac app and draw its tabs in your own views while an
-          agent works in them. Video and sound come straight from CEF's renderer, so the same engine
-          records and streams what it draws.
+        <h1 class="hero-title">
+          <span>Real Chromium,</span>
+          <span>inside your app.</span>
+        </h1>
+        <p class="hero-lede">
+          suitecut is the CEF engine you embed. It turns the Chromium Embedded Framework into one
+          library, so your product gets a real browser inside it: tabs drawn in your own views,
+          video and sound recorded straight from the renderer, and AI agents working in the same
+          tabs as your users.
         </p>
         <p class="hero-actions">
-          <a class="tag" href={sitePath('/docs')}>Get started</a>
-          <a class="tag-outline" href={sitePath('/docs/embedding')}>Embed it in a Mac app</a>
+          <a class="tag tag-lg" href={sitePath('/docs')}>
+            Get started <Icon name="arrow" />
+          </a>
+          <a class="tag-outline tag-lg" href={repository} target="_blank" rel="noopener noreferrer"
+            >Star on GitHub</a
+          >
+        </p>
+        <p class="hero-meta">
+          Open source, MIT · {release.name} for macOS on Apple silicon · Linux from source
         </p>
       </div>
-      <div class="hero-code">
-        <CodeTabs tabs={heroTabs} label="Ways to use suitecut" />
-        <p class="hero-note">
-          One native library sits under all five. No Node.js, no extension, no open debugging port.
-        </p>
+      <div class="hero-visual">
+        <HeroVisual />
       </div>
+      <ul class="built-on" aria-label="Built on">
+        {builtOn.map((name) => <li>{name}</li>)}
+      </ul>
     </section>
 
-    <section class="feature" id="cef">
-      <div class="feature-text">
-        <h2>It is CEF, with the CEF work done</h2>
+    <section class="section" id="problem">
+      <header class="section-head" data-reveal>
+        <h2>Putting a real browser inside software is still a project</h2>
         <p>
-          The engine is a Chromium Embedded Framework program, so pages get the Chromium that the
-          stable channel ships. suitecut writes the CEF side once, pins the build and puts a library
-          in front of it, so embedding Chromium is a link line instead of a CEF integration.
-        </p>
-        <p class="feature-more">
-          <a href={sitePath('/components/engine')}>The engine</a>
-          <a href={sitePath('/docs/how-it-works')}>How it works</a>
-        </p>
-      </div>
-      <dl class="specs">
-        {
-          cefSpecs.map(([key, value]) => (
-            <div>
-              <dt>{key}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))
-        }
-      </dl>
-    </section>
-
-    <section class="band" id="components">
-      <header class="band-head">
-        <h2>Four ways to build CEF into your software</h2>
-        <p>
-          Each is a component with its own page: a diagram, a quick start, what you get and its
-          limits.
+          AI agents, recorders and native apps all need Chromium. Today every team picks one of
+          three compromises.
         </p>
       </header>
-      <ul class="cards">
+      <ol class="today">
         {
-          ways.map((item) => (
-            <li>
-              <a class="card" href={sitePath(`/components/${item.slug}`)}>
-                <span class="card-name">{item.verb}</span>
-                <code>{item.name}</code>
-                <span class="card-line">{item.text}</span>
-                <span class="card-status">{item.status}</span>
+          today.map((item, index) => (
+            <li data-reveal style={`--d:${index * 90}ms`}>
+              <span class="today-n">{String(index + 1).padStart(2, '0')}</span>
+              <h3>{item.name}</h3>
+              <p>{item.text}</p>
+              <p class="today-cost">{item.cost}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section class="section" id="simpler">
+      <header class="section-head" data-reveal>
+        <h2>suitecut does the CEF work once, so you don’t</h2>
+        <p>
+          The engine is a real CEF program, pinned to the stable channel. suitecut writes the CEF
+          side, ships it signed and puts one library in front of it. Embedding Chromium becomes a
+          link line instead of an integration project.
+        </p>
+      </header>
+      <div class="versus">
+        <div class="versus-side versus-before" data-reveal>
+          <h3>With CEF on its own</h3>
+          <ul>
+            {
+              withCef.map((item, index) => (
+                <li style={`--d:${index * 60}ms`}>
+                  <Icon name="cross" />
+                  {item}
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <div class="versus-side versus-after" data-reveal style="--d:120ms">
+          <h3>With suitecut</h3>
+          <ul>
+            {
+              withSuitecut.map((item, index) => (
+                <li style={`--d:${index * 60 + 200}ms`}>
+                  <Icon name="check" />
+                  {item}
+                </li>
+              ))
+            }
+          </ul>
+          <pre
+            class="versus-code"><code><span>find_package</span>(SuiteCutClient CONFIG REQUIRED)
+<span>target_link_libraries</span>(app PRIVATE SuiteCut::Client)</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="inside">
+      <header class="section-head" data-reveal>
+        <h2>Inside your app, not beside it</h2>
+        <p>
+          No separate browser to install and no window to manage. Your app is the host: it owns the
+          session, shows the tabs, answers the prompts and decides what an agent may do.
+        </p>
+      </header>
+      <div data-reveal>
+        <Explainer explained={diagrams.embed} />
+      </div>
+    </section>
+
+    <section class="section" id="compare">
+      <header class="section-head" data-reveal>
+        <h2>How it compares</h2>
+        <p>
+          Every other way to get a browser into a product gives up one of these. suitecut is the
+          only one built to do all of them.
+        </p>
+      </header>
+      <div class="compare-scroll" data-reveal>
+        <table class="compare">
+          <thead>
+            <tr>
+              <th scope="col"><span class="visually-hidden">Feature</span></th>
+              {
+                compareHead.map((name, index) => (
+                  <th scope="col" class:list={{ ours: index === 0 }}>
+                    {name}
+                  </th>
+                ))
+              }
+            </tr>
+          </thead>
+          <tbody>
+            {
+              compareRows.map((row) => (
+                <tr>
+                  <th scope="row">{row.label}</th>
+                  {row.cells.map((cell, index) => (
+                    <td class:list={{ ours: index === 0, yes: cell.yes, no: cell.no }}>
+                      {cell.yes && <Icon name="check" />}
+                      {cell.no && <Icon name="cross" />}
+                      <span>{cell.text}</span>
+                    </td>
+                  ))}
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="uses">
+      <header class="section-head" data-reveal>
+        <h2>What you can build with it</h2>
+      </header>
+      <ul class="uses">
+        {
+          uses.map((item, index) => (
+            <li data-reveal style={`--d:${index * 80}ms`}>
+              <a href={sitePath(item.href)}>
+                <span class="uses-icon">
+                  <Icon name={item.icon} />
+                </span>
+                <h3>{item.name}</h3>
+                <p>{item.text}</p>
+                <span class="uses-more">
+                  Read more <Icon name="arrow" />
+                </span>
               </a>
             </li>
           ))
@@ -252,317 +427,445 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
       </ul>
     </section>
 
-    <section class="band" id="inside">
-      <header class="band-head">
-        <h2>Inside your app, not beside it</h2>
+    <section class="section" id="numbers">
+      <header class="section-head" data-reveal>
+        <h2>Fast, because nothing sits in between</h2>
         <p>
-          There is no separate browser to install or window to manage. Your app is the host: it owns
-          the session, shows the tabs, answers the prompts and decides what an agent may do.
-        </p>
-      </header>
-      <Explainer explained={diagrams.embed} />
-    </section>
-
-    <section class="feature" id="embed">
-      <div class="feature-text">
-        <h2>The engine ships in your bundle</h2>
-        <p>
-          The kit is one folder of signed files an app copies into itself. Through
-          <code>suitecut/embed.h</code> the app opens a session, opens tabs, attaches its own views and
-          can grant an agent access to the same tabs.
-        </p>
-        <dl class="specs">
-          {
-            embedSpecs.map(([key, value]) => (
-              <div>
-                <dt>{key}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))
-          }
-        </dl>
-      </div>
-      <div class="feature-code">
-        <CodeBlock code={kitLayout} label="What you copy into your app" lang="plaintext" />
-        <CodeBlock code={snippets.embedCode} label="A session, a tab and a view · C" lang="cpp" />
-        <p class="feature-note">
-          On main since {release.version}: per-view scale and frame rate, BGRA frames, input that
-          doesn't wait for a reply, zoom, find in page, native menus, and tabs shown through Core
-          Animation layers instead of copied frames.
-        </p>
-        <p class="feature-more">
-          <a href={sitePath('/docs/embedding')}>Embedding</a>
-          <a href={sitePath('/components/embed-kit')}>The embed kit</a>
-        </p>
-      </div>
-    </section>
-
-    <section class="feature" id="sdk">
-      <div class="feature-text">
-        <h2>One library, C++ or plain C</h2>
-        <p>
-          <code>SuiteCut::Client</code> is the library everything else is made of. Find it with CMake
-          and link one target, or load the shared library and call its C ABI from any language that can
-          call C.
-        </p>
-        <dl class="specs">
-          {
-            sdkSpecs.map(([key, value]) => (
-              <div>
-                <dt>{key}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))
-          }
-        </dl>
-      </div>
-      <div class="feature-code">
-        <CodeBlock code={snippets.clientStart} label="CMake" lang="plaintext" />
-        <CodeBlock code={snippets.cppCode} label="C++" lang="cpp" />
-        <p class="feature-more">
-          <a href={sitePath('/components/native-sdk')}>The SDK</a>
-          <a href={sitePath('/examples')}>Examples</a>
-        </p>
-      </div>
-    </section>
-
-    <section class="feature" id="agents">
-      <div class="feature-text">
-        <h2>An agent in the same tabs as a person</h2>
-        <p>
-          The library's simple agent gives a model three tools. Embed it in your own program, or run
-          <code>suitecut-native-control</code>, the same driver as a command line and an MCP server.
-          No model or planner is built in; your host brings the agent.
-        </p>
-        <dl class="specs">
-          {
-            agentSpecs.map(([key, value]) => (
-              <div>
-                <dt>{key}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))
-          }
-        </dl>
-      </div>
-      <div class="feature-code">
-        <CodeBlock code={snippets.agentCode} label="Three tools · C++" lang="cpp" />
-        <CodeBlock code={snippets.mcpConfig} label="MCP config" lang="json" />
-        <p class="feature-note">
-          On main since {release.version}: observations as a text outline, refs that stay the same
-          between observations, replies that hold only what changed, and a code mode where the agent
-          writes JavaScript against the tools.
-        </p>
-        <p class="feature-more">
-          <a href={sitePath('/docs/agents')}>Agents and MCP</a>
-          <a href={sitePath('/components/native-control')}>The command line</a>
-        </p>
-      </div>
-    </section>
-
-    <section class="feature" id="media">
-      <div class="feature-text">
-        <h2>It records what it draws</h2>
-        <p>
-          Capture, resampling, encoding and publishing run natively on one clock, from the
-          renderer's own paint and audio callbacks. Recording and streaming share the pipeline; only
-          the last step differs.
-        </p>
-        <dl class="specs">
-          {
-            mediaSpecs.map(([key, value]) => (
-              <div>
-                <dt>{key}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))
-          }
-        </dl>
-      </div>
-      <div class="feature-code">
-        <CodeBlock code={snippets.recordCode} label="Terminal" lang="bash" />
-        <div class="bars">
-          {
-            captureRuns.map((row) => (
-              <div class="bar">
-                <span class="label">{row.run}</span>
-                <span class="bar-track">
-                  <span class="bar-fill" style={`width:${(row.fps / 120) * 100}%`} />
-                </span>
-                <span class="bar-value">{row.fps.toFixed(2)}</span>
-              </div>
-            ))
-          }
-          <p class="label">
-            1080p120 with page audio and five CPU load workers on an Apple M4: distinct frames per
-            second, out of 120
-          </p>
-        </div>
-        <p class="feature-more">
-          <a href={sitePath('/docs/recording')}>Recording and streaming</a>
-          <a href={sitePath('/docs/how-it-works')}>How it works</a>
-        </p>
-      </div>
-    </section>
-
-    <section class="feature" id="engine">
-      <div class="feature-text">
-        <h2>Or drive the engine yourself</h2>
-        <p>
-          Under the library is a Chromium Embedded Framework program your process starts and owns.
-          It speaks over its own stdin and stdout, so nothing listens on a port.
-        </p>
-        <dl class="specs">
-          {
-            engineSpecs.map(([key, value]) => (
-              <div>
-                <dt>{key}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))
-          }
-        </dl>
-      </div>
-      <div class="feature-code">
-        <CodeBlock code={snippets.engineProtocol} label="Commands on stdin" lang="json" />
-        <CodeBlock code={snippets.engineStart} label="Build it" lang="bash" />
-        <p class="feature-more">
-          <a href={sitePath('/components/engine')}>The engine</a>
-        </p>
-      </div>
-    </section>
-
-    <section class="band" id="benchmarks">
-      <header class="band-head">
-        <h2>Measured, with the command to run it again</h2>
-        <p>
-          Medians for the C++ SDK driving the engine. <a href={sitePath('/benchmarks')}
-            >Benchmarks</a
-          > has every run, its host and how to reproduce it, and suitecut against agent-browser and browser-use
-          on real pages.
+          Frames and sound come from CEF’s own callbacks, not screenshots, and commands travel over
+          a private pipe, not a debugging port. Measured on an Apple M4; <a
+            href={sitePath('/benchmarks')}>every run and how to repeat it</a
+          >.
         </p>
       </header>
       <dl class="figures">
         {
-          highlights.map((row) => (
-            <div>
+          figures.map((item, index) => (
+            <div data-reveal style={`--d:${index * 90}ms`}>
               <dd>
-                {format(row.native)}
-                <span>{row.unit}</span>
+                <span data-count={item.value} data-decimals={item.decimals}>
+                  {item.value.toFixed(item.decimals)}
+                </span>
+                <small>{item.unit}</small>
               </dd>
-              <dt>{row.measure}</dt>
+              <dt>{item.label}</dt>
             </div>
           ))
         }
       </dl>
     </section>
 
-    <section class="feature" id="platforms">
-      <div class="feature-text">
-        <h2>Where it runs today</h2>
-        <p>
-          suitecut is native code with no Node.js package. The {release.name} is qualified on Apple silicon;
-          everything else builds from source.
-        </p>
+    <section class="section" id="developers">
+      <div class="dev">
+        <div class="dev-text" data-reveal>
+          <h2>One library, every interface</h2>
+          <p>
+            C++, plain C from any language, a Mac app, a shell or an MCP client. They all sit on the
+            same native library, so whatever you start with keeps working as you grow.
+          </p>
+          <ul class="ways">
+            {
+              ways.map((item) => (
+                <li>
+                  <a href={sitePath(`/components/${item.slug}`)}>
+                    <b>{item.name}</b>
+                    <code>{item.code}</code>
+                    <span>{item.text}</span>
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <div class="dev-code" data-reveal style="--d:120ms">
+          <CodeTabs tabs={codeTabs} label="Ways to use suitecut" />
+        </div>
       </div>
-      <dl class="specs">
-        {
-          platformSpecs.map(([key, value]) => (
-            <div>
-              <dt>{key}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))
-        }
-      </dl>
     </section>
 
-    <section class="closing" id="start">
-      <h2>Get started</h2>
+    <section class="closing" data-reveal>
+      <h2>Put Chromium inside your product</h2>
       <p>
-        Download the {release.name} SDK archives, embed kit and full runtime for macOS ARM64 from the
-        <a href={release.url}>GitHub pre-release</a>, or build the C++ SDK with CMake and the engine
-        against the pinned CEF SDK.
+        Download the {release.name} for macOS on Apple silicon, or build the SDK and engine from source.
       </p>
       <p class="hero-actions">
-        <a class="tag" href={sitePath('/docs')}>Read the guide</a>
-        <a class="tag-outline" href={sitePath('/examples')}>Browse the examples</a>
-        <a class="tag-outline" href="https://github.com/skyaara/suitecut">GitHub</a>
+        <a class="tag tag-lg" href={sitePath('/docs')}>
+          Get started <Icon name="arrow" />
+        </a>
+        <a class="tag-outline tag-lg" href={release.url} target="_blank" rel="noopener noreferrer"
+          >Download {release.version}</a
+        >
       </p>
     </section>
   </div>
 </BaseLayout>
 
 <style>
+  .home {
+    --section: clamp(4.5rem, 10vw, 8rem);
+  }
+
   .home h2 {
-    margin: 0 0 var(--space-4);
-    font-size: clamp(1.625rem, 3vw, 2.125rem);
-    letter-spacing: -0.035em;
+    margin: 0;
+    color: var(--heading);
+    font-size: clamp(1.625rem, 2.6vw, 2.125rem);
+    font-weight: 500;
+    letter-spacing: -0.03em;
     line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .home h3 {
+    margin: 0;
+    color: var(--heading);
+    font-size: 1.1875rem;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    line-height: 1.4;
+  }
+
+  .home p {
+    margin: 0;
   }
 
   /* Hero */
   .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 2.5rem 4rem;
-    padding: clamp(3rem, 8vw, 6rem) 0 clamp(3rem, 7vw, 5rem);
+    position: relative;
+    isolation: isolate;
+    padding: clamp(4rem, 9vw, 7.5rem) 0 clamp(3rem, 6vw, 4.5rem);
+    text-align: center;
   }
 
-  .hero h1 {
-    max-width: 12ch;
-    font-size: clamp(2.5rem, 5.4vw, 4rem);
-    line-height: 1.02;
+  .hero-glow {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: -1;
+    width: min(60rem, 90vw);
+    height: 22rem;
+    border-radius: 50%;
+    opacity: 0.7;
+    background:
+      radial-gradient(
+        closest-side,
+        color-mix(in srgb, var(--accent) 16%, transparent),
+        transparent
+      ),
+      radial-gradient(closest-side at 70% 60%, rgb(80 130 220 / 0.12), transparent);
+    filter: blur(40px);
+    transform: translateX(-50%);
+    animation: glow 12s ease-in-out infinite alternate;
   }
 
-  .hero .lede {
-    margin-top: var(--space-6);
+  @keyframes glow {
+    to {
+      transform: translateX(-46%) translateY(1.5rem) scale(1.08);
+    }
   }
 
-  .hero-actions {
+  .hero-title {
+    margin: 0 auto;
+    color: var(--heading);
+    font-size: clamp(2.375rem, 4.8vw, 3.75rem);
+    font-weight: 500;
+    letter-spacing: -0.045em;
+    line-height: 1.05;
+  }
+
+  .hero-title span {
+    display: block;
+    animation: rise 900ms var(--ease-out) both;
+  }
+
+  .hero-title span + span {
+    color: color-mix(in srgb, var(--heading) 55%, var(--paper));
+    animation-delay: 120ms;
+  }
+
+  .home .hero-lede {
+    max-width: 44rem;
+    margin: 1.75rem auto 0;
+    color: var(--muted);
+    font-size: clamp(1.0625rem, 1.4vw, 1.1875rem);
+    line-height: 1.6;
+    text-wrap: pretty;
+    animation: rise 900ms var(--ease-out) both 240ms;
+  }
+
+  .home .hero-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin: var(--space-8) 0 0;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 2.25rem;
+    animation: rise 900ms var(--ease-out) both 340ms;
   }
 
-  .hero-code :global(.code-block) {
+  .home .hero-meta {
+    margin-top: 1.25rem;
+    color: var(--muted);
+    font-size: 14px;
+    animation: rise 900ms var(--ease-out) both 420ms;
+  }
+
+  .hero-visual {
+    margin-top: clamp(3rem, 6vw, 4.5rem);
+  }
+
+  .built-on {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem 2.5rem;
+    margin: clamp(3rem, 6vw, 4.5rem) 0 0;
+    padding: 0;
+    color: color-mix(in srgb, var(--muted) 85%, var(--paper));
+    font-size: 15px;
+    font-weight: 550;
+    letter-spacing: -0.01em;
+    list-style: none;
+  }
+
+  .built-on li {
     margin: 0;
-    box-shadow: var(--shadow-phone);
   }
 
-  /* Every tab's panel is as tall as the longest, so switching tabs doesn't move the page. */
-  .hero-code :global([role='tabpanel']) {
-    min-height: 25.5rem;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
   }
 
-  .hero-note {
-    margin: var(--space-3) 0 0;
+  /* Sections */
+  .section {
+    padding: var(--section) 0 0;
+  }
+
+  .section-head {
+    max-width: 48rem;
+    margin-bottom: clamp(2rem, 4vw, 3.25rem);
+  }
+
+  .home .section-head p {
+    margin-top: 1.1rem;
+    color: var(--muted);
+    font-size: 1.125rem;
+    line-height: 1.65;
+    text-wrap: pretty;
+  }
+
+  /* The three compromises */
+  .today {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .today li {
+    display: grid;
+    grid-template-rows: auto auto auto 1fr;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 1.75rem;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+  }
+
+  .today-n {
+    color: var(--accent);
+    font: 600 13px / 1 var(--code);
+  }
+
+  .today li > p {
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .today li > .today-cost {
+    align-self: end;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: 15px;
-    line-height: 24px;
   }
 
-  /* Bands: a heading and a line, then something the full width of the sheet. */
-  .band {
-    padding: clamp(3rem, 7vw, 5rem) 0;
-    border-top: 1px solid var(--line);
+  /* Before and after */
+  .versus {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
   }
 
-  .band-head {
-    max-width: 52rem;
-    margin-bottom: var(--space-8);
+  .versus-side {
+    padding: 2rem;
+    border: 1px solid var(--line);
+    border-radius: 18px;
   }
 
-  .band-head p {
+  .versus-before {
+    background: var(--card-sunken);
+  }
+
+  .versus-after {
+    position: relative;
+    background: var(--paper);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+      0 24px 50px -30px color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+
+  .versus ul {
+    display: grid;
+    gap: 0.8rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .versus li {
+    display: flex;
+    gap: 0.7rem;
     margin: 0;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .versus li :global(.icon) {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: 0.1rem;
+    padding: 0.15rem;
+    border-radius: 50%;
+  }
+
+  .versus-before li {
     color: var(--muted);
   }
 
-  /* The four components */
-  .cards {
+  .versus-before li :global(.icon) {
+    color: var(--muted);
+    background: color-mix(in srgb, var(--line) 80%, transparent);
+  }
+
+  .versus-after li {
+    color: var(--heading);
+  }
+
+  .versus-after li :global(.icon) {
+    color: var(--on-accent);
+    background: var(--accent);
+    stroke-width: 2.4;
+  }
+
+  .versus-code {
+    margin: 1.5rem 0 0;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+    border-radius: 12px;
+    color: var(--on-ink);
+    background: var(--heading);
+    font: 500 13px / 1.7 var(--code);
+  }
+
+  .versus-code span {
+    color: color-mix(in srgb, var(--accent) 70%, var(--on-ink));
+  }
+
+  /* The items in each list come in one by one once the list is in view. */
+  :global(.js) .versus-side li {
+    opacity: 0;
+    transform: translateX(-8px);
+    transition:
+      opacity 500ms var(--ease-out) var(--d, 0ms),
+      transform 600ms var(--ease-out) var(--d, 0ms);
+  }
+
+  :global(.js) .versus-side:global(.is-in) li {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* The comparison */
+  .compare-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+  }
+
+  .compare {
+    width: 100%;
+    min-width: 56rem;
+    margin: 0;
+    border-collapse: collapse;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .compare th,
+  .compare td {
+    padding: 1rem 1.1rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .compare tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .compare thead th {
+    color: var(--heading);
+    font-size: 14.5px;
+    font-weight: 550;
+  }
+
+  .compare tbody th {
+    width: 14rem;
+    color: var(--heading);
+    font-weight: 550;
+  }
+
+  .compare td {
+    color: var(--muted);
+  }
+
+  .compare td :global(.icon) {
+    width: 1rem;
+    height: 1rem;
+    margin: 0 0.4rem -0.15rem 0;
+    stroke-width: 2.2;
+  }
+
+  .compare td.yes :global(.icon) {
+    color: #2f8f5b;
+  }
+
+  .compare td.no :global(.icon) {
+    color: color-mix(in srgb, var(--muted) 70%, var(--paper));
+  }
+
+  .compare .ours {
+    color: var(--heading);
+    background: color-mix(in srgb, var(--accent) 6%, var(--paper));
+  }
+
+  .compare thead .ours {
+    color: var(--accent);
+  }
+
+  .compare td.ours :global(.icon) {
+    color: var(--accent);
+  }
+
+  /* What you can build */
+  .uses {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1rem;
@@ -571,143 +874,108 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
     list-style: none;
   }
 
-  .cards li {
+  .uses li {
     margin: 0;
   }
 
-  .card {
+  .uses a {
     display: grid;
     grid-template-rows: auto auto 1fr auto;
-    gap: 0.4rem;
+    gap: 0.7rem;
     height: 100%;
-    padding: 1.25rem;
+    padding: 1.6rem;
     border: 1px solid var(--line);
-    border-radius: var(--radius-md);
+    border-radius: 18px;
+    background: var(--paper);
     text-decoration: none;
     transition:
-      border-color 150ms ease,
-      background-color 150ms ease,
-      transform var(--duration-press) var(--ease-out);
+      transform 300ms var(--ease-out),
+      box-shadow 300ms var(--ease-out),
+      border-color 300ms var(--ease-out);
   }
 
-  .card:hover {
-    border-color: var(--line-strong);
-    background: var(--panel);
+  .uses a:hover {
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+    box-shadow: 0 22px 44px -28px rgb(0 0 0 / 0.35);
+    transform: translateY(-4px);
   }
 
-  .card:active {
-    transform: scale(0.99);
-  }
-
-  .card code {
-    justify-self: start;
-  }
-
-  .card-status {
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 22px;
-  }
-
-  .card-name {
-    color: var(--heading);
-    font-size: 1.125rem;
-    font-weight: 550;
-    letter-spacing: -0.01em;
-    line-height: 1.625rem;
-    overflow-wrap: anywhere;
-  }
-
-  .card-line {
-    font-size: 15.5px;
-    line-height: 25px;
-  }
-
-  .card-status {
-    margin-top: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--line);
-  }
-
-  /* Features: what it is and its facts on the left, how you use it on the right. */
-  .feature {
+  .uses-icon {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    align-items: start;
-    gap: 2rem 4rem;
-    padding: clamp(3rem, 7vw, 5rem) 0;
-    border-top: 1px solid var(--line);
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-bottom: 0.4rem;
+    border-radius: 12px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 9%, var(--paper));
   }
 
-  .feature .specs {
-    margin-bottom: 0;
+  .uses-icon :global(.icon) {
+    width: 1.35rem;
+    height: 1.35rem;
   }
 
-  .feature > .specs {
-    margin-top: 0;
-  }
-
-  .feature-code :global(.code-block),
-  .feature-code .bars {
-    margin: 0 0 var(--space-4);
-  }
-
-  .feature-note {
-    margin: 0 0 var(--space-4);
-    padding-left: 0.9rem;
-    border-left: 2px solid var(--accent);
+  .uses p {
     color: var(--muted);
-    font-size: 15px;
-    line-height: 24px;
+    font-size: 15.5px;
+    line-height: 1.6;
   }
 
-  .feature-more {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1.5rem;
-    margin: 0;
-    font-size: 15.5px;
+  .uses-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.4rem;
+    color: var(--heading);
+    font-size: 14.5px;
     font-weight: 550;
   }
 
-  .feature-more a::after {
-    content: ' →';
+  .uses-more :global(.icon) {
+    width: 1rem;
+    height: 1rem;
+    transition: transform 300ms var(--ease-out);
   }
 
-  /* Figures: a few measured numbers, set large. */
+  .uses a:hover .uses-more :global(.icon) {
+    transform: translateX(4px);
+  }
+
+  /* Numbers */
   .figures {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
     margin: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
   }
 
   .figures > div {
     display: grid;
-    gap: 0.35rem;
-    padding: 1.4rem 1.5rem;
-    border-left: 1px solid var(--line);
-  }
-
-  .figures > div:first-child {
-    border-left: 0;
+    align-content: start;
+    gap: 0.6rem;
+    padding: 1.75rem 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
   }
 
   .figures dd {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
     margin: 0;
     color: var(--heading);
-    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    font-size: clamp(2rem, 3.4vw, 2.625rem);
     font-weight: 500;
     letter-spacing: -0.04em;
-    line-height: 1.1;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
   }
 
-  .figures dd span {
-    margin-left: 0.2rem;
+  .figures small {
     color: var(--muted);
-    font-size: 1rem;
+    font-size: 1.05rem;
     font-weight: 500;
     letter-spacing: 0;
   }
@@ -715,47 +983,163 @@ const format = (value: number) => (value < 10 ? value.toFixed(2) : String(Math.r
   .figures dt {
     color: var(--muted);
     font-size: 15px;
-    line-height: 24px;
+    line-height: 1.55;
   }
 
-  .closing {
-    padding: clamp(3rem, 7vw, 5rem) 0 0;
-    border-top: 1px solid var(--line);
+  /* Developers */
+  .dev {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    gap: 3rem 4rem;
   }
 
-  .closing p:not(.hero-actions) {
-    max-width: 52rem;
+  .home .dev-text > p {
+    margin-top: 1.1rem;
     color: var(--muted);
+    font-size: 1.125rem;
+    line-height: 1.65;
+  }
+
+  .ways {
+    display: grid;
+    margin: 2rem 0 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+  }
+
+  .ways li {
+    margin: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ways a {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: 0.3rem 0.75rem;
+    padding: 1rem 0.25rem;
+    text-decoration: none;
+    transition: padding 300ms var(--ease-out);
+  }
+
+  .ways a:hover {
+    padding-left: 0.75rem;
+  }
+
+  .ways b {
+    color: var(--heading);
+    font-weight: 550;
+  }
+
+  .ways code {
+    justify-self: start;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .ways span {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .dev-code :global(.code-block) {
+    margin: 0;
+    box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.4);
+  }
+
+  .dev-code :global([role='tabpanel']) {
+    min-height: 26rem;
+  }
+
+  /* Closing */
+  .closing {
+    margin-top: var(--section);
+    padding: clamp(3.5rem, 7vw, 5.5rem) 1.5rem;
+    border-radius: 28px;
+    color: var(--on-ink);
+    background:
+      radial-gradient(
+        ellipse 60% 80% at 50% 0%,
+        color-mix(in srgb, var(--accent) 35%, transparent),
+        transparent
+      ),
+      var(--heading);
+    text-align: center;
+  }
+
+  .home .closing h2 {
+    color: var(--on-ink);
+  }
+
+  .home .closing p {
+    max-width: 36rem;
+    margin: 1rem auto 0;
+    color: color-mix(in srgb, var(--on-ink) 70%, transparent);
+    font-size: 1.125rem;
+  }
+
+  .home .closing .hero-actions {
+    max-width: none;
+    margin-top: 2rem;
+    animation: none;
+  }
+
+  .closing .tag {
+    color: var(--heading);
+    background: var(--on-ink);
+  }
+
+  .closing .tag-outline {
+    border-color: color-mix(in srgb, var(--on-ink) 35%, transparent);
+    color: var(--on-ink);
+    background: transparent;
+  }
+
+  .closing .tag-outline:hover {
+    background: color-mix(in srgb, var(--on-ink) 10%, transparent);
   }
 
   @media (max-width: 68rem) {
-    .cards {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 60rem) {
-    .hero,
-    .feature {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
+    .uses,
     .figures {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .figures > div:nth-child(odd) {
-      border-left: 0;
+    .dev {
+      grid-template-columns: minmax(0, 1fr);
     }
+  }
 
-    .figures > div:nth-child(n + 3) {
-      border-top: 1px solid var(--line);
+  @media (max-width: 52rem) {
+    .today,
+    .versus {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
   @media (max-width: 36rem) {
-    .cards {
+    .uses,
+    .figures {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .versus-side,
+    .today li {
+      padding: 1.4rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-glow,
+    .hero-title span,
+    .home .hero-lede,
+    .home .hero-actions,
+    .home .hero-meta {
+      animation: none;
     }
   }
 </style>
