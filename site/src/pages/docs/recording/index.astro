@@ -209,6 +209,31 @@ const streamingActions: Row[] = [
     runtime's app until it is.
   </p>
 
+  <h2 id="main">On main since 0.1.1</h2>
+  <p class="note is-unreleased">
+    These are on the main branch and listed as unreleased in the changelog; the 0.1.1 archives don't
+    have them.
+  </p>
+  <ul>
+    <li>
+      The agent driver's <code>recording</code> tool records on the engine as well as on external Chromium,
+      with page audio, <code>pause</code> and <code>resume</code>.
+      <code>suitecut-native-control</code> uses the <code>ffmpeg</code> and <code>ffprobe</code> beside
+      it, as in a full runtime, or <code>--ffmpeg</code> and <code>--ffprobe</code>.
+      <a href={sitePath('/docs/agents#recording-tool')}>Agents and MCP</a> shows the call.
+    </li>
+    <li>
+      A recording started on a page that has stopped painting no longer waits forever for its first
+      frame: the engine asks again every 100 ms. A recording without sound on a static page that had
+      been idle for 3 seconds hung in 5 of 9 tries before and in none of 16 after.
+    </li>
+    <li>
+      In a shared session a tab playing sound keeps playing aloud. The engine takes a page's sound
+      only for a recording or stream that asks for it, and such a recording gets sound that starts
+      after it.
+    </li>
+  </ul>
+
   <h2 id="limits">Limits</h2>
   <p>
     A decoded-window audit still finds tone dropouts, and low-rate Opus startup can fail; continuous

@@ -37,18 +37,20 @@ const badges: DoodleNode[] = explained.steps.flatMap((step, index) => {
 const doodle: DoodleData = { ...explained.doodle, nodes: [...explained.doodle.nodes, ...badges] }
 ---
 
-<div class="explainer" data-explainer>
-  <Doodle doodle={doodle} class="explainer-art" />
-  <ol class="explainer-steps">
-    {
-      explained.steps.map((step) => (
-        <li data-nodes={step.nodes.join(' ')}>
-          <strong>{step.title}</strong>
-          <span>{step.text}</span>
-        </li>
-      ))
-    }
-  </ol>
+<div class="explainer-box">
+  <div class="explainer" data-explainer>
+    <Doodle doodle={doodle} class="explainer-art" />
+    <ol class="explainer-steps">
+      {
+        explained.steps.map((step) => (
+          <li data-nodes={step.nodes.join(' ')}>
+            <strong>{step.title}</strong>
+            <span>{step.text}</span>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
 </div>
 
 <script>
@@ -71,13 +73,21 @@ const doodle: DoodleData = { ...explained.doodle, nodes: [...explained.doodle.no
 </script>
 
 <style>
-  .explainer {
-    margin: var(--space-8) 0 var(--space-14);
+  /* The drawing sits over its steps; where the box is wide enough, beside them. */
+  .explainer-box {
+    margin: var(--space-6) 0 var(--space-10);
+    container-type: inline-size;
   }
 
-  /* The drawing takes the card's full width so its labels stay readable. */
+  .explainer {
+    display: grid;
+    gap: var(--space-5);
+  }
+
   .explainer :global(.explainer-art) {
-    margin: 0 calc(var(--space-6) - var(--gutter)) var(--space-6);
+    padding: var(--space-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-md);
   }
 
   .explainer-steps {
@@ -92,32 +102,32 @@ const doodle: DoodleData = { ...explained.doodle, nodes: [...explained.doodle.no
     display: grid;
     gap: 2px;
     margin: 0;
-    padding: var(--space-5) 0 var(--space-5) var(--space-14);
+    padding: var(--space-4) 0 var(--space-4) 2.75rem;
     border-top: 1px solid var(--rule);
     counter-increment: step;
-    font-size: 18px;
-    line-height: 28px;
+    font-size: 16px;
+    line-height: 26px;
+  }
+
+  .explainer-steps li:first-child {
+    border-top: 0;
   }
 
   .explainer-steps li::before {
     content: counter(step);
     position: absolute;
-    top: var(--space-5);
+    top: calc(var(--space-4) + 1px);
     left: 0;
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
     border: 2px solid var(--heading);
     border-radius: 50%;
     color: var(--heading);
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 650;
     line-height: 1;
-  }
-
-  .explainer-steps li:last-child {
-    border-bottom: 1px solid var(--rule);
   }
 
   .explainer-steps strong {
@@ -127,6 +137,14 @@ const doodle: DoodleData = { ...explained.doodle, nodes: [...explained.doodle.no
 
   .explainer-steps span {
     color: var(--muted);
+  }
+
+  @container (min-width: 62rem) {
+    .explainer {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      align-items: center;
+      gap: var(--space-12);
+    }
   }
 
   @media (hover: hover) {

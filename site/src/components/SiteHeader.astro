@@ -1,4 +1,5 @@
 ---
+import { release } from '../data/release.js'
 import { sitePath } from '../lib/paths.js'
 import Logo from './Logo.astro'
 
@@ -10,11 +11,11 @@ interface Props {
 
 const { current } = Astro.props
 const repository = 'skyaara/suitecut'
-const links: { label: string; href: string; key?: Section }[] = [
-  { label: 'Components', href: sitePath('/components'), key: 'components' },
-  { label: 'Benchmarks', href: sitePath('/benchmarks'), key: 'benchmarks' },
+const links: { label: string; href: string; key: Section }[] = [
   { label: 'Docs', href: sitePath('/docs'), key: 'docs' },
+  { label: 'Components', href: sitePath('/components'), key: 'components' },
   { label: 'Examples', href: sitePath('/examples'), key: 'examples' },
+  { label: 'Benchmarks', href: sitePath('/benchmarks'), key: 'benchmarks' },
   { label: 'About', href: sitePath('/about'), key: 'about' },
 ]
 
@@ -34,149 +35,98 @@ const formatStars = (count: number) =>
   count >= 1000 ? `${(count / 1000).toFixed(count >= 10000 ? 0 : 1)}k` : String(count)
 ---
 
-<div class="nav-strip" data-nav-strip transition:persist="nav-strip">
-  <a class="nav-strip-logo" href={sitePath('/')} aria-label="suitecut home" tabindex="-1">
-    <Logo />
-  </a>
-</div>
-
-<header class="site-header" transition:persist="site-header">
+<header class="site-header" data-site-header transition:persist="site-header">
   <a class="wordmark" href={sitePath('/')} aria-label="suitecut home">
     <Logo />
   </a>
-  <div class="nav-slot" data-nav-slot>
-    <nav class="site-nav" aria-label="Primary navigation" data-nav>
-      {
-        links.map((link) => (
-          <a
-            href={link.href}
-            aria-current={link.key !== undefined && link.key === current ? 'page' : undefined}
-          >
-            {link.label}
-          </a>
-        ))
-      }
-      <a
-        class="github"
-        href={`https://github.com/${repository}`}
-        data-repo={repository}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={stars === undefined
-          ? 'suitecut on GitHub'
-          : `suitecut on GitHub, ${stars} stars`}
-      >
-        <span>GitHub</span>
-        <span class="github-stars" data-stars hidden={stars === undefined}>
-          <span data-stars-value>{stars === undefined ? '' : formatStars(stars)}</span>
-        </span>
-      </a>
-    </nav>
+  <nav class="site-nav" id="site-nav" aria-label="Primary navigation" data-nav>
+    {
+      links.map((link) => (
+        <a
+          href={link.href}
+          data-section={link.key}
+          aria-current={link.key === current ? 'page' : undefined}
+        >
+          {link.label}
+        </a>
+      ))
+    }
+    <a
+      class="nav-extra"
+      href={`https://github.com/${repository}`}
+      target="_blank"
+      rel="noopener noreferrer">GitHub</a
+    >
+  </nav>
+  <div class="site-tools">
+    <a class="release-chip" href={sitePath('/docs#release')}>{release.name}</a>
+    <a
+      class="github"
+      href={`https://github.com/${repository}`}
+      data-repo={repository}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={stars === undefined ? 'suitecut on GitHub' : `suitecut on GitHub, ${stars} stars`}
+    >
+      <span>GitHub</span>
+      <span class="github-stars" data-stars hidden={stars === undefined}>
+        <span data-stars-value>{stars === undefined ? '' : formatStars(stars)}</span>
+      </span>
+    </a>
+    <button
+      class="menu-button"
+      type="button"
+      aria-expanded="false"
+      aria-controls="site-nav"
+      data-menu-button>Menu</button
+    >
   </div>
 </header>
 
 <script>
-  // Pin the stacked nav into a top bar once it scrolls past, like aakashreddy.com.
-  const root = document.documentElement
-  const slot = document.querySelector<HTMLElement>('[data-nav-slot]')
-  const nav = document.querySelector<HTMLElement>('[data-nav]')
-  const sheet = document.querySelector<HTMLElement>('.sheet')
+  // The header persists across client navigation, so it is wired once and re-marks itself
+  // on every page load.
+  const header = document.querySelector<HTMLElement>('[data-site-header]')
+  const button = document.querySelector<HTMLButtonElement>('[data-menu-button]')
 
-  if (slot && nav && sheet) {
-    let threshold = 0
-    const measure = () => {
-      root.classList.remove('nav-stuck')
-      slot.style.height = ''
-      const slotRect = slot.getBoundingClientRect()
-      const sheetRect = sheet.getBoundingClientRect()
-      slot.style.height = `${slotRect.height}px`
-      // Pin as soon as the first link would sit where it does inside the bar.
-      const first = nav.querySelector('a')?.getBoundingClientRect()
-      const barHeight = 56
-      const inset = first ? (barHeight - first.height) / 2 : 0
-      threshold = (first?.top ?? slotRect.top) + window.scrollY - inset
-      root.style.setProperty(
-        '--nav-right',
-        `${document.documentElement.clientWidth - slotRect.right}px`,
-      )
-      root.style.setProperty('--sheet-left', `${sheetRect.left}px`)
-      root.style.setProperty('--sheet-width', `${sheetRect.width}px`)
-      update(false)
-    }
-    // Glide each link from where it was to where it lands (FLIP), in both directions.
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    // On a phone the pinned bar scrolls sideways; keep the current page's link in view.
-    const showCurrent = () => {
-      const current = nav.querySelector<HTMLElement>('a[aria-current="page"]')
-      const overflow = nav.scrollWidth - nav.clientWidth
-      nav.scrollLeft =
-        current && overflow > 0
-          ? Math.min(
-              overflow,
-              Math.max(0, current.offsetLeft + current.offsetWidth - nav.clientWidth + 32),
-            )
-          : 0
-    }
-    const update = (animate: boolean | Event = true) => {
-      const stuck = window.scrollY >= threshold
-      if (stuck === root.classList.contains('nav-stuck')) return
-      const items = [...nav.querySelectorAll<HTMLElement>(':scope > a')]
-      const before = items.map((item) => item.getBoundingClientRect())
-      root.classList.toggle('nav-stuck', stuck)
-      showCurrent()
-      if (animate === false || reduceMotion.matches) return
-      items.forEach((item, index) => {
-        const from = before[index]
-        const to = item.getBoundingClientRect()
-        if (!from || to.width === 0) return
-        const scale = from.height / to.height
-        item.animate(
-          [
-            {
-              transformOrigin: 'top left',
-              transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`,
-            },
-            { transformOrigin: 'top left', transform: 'none' },
-          ],
-          {
-            duration: 520,
-            delay: index * 25,
-            easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-            fill: 'backwards',
-          },
-        )
-      })
-    }
-    window.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('resize', measure)
-    document.fonts?.ready.then(measure)
-    measure()
-
-    // The client router replaces <html> attributes on each navigation; restore page state.
-    document.addEventListener('astro:after-swap', () => {
-      root.classList.add('js')
-      measure()
-    })
-    // The current link is marked on page-load, after this handler; scroll to it on the next frame.
-    document.addEventListener('astro:page-load', () => requestAnimationFrame(showCurrent))
+  const setMenu = (open: boolean) => {
+    header?.classList.toggle('menu-open', open)
+    button?.setAttribute('aria-expanded', String(open))
+    if (button) button.textContent = open ? 'Close' : 'Menu'
   }
+  button?.addEventListener('click', () => setMenu(!header?.classList.contains('menu-open')))
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setMenu(false)
+  })
+  document.addEventListener('click', (event) => {
+    if (header && !header.contains(event.target as Node)) setMenu(false)
+  })
 
-  // The header persists across client navigation, so mark the current page here.
+  // Each page's <main> names its section; the page list marks its link by address.
   const markCurrentPage = () => {
+    setMenu(false)
+    const section = document.querySelector<HTMLElement>('main[data-section]')?.dataset.section
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-nav] a[data-section]')) {
+      if (link.dataset.section === section) link.setAttribute('aria-current', 'page')
+      else link.removeAttribute('aria-current')
+    }
     const path = window.location.pathname.replace(/\/+$/u, '') || '/'
-    for (const link of document.querySelectorAll<HTMLAnchorElement>(
-      '[data-nav] a, .docs-pages a',
-    )) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-side] a')) {
       if (link.origin !== window.location.origin) continue
       const target = link.pathname.replace(/\/+$/u, '') || '/'
-      const exact = link.closest('.docs-pages') !== null
-      const current =
-        target !== '/' && (path === target || (!exact && path.startsWith(`${target}/`)))
-      if (current) link.setAttribute('aria-current', 'page')
-      else link.removeAttribute('aria-current')
+      if (path === target) {
+        link.setAttribute('aria-current', 'page')
+        // In the row a phone shows, bring the current page's link into view.
+        const row = link.closest<HTMLElement>('.side-scroll')
+        if (row && row.scrollWidth > row.clientWidth)
+          row.scrollLeft = link.offsetLeft - row.offsetLeft - 16
+      } else link.removeAttribute('aria-current')
     }
   }
   document.addEventListener('astro:page-load', markCurrentPage)
+
+  // The client router replaces <html> attributes on each navigation; restore page state.
+  document.addEventListener('astro:after-swap', () => document.documentElement.classList.add('js'))
 
   // Refresh the star count without blocking the page.
   const github = document.querySelector<HTMLAnchorElement>('.github[data-repo]')

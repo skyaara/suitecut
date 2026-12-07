@@ -35,7 +35,12 @@ const { doodle, draw = 'view', class: className } = Astro.props
       },
       { rootMargin: '0px 0px -15% 0px' },
     )
-    figures.forEach((figure) => observer.observe(figure))
+    // A drawing already on screen starts at once; the rest wait to be scrolled to.
+    figures.forEach((figure) => {
+      const box = figure.getBoundingClientRect()
+      if (box.top < window.innerHeight * 0.85 && box.bottom > 0) figure.classList.add('is-drawn')
+      else observer.observe(figure)
+    })
   }
   document.addEventListener('astro:page-load', watch)
 </script>

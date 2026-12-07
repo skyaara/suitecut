@@ -1,0 +1,156 @@
+---
+// One code panel with a tab per way of doing the same thing.
+import { Code } from 'astro:components'
+
+export interface CodeTab {
+  label: string
+  lang: 'bash' | 'cpp' | 'json' | 'plaintext'
+  code: string
+}
+
+interface Props {
+  tabs: CodeTab[]
+  /** What the tabs choose between, for screen readers. */
+  label: string
+}
+
+const { tabs, label } = Astro.props
+const id = `tabs-${Math.random().toString(36).slice(2, 8)}`
+---
+
+<div class="code-block code-tabs" data-code-tabs>
+  <div class="code-tabs-bar">
+    <div class="code-tabs-list" role="tablist" aria-label={label}>
+      {
+        tabs.map((tab, index) => (
+          <button
+            type="button"
+            role="tab"
+            id={`${id}-tab-${index}`}
+            aria-controls={`${id}-panel-${index}`}
+            aria-selected={index === 0 ? 'true' : 'false'}
+            tabindex={index === 0 ? 0 : -1}
+          >
+            {tab.label}
+          </button>
+        ))
+      }
+    </div>
+    <button type="button" class="code-copy" data-copy-tab aria-label="Copy the code shown"
+      >Copy</button
+    >
+  </div>
+  {
+    tabs.map((tab, index) => (
+      <div
+        role="tabpanel"
+        id={`${id}-panel-${index}`}
+        aria-labelledby={`${id}-tab-${index}`}
+        hidden={index !== 0}
+      >
+        <Code code={tab.code} lang={tab.lang} theme="one-light" />
+      </div>
+    ))
+  }
+</div>
+
+<script>
+  // Wire up every panel on the page, including pages swapped in by the client router.
+  const setup = () => {
+    for (const root of document.querySelectorAll<HTMLElement>('[data-code-tabs]')) {
+      if (root.dataset.ready === 'true') continue
+      root.dataset.ready = 'true'
+      const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      const select = (chosen: HTMLButtonElement, focus = false) => {
+        for (const tab of tabs) {
+          const on = tab === chosen
+          tab.setAttribute('aria-selected', String(on))
+          tab.tabIndex = on ? 0 : -1
+          const panel = document.getElementById(tab.getAttribute('aria-controls') ?? '')
+          if (panel) panel.hidden = !on
+        }
+        if (focus) chosen.focus()
+      }
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => select(tab))
+        tab.addEventListener('keydown', (event) => {
+          const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+          if (step === 0) return
+          event.preventDefault()
+          const next = tabs[(index + step + tabs.length) % tabs.length]
+          if (next) select(next, true)
+        })
+      })
+
+      const copy = root.querySelector<HTMLButtonElement>('[data-copy-tab]')
+      let timer = 0
+      copy?.addEventListener('click', async () => {
+        const code = root.querySelector('[role="tabpanel"]:not([hidden]) code')?.textContent
+        if (code === undefined || code === null) return
+        window.clearTimeout(timer)
+        try {
+          await navigator.clipboard.writeText(code)
+          copy.textContent = 'Copied'
+        } catch {
+          copy.textContent = 'Copy failed'
+        }
+        timer = window.setTimeout(() => {
+          copy.textContent = 'Copy'
+        }, 1600)
+      })
+    }
+  }
+  document.addEventListener('astro:page-load', setup)
+</script>
+
+<style>
+  .code-tabs-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.3rem 0.4rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .code-tabs-list {
+    display: flex;
+    gap: 0.15rem;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .code-tabs-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  [role='tab'] {
+    flex: none;
+    padding: 0.2rem 0.7rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    background: transparent;
+    font: 500 13.5px / 24px var(--sans);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+      color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  [role='tab']:hover {
+    color: var(--heading);
+  }
+
+  [role='tab'][aria-selected='true'] {
+    color: var(--heading);
+    background: var(--paper);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  .code-tabs .code-copy {
+    font: 500 13.5px / 24px var(--sans);
+  }
+</style>

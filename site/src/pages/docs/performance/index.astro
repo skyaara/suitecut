@@ -31,40 +31,42 @@ const reproduce = `python3 scripts/verify-native-macos-recording.py \\
     capture, Metal NV12 conversion and <code>h264_videotoolbox</code> MP4, with 48 kHz page audio, the
     per-frame canvas-reallocation fixture and five CPU load workers.
   </p>
-  <table>
-    <thead>
-      <tr>
-        <th>Run</th>
-        <th>Distinct FPS</th>
-        <th>Held paints</th>
-        <th>Audio</th>
-        <th>Load average</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>120 s</td>
-        <td>119.07</td>
-        <td>112 (0.78%)</td>
-        <td>no silence</td>
-        <td>3.9–8.4</td>
-      </tr>
-      <tr>
-        <td>60 s</td>
-        <td>119.25</td>
-        <td>45 (0.62%)</td>
-        <td>no silence</td>
-        <td>8.0–11.4</td>
-      </tr>
-      <tr>
-        <td>10 s, A/V sync</td>
-        <td>120.00</td>
-        <td>0</td>
-        <td>8.33 ms audio delay</td>
-        <td>9.6–10.2</td>
-      </tr>
-    </tbody>
-  </table>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Run</th>
+          <th>Distinct FPS</th>
+          <th>Held paints</th>
+          <th>Audio</th>
+          <th>Load average</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>120 s</td>
+          <td>119.07</td>
+          <td>112 (0.78%)</td>
+          <td>no silence</td>
+          <td>3.9–8.4</td>
+        </tr>
+        <tr>
+          <td>60 s</td>
+          <td>119.25</td>
+          <td>45 (0.62%)</td>
+          <td>no silence</td>
+          <td>8.0–11.4</td>
+        </tr>
+        <tr>
+          <td>10 s, A/V sync</td>
+          <td>120.00</td>
+          <td>0</td>
+          <td>8.33 ms audio delay</td>
+          <td>9.6–10.2</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
   <p>
     The recorder dropped and coalesced no frames; held paints are frames CEF never delivered. The
     strict sustained 120 FPS gate did not pass on the longer runs on this busy host. An earlier run

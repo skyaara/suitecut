@@ -34,14 +34,16 @@ const runtime = `./bin/suitecut --session demo open https://example.com
 >
   <h1>Getting started</h1>
   <p>
-    suitecut is a browser engine built on CEF, and the native code around it. There is no Node.js
-    package: you link the C++ SDK, call its C ABI, or run the <code>suitecut-native-control</code>
-    command line, which is also an MCP server.
+    suitecut is a browser engine built on CEF, made to be embedded in other software. There is no
+    Node.js package: you link the C++ SDK, call its C ABI, ship the engine inside your own Mac app,
+    or run the <code>suitecut-native-control</code> command line, which is also an MCP server.
   </p>
+
+  <h2 id="choose">Choose how to embed it</h2>
   <ComponentRows />
   <p>
-    To see what happens between a paint and a finished recording, read
-    <a href={sitePath('/docs/how-it-works')}>how it works</a>.
+    All four sit on one native library and one engine. To see what happens between a paint and a
+    finished recording, read <a href={sitePath('/docs/how-it-works')}>how it works</a>.
   </p>
 
   <h2 id="release">The {release.name}</h2>
@@ -71,8 +73,9 @@ const runtime = `./bin/suitecut --session demo open https://example.com
   </p>
   <p>
     The engine needs CMake 3.21 or newer, Ninja, the exact CEF SDK named in
-    <code>native/browser/cef-build.json</code> and a pinned libyuv source. It is pinned to CEF 156.0.30
-    on stable Chromium 156.0.8078.96. Recording and streaming need FFmpeg and FFprobe.
+    <code>native/browser/cef-build.json</code>, a pinned libyuv source, and the curl 7.88 or newer,
+    OpenSSL 3, libpsl, ZLIB and Brotli development libraries. It is pinned to CEF 156.0.30 on stable
+    Chromium 156.0.8078.96. Recording and streaming need FFmpeg and FFprobe.
   </p>
   <p>
     {release.version} is qualified on macOS ARM64. All four archives are built for macOS 14; they were
@@ -130,4 +133,40 @@ const runtime = `./bin/suitecut --session demo open https://example.com
     The engine records WebM with page audio, or hardware H.264 MP4 on macOS. Commands and options
     are on <a href={sitePath('/docs/recording')}>recording and streaming</a>.
   </p>
+
+  <h2 id="main">On main since {release.version}</h2>
+  <p class="note is-unreleased">
+    These are on the main branch and listed as unreleased in the
+    <a href={`${repo}/CHANGELOG.md`}>changelog</a>. The {release.version} archives don't have them; build
+    from source to use them.
+  </p>
+  <ul class="dp-rows">
+    <li>
+      <a class="dp-link" href={sitePath('/docs/agents#main')}>Agents</a>
+      <span class="dp-detail"
+        >Observations as a text outline, refs that stay stable, replies that hold only what changed,
+        and code mode</span
+      >
+    </li>
+    <li>
+      <a class="dp-link" href={sitePath('/docs/embedding#main')}>Embedding</a>
+      <span class="dp-detail"
+        >Per-view scale, frame rate and BGRA frames, input that doesn't wait, zoom, find, native
+        menus, hidden background tabs and Core Animation remote-layer views</span
+      >
+    </li>
+    <li>
+      <a class="dp-link" href={sitePath('/docs/recording#main')}>Recording</a>
+      <span class="dp-detail"
+        >The agent driver's recording tool on the engine, and recordings that start on a quiet page</span
+      >
+    </li>
+    <li>
+      <a class="dp-link" href={`${repo}/docs/ci.md`}>Continuous integration</a>
+      <span class="dp-detail"
+        >Every push builds and tests the client SDK on Linux x64 and macOS ARM64 and builds the
+        engine</span
+      >
+    </li>
+  </ul>
 </DocsLayout>

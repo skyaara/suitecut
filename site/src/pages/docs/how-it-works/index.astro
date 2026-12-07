@@ -15,7 +15,7 @@ const engineRows: Row[] = [
   ['Sound', 'CEF’s audio stream callback, 48 kHz stereo PCM with the time of its first sample'],
   [
     'Backpressure',
-    'Callbacks never wait on a pipe: one frame and 100 audio packets can be pending',
+    'Callbacks never wait on a pipe: one frame per page can be pending, replaced by a newer one; audio is queued whole',
   ],
   ['Not used', 'No screenshot loop, no browser extension and no open debugging port'],
 ]
@@ -63,7 +63,7 @@ const benchmark: readonly (readonly string[])[] = [
     {
       engineRows.map(([key, value]) => (
         <li>
-          <span class="row-name">{key}</span>
+          <span>{key}</span>
           <span class="dp-detail">{value}</span>
         </li>
       ))
@@ -82,7 +82,7 @@ const benchmark: readonly (readonly string[])[] = [
     {
       clockRows.map(([key, value]) => (
         <li>
-          <span class="row-name">{key}</span>
+          <span>{key}</span>
           <span class="dp-detail">{value}</span>
         </li>
       ))
@@ -115,7 +115,7 @@ const benchmark: readonly (readonly string[])[] = [
     How it compares with the usual way to film Chrome, the DevTools screencast. On the same M4 Mac,
     the same 2x window and a page that redraws every frame for 5 seconds:
   </p>
-  <div class="table-wrap">
+  <div class="table-scroll">
     <table>
       <thead>
         <tr>
@@ -166,7 +166,9 @@ const benchmark: readonly (readonly string[])[] = [
   <Explainer explained={diagrams.nativeClient} />
   <p>
     In the macOS embed kit, an app opens a session, shows tabs in its own views and lets an agent
-    work in the same tabs. Each tab is controlled by one side at a time.
+    work in the same tabs. Each tab is controlled by one side at a time. <a
+      href={sitePath('/docs/embedding')}>Embedding</a
+    > has the API.
   </p>
   <Explainer explained={diagrams.together} />
 
@@ -181,39 +183,3 @@ const benchmark: readonly (readonly string[])[] = [
     options.
   </p>
 </DocsLayout>
-
-<style>
-  .row-name {
-    color: var(--heading);
-    font-weight: 600;
-  }
-
-  .table-wrap {
-    overflow-x: auto;
-    margin: var(--space-6) 0;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 16px;
-    line-height: 24px;
-  }
-
-  th,
-  td {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-    white-space: nowrap;
-  }
-
-  th {
-    color: var(--heading);
-    font-weight: 600;
-  }
-
-  td:first-child {
-    white-space: normal;
-  }
-</style>

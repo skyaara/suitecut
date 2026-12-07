@@ -5,7 +5,11 @@ import { sitePath } from '../lib/paths.js'
 
 <BaseLayout title="Page not found · suitecut" description="The requested page was not found.">
   <section class="not-found prose">
-    <h1>Page not found.</h1>
-    <p><a href={sitePath('/')}>Return home</a></p>
+    <h1>Page not found</h1>
+    <p class="lede">Nothing lives at this address. It may have moved when the site was rebuilt.</p>
+    <p>
+      <a class="tag" href={sitePath('/')}>Go home</a>
+      <a class="tag-outline" href={sitePath('/docs')}>Read the docs</a>
+    </p>
   </section>
 </BaseLayout>
