@@ -1,7 +1,5 @@
 ---
-import summary from '../../../benchmarks/results/summary.json'
 import CodeTabs, { type CodeTab } from '../components/CodeTabs.astro'
-import CompareFlow from '../components/CompareFlow.astro'
 import Explainer from '../components/Explainer.astro'
 import GitHubMark from '../components/GitHubMark.astro'
 import HeroVisual from '../components/HeroVisual.astro'
@@ -10,27 +8,32 @@ import { snippets } from '../data/components.js'
 import { diagrams } from '../data/diagrams.js'
 import { release } from '../data/release.js'
 import BaseLayout from '../layouts/BaseLayout.astro'
-import { captureRuns, clientRuns } from '../lib/benchmarks.js'
 import { sitePath } from '../lib/paths.js'
 
 const repository = 'https://github.com/skyaara/suitecut'
 
-// Why any of this matters, for someone who doesn't build browsers.
-const matters: { icon: IconName; name: string; text: string }[] = [
+// The page tells one story: what products need a browser for, why that is hard today, what
+// Suitecut does about it, how it sits in an app, and how to start.
+
+// What a product needs a real browser for, each with the guide that covers it.
+const needs: { icon: IconName; name: string; text: string; href: string }[] = [
   {
     icon: 'agent',
-    name: 'AI agents work on websites',
-    text: 'Booking, buying, research and forms all happen on web pages. An agent needs a real browser to see and use them. Suitecut puts one inside your product, where your users can watch it and step in.',
+    name: 'Agents that use websites',
+    text: 'Booking, buying and forms happen on web pages. An agent works in a real tab inside your product, where your users can watch it and take over.',
+    href: '/docs/agents',
   },
   {
     icon: 'app',
-    name: 'Your app gets a browser of its own',
-    text: 'Show live websites in your own windows, with your design around them, instead of sending people out to Chrome and hoping they come back.',
+    name: 'A browser in your app',
+    text: 'Show live websites in your own windows and your own design, instead of sending people out to Chrome.',
+    href: '/docs/embedding',
   },
   {
     icon: 'video',
     name: 'A record of what happened',
-    text: 'Record or stream what a person or an agent did on a page, as smooth video with sound, for reviews, support, training and demos.',
+    text: 'Record or stream what a person or an agent did on a page, as smooth video with its sound.',
+    href: '/docs/recording',
   },
 ]
 
@@ -106,136 +109,6 @@ const withSuitecut = [
   'Record, stream or hand the tab to an agent with one call',
 ]
 
-// How it compares. The suitecut column comes first.
-type Cell = { yes?: boolean; no?: boolean; text: string }
-const compareHead = [
-  'Suitecut',
-  'CEF on its own',
-  'Electron',
-  'System web view',
-  'Playwright, Puppeteer',
-]
-const compareRows: { label: string; cells: Cell[] }[] = [
-  {
-    label: 'Engine',
-    cells: [
-      { yes: true, text: 'Chromium 156 on CEF' },
-      { yes: true, text: 'Chromium' },
-      { yes: true, text: 'Chromium' },
-      { no: true, text: 'WebKit on macOS' },
-      { yes: true, text: 'Chromium, Firefox, WebKit' },
-    ],
-  },
-  {
-    label: 'Inside your own native app',
-    cells: [
-      { yes: true, text: 'Yes, in your views' },
-      { yes: true, text: 'Yes' },
-      { no: true, text: 'Your app becomes Electron' },
-      { yes: true, text: 'Yes' },
-      { no: true, text: 'A separate browser' },
-    ],
-  },
-  {
-    label: 'Browser code you write',
-    cells: [
-      { yes: true, text: 'Link one library' },
-      { no: true, text: 'Handlers, helpers, IPC' },
-      { yes: true, text: 'A JavaScript app shell' },
-      { yes: true, text: 'Little' },
-      { yes: true, text: 'Scripts' },
-    ],
-  },
-  {
-    label: 'Page video with sound',
-    cells: [
-      { yes: true, text: 'Built in: MP4, WebM, RTMP' },
-      { no: true, text: 'You build it' },
-      { no: true, text: 'You build it' },
-      { no: true, text: 'No' },
-      { no: true, text: 'Video without sound' },
-    ],
-  },
-  {
-    label: 'AI agent tools',
-    cells: [
-      { yes: true, text: 'observe, act, wait and MCP' },
-      { no: true, text: 'No' },
-      { no: true, text: 'No' },
-      { no: true, text: 'No' },
-      { text: 'Separate MCP package' },
-    ],
-  },
-  {
-    label: 'A person and an agent in one tab',
-    cells: [
-      { yes: true, text: 'Yes, with hand-off' },
-      { no: true, text: 'You build it' },
-      { no: true, text: 'You build it' },
-      { no: true, text: 'You build it' },
-      { no: true, text: 'No' },
-    ],
-  },
-]
-
-const uses: { icon: IconName; name: string; text: string; href: string }[] = [
-  {
-    icon: 'agent',
-    name: 'AI agents that browse',
-    text: 'Give a model three tools, observe, act and wait, over a real browser. Run it in your program or as an MCP server.',
-    href: '/docs/agents',
-  },
-  {
-    icon: 'app',
-    name: 'A browser inside your app',
-    text: 'Ship Chromium in your Mac app and draw each tab in your own views from GPU frames, with input passed straight through.',
-    href: '/docs/embedding',
-  },
-  {
-    icon: 'people',
-    name: 'People and agents together',
-    text: 'A person and an agent share the same tabs, cookies and storage, and hand control back and forth.',
-    href: '/docs/embedding',
-  },
-  {
-    icon: 'video',
-    name: 'Recording and live video',
-    text: 'Record what the page draws and plays to MP4 or WebM, or stream it live over RTMP, from the renderer itself.',
-    href: '/docs/recording',
-  },
-]
-
-const ours = (summary.tools as Record<string, { tasksPassed: number; tasksRun: number }>).suitecut
-const capture = captureRuns[0]
-const launch = clientRuns.find((row) => row.measure === 'Launch to ready')
-const evaluation = clientRuns.find((row) => row.measure === 'Small evaluation')
-const figures = [
-  {
-    value: capture?.fps ?? 0,
-    decimals: 0,
-    unit: 'fps',
-    label: 'sustained for two minutes at 1080p with page audio, on a 120 fps target',
-  },
-  {
-    value: launch?.native ?? 0,
-    decimals: 0,
-    unit: 'ms',
-    label: 'from launch to a ready engine, driven from C++',
-  },
-  {
-    value: evaluation?.native ?? 0,
-    decimals: 1,
-    unit: 'ms',
-    label: 'for a small JavaScript evaluation, round trip',
-  },
-  {
-    value: ours?.tasksPassed ?? 0,
-    decimals: 0,
-    unit: `/ ${ours?.tasksRun ?? 0}`,
-    label: 'agent tasks passed on public sites, against agent-browser and browser-use',
-  },
-]
-
 const ways = [
   {
     slug: 'native-sdk',
@@ -274,9 +147,8 @@ const ways = [
       <div class="hero-text">
         <h1 class="hero-title">Better Chromium, inside your app.</h1>
         <p class="hero-lede">
-          Suitecut is the CEF engine you embed. It turns the Chromium Embedded Framework into one
-          library, so your product gets a real browser inside it: tabs drawn in your own views,
-          video and sound recorded straight from the renderer, and AI agents working in the same
+          Suitecut turns the Chromium Embedded Framework into one library. Your product gets a real
+          browser inside it: tabs in your own views, video with its sound, and AI agents in the same
           tabs as your users.
         </p>
         <p class="hero-actions">
@@ -296,48 +168,37 @@ const ways = [
       </div>
     </section>
 
-    <section class="section" id="matters">
+    <section class="section" id="need">
       <header class="section-head" data-reveal>
-        <h2>Why it matters</h2>
+        <h2>Software now uses the web the way people do</h2>
         <p>
-          Software is starting to use the web the way people do. To do that well it needs a real
-          browser of its own, inside the product, not a copy of Chrome running somewhere else.
+          To do that well, it needs a real browser inside the product, not Chrome running beside it.
         </p>
       </header>
-      <ul class="matters">
+      <ul class="needs">
         {
-          matters.map((item, index) => (
+          needs.map((item, index) => (
             <li data-reveal style={`--d:${index * 90}ms`}>
-              <span class="matters-icon">
-                <Icon name={item.icon} />
-              </span>
-              <h3>{item.name}</h3>
-              <p>{item.text}</p>
+              <a href={sitePath(item.href)}>
+                <span class="needs-icon">
+                  <Icon name={item.icon} />
+                </span>
+                <h3>{item.name}</h3>
+                <p>{item.text}</p>
+                <span class="needs-more">
+                  Read the guide <Icon name="arrow" />
+                </span>
+              </a>
             </li>
           ))
         }
       </ul>
     </section>
 
-    <section class="section" id="why">
-      <header class="section-head" data-reveal>
-        <h2>Why not just drive Chrome?</h2>
-        <p>
-          Most browser tools run Chrome beside your product and watch it through the DevTools
-          protocol: commands over a debugging port, and the page sent back as pictures. Suitecut
-          runs CEF inside your app and takes each frame and its sound from the renderer itself.
-        </p>
-      </header>
-      <CompareFlow />
-    </section>
-
     <section class="section" id="problem">
       <header class="section-head" data-reveal>
-        <h2>Putting a real browser inside software is still a project</h2>
-        <p>
-          AI agents, recorders and native apps all need Chromium. Today every team picks one of
-          three compromises.
-        </p>
+        <h2>Getting one in is still a project</h2>
+        <p>Today every team picks one of three compromises.</p>
       </header>
       <ol class="today">
         {
@@ -357,9 +218,8 @@ const ways = [
       <header class="section-head" data-reveal>
         <h2>Suitecut does the CEF work once, so you don’t</h2>
         <p>
-          The engine is a real CEF program, pinned to the stable channel. Suitecut writes the CEF
-          side, ships it signed and puts one library in front of it. Embedding Chromium becomes a
-          link line instead of an integration project.
+          The engine is a real CEF program on the stable channel. Suitecut writes the CEF side,
+          signs it and puts one library in front of it.
         </p>
       </header>
       <div class="versus">
@@ -397,10 +257,9 @@ const ways = [
 
     <section class="section" id="inside">
       <header class="section-head" data-reveal>
-        <h2>Inside your app, not beside it</h2>
+        <h2>Your app stays the host</h2>
         <p>
-          No separate browser to install and no window to manage. Your app is the host: it owns the
-          session, shows the tabs, answers the prompts and decides what an agent may do.
+          It owns the session, shows the tabs, answers the prompts and decides what an agent may do.
         </p>
         <p class="section-link">
           <a href={sitePath('/explore?view=embed')} rel="nofollow"
@@ -413,106 +272,12 @@ const ways = [
       </div>
     </section>
 
-    <section class="section" id="compare">
-      <header class="section-head" data-reveal>
-        <h2>How it compares</h2>
-        <p>
-          Every other way to get a browser into a product gives up one of these. Suitecut is the
-          only one built to do all of them.
-        </p>
-      </header>
-      <div class="compare-scroll" data-reveal>
-        <table class="compare">
-          <thead>
-            <tr>
-              <th scope="col"><span class="visually-hidden">Feature</span></th>
-              {
-                compareHead.map((name, index) => (
-                  <th scope="col" class:list={{ ours: index === 0 }}>
-                    {name}
-                  </th>
-                ))
-              }
-            </tr>
-          </thead>
-          <tbody>
-            {
-              compareRows.map((row) => (
-                <tr>
-                  <th scope="row">{row.label}</th>
-                  {row.cells.map((cell, index) => (
-                    <td class:list={{ ours: index === 0, yes: cell.yes, no: cell.no }}>
-                      {cell.yes && <Icon name="check" />}
-                      {cell.no && <Icon name="cross" />}
-                      <span>{cell.text}</span>
-                    </td>
-                  ))}
-                </tr>
-              ))
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="section" id="uses">
-      <header class="section-head" data-reveal>
-        <h2>What you can build with it</h2>
-      </header>
-      <ul class="uses">
-        {
-          uses.map((item, index) => (
-            <li data-reveal style={`--d:${index * 80}ms`}>
-              <a href={sitePath(item.href)}>
-                <span class="uses-icon">
-                  <Icon name={item.icon} />
-                </span>
-                <h3>{item.name}</h3>
-                <p>{item.text}</p>
-                <span class="uses-more">
-                  Read more <Icon name="arrow" />
-                </span>
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </section>
-
-    <section class="section" id="numbers">
-      <header class="section-head" data-reveal>
-        <h2>Fast, because nothing sits in between</h2>
-        <p>
-          Frames and sound come from CEF’s own callbacks, not screenshots, and commands travel over
-          a private pipe, not a debugging port. Measured on an Apple M4; <a
-            href={sitePath('/benchmarks')}>every run and how to repeat it</a
-          >.
-        </p>
-      </header>
-      <dl class="figures">
-        {
-          figures.map((item, index) => (
-            <div data-reveal style={`--d:${index * 90}ms`}>
-              <dd>
-                <span data-count={item.value} data-decimals={item.decimals}>
-                  {item.value.toFixed(item.decimals)}
-                </span>
-                <small>{item.unit}</small>
-              </dd>
-              <dt>{item.label}</dt>
-            </div>
-          ))
-        }
-      </dl>
-    </section>
-
     <section class="section" id="developers">
       <div class="dev">
         <div class="dev-text" data-reveal>
-          <h2>One library, every interface</h2>
+          <h2>Start from the language you have</h2>
           <p>
-            C++, plain C from any language, a Mac app, a shell or an MCP client. They all sit on the
-            same native library, so whatever you start with keeps working as you grow.
+            C++, C from any language, a Mac app, a shell or an MCP client, all on the same library.
           </p>
           <ul class="ways">
             {
@@ -673,8 +438,8 @@ const ways = [
     text-wrap: pretty;
   }
 
-  /* The three compromises */
-  .matters {
+  /* What it is for */
+  .needs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1rem;
@@ -683,17 +448,27 @@ const ways = [
     list-style: none;
   }
 
-  .matters li {
-    display: grid;
-    align-content: start;
-    gap: 0.75rem;
+  .needs li {
     margin: 0;
+  }
+
+  .needs a {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    gap: 0.7rem;
+    height: 100%;
     padding: 1.75rem;
     border: 1px solid var(--line);
     background: var(--paper);
+    text-decoration: none;
+    transition: border-color 300ms var(--ease-out);
   }
 
-  .matters-icon {
+  .needs a:hover {
+    border-color: var(--heading);
+  }
+
+  .needs-icon {
     display: grid;
     place-items: center;
     width: 2.6rem;
@@ -703,25 +478,37 @@ const ways = [
     background: var(--heading);
   }
 
-  .matters-icon :global(.icon) {
+  .needs-icon :global(.icon) {
     width: 1.3rem;
     height: 1.3rem;
   }
 
-  .matters h3 {
-    margin: 0;
-    color: var(--heading);
-    font-size: 1.2rem;
-    letter-spacing: -0.02em;
-  }
-
-  .matters p {
-    margin: 0;
-    color: var(--text);
+  .needs p {
+    color: var(--muted);
     font-size: 16px;
     line-height: 1.6;
   }
 
+  .needs-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.4rem;
+    color: var(--heading);
+    font-size: 14.5px;
+  }
+
+  .needs-more :global(.icon) {
+    width: 1rem;
+    height: 1rem;
+    transition: transform 300ms var(--ease-out);
+  }
+
+  .needs a:hover .needs-more :global(.icon) {
+    transform: translateX(4px);
+  }
+
+  /* The three compromises */
   .today {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -853,197 +640,6 @@ const ways = [
     transform: none;
   }
 
-  /* The comparison */
-  .compare-scroll {
-    overflow-x: auto;
-    border: 1px solid var(--line);
-    background: var(--paper);
-  }
-
-  .compare {
-    width: 100%;
-    min-width: 56rem;
-    margin: 0;
-    border-collapse: collapse;
-    font-size: 15px;
-    line-height: 1.45;
-  }
-
-  .compare th,
-  .compare td {
-    padding: 1rem 1.1rem;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-    vertical-align: top;
-  }
-
-  .compare tbody tr:last-child > * {
-    border-bottom: 0;
-  }
-
-  .compare thead th {
-    color: var(--heading);
-    font-size: 14.5px;
-    font-weight: 500;
-  }
-
-  .compare tbody th {
-    width: 14rem;
-    color: var(--heading);
-    font-weight: 500;
-  }
-
-  .compare td {
-    color: var(--muted);
-  }
-
-  .compare td :global(.icon) {
-    width: 1rem;
-    height: 1rem;
-    margin: 0 0.4rem -0.15rem 0;
-    stroke-width: 2.2;
-  }
-
-  .compare td.yes :global(.icon) {
-    color: var(--heading);
-  }
-
-  .compare td.no :global(.icon) {
-    color: color-mix(in srgb, var(--muted) 70%, var(--paper));
-  }
-
-  .compare .ours {
-    color: var(--heading);
-    background: color-mix(in srgb, var(--accent) 6%, var(--paper));
-  }
-
-  .compare thead .ours {
-    color: var(--accent);
-  }
-
-  .compare td.ours :global(.icon) {
-    color: var(--accent);
-  }
-
-  /* What you can build */
-  .uses {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .uses li {
-    margin: 0;
-  }
-
-  .uses a {
-    display: grid;
-    grid-template-rows: auto auto 1fr auto;
-    gap: 0.7rem;
-    height: 100%;
-    padding: 1.6rem;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    text-decoration: none;
-    transition:
-      transform 300ms var(--ease-out),
-      box-shadow 300ms var(--ease-out),
-      border-color 300ms var(--ease-out);
-  }
-
-  .uses a:hover {
-    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
-    box-shadow: 0 22px 44px -28px rgb(0 0 0 / 0.35);
-    transform: translateY(-4px);
-  }
-
-  .uses-icon {
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    margin-bottom: 0.4rem;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 9%, var(--paper));
-  }
-
-  .uses-icon :global(.icon) {
-    width: 1.35rem;
-    height: 1.35rem;
-  }
-
-  .uses p {
-    color: var(--muted);
-    font-size: 15.5px;
-    line-height: 1.6;
-  }
-
-  .uses-more {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin-top: 0.4rem;
-    color: var(--heading);
-    font-size: 14.5px;
-    font-weight: 500;
-  }
-
-  .uses-more :global(.icon) {
-    width: 1rem;
-    height: 1rem;
-    transition: transform 300ms var(--ease-out);
-  }
-
-  .uses a:hover .uses-more :global(.icon) {
-    transform: translateX(4px);
-  }
-
-  /* Numbers */
-  .figures {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1rem;
-    margin: 0;
-  }
-
-  .figures > div {
-    display: grid;
-    align-content: start;
-    gap: 0.6rem;
-    padding: 1.75rem 1.5rem;
-    border: 1px solid var(--line);
-    background: var(--paper);
-  }
-
-  .figures dd {
-    display: flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    margin: 0;
-    color: var(--heading);
-    font-size: clamp(2rem, 3.4vw, 2.625rem);
-    font-weight: 500;
-    letter-spacing: -0.04em;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .figures small {
-    color: var(--muted);
-    font-size: 1.05rem;
-    font-weight: 500;
-    letter-spacing: 0;
-  }
-
-  .figures dt {
-    color: var(--muted);
-    font-size: 15px;
-    line-height: 1.55;
-  }
-
   /* Developers */
   .dev {
     display: grid;
@@ -1155,18 +751,13 @@ const ways = [
   }
 
   @media (max-width: 68rem) {
-    .uses,
-    .figures {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .dev {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
   @media (max-width: 52rem) {
-    .matters,
+    .needs,
     .today,
     .versus {
       grid-template-columns: minmax(0, 1fr);
@@ -1174,12 +765,8 @@ const ways = [
   }
 
   @media (max-width: 36rem) {
-    .uses,
-    .figures {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
     .versus-side,
+    .needs a,
     .today li {
       padding: 1.4rem;
     }

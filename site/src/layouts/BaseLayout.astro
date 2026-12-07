@@ -130,36 +130,17 @@ import GitHubMark from '../components/GitHubMark.astro'
           },
           { rootMargin: '120px 0px' },
         )
-        document.querySelectorAll('.hv, .cf, .dg-figure').forEach((item) => looping?.observe(item))
+        document.querySelectorAll('.hv, .dg-figure').forEach((item) => looping?.observe(item))
       }
       // The first page-load event can fire before this module runs, so watch now as well.
       watchLoops()
       document.addEventListener('astro:page-load', watchLoops)
     </script>
     <script is:inline>
-      // Blocks marked data-reveal rise into place the first time they are scrolled to, and
-      // numbers marked data-count count up to their value. The client router swaps pages
-      // without reloading, so this runs on every page load.
+      // Blocks marked data-reveal rise into place the first time they are scrolled to. The
+      // client router swaps pages without reloading, so this runs on every page load.
       ;(() => {
         const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-        const count = (element) => {
-          const target = Number(element.dataset.count)
-          const decimals = Number(element.dataset.decimals || 0)
-          if (still || !Number.isFinite(target)) return
-          const start = performance.now()
-          const step = (now) => {
-            const t = Math.min(1, (now - start) / 1400)
-            const eased = 1 - Math.pow(1 - t, 4)
-            element.textContent = (target * eased).toFixed(decimals)
-            if (t < 1) requestAnimationFrame(step)
-          }
-          element.textContent = (0).toFixed(decimals)
-          requestAnimationFrame(step)
-        }
-        const show = (element) => {
-          element.classList.add('is-in')
-          element.querySelectorAll('[data-count]').forEach(count)
-        }
         let observer
         const arm = () => {
           const items = document.querySelectorAll('[data-reveal]:not(.is-in)')
@@ -171,7 +152,7 @@ import GitHubMark from '../components/GitHubMark.astro'
             (entries) => {
               for (const entry of entries) {
                 if (!entry.isIntersecting) continue
-                show(entry.target)
+                entry.target.classList.add('is-in')
                 observer.unobserve(entry.target)
               }
             },
