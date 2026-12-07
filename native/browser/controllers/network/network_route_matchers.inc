@@ -241,17 +241,9 @@ void FallbackReady(const std::string& id, std::optional<NativeRouteRegistry::Inv
     if (!next_pause.public_prepared) {
       PrepareBody(next_pause.request.info, next_pause.deadline);
       next_pause.public_prepared = true;
-      const auto metadata = (next_pause.fetch_body ? next_pause.fetch_body->capacity() : 0) +
-                            next_pause.plan.bytes() + next_pause.original_url.capacity() +
-                            Json(next_pause.request.info).size() +
-                            Json(next_pause.overrides).size() +
-                            (next_pause.har_info ? Json(next_pause.har_info).size() : 0);
-      pause_metadata_bytes_ = pause_metadata_bytes_ - next_pause.metadata_bytes + metadata;
-      next_pause.metadata_bytes = metadata;
     }
     auto event = RouteEvent(next_id, next_pause, *invocation);
     if (!event) {
-      pause_metadata_bytes_ -= next_pause.metadata_bytes;
       auto rejected = CefDictionaryValue::Create();
       rejected->SetString("requestId", next_pause.fetch_id);
       RejectOversizedPause(rejected, next_pause.session,
@@ -285,7 +277,6 @@ void FinishPause(const std::string& id, const std::string& method, Dict params, 
   const double actual_deadline = deadline > 0 ? std::min(deadline, pause.deadline) : pause.deadline;
   GlobalRouteCallbackLeases().Revoke(callback_scope_, id);
   upload_bytes_ -= pause.body.size();
-  pause_metadata_bytes_ -= pause.metadata_bytes;
   CancelRouteFetches(id);
   paused_.erase(found);
   SendControl(

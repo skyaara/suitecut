@@ -36,6 +36,11 @@ struct LaunchOptions {
   // network agent. A host that will not read bodies can turn that off: each response is then
   // handled once, and body reads that need it fail saying so.
   bool response_bodies = true;
+  // Every event waits in the transport's queue until poll() takes it. A host that never polls
+  // sets this to false: events are dropped as they arrive instead of piling up, and the SuiteCut
+  // engine neither sends request and response events, which are most of the stream, nor keeps
+  // them for an event wait; such a wait fails saying so.
+  bool events = true;
   std::chrono::milliseconds startup_timeout{30000};
   std::chrono::milliseconds shutdown_timeout{5000};
   // Optional caller limits; 0 (the default) means no limit. SuiteCut adds

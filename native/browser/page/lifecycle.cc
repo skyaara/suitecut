@@ -401,26 +401,30 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
         NativeNetworkSend(session, method, params, std::move(callback), 0);
       },
       [this](Dict info) {
-        auto header = Header("network");
-        const auto json = Json(info);
         const auto event = info->GetString("event").ToString();
         if (event == "route" || event == "routematch") {
           if (ContextWorkerNetworkEvent(info)) return;
           engine_.ContextRoute(engine_.contexts()->ContextId(page_id_),
                                "page:" + std::to_string(page_id_), page_id_, nullptr, info);
         }
-        if (event == "request" || event == "response" || event == "requestfinished" ||
-            event == "requestfailed") {
+        const bool lifecycle = event == "request" || event == "response" ||
+                               event == "requestfinished" || event == "requestfailed";
+        if (lifecycle) {
           if (ContextWorkerNetworkEvent(info)) return;
           engine_.ContextNetwork(page_id_, info);
-          auto request = info->GetDictionary("request");
-          if (request && request->GetBool("serviceWorker")) return;
+        }
+        auto request = info->GetDictionary("request");
+        if (request && request->GetBool("serviceWorker")) return;
+        // A host that reads no request or response events is sent none, and none is kept for an
+        // event wait. Route events still go out: the host that set a route answers them.
+        if (!engine_.network_events() && (lifecycle || event == "requestupdated")) return;
+        auto header = Header("network");
+        const auto json = Json(info);
+        if (lifecycle) {
           const auto sequence = ++event_sequence_;
           header->SetDouble("sequence", static_cast<double>(sequence));
           JournalEvent(sequence, event, json);
         }
-        auto request = info->GetDictionary("request");
-        if (request && request->GetBool("serviceWorker")) return;
         SendPacket(header, std::vector<uint8_t>(json.begin(), json.end()));
       },
       [this](const std::string& error) { NetworkFatal(error); },
@@ -446,6 +450,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
         return writer_.TryEvent(header, std::vector<uint8_t>(bytes.begin(), bytes.end()));
       });
   network_->degraded = [this](const std::string& error) { Degraded(error); };
+  network_->SetRequestReads(engine_.network_events());
   network_->SetBoundedSender([this](const std::string& session, const std::string& method,
                                     Dict params, suitecut::NetworkControls::Result done,
                                     double deadline) {

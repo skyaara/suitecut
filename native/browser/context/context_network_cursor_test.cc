@@ -13,7 +13,7 @@ int main() {
   assert(parsed->GetType("afterSequence") == VTYPE_INT);
   assert(parsed->GetDouble("afterSequence") == 0);
   assert(suitecut::DictionaryNumber(parsed, "afterSequence") == 1);
-  Controls controls([](Controls::Dict) {});
+  Controls controls([](Controls::Dict, const std::string&) {});
   auto event = CefDictionaryValue::Create();
   event->SetString("event", "request");
   assert(controls.Observe(1, 1, event));

@@ -10,7 +10,13 @@ int main() {
   assert(cef_api_hash(CEF_API_VERSION, 0));
   using Controls = suitecut::NativeContextNetworkControls;
   std::vector<Controls::Dict> events;
-  Controls controls([&](Controls::Dict record) { events.push_back(record); });
+  Controls controls([&](Controls::Dict record, const std::string& json) {
+    // The text emitted is the record, written once.
+    auto wrapped = CefValue::Create();
+    wrapped->SetDictionary(record);
+    assert(json == CefWriteJSON(wrapped, JSON_WRITER_DEFAULT).ToString());
+    events.push_back(record);
+  });
   auto event = CefDictionaryValue::Create();
   event->SetString("event", "request");
   auto request = CefDictionaryValue::Create();
@@ -96,4 +102,20 @@ int main() {
   assert(worker_seen && controls.waiters() == 0);
   controls.Closed(9);
   assert(controls.records() == 0);
+  {
+    // With publication off nothing is recorded or emitted, and a wait says why at once.
+    size_t emitted = 0;
+    Controls silent([&](Controls::Dict, const std::string&) { ++emitted; }, false);
+    auto quiet = CefDictionaryValue::Create();
+    quiet->SetString("event", "request");
+    assert(silent.Observe(1, 1, quiet) && silent.ObserveWorker(1, worker, quiet));
+    assert(!silent.Observe(0, 1, quiet));
+    assert(emitted == 0 && silent.records() == 0 && silent.bytes() == 0 && silent.sequence() == 0);
+    bool refused = false;
+    assert(
+        silent.Wait(1, 1, "request", 7, 30, [&](bool ok, Controls::Dict, const std::string& error) {
+          refused = !ok && error.find("--suitecut-network-events=off") != std::string::npos;
+        }));
+    assert(refused && silent.waiters() == 0);
+  }
 }

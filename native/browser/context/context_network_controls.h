@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <deque>
 #include <functional>
@@ -18,18 +19,23 @@ class NativeContextNetworkControls {
  public:
   using Dict = CefRefPtr<CefDictionaryValue>;
   using Reply = std::function<void(bool, Dict, const std::string&)>;
-  using Emit = std::function<void(Dict)>;
-  explicit NativeContextNetworkControls(Emit emit) : emit_(std::move(emit)) {}
+  // A record and the JSON text it is published as.
+  using Emit = std::function<void(Dict, const std::string&)>;
+  // `publish` is false when no host reads network events (--suitecut-network-events=off):
+  // nothing is recorded or emitted, and a wait says so.
+  explicit NativeContextNetworkControls(Emit emit, bool publish = true)
+      : emit_(std::move(emit)), publish_(publish) {}
   bool Observe(int context, int page, Dict network) {
     if (context < 1 || page < 1 || !network || !Allowed(network->GetString("event").ToString()) ||
         sequence_ == 9007199254740991ULL)
       return false;
+    if (!publish_) return true;
     auto record = CefDictionaryValue::Create();
     record->SetInt("contextId", context);
     record->SetInt("pageId", page);
     record->SetDouble("sequence", static_cast<double>(sequence_ + 1));
     record->SetDictionary("network", network->Copy(false));
-    return Append(record);
+    return Append(context, record);
   }
   bool ObserveWorker(int context, Dict worker, Dict network) {
     if (context < 1 || !worker || !network || sequence_ == 9007199254740991ULL) return false;
@@ -45,23 +51,32 @@ class NativeContextNetworkControls {
         worker->GetType("url") != VTYPE_STRING ||
         (kind != "worker" && kind != "shared_worker" && kind != "service_worker"))
       return false;
+    if (!publish_) return true;
     auto record = CefDictionaryValue::Create();
     record->SetInt("contextId", context);
     record->SetDictionary("worker", worker->Copy(false));
     record->SetDouble("sequence", double(sequence_ + 1));
     record->SetDictionary("network", network->Copy(false));
-    return Append(record);
+    return Append(context, record);
   }
   bool Wait(int owner, int context, const std::string& event, double after, double deadline,
             Reply reply) {
+    if (!publish_ && reply) {
+      reply(false, nullptr, "Network events are off (--suitecut-network-events=off)");
+      return true;
+    }
     if (owner < 1 || context < 1 || !Allowed(event) || !reply || !std::isfinite(after) ||
         after < 0 || std::floor(after) != after || after > static_cast<double>(sequence_) ||
         !std::isfinite(deadline) || deadline < 0 || waiters_.contains(owner))
       return false;
     Waiter waiter{context, event, after, deadline, std::move(reply)};
-    for (const auto& record : journal_)
-      if (Matches(waiter, record.value)) {
-        waiter.reply(true, record.value->Copy(false), "");
+    // The journal is in sequence order: start at the first record past the cursor.
+    const auto first = std::upper_bound(
+        journal_.begin(), journal_.end(), after,
+        [](double cursor, const Record& record) { return cursor < double(record.sequence); });
+    for (auto record = first; record != journal_.end(); ++record)
+      if (Matches(waiter, *record)) {
+        waiter.reply(true, record->value->Copy(false), "");
         return true;
       }
     waiters_.emplace(owner, std::move(waiter));
@@ -89,13 +104,11 @@ class NativeContextNetworkControls {
       } else
         ++it;
     }
-    for (auto it = journal_.begin(); it != journal_.end();) {
-      if (it->value->GetInt("contextId") == context) {
-        journal_bytes_ -= it->bytes;
-        it = journal_.erase(it);
-      } else
-        ++it;
-    }
+    std::erase_if(journal_, [&](const Record& record) {
+      if (record.context != context) return false;
+      journal_bytes_ -= record.bytes;
+      return true;
+    });
     for (auto& reply : closing) reply(false, nullptr, "Native browser context is closed");
   }
   uint64_t sequence() const { return sequence_; }
@@ -109,13 +122,15 @@ class NativeContextNetworkControls {
   }
 
  private:
-  bool Append(Dict record) {
+  bool Append(int context, Dict value) {
+    // Written once: the text is what is emitted and what the journal's size counts.
     auto wrapped = CefValue::Create();
-    wrapped->SetDictionary(record);
-    const auto bytes = CefWriteJSON(wrapped, JSON_WRITER_DEFAULT).ToString().size();
-    ++sequence_;
-    journal_.push_back({record, bytes});
-    journal_bytes_ += bytes;
+    wrapped->SetDictionary(value);
+    const auto json = CefWriteJSON(wrapped, JSON_WRITER_DEFAULT).ToString();
+    journal_.push_back({value, json.size(), context, ++sequence_,
+                        value->GetDictionary("network")->GetString("event").ToString()});
+    const Record& record = journal_.back();
+    journal_bytes_ += record.bytes;
     std::vector<Reply> completed;
     for (auto it = waiters_.begin(); it != waiters_.end();) {
       if (Matches(it->second, record)) {
@@ -124,13 +139,18 @@ class NativeContextNetworkControls {
       } else
         ++it;
     }
-    emit_(record);
-    for (auto& reply : completed) reply(true, record->Copy(false), "");
+    emit_(value, json);
+    for (auto& reply : completed) reply(true, value->Copy(false), "");
     return true;
   }
+  // What a wait or a closing context reads is kept beside the value, so neither
+  // asks CEF for it record by record.
   struct Record {
     Dict value;
     size_t bytes;
+    int context;
+    uint64_t sequence;
+    std::string event;
   };
   struct Waiter {
     int context;
@@ -142,12 +162,12 @@ class NativeContextNetworkControls {
     return event == "request" || event == "response" || event == "requestfinished" ||
            event == "requestfailed";
   }
-  static bool Matches(const Waiter& waiter, Dict record) {
-    return record->GetInt("contextId") == waiter.context &&
-           record->GetDouble("sequence") > waiter.after &&
-           record->GetDictionary("network")->GetString("event") == waiter.event;
+  static bool Matches(const Waiter& waiter, const Record& record) {
+    return record.context == waiter.context && double(record.sequence) > waiter.after &&
+           record.event == waiter.event;
   }
   Emit emit_;
+  const bool publish_;
   std::map<int, Waiter> waiters_;
   std::deque<Record> journal_;
   size_t journal_bytes_ = 0;

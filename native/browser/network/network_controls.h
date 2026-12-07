@@ -113,7 +113,6 @@ class NetworkControls {
           }
           request->info->SetDictionary("headers", headers->Copy(false));
           request->request_headers_ready = true;
-          RetainMetadata(*request);
           Publish(BaseEvent("requestupdated", *request));
           FinishWaiters(*request);
           Settle(id);
@@ -122,7 +121,6 @@ class NetworkControls {
           auto request = FindLogical(id);
           if (!request || !request->request_headers_expected) return;
           request->request_header_error = error;
-          RetainMetadata(*request);
           Publish(BaseEvent("requestupdated", *request));
           FinishWaiters(*request);
           Settle(id);
@@ -135,7 +133,6 @@ class NetworkControls {
           request->response->SetDictionary("headers", headers->Copy(false));
           request->response->SetBool("_nativeHeadersObserved", true);
           request->response_headers_ready = true;
-          RetainMetadata(*request);
           Publish(BaseEvent("requestupdated", *request));
           FinishWaiters(*request);
           Settle(id);
@@ -144,7 +141,6 @@ class NetworkControls {
           auto request = FindLogical(id);
           if (!request) return;
           request->response_header_error = error;
-          RetainMetadata(*request);
           Publish(BaseEvent("requestupdated", *request));
           FinishWaiters(*request);
           Settle(id);
@@ -167,6 +163,10 @@ class NetworkControls {
   uint64_t PublishedPublication() const {
     return bodies_ ? bodies_->publication().PublishedCursor() : 0;
   }
+  // False when the host is sent no request events (--suitecut-network-events=off): it cannot
+  // name a request or hold an event cursor, so no event is kept for a later wait and a settled
+  // request keeps no answer for a read by id.
+  void SetRequestReads(bool reads) { request_reads_ = reads; }
   void SetObserver(Emit observer, std::function<bool()> active = {}) {
     observer_ = std::move(observer);
     observer_active_ = std::move(active);
@@ -198,10 +198,7 @@ class NetworkControls {
                 request.info->SetValue(name, fields->GetValue(name)->Copy());
             }
           };
-          if (auto request = FindLogical(id)) {
-            update(*request);
-            RetainMetadata(*request);
-          }
+          if (auto request = FindLogical(id)) update(*request);
           std::vector<std::string> resume;
           for (auto& [key, pause] : paused_)
             if (pause.request.logical_id == id) {
@@ -226,11 +223,6 @@ class NetworkControls {
               auto fetch_body = pause.fetch_body;
               if (fields->HasKey("postDataBodyId") && available)
                 fetch_body = std::make_shared<const std::vector<uint8_t>>(bytes);
-              const auto cost = (fetch_body ? fetch_body->capacity() : 0) + pause.plan.bytes() +
-                                pause.original_url.capacity() + Json(staged.info).size() +
-                                Json(pause.overrides).size() + (har ? Json(har).size() : 0);
-              pause_metadata_bytes_ = pause_metadata_bytes_ - pause.metadata_bytes + cost;
-              pause.metadata_bytes = cost;
               pause.request = std::move(staged);
               pause.har_info = std::move(har);
               pause.fetch_body = std::move(fetch_body);
@@ -567,7 +559,6 @@ class NetworkControls {
         if (it->second.har_work) it->second.har_work->ActualChannelClosed();
         GlobalRouteCallbackLeases().Revoke(callback_scope_, it->first);
         upload_bytes_ -= it->second.body.size();
-        pause_metadata_bytes_ -= it->second.metadata_bytes;
         CancelRouteFetches(it->first);
         it = paused_.erase(it);
       } else
@@ -622,7 +613,6 @@ class NetworkControls {
     released_.clear();
     released_keys_.clear();
     deferred_.clear();
-    request_metadata_bytes_ = 0;
     waiters_.clear();
     history_.clear();
     sessions_.clear();
@@ -631,7 +621,7 @@ class NetworkControls {
     frame_sessions_.clear();
     session_handoff_ = {};
     frame_descendant_ = {};
-    upload_bytes_ = pause_metadata_bytes_ = 0;
+    upload_bytes_ = 0;
     if (page_removals_) page_removals_->Clear();
   }
   void Cancel(int id) {
@@ -749,7 +739,6 @@ class NetworkControls {
       const auto pause = found->second;
       GlobalRouteCallbackLeases().Revoke(callback_scope_, id);
       upload_bytes_ -= pause.body.size();
-      pause_metadata_bytes_ -= pause.metadata_bytes;
       CancelRouteFetches(id);
       paused_.erase(id);
       auto params = CefDictionaryValue::Create();
@@ -814,7 +803,7 @@ class NetworkControls {
                    static_cast<int>(GlobalRouteCallbackLeases().SizeForScope(callback_scope_)));
     output->SetInt("networkRequests", static_cast<int>(requests_.size()));
     output->SetInt("networkReleasedRequests", static_cast<int>(released_.size()));
-    output->SetDouble("networkRequestMetadataBytes", static_cast<double>(request_metadata_bytes_));
+    output->SetDouble("networkRequestMetadataBytes", static_cast<double>(RequestMetadataBytes()));
     output->SetInt("networkRoutes", static_cast<int>(routes_.size()));
     output->SetInt("nativeHARRetainedPolicies",
                    int(NativeHARRouteRegistration::retained_policies()));
@@ -827,7 +816,7 @@ class NetworkControls {
     output->SetDouble("networkHARBytes", static_cast<double>(har_replay_bytes_));
     output->SetInt("networkPaused", static_cast<int>(paused_.size() + rejected_.size()));
     output->SetInt("networkRejectedPauses", static_cast<int>(rejected_.size()));
-    output->SetDouble("networkPausedMetadataBytes", static_cast<double>(pause_metadata_bytes_));
+    output->SetDouble("networkPausedMetadataBytes", static_cast<double>(PausedMetadataBytes()));
     output->SetDouble("networkPendingHeaderBytes", static_cast<double>(request_extras_->bytes()));
     output->SetInt("networkRequestHeaderHops", int(request_extras_->hops()));
     output->SetInt("networkRequestHeaderReceipts", int(request_extras_->receipts()));
@@ -904,7 +893,6 @@ class NetworkControls {
         if (!response_extras_->Expect(key, old.logical_id, old.response_headers_expected,
                                       now_() + 30000))
           return;
-        RetainMetadata(old);
         Publish(BaseEvent("response", old));
         old.finished = true;
         Publish(BaseEvent("requestfinished", old));
@@ -950,17 +938,13 @@ class NetworkControls {
       if (request.preflight)
         request.preflight_parent = initiator->GetString("requestId").ToString();
       auto previous_record = requests_.find(key);
-      if (previous_record != requests_.end()) {
-        request_metadata_bytes_ -= previous_record->second.metadata_bytes;
-        Unindex(previous_record->second.logical_id, key);
-      }
+      if (previous_record != requests_.end()) Unindex(previous_record->second.logical_id, key);
       logical_[request.logical_id] = key;
       requests_[key] = std::move(request);
       for (const auto& [route, pause] : paused_)
         if (pause.request.intercepted_policy && pause.request.native_id == native_id &&
             RouteRequest(native_id, pause.session) == &requests_.at(key))
           requests_.at(key).intercepted_policy = true;
-      RetainMetadata(requests_.at(key));
       const auto logical = requests_.at(key).logical_id;
       if (read_post) post_reads_->Prepare(logical, session, native_id, now_() + 30000);
       Publish(BaseEvent("request", requests_.at(key)));
@@ -985,7 +969,6 @@ class NetworkControls {
         if (!response_extras_->Expect(key, request.logical_id, request.response_headers_expected,
                                       now_() + 30000))
           return;
-        RetainMetadata(request);
         Publish(BaseEvent("response", request));
         FinishWaiters(request);
       } else if (method == "Network.loadingFinished" || method == "Network.loadingFailed") {
@@ -1230,6 +1213,10 @@ class NetworkControls {
         done(false, "Invalid native network event wait", "");
         return;
       }
+      if (!request_reads_) {
+        done(false, "Network events are off (--suitecut-network-events=off)", "");
+        return;
+      }
       for (const auto& record : history_)
         if (Number(record, "sequence") > after && EventMatches(record, event, pattern)) {
           done(true, "", Json(record));
@@ -1410,10 +1397,7 @@ class NetworkControls {
                         const std::string& session) {
     auto record = requests_.extract(old_key);
     if (record.empty() || requests_.contains(new_key)) {
-      if (!record.empty()) {
-        request_metadata_bytes_ -= record.mapped().metadata_bytes;
-        Unindex(record.mapped().logical_id, old_key);
-      }
+      if (!record.empty()) Unindex(record.mapped().logical_id, old_key);
       failure_("Conflicting native network request session handoff");
       return false;
     }
@@ -1429,7 +1413,6 @@ class NetworkControls {
     authentication_->NetworkMoved(native, previous, session);
     if (session_handoff_) session_handoff_(native, previous, session);
     auto& request = requests_.at(new_key);
-    RetainMetadata(request);
     Publish(BaseEvent("requestupdated", request));
     PruneFrameSessions();
     return true;
@@ -1611,7 +1594,6 @@ class NetworkControls {
         error, blocked_reason, request_header_error;
     std::string response_header_error, preflight_parent;
     Dict info, response;
-    size_t metadata_bytes = 0;
     bool finished = false, navigation = false, preflight = false, intercepted_policy = false,
          route_selection_complete = false, route_selection_failed = false,
          request_headers_ready = false, request_headers_expected = false,
@@ -1625,7 +1607,6 @@ class NetworkControls {
     NativeRouteRegistry::Plan plan;
     Request request;
     Dict overrides;
-    size_t metadata_bytes = 0;
     Dict har_info{};
     bool public_prepared = true, har_post_attempted = false;
     NativeHARRouteRegistration::Policy replay_policy{};
@@ -1647,18 +1628,30 @@ class NetworkControls {
   static double Number(Dict value, const char* key) {
     return value->GetType(key) == VTYPE_DOUBLE ? value->GetDouble(key) : value->GetInt(key);
   }
-  // Accounting only (networkRequestMetadataBytes); records are released with the page.
-  void RetainMetadata(Request& request) {
-    const size_t bytes =
-        (request.info ? Json(request.info).size() : 0) +
-        (request.response ? Json(request.response).size() : 0) + request.logical_id.size() +
-        request.native_id.size() + request.session.size() + request.frame.size() +
-        request.method.size() + request.url.size() + request.resource.size() +
-        request.redirected_from.size() + request.error.size() +
-        request.response_header_error.size() + request.request_header_error.size() +
-        request.preflight_parent.size() + 512;
-    request_metadata_bytes_ = request_metadata_bytes_ - request.metadata_bytes + bytes;
-    request.metadata_bytes = bytes;
+  // Accounting only (networkRequestMetadataBytes and networkPausedMetadataBytes), worked out
+  // when diagnostics ask. A running total meant writing a request's JSON on every event it took.
+  // Records are released with the page.
+  size_t RequestMetadataBytes() const {
+    size_t bytes = 0;
+    for (const auto& [key, request] : requests_)
+      bytes += (request.info ? Json(request.info).size() : 0) +
+               (request.response ? Json(request.response).size() : 0) + request.logical_id.size() +
+               request.native_id.size() + request.session.size() + request.frame.size() +
+               request.method.size() + request.url.size() + request.resource.size() +
+               request.redirected_from.size() + request.error.size() +
+               request.response_header_error.size() + request.request_header_error.size() +
+               request.preflight_parent.size() + 512;
+    return bytes;
+  }
+  size_t PausedMetadataBytes() const {
+    size_t bytes = 0;
+    for (const auto& [id, pause] : paused_)
+      bytes += (pause.fetch_body ? pause.fetch_body->capacity() : 0) + pause.plan.bytes() +
+               pause.original_url.capacity() +
+               (pause.request.info ? Json(pause.request.info).size() : 0) +
+               (pause.overrides ? Json(pause.overrides).size() : 0) +
+               (pause.har_info ? Json(pause.har_info).size() : 0);
+    return bytes;
   }
   // Logical id -> requests_ key. Released or replaced ids are unknown here.
   Request* FindLogical(const std::string& id) {
@@ -1718,12 +1711,14 @@ class NetworkControls {
     answer.info = CefDictionaryValue::Create();
     if (auto headers = request.info ? request.info->GetDictionary("headers") : nullptr)
       answer.info->SetDictionary("headers", headers->Copy(false));
-    request_metadata_bytes_ -= request.metadata_bytes;
     requests_.erase(found);
     logical_.erase(indexed);
     deferred_.erase(id);
     released_keys_.insert_or_assign(answer.session + "\n" + answer.native_id, id);
-    released_.insert_or_assign(id, std::move(answer));
+    // With no request reads the answer has one reader left: a late preflight asking whether
+    // its released parent's route selection failed.
+    if (request_reads_ || answer.route_selection_failed)
+      released_.insert_or_assign(id, std::move(answer));
   }
   // Handlers keep Request references across synchronous extras/waiter
   // callbacks; releases they cause wait until the outermost one returns.
@@ -1838,7 +1833,7 @@ class NetworkControls {
       return !waiter.second.event.empty();
     });
     auto json = waiting ? Json(data) : std::string();
-    history_.push_back(data->Copy(false));
+    if (request_reads_) history_.push_back(data->Copy(false));
     emit_(data);
     std::vector<int> matches;
     for (const auto& [id, waiter] : waiters_)
@@ -2245,12 +2240,7 @@ class NetworkControls {
     pause.public_prepared = !native_replay;
     pause.replay_policy = admitted_replay;
     if (admitted_replay) pause.replay_deadline = deadline;
-    pause.metadata_bytes = (pause.fetch_body ? pause.fetch_body->capacity() : 0) +
-                           pause.plan.bytes() + pause.original_url.capacity() +
-                           Json(pause.request.info).size() + Json(pause.overrides).size() +
-                           (pause.har_info ? Json(pause.har_info).size() : 0);
     if (native_replay) {
-      pause_metadata_bytes_ += pause.metadata_bytes;
       paused_.emplace(id, std::move(pause));
       MarkAdmittedPolicy(id);
       ResolvePreflights();
@@ -2279,7 +2269,6 @@ class NetworkControls {
                            "Native route callback lease allocation failed; actual request aborted");
       return;
     }
-    pause_metadata_bytes_ += pause.metadata_bytes;
     paused_.emplace(id, std::move(pause));
     MarkAdmittedPolicy(id);
     if (read_post) {
@@ -2411,12 +2400,6 @@ class NetworkControls {
       }
       auto staged_overrides = params->Copy(false);
       staged_overrides->Remove("requestId");
-      const auto metadata_bytes = (staged_fetch_body ? staged_fetch_body->capacity() : 0) +
-                                  pause.plan.bytes() + pause.original_url.capacity() +
-                                  Json(staged_request.info).size() + Json(staged_overrides).size() +
-                                  (staged_har_info ? Json(staged_har_info).size() : 0);
-      pause_metadata_bytes_ = pause_metadata_bytes_ - pause.metadata_bytes + metadata_bytes;
-      pause.metadata_bytes = metadata_bytes;
       pause.fetch_body = std::move(staged_fetch_body);
       pause.request = std::move(staged_request);
       pause.overrides = std::move(staged_overrides);
@@ -2435,7 +2418,6 @@ class NetworkControls {
               staged.info->SetValue(field, pause.request.info->GetValue(field)->Copy());
         }
         *native = std::move(staged);
-        RetainMetadata(*native);
         Publish(BaseEvent("requestupdated", *native));
       }
       if (action == "fallback") {
@@ -2505,7 +2487,8 @@ class NetworkControls {
   std::set<std::string> deferred_;
   size_t settle_hold_ = 0;
   std::deque<Dict> history_;
-  size_t upload_bytes_ = 0, pause_metadata_bytes_ = 0, request_metadata_bytes_ = 0;
+  size_t upload_bytes_ = 0;
+  bool request_reads_ = true;
   uint64_t sequence_ = 0, request_serial_ = 0, route_serial_ = 0;
   Dict headers_, context_headers_;
   bool offline_ = false, disposed_ = false, retained_admission_ = false;

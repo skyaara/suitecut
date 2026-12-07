@@ -251,6 +251,7 @@ int main(int argc, char** argv) {
   std::string profiles, response = "changes", output;
   bool text_output = false;
   int response_bodies = -1;  // -1: decided by the tools the host selected
+  int events = -1;           // likewise
   suitecut::control::SessionOptions session;
   Json observation{{"format", "outline"}};
   std::vector<std::string> words;
@@ -317,6 +318,10 @@ int main(int argc, char** argv) {
         response_bodies = 0;
       else if (argument == "--response-bodies")
         response_bodies = 1;
+      else if (argument == "--no-events")
+        events = 0;
+      else if (argument == "--events")
+        events = 1;
       else if (argument == "--fps") {
         const auto n = Json::parse(value()).as_int();
         if (n < 1 || n > 240) throw std::invalid_argument("Frame rate must be1..240");
@@ -380,7 +385,8 @@ int main(int argc, char** argv) {
                      "caller-owned Chrome\n"
                      "  --profile PATH --browser-arg ARG --headed --fps N\n"
                      "  --response-bodies|--no-response-bodies (off when the tools cannot read "
-                     "them)\n  --tls-ca PEM --tls-cert PEM "
+                     "them)\n  --events|--no-events (request and response events and the event "
+                     "queue; off when no tool reads them)\n  --tls-ca PEM --tls-cert PEM "
                      "--tls-key PEM --connect-header Name:value\n  --credential-vault PATH "
                      "--credential-password-env ENV_NAME\n"
                      "JSON-lines: {\"tool\":\"observe\",\"arguments\":{}}; --simple exposes only "
@@ -440,11 +446,16 @@ int main(int argc, char** argv) {
     // bodies, so a host whose tools are fixed and leave those out (MCP, JSON lines with --tools,
     // --simple) goes without. A named session picks its tools per command, so it keeps them
     // unless told.
-    const bool reads_bodies =
-        named || profiles.empty() || profiles.find("network") != std::string::npos ||
-        profiles.find("debug") != std::string::npos || profiles.find("all") != std::string::npos;
-    options.response_bodies =
-        response_bodies < 0 ? (reads_bodies && !simple_only) : response_bodies == 1;
+    const bool reads_network =
+        (named || profiles.empty() || profiles.find("network") != std::string::npos ||
+         profiles.find("debug") != std::string::npos ||
+         profiles.find("all") != std::string::npos) &&
+        !simple_only;
+    options.response_bodies = response_bodies < 0 ? reads_network : response_bodies == 1;
+    // The same hosts have no tool that takes an event off the queue (`events` is a debug tool)
+    // or waits for a request, so the engine sends them none: queued unread, a session's events
+    // would grow without end.
+    options.events = events < 0 ? reads_network : events == 1;
     if (!options.cdp_endpoint.empty() && options.backend == suitecut::BrowserBackend::cef)
       throw std::invalid_argument("--connect requires the chromium or firefox backend");
     std::shared_ptr<suitecut::CredentialVault> vault;

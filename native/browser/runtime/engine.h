@@ -39,6 +39,12 @@ class Engine {
   suitecut::NativeContextWorkerNetwork& worker_network();
   void ContextWorkerNetwork(int context, const std::string& owner, Dict worker, Dict info);
   void ContextNetwork(int page, Dict info);
+  // False under --suitecut-network-events=off: the host has no tool that reads request and
+  // response events, so they are neither sent to it nor journaled for waits.
+  bool network_events() const { return network_events_; }
+  // False under --suitecut-private-bodies=off: the host reads no response body, so none is
+  // buffered for it.
+  bool response_bodies() const { return response_bodies_; }
   void ContextConsole(int page, Dict info);
   std::shared_ptr<suitecut::AcceptedInspectorWork> AcceptedInspector() const noexcept;
   std::shared_ptr<suitecut::AcceptedReaderWork> AcceptedReader() const noexcept;
@@ -129,6 +135,10 @@ class Engine {
   int width_, height_, fps_;
   double scale_;
   bool i420_, closing_ = false, deadline_timer_active_ = false;
+  const bool network_events_ =
+      CefCommandLine::GetGlobalCommandLine()->GetSwitchValue("suitecut-network-events") != "off";
+  const bool response_bodies_ =
+      CefCommandLine::GetGlobalCommandLine()->GetSwitchValue("suitecut-private-bodies") != "off";
   suitecut::NativeShutdownFence shutdown_fence_;
   std::map<int, CefRefPtr<Source>> sources_;
   std::map<int, CefRefPtr<Source>> locator_handler_leases_;

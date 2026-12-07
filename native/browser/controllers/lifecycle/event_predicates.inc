@@ -62,6 +62,11 @@ void StartEventPredicate(int id, std::uint64_t generation, Dict config) {
     Complete(id, false, "Unsupported native event predicate");
     return;
   }
+  if (!engine_.network_events() && (event == "request" || event == "response" ||
+                                    event == "requestfinished" || event == "requestfailed")) {
+    Complete(id, false, "Network events are off (--suitecut-network-events=off)");
+    return;
+  }
   std::uint64_t after = event_sequence_;
   if (config->HasKey("afterSequence")) {
     const auto type = config->GetType("afterSequence");

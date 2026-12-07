@@ -121,8 +121,9 @@ int main() {
   assert(!controls.Handle(4, 1, next, command, 99, [](bool, Dict, const std::string&) {}));
   // Deduplication must not orphan the second observer's real body reservation.
   std::vector<Dict> body_events;
-  suitecut::NativeContextNetworkControls journal(
-      [&](Dict record) { body_events.push_back(record->GetDictionary("network")->Copy(false)); });
+  suitecut::NativeContextNetworkControls journal([&](Dict record, const std::string&) {
+    body_events.push_back(record->GetDictionary("network")->Copy(false));
+  });
   Controls bodies([&](int context, Dict actual_worker, Dict event) {
     assert(journal.ObserveWorker(context, actual_worker, event));
   });
