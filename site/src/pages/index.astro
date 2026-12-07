@@ -1,13 +1,12 @@
 ---
 import summary from '../../../benchmarks/results/summary.json'
+import AgentLoop from '../components/AgentLoop.astro'
 import CodeTabs, { type CodeTab } from '../components/CodeTabs.astro'
 import CompareFlow from '../components/CompareFlow.astro'
-import Explainer from '../components/Explainer.astro'
 import GitHubMark from '../components/GitHubMark.astro'
 import HeroVisual from '../components/HeroVisual.astro'
 import Icon, { type IconName } from '../components/Icon.astro'
 import { snippets } from '../data/components.js'
-import { diagrams } from '../data/diagrams.js'
 import { release } from '../data/release.js'
 import BaseLayout from '../layouts/BaseLayout.astro'
 import { captureRuns, clientRuns, windowCapture } from '../lib/benchmarks.js'
@@ -87,30 +86,62 @@ suitecut --session demo screenshot --output /tmp/results.png
 suitecut --session demo close`
 
 const codeTabs: CodeTab[] = [
-  { label: 'Mac app', lang: 'cpp', code: embedShort },
-  { label: 'C++', lang: 'cpp', code: snippets.cppCode },
-  { label: 'C', lang: 'cpp', code: snippets.cCode },
   { label: 'MCP', lang: 'json', code: snippets.mcpConfig },
   { label: 'Shell', lang: 'bash', code: shell },
+  { label: 'C++', lang: 'cpp', code: snippets.cppCode },
+  { label: 'C', lang: 'cpp', code: snippets.cCode },
+  { label: 'Mac app', lang: 'cpp', code: embedShort },
 ]
 
-// What you'd build on CEF alone, against what you do with suitecut.
-const withCef = [
-  'Subclass CefApp and CefClient and their handlers',
-  'Render off screen with CefRenderHandler::OnPaint',
-  'Capture sound with CefAudioHandler',
-  'Bundle the CEF framework and its helper apps, and sign each one',
-  'Route pointer, keys, IME, dialogs, downloads and permissions',
-  'Design a protocol between your app and the browser process',
-  'Build recording, streaming and agent tools on top',
+// Each job an app has when it embeds Chromium: what it takes on CEF alone, and what it
+// takes with Suitecut. The last row's Suitecut side is the CMake code itself.
+const versus: { job: string; cef: string; ours: string }[] = [
+  {
+    job: 'Your code',
+    cef: 'Subclass CefApp and CefClient and their handlers',
+    ours: 'Link SuiteCut::Client, or call its C ABI',
+  },
+  {
+    job: 'Drawing',
+    cef: 'Render off screen with CefRenderHandler::OnPaint',
+    ours: 'Frames arrive in your view as IOSurfaces',
+  },
+  {
+    job: 'Sound',
+    cef: 'Capture it with CefAudioHandler and keep it in step',
+    ours: 'Comes with the frames, on the same clock',
+  },
+  {
+    job: 'Shipping',
+    cef: 'Bundle the CEF framework and its helper apps, and sign each one',
+    ours: 'Copy one signed folder into your app bundle',
+  },
+  {
+    job: 'Input and prompts',
+    cef: 'Route pointer, keys, IME, dialogs, downloads and permissions',
+    ours: 'Input passes straight through; prompts come to your app',
+  },
+  {
+    job: 'Talking to it',
+    cef: 'Design a protocol between your app and the browser process',
+    ours: 'Open a session, open a tab, attach a view',
+  },
+  {
+    job: 'Recording and agents',
+    cef: 'Build recording, streaming and agent tools on top',
+    ours: 'One call to record, stream or hand the tab to an agent',
+  },
+  {
+    job: 'Your build',
+    cef: 'CMake for CEF, its wrapper library and each helper app',
+    ours: '',
+  },
 ]
-const withSuitecut = [
-  'Link SuiteCut::Client, or call its C ABI',
-  'Copy one signed folder into your app bundle',
-  'Open a session, open a tab, attach a view',
-  'Frames arrive as IOSurfaces; prompts come to your app',
-  'Record, stream or hand the tab to an agent with one call',
-]
+
+const buildCode = `<code>${[
+  '<span>find_package</span>(SuiteCutClient CONFIG REQUIRED)',
+  '<span>target_link_libraries</span>(app PRIVATE SuiteCut::Client)',
+].join('\n')}</code>`
 
 // How it compares. The suitecut column comes first.
 type Cell = { yes?: boolean; no?: boolean; text: string }
@@ -196,6 +227,22 @@ type Bar = { name: string; value: number; label: string; ours?: boolean }
 const seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`
 const bench: { name: string; text: string; better: string; rows: Bar[]; note: string }[] = [
   {
+    name: 'Ready for an agent',
+    text: 'Launch to a ready browser, then 33 agent tasks on public sites.',
+    better: 'Lower is better',
+    rows: [
+      ['suitecut', 'Suitecut'],
+      ['browser-use', 'browser-use'],
+      ['agent-browser', 'agent-browser'],
+    ].map(([key = '', name = ''], index) => ({
+      name,
+      value: tools[key]?.launchMs ?? 0,
+      label: `${seconds(tools[key]?.launchMs ?? 0)} · ${tools[key]?.tasksPassed ?? 0}/${tools[key]?.tasksRun ?? 0} tasks`,
+      ours: index === 0,
+    })),
+    note: `Driven straight from C++, the native client is ready in ${launch?.native ?? 0} ms.`,
+  },
+  {
     name: 'Filming a page',
     text: 'Browser CPU time to film 5 s of a page that redraws every frame, in the same window.',
     better: 'Lower is better',
@@ -225,65 +272,80 @@ const bench: { name: string; text: string; better: string; rows: Bar[]; note: st
     ],
     note: `On its own the recorder held ${Math.round(recording?.fps ?? 0)} fps at 1080p with page sound for two minutes.`,
   },
-  {
-    name: 'Ready for an agent',
-    text: 'Launch to a ready browser, then 33 agent tasks on public sites.',
-    better: 'Lower is better',
-    rows: [
-      ['suitecut', 'Suitecut'],
-      ['browser-use', 'browser-use'],
-      ['agent-browser', 'agent-browser'],
-    ].map(([key = '', name = ''], index) => ({
-      name,
-      value: tools[key]?.launchMs ?? 0,
-      label: `${seconds(tools[key]?.launchMs ?? 0)} · ${tools[key]?.tasksPassed ?? 0}/${tools[key]?.tasksRun ?? 0} tasks`,
-      ours: index === 0,
-    })),
-    note: `Driven straight from C++, the native client is ready in ${launch?.native ?? 0} ms.`,
-  },
 ]
 
+// One way in per code tab, in the same order: choosing one shows its code.
 const ways = [
+  {
+    slug: 'native-control',
+    name: 'Hand it to an agent',
+    code: '--mcp',
+    text: 'An MCP server over stdio. Tool groups decide what the model is offered.',
+  },
+  {
+    slug: 'native-control',
+    name: 'Script it from a shell',
+    code: '--session',
+    text: 'A named session keeps one browser alive between commands.',
+  },
   {
     slug: 'native-sdk',
     name: 'Link a library',
     code: 'SuiteCut::Client',
-    text: 'C++20 headers and a versioned C ABI, static or shared. One CMake target, no CEF headers.',
+    text: 'C++20 headers, static or shared. One CMake target and no CEF headers.',
+  },
+  {
+    slug: 'native-sdk',
+    name: 'Call it from any language',
+    code: 'C ABI',
+    text: 'A versioned C ABI for anything that can call C.',
   },
   {
     slug: 'embed-kit',
     name: 'Ship it in your Mac app',
-    code: 'macOS embed kit',
-    text: 'One signed folder copied into your bundle. Tabs arrive in your own views as GPU frames.',
+    code: 'embed kit',
+    text: 'One signed folder in your bundle. Tabs arrive in your own views as GPU frames.',
+  },
+]
+
+// What Suitecut gives an agent, and the people around it.
+const gives: { icon: IconName; name: string; text: string }[] = [
+  {
+    icon: 'agent',
+    name: 'Tools made for models',
+    text: 'observe, act and wait. The page comes back as a short outline with stable refs, and an action returns only what changed.',
   },
   {
-    slug: 'engine',
-    name: 'Run the engine',
-    code: 'suitecut-browser',
-    text: 'The CEF program as a sandboxed child process: JSON on stdin, frames and sound on stdout.',
+    icon: 'people',
+    name: 'A person can take over',
+    text: 'The agent and your user share one tab, its cookies and storage. Whoever holds it acts; the other is refused.',
   },
   {
-    slug: 'native-control',
-    name: 'Hand it to an agent',
-    code: 'suitecut-native-control',
-    text: 'The same library as a command line with sessions, and as an MCP server over stdio.',
+    icon: 'video',
+    name: 'Every run on video',
+    text: 'Record or stream what the agent did, with the page’s sound, straight from the renderer.',
+  },
+  {
+    icon: 'app',
+    name: 'Inside your product',
+    text: 'The tab lives in your app, not in a browser beside it, so your users see the agent work.',
   },
 ]
 ---
 
 <BaseLayout
-  title="Suitecut · the CEF engine you embed"
-  description="Suitecut turns the Chromium Embedded Framework into one library: real Chromium inside your app, recorded and streamed from the renderer, with AI agent tools and an MCP server built in."
+  title="Suitecut · agent-first Chromium for your app"
+  description="Suitecut is an agent-first Chromium engine on CEF: AI agents work in real tabs inside your app over MCP or C++, people can take over, and every run is recorded with its sound."
   current="home"
 >
   <div class="home">
     <section class="hero">
       <div class="hero-text">
-        <h1 class="hero-title">Better Chromium, inside your app.</h1>
+        <h1 class="hero-title">Agent-first Chromium, in your app.</h1>
         <p class="hero-lede">
-          Suitecut turns the Chromium Embedded Framework into one library. Your product gets a real
-          browser inside it: tabs in your own views, video with its sound, and AI agents in the same
-          tabs as your users.
+          Suitecut is a Chromium engine built for AI agents first. Your agent works in real tabs
+          inside your product, your users can watch it and take over, and every run is recorded with
+          its sound.
         </p>
         <p class="hero-actions">
           <a class="tag tag-lg" href={sitePath('/docs')}>
@@ -321,66 +383,87 @@ const ways = [
           signs it and puts one library in front of it.
         </p>
       </header>
-      <div class="versus">
-        <div class="versus-side versus-before" data-reveal>
-          <h3>With CEF on its own</h3>
-          <ul>
+      <div class="versus-scroll" data-reveal>
+        <table class="versus">
+          <thead>
+            <tr>
+              <th scope="col"><span class="visually-hidden">Job</span></th>
+              <th scope="col" class="versus-cef">With CEF on its own</th>
+              <th scope="col" class="versus-ours">With Suitecut</th>
+            </tr>
+          </thead>
+          <tbody>
             {
-              withCef.map((item, index) => (
-                <li style={`--d:${index * 60}ms`}>
-                  <Icon name="cross" />
-                  {item}
-                </li>
+              versus.map((row, index) => (
+                <tr style={`--d:${index * 70}ms`}>
+                  <th scope="row">{row.job}</th>
+                  <td class="versus-cef">
+                    <Icon name="cross" />
+                    <span>{row.cef}</span>
+                  </td>
+                  <td class="versus-ours">
+                    <Icon name="check" />
+                    {row.ours ? (
+                      <span>{row.ours}</span>
+                    ) : (
+                      <pre class="versus-code" set:html={buildCode} />
+                    )}
+                  </td>
+                </tr>
               ))
             }
-          </ul>
-        </div>
-        <div class="versus-side versus-after" data-reveal style="--d:120ms">
-          <h3>With Suitecut</h3>
-          <ul>
-            {
-              withSuitecut.map((item, index) => (
-                <li style={`--d:${index * 60 + 200}ms`}>
-                  <Icon name="check" />
-                  {item}
-                </li>
-              ))
-            }
-          </ul>
-          <pre
-            class="versus-code"><code><span>find_package</span>(SuiteCutClient CONFIG REQUIRED)
-<span>target_link_libraries</span>(app PRIVATE SuiteCut::Client)</code></pre>
-        </div>
+          </tbody>
+        </table>
       </div>
+    </section>
+
+    <section class="section" id="agents">
+      <header class="section-head" data-reveal>
+        <h2>Built for agents first</h2>
+        <p>
+          An agent works in a real Chromium tab through three tools. Your users can watch it, take
+          over, and play it back.
+        </p>
+      </header>
+      <div data-reveal>
+        <AgentLoop />
+      </div>
+      <ul class="gives">
+        {
+          gives.map((item, index) => (
+            <li data-reveal style={`--d:${index * 80}ms`}>
+              <Icon name={item.icon} />
+              <h3>{item.name}</h3>
+              <p>{item.text}</p>
+            </li>
+          ))
+        }
+      </ul>
     </section>
 
     <section class="section" id="ways">
       <header class="section-head" data-reveal>
-        <h2>One engine, four ways in</h2>
-        <p>
-          A C++ SDK, a C ABI for any language, a command line and MCP server, and a kit for Mac
-          apps. They all drive the same engine, and get the same recordings, streams and views out.
-        </p>
+        <h2>Connect it your way</h2>
+        <p>Start with MCP, script it from a shell, or build it into your own app.</p>
       </header>
-      <div data-reveal>
-        <Explainer explained={diagrams.engine} layout="row" tour />
-      </div>
-      <div class="dev">
-        <div class="dev-text" data-reveal>
-          <ul class="ways">
-            {
-              ways.map((item) => (
-                <li>
-                  <a href={sitePath(`/components/${item.slug}`)}>
-                    <b>{item.name}</b>
-                    <code>{item.code}</code>
-                    <span>{item.text}</span>
-                  </a>
-                </li>
-              ))
-            }
-          </ul>
-        </div>
+      <div class="dev" data-ways>
+        <ol class="ways" data-reveal>
+          {
+            ways.map((item, index) => (
+              <li>
+                <button
+                  type="button"
+                  data-way={index}
+                  aria-pressed={index === 0 ? 'true' : 'false'}
+                >
+                  <b>{item.name}</b>
+                  <code>{item.code}</code>
+                  <span>{item.text}</span>
+                </button>
+              </li>
+            ))
+          }
+        </ol>
         <div class="dev-code" data-reveal style="--d:120ms">
           <CodeTabs tabs={codeTabs} label="Ways to use Suitecut" />
         </div>
@@ -507,6 +590,24 @@ const ways = [
   </div>
 </BaseLayout>
 
+<script>
+  // Choosing a way in shows its code tab, and choosing a tab marks its way.
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('[data-ways]')
+    if (!root || root.dataset.wired !== undefined) return
+    root.dataset.wired = ''
+    const ways = [...root.querySelectorAll<HTMLButtonElement>('[data-way]')]
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+    const mark = (index: number) =>
+      ways.forEach((way, at) => way.setAttribute('aria-pressed', String(at === index)))
+    ways.forEach((way, index) => way.addEventListener('click', () => tabs[index]?.click()))
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => mark(index))
+      tab.addEventListener('focus', () => mark(index))
+    })
+  })
+</script>
+
 <style>
   .home {
     --section: clamp(4.5rem, 10vw, 8rem);
@@ -629,95 +730,130 @@ const ways = [
     text-wrap: pretty;
   }
 
-  /* Before and after */
+  /* Before and after: one row per job, CEF on the left and Suitecut on the right. */
   .versus {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-  }
-
-  .versus-side {
-    padding: 2rem;
-    border: 1px solid var(--line);
-  }
-
-  .versus-before {
-    background: var(--card-sunken);
-  }
-
-  .versus-after {
-    position: relative;
-    background: var(--paper);
-    border-color: var(--heading);
-    box-shadow: 0 24px 50px -32px rgb(0 0 0 / 0.35);
-  }
-
-  .versus ul {
-    display: grid;
-    gap: 0.8rem;
-    margin: 1.25rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .versus li {
-    display: flex;
-    gap: 0.7rem;
+    width: 100%;
     margin: 0;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 16px;
     line-height: 1.5;
   }
 
-  .versus li :global(.icon) {
-    flex: none;
+  .versus th,
+  .versus td {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .versus thead th {
+    padding-top: 1.25rem;
+    padding-bottom: 1.1rem;
+    border-bottom-color: var(--rule-strong);
+    color: var(--heading);
+    font-size: 1.1875rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+  }
+
+  .versus tbody th {
+    width: 12rem;
+    padding-left: 0;
+    color: var(--muted);
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+
+  .versus tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .versus td {
+    width: calc((100% - 12rem) / 2);
+  }
+
+  .versus td.versus-cef {
+    color: var(--muted);
+    background: var(--card-sunken);
+  }
+
+  .versus thead .versus-cef {
+    background: var(--card-sunken);
+  }
+
+  /* The Suitecut column is one dark-edged card from its heading to its last row. */
+  .versus .versus-ours {
+    color: var(--heading);
+    background: var(--paper);
+    border-right: 1px solid var(--heading);
+    border-left: 1px solid var(--heading);
+  }
+
+  .versus thead .versus-ours {
+    border-top: 1px solid var(--heading);
+  }
+
+  .versus tbody tr:last-child .versus-ours {
+    border-bottom: 1px solid var(--heading);
+  }
+
+  .versus td {
+    display: table-cell;
+  }
+
+  .versus td > * {
+    vertical-align: top;
+  }
+
+  .versus td :global(.icon) {
+    float: left;
     width: 1.25rem;
     height: 1.25rem;
-    margin-top: 0.1rem;
+    margin: 0.1rem 0.7rem 0 0;
     padding: 0.15rem;
   }
 
-  .versus-before li {
-    color: var(--muted);
+  .versus td > span {
+    display: block;
+    overflow: hidden;
   }
 
-  .versus-before li :global(.icon) {
+  .versus-cef :global(.icon) {
     color: var(--muted);
     background: color-mix(in srgb, var(--line) 80%, transparent);
   }
 
-  .versus-after li {
-    color: var(--heading);
-  }
-
-  .versus-after li :global(.icon) {
+  .versus-ours :global(.icon) {
     color: var(--on-accent);
     background: var(--accent);
     stroke-width: 2.4;
   }
 
   .versus-code {
-    margin: 1.5rem 0 0;
-    padding: 1rem 1.1rem;
     overflow-x: auto;
+    margin: 0;
+    padding: 0.75rem 0.9rem;
     color: var(--on-ink);
     background: var(--heading);
-    font: 500 13px / 1.7 var(--code);
+    font: 500 12.5px / 1.7 var(--code);
   }
 
   .versus-code span {
     color: color-mix(in srgb, var(--on-ink) 60%, transparent);
   }
 
-  /* The items in each list come in one by one once the list is in view. */
-  :global(.js) .versus-side li {
+  /* The rows come in one by one once the table is in view. */
+  :global(.js) .versus tbody tr {
     opacity: 0;
-    transform: translateX(-8px);
+    transform: translateY(6px);
     transition:
       opacity 500ms var(--ease-out) var(--d, 0ms),
       transform 600ms var(--ease-out) var(--d, 0ms);
   }
 
-  :global(.js) .versus-side:global(.is-in) li {
+  :global(.js) .versus-scroll:global(.is-in) tbody tr {
     opacity: 1;
     transform: none;
   }
@@ -963,25 +1099,55 @@ const ways = [
     transform: translateX(4px);
   }
 
-  /* Developers */
-  .dev {
+  /* What an agent gets */
+  .gives {
     display: grid;
-    margin-top: clamp(2.5rem, 5vw, 4rem);
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    align-items: start;
-    gap: 3rem 4rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-top: 0;
+    list-style: none;
   }
 
-  .home .dev-text > p {
-    margin-top: 1.1rem;
+  .gives li {
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 1.5rem;
+    border-left: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .gives li:first-child {
+    border-left: 0;
+  }
+
+  .gives :global(.icon) {
+    width: 1.35rem;
+    height: 1.35rem;
+    margin-bottom: 0.35rem;
+    color: var(--heading);
+  }
+
+  .gives p {
     color: var(--muted);
-    font-size: 1.125rem;
-    line-height: 1.65;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  /* Ways in: each one shows its own code. */
+  .dev {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    gap: 2rem 3rem;
   }
 
   .ways {
     display: grid;
-    margin: 2rem 0 0;
+    margin: 0;
     padding: 0;
     border-top: 1px solid var(--line);
     list-style: none;
@@ -992,18 +1158,45 @@ const ways = [
     border-bottom: 1px solid var(--line);
   }
 
-  .ways a {
+  .ways button {
+    position: relative;
     display: grid;
     grid-template-columns: auto 1fr;
     align-items: baseline;
     gap: 0.3rem 0.75rem;
-    padding: 1rem 0.25rem;
-    text-decoration: none;
-    transition: padding 300ms var(--ease-out);
+    width: 100%;
+    padding: 1rem 1rem 1rem 1.25rem;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--duration-hover) var(--ease-hover);
   }
 
-  .ways a:hover {
-    padding-left: 0.75rem;
+  .ways button::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 3px;
+    background: var(--heading);
+    transform: scaleY(0);
+    transition: transform 300ms var(--ease-out);
+  }
+
+  .ways button:hover {
+    background: var(--panel);
+  }
+
+  .ways button[aria-pressed='true'] {
+    background: var(--paper);
+  }
+
+  .ways button[aria-pressed='true']::before {
+    transform: none;
   }
 
   .ways b {
@@ -1082,21 +1275,77 @@ const ways = [
     .dev {
       grid-template-columns: minmax(0, 1fr);
     }
+
+    .gives {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .gives li:nth-child(3) {
+      border-left: 0;
+    }
+
+    .gives li:nth-child(n + 3) {
+      border-top: 1px solid var(--line);
+    }
   }
 
   @media (max-width: 52rem) {
-    .bench,
-    .versus {
+    .bench {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* On a narrow screen each job is a card: its name, then CEF, then Suitecut. */
+    .versus thead {
+      display: none;
+    }
+
+    .versus,
+    .versus tbody,
+    .versus tr,
+    .versus th,
+    .versus td {
+      display: block;
+      width: auto;
+    }
+
+    .versus tbody {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+    }
+
+    .versus tbody th {
+      padding: 0 0 0.5rem;
+      border: 0;
+    }
+
+    .versus td,
+    .versus tbody tr:last-child > td {
+      border: 1px solid var(--line);
+    }
+
+    .versus .versus-ours,
+    .versus tbody tr:last-child .versus-ours {
+      border: 1px solid var(--heading);
+      border-top: 0;
     }
   }
 
   @media (max-width: 36rem) {
-    .guides {
+    .guides,
+    .gives {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .versus-side,
+    .gives li,
+    .gives li:nth-child(3) {
+      border-left: 0;
+    }
+
+    .gives li + li {
+      border-top: 1px solid var(--line);
+    }
+
     .bench-card {
       padding: 1.4rem;
     }

@@ -124,56 +124,6 @@ const { diagram, class: className } = Astro.props
       step.addEventListener('blur', () => show(kept))
       step.addEventListener('click', () => keep(choice))
     })
-    tour(figure, steps.length, (step) => show(step < 0 ? kept : { step, ids: stepIds[step] ?? [] }))
-  }
-
-  // An explainer marked data-tour lights its steps one after another while it is on
-  // screen. The first time someone points at it, focuses it or touches it, the tour ends
-  // for good and the diagram is theirs.
-  const tourStep = 3600
-  function tour(figure: HTMLElement, count: number, light: (step: number) => void) {
-    const box = figure.closest<HTMLElement>('[data-tour]')
-    if (!box || count === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    box.style.setProperty('--tour-step', `${tourStep}ms`)
-    let at = -1
-    let timer: number | undefined
-    let over = false
-    const next = () => {
-      at = (at + 1) % count
-      light(at)
-    }
-    const pause = () => {
-      window.clearInterval(timer)
-      timer = undefined
-      delete box.dataset.touring
-    }
-    const start = () => {
-      if (over || timer !== undefined) return
-      box.dataset.touring = ''
-      next()
-      timer = window.setInterval(next, tourStep)
-    }
-    const end = () => {
-      if (over) return
-      over = true
-      pause()
-      observer.disconnect()
-      light(-1)
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) start()
-        else pause()
-      },
-      { threshold: 0.6 },
-    )
-    observer.observe(figure)
-    box.addEventListener('pointerover', (event) => {
-      if (event.pointerType === 'mouse') end()
-    })
-    box.addEventListener('pointerdown', end)
-    box.addEventListener('focusin', end)
-    document.addEventListener('astro:before-swap', pause, { once: true })
   }
 
   document.addEventListener('astro:page-load', () => {

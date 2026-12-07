@@ -2,19 +2,15 @@
 // A diagram with its explanation: numbered steps beside or under it, and the same
 // numbers on the diagram. A step and the parts it talks
 // about light up together, from either side; the drawing's own script does it.
-// `layout="row"` puts the steps in a row under a full-width drawing; `tour` walks
-// through the steps by itself while the diagram is in view, until someone points at it.
 import { type Explained } from '../data/diagrams.js'
 import { type Diagram as DiagramData, type DiagramNode } from '../lib/diagram.js'
 import Diagram from './Diagram.astro'
 
 interface Props {
   explained: Explained
-  layout?: 'side' | 'row'
-  tour?: boolean
 }
 
-const { explained, layout = 'side', tour = false }: Props = Astro.props
+const { explained }: Props = Astro.props
 const byId = new Map(explained.diagram.nodes.map((node) => [node.id, node]))
 // A step's number sits on a corner of its first part: the corner the part's arrows
 // keep furthest from, so no arrow runs through the number.
@@ -72,8 +68,8 @@ const diagram: DiagramData = {
 }
 ---
 
-<div class:list={['explainer-box', { 'is-row': layout === 'row' }]}>
-  <div class="explainer" data-explainer data-tour={tour ? '' : undefined}>
+<div class="explainer-box">
+  <div class="explainer" data-explainer>
     <div class="explainer-art">
       <Diagram diagram={diagram} />
       <p class="explainer-hint">Point at a box or a step to trace it. Click to keep it lit.</p>
@@ -201,75 +197,8 @@ const diagram: DiagramData = {
     background: var(--accent);
   }
 
-  /* In a row: the drawing takes the full width and the steps sit side by side under it. */
-  .explainer-box.is-row {
-    margin: 0;
-  }
-
-  .is-row .explainer-art {
-    padding: clamp(1rem, 3vw, 2.5rem);
-    background: var(--paper);
-  }
-
-  .is-row .explainer-steps {
-    overflow: hidden;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    border: 1px solid var(--rule);
-    border-top: 0;
-  }
-
-  .is-row .explainer {
-    gap: 0;
-  }
-
-  /* Lines only between steps, however many fit on a line: each step draws a line on its
-     top and left, and the list clips the ones on its outer edges. */
-  .is-row .explainer-steps li,
-  .is-row .explainer-steps li:first-child {
-    margin: -1px 0 0 -1px;
-    border-top: 1px solid var(--rule);
-    border-left: 1px solid var(--rule);
-  }
-
-  .is-row .explainer-steps button {
-    height: 100%;
-    align-content: start;
-    padding: var(--space-5) var(--space-4) var(--space-5) 3.5rem;
-    font-size: 15px;
-    line-height: 24px;
-  }
-
-  .is-row .explainer-steps button::before {
-    top: calc(var(--space-5) + 1px);
-    left: var(--space-4);
-  }
-
-  /* While the tour runs, a bar under the current step fills until the next one. */
-  .explainer-steps button::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 2px;
-    background: var(--heading);
-    transform: scaleX(0);
-    transform-origin: left;
-  }
-
-  [data-touring] .explainer-steps button.is-current::after {
-    animation: explainer-tour var(--tour-step, 3600ms) linear both;
-  }
-
-  @keyframes explainer-tour {
-    to {
-      transform: none;
-    }
-  }
-
   @container (min-width: 62rem) {
-    .explainer-box:not(.is-row) .explainer {
+    .explainer {
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
       align-items: center;
       gap: var(--space-10);
