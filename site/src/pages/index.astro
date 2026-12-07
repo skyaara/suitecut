@@ -49,8 +49,6 @@ const codeTabs: CodeTab[] = [
   { label: 'Shell', lang: 'bash', code: shell },
 ]
 
-const builtOn = ['Chromium 156', 'CEF 156.0.30', 'Metal', 'VideoToolbox', 'FFmpeg', 'MCP']
-
 // The three ways products get a browser today, and what each costs.
 const today: { name: string; text: string; cost: string }[] = [
   {
@@ -279,9 +277,6 @@ const ways = [
       <div class="hero-visual">
         <HeroVisual />
       </div>
-      <ul class="built-on" aria-label="Built on">
-        {builtOn.map((name) => <li>{name}</li>)}
-      </ul>
     </section>
 
     <section class="section" id="why">
@@ -593,24 +588,6 @@ const ways = [
 
   .hero-visual {
     margin-top: clamp(3rem, 6vw, 4.5rem);
-  }
-
-  .built-on {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.75rem 2.5rem;
-    margin: clamp(3rem, 6vw, 4.5rem) 0 0;
-    padding: 0;
-    color: color-mix(in srgb, var(--muted) 85%, var(--paper));
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    list-style: none;
-  }
-
-  .built-on li {
-    margin: 0;
   }
 
   @keyframes rise {

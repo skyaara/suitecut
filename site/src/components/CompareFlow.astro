@@ -603,18 +603,24 @@ const gains = [
     }
   }
 
+  /* A slice of sound: a small box like a frame, with a level meter inside. */
   .cf-wave {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 2px;
-    height: 1.2rem;
+    width: 1.9rem;
+    height: 1.4rem;
+    border: 1.5px solid var(--heading);
+    border-radius: 999px;
+    background: var(--paper);
     animation: cf-fade-fast var(--loop) linear infinite;
     animation-delay: inherit;
   }
 
   .cf-wave i {
-    width: 3px;
-    height: 100%;
+    width: 2px;
+    height: 0.6rem;
     border-radius: 2px;
     background: var(--heading);
     animation: cf-bar 0.8s ease-in-out infinite alternate;
