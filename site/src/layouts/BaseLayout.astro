@@ -130,7 +130,7 @@ import GitHubMark from '../components/GitHubMark.astro'
           },
           { rootMargin: '120px 0px' },
         )
-        document.querySelectorAll('.hv, .dg-figure').forEach((item) => looping?.observe(item))
+        document.querySelectorAll('.hv, .cf, .dg-figure').forEach((item) => looping?.observe(item))
       }
       // The first page-load event can fire before this module runs, so watch now as well.
       watchLoops()

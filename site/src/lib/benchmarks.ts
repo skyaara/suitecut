@@ -49,3 +49,32 @@ export const reproduceCapture = `python3 scripts/verify-native-macos-recording.p
   --duration-ms 120000 --case 1920x1080@120:audio --load-workers 5 \\
   --required-distinct-fps 120 --require-no-recorder-drops --require-native-capture \\
   --require-source-continuity`
+
+// Filming the same 2x window on the M4 for 5 s while the page redraws every frame: the
+// DevTools screencast against Suitecut's hook on the window's layer (docs/how-it-works).
+export const windowCapture = [
+  {
+    capture: 'Chrome screencast, JPEG, 2x',
+    fps: '54–58',
+    gap: '32–40 ms',
+    cpu: '11.7–12.7 s',
+    fpsHigh: 58,
+    cpuHigh: 12.7,
+  },
+  {
+    capture: 'Chrome screencast, PNG, 2x',
+    fps: '53',
+    gap: '41 ms',
+    cpu: '12.7 s',
+    fpsHigh: 53,
+    cpuHigh: 12.7,
+  },
+  {
+    capture: 'Shared browser layer hook, 2x',
+    fps: '60',
+    gap: '18.5 ms',
+    cpu: '1.7–2.3 s',
+    fpsHigh: 60,
+    cpuHigh: 2.3,
+  },
+]

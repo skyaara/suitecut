@@ -4,6 +4,7 @@ import CodeBlock from '../../../components/CodeBlock.astro'
 import Explainer from '../../../components/Explainer.astro'
 import { diagrams } from '../../../data/diagrams.js'
 import DocsLayout from '../../../layouts/DocsLayout.astro'
+import { windowCapture } from '../../../lib/benchmarks.js'
 import { sitePath } from '../../../lib/paths.js'
 
 const repo = 'https://github.com/skyaara/suitecut/blob/main'
@@ -29,11 +30,7 @@ const clockRows: Row[] = [
 
 const record = `{"id":3,"cmd":"record-start","path":"/abs/out.mp4","fps":60,"area":"page","width":0,"height":0,"audio":false,"ffmpegPath":"ffmpeg"}`
 
-const benchmark: readonly (readonly string[])[] = [
-  ['Chrome screencast, JPEG, 2x', '54–58', '32–40 ms', '11.7–12.7 s'],
-  ['Chrome screencast, PNG, 2x', '53', '41 ms', '12.7 s'],
-  ['Shared browser layer hook, 2x', '60', '18.5 ms', '1.7–2.3 s'],
-]
+const benchmark = windowCapture.map((row) => [row.capture, row.fps, row.gap, row.cpu])
 ---
 
 <DocsLayout
