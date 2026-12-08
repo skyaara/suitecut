@@ -137,6 +137,43 @@ void BeginRendererRecovery(int id, Dict message, int timeout) {
     Complete(id, false, "Invalid native recovery load state");
     return;
   }
+  // Where the recovery goes: by default the page that crashed, reloaded. A
+  // host leaving the page names its target instead, so a page that crashes
+  // its renderer as it loads is never loaded again on the way out.
+  if ((message->HasKey("url") &&
+       (message->GetType("url") != VTYPE_STRING || message->GetString("url").empty())) ||
+      (message->HasKey("history") &&
+       (message->GetType("history") != VTYPE_STRING ||
+        (message->GetString("history").ToString() != "back" &&
+         message->GetString("history").ToString() != "forward"))) ||
+      (message->HasKey("url") && message->HasKey("history"))) {
+    Complete(id, false, "Invalid native recovery target");
+    return;
+  }
+  const auto target_url = message->HasKey("url") ? message->GetString("url").ToString() : "";
+  const auto history = message->HasKey("history") ? message->GetString("history").ToString() : "";
+  if (!target_url.empty()) {
+    // The same URLs navigateFrame takes.
+    CefURLParts parts;
+    const auto scheme = target_url.find('\0') == std::string::npos && CefParseURL(target_url, parts)
+                            ? CefString(&parts.scheme).ToString()
+                            : "";
+    if (scheme != "http" && scheme != "https" && scheme != "about" && scheme != "data" &&
+        scheme != "file") {
+      Complete(id, false, "Invalid native recovery URL");
+      return;
+    }
+  }
+  // A recovery already on its way joins this one to its load; one going
+  // somewhere else would be dropped, so it is refused instead.
+  if (recovery_requested_ && (!target_url.empty() || !history.empty())) {
+    Complete(id, false, "Native renderer recovery is already in progress");
+    return;
+  }
+  // With no entry that way, the recovery is a reload, as a history command
+  // with nowhere to go leaves a live page where it is.
+  const bool back = history == "back" && browser_->CanGoBack();
+  const bool forward = history == "forward" && browser_->CanGoForward();
   const auto invocation = suitecut::CurrentNativeWorkOrigin().locator_handler_invocation;
   if (invocation && !recovery_handler_receipts_.contains(invocation)) {
     recovery_handler_receipts_.emplace(invocation, suitecut::RetainNativeLocatorHandlerAsync());
@@ -149,8 +186,11 @@ void BeginRendererRecovery(int id, Dict message, int timeout) {
   }
   Navigation nav;
   nav.frame = main_frame_id_;
-  nav.url = frame->second.url;
-  nav.api = "page.reload";
+  nav.url = target_url.empty() ? frame->second.url : target_url;
+  nav.api = !target_url.empty() ? "page.goto"
+            : back          ? "page.goBack"
+            : forward       ? "page.goForward"
+                            : "page.reload";
   nav.timeout = timeout;
   nav.wait = wait;
   nav.next = true;
@@ -162,6 +202,15 @@ void BeginRendererRecovery(int id, Dict message, int timeout) {
   operation_frames_[id] = main_frame_id_;
   operation_sessions_[id] = frame->second.session;
   navigations_[id] = std::move(nav);
-  if (dispatch) browser_->Reload();
+  if (dispatch) {
+    if (!target_url.empty())
+      browser_->GetMainFrame()->LoadURL(target_url);
+    else if (back)
+      browser_->GoBack();
+    else if (forward)
+      browser_->GoForward();
+    else
+      browser_->Reload();
+  }
   CheckNavigations();
 }

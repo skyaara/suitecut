@@ -12,7 +12,7 @@ suitecut-browser.app/                 the engine (com.suitecut.browser)
   Contents/MacOS/suitecut-browser
   Contents/Resources/                 icon, CEF and libyuv licences
   Contents/Frameworks/
-    Chromium Embedded Framework.framework   official CEF 156.0.30, en.lproj only
+    Chromium Embedded Framework.framework   CEF 156.0.30 (codec build), en.lproj only
     suitecut-browser Helper.app             .helper
     suitecut-browser Helper (GPU).app       .helper.gpu       allow-jit
     suitecut-browser Helper (Renderer).app  .helper.renderer  allow-jit
@@ -104,24 +104,33 @@ from macOS 26. On Apple it now uses `strtod_l` in the C locale.
 - The kit is not notarized. Notarization sends the files to Apple and needs
   the owner's approval.
 
-## CEF build: official by default
+## CEF build: codecs by default
 
 - `cef-build.json` has two macOS pins:
+  - `macosarm64` is OpenArch's codec build of the same CEF tag, with
+    `proprietary_codecs=true` and `ffmpeg_branding="Chrome"`.
   - `macosarm64Official` is the official archive from
     cef-builds.spotifycdn.com. Its sha256 is `731b599e…b855` and its sha1
     matches CEF's index.
-  - `macosarm64` is OpenArch's codec build.
-- **The kit's default is the official build, which plays no H.264, AAC or
-  HEVC.** The codec build is a third-party build with no codec patent
-  licence, so a kit installed on other people's Macs defaults to the
-  official archive.
-- `--cef codecs` packages the codec build instead. The engine must then be
-  built against that SDK too; the packager checks the build's `CEF_ROOT`.
+- **The kit's default is the codec build (since 2026-12-08), which plays
+  H.264, AAC and HEVC.** Sites such as Twitch need them; the official build
+  can't play them at all.
+- **Licensing:** the codec build is a third-party build with no codec patent
+  licence. Shipping it is the same position as Electron apps, which ship
+  these decoders by default.
+- `--cef official` packages the official archive instead, with no
+  proprietary decoders. Either way the engine must be built against the
+  same SDK; the packager checks the build's `CEF_ROOT`.
+- The release workflow (`.github/workflows/release.yml`) builds the engine a
+  second time against the codec SDK for the kit. The runtime archive keeps
+  the official build: its packager marks a codec build as held from
+  publication (`publicationHold`).
 
 ## Size
 
-The kit's files total 333 MB (318 MiB): the framework is 276 MiB, the
-session 7 MiB and the licences 5 MiB. Before thinning they total 381 MB.
+The codec kit's files total 336 MB (320 MiB): the framework is 277 MiB,
+the session 7 MiB and the licences 5 MiB. Before thinning they total
+383 MB. The official kit was 333 MB.
 - Thinning keeps only `en.lproj` of the framework's 220 locale folders.
   SwiftShader is kept.
 - Chromium falls back to en-US for any other language. On this Mac
@@ -138,12 +147,12 @@ session 7 MiB and the licences 5 MiB. Before thinning they total 381 MB.
 # Static libraries for macOS 14
 python3 scripts/build-embed-kit-deps-macos.py fetch --work .suitecut/kit-deps
 python3 scripts/build-embed-kit-deps-macos.py build --work .suitecut/kit-deps
-# The pinned official SDK
-python3 scripts/package-embed-kit-macos.py fetch-cef --cef official --dest .suitecut/cef-official-sdk
+# The pinned codec SDK (--cef official for the official one)
+python3 scripts/package-embed-kit-macos.py fetch-cef --cef codecs --dest .suitecut/cef-codecs-sdk
 # The engine
 P=$PWD/.suitecut/kit-deps/prefix
 cmake -S native/browser -B .suitecut/kit-engine-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPROJECT_ARCH=arm64 \
-  -DCEF_ROOT=$PWD/.suitecut/cef-official-sdk -DLIBYUV_ROOT=$PWD/.suitecut/libyuv \
+  -DCEF_ROOT=$PWD/.suitecut/cef-codecs-sdk -DLIBYUV_ROOT=$PWD/.suitecut/libyuv \
   -DCMAKE_PREFIX_PATH=$P "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local" \
   -DOPENSSL_ROOT_DIR=$P -DOPENSSL_USE_STATIC_LIBS=ON \
   -DSUITECUT_PSL_INCLUDE_DIR=$P/include -DSUITECUT_PSL=$P/lib/libpsl.a \
@@ -157,7 +166,7 @@ cmake -S native/client -B .suitecut/kit-client-build -G Ninja -DCMAKE_BUILD_TYPE
 cmake --build .suitecut/kit-client-build --target suitecut-session \
   suitecut-native-cef_host_events suitecut-native-cef_embed_frames suitecut-embed-sample --parallel 2
 # The kit, then its checks
-python3 scripts/package-embed-kit-macos.py package --cef official --cef-sdk .suitecut/cef-official-sdk \
+python3 scripts/package-embed-kit-macos.py package --cef codecs --cef-sdk .suitecut/cef-codecs-sdk \
   --engine-build .suitecut/kit-engine-build --session .suitecut/kit-client-build/suitecut-session \
   --deps .suitecut/kit-deps --output .suitecut/embed-kit --replace
 python3 scripts/verify-embed-kit-macos.py --kit .suitecut/embed-kit \
@@ -169,7 +178,8 @@ python3 scripts/verify-embed-kit-macos.py --kit .suitecut/embed-kit \
 Build steps above run one at a time at `--parallel 2`; on a shared Mac, run
 them through its build-slot wrapper.
 
-`scripts/verify-embed-kit-macos.py` (2026-11-21, macOS 27 arm64): 56 of 56.
+`scripts/verify-embed-kit-macos.py` on the codec kit (2026-12-08, macOS 27
+arm64): 56 of 56. The official kit passed the same 56 on 2026-11-21.
 
 - **On the kit:**
   - `kit.json` lists exactly the kit's files, with the right sizes and
@@ -184,8 +194,8 @@ them through its build-slot wrapper.
 - **On a `cp -R` copy**, the way Napdock installs it, every check below ran
   against the copy:
   - The copy's signatures pass the same `codesign` check.
-  - `suitecut-native-cef_host_events` passed 64 of 64, and
-    `suitecut-native-cef_embed_frames` 23 of 23. These are the commands
+  - `suitecut-native-cef_host_events` passed 79 of 79, and
+    `suitecut-native-cef_embed_frames` 26 of 26. These are the commands
     `ctest -L embed-host-events` and `ctest -L embed-frames` run.
   - `scripts/verify-embed-sample-macos.py` passed.
   - Protocol 0, as browserhost speaks it: the session starts with
@@ -193,14 +203,17 @@ them through its build-slot wrapper.
     and title), `view screenshot` (a 1280x720 PNG with the page's colour) and
     `tabs close` all work, and `close` ends the session and its engine.
 
-The client's unit tests (`ctest -LE 'cef|embed'`) also pass at the 14.0
-target: 26 of 26.
+The client's unit tests (`ctest -LE 'cef|embed'`) also passed at the 14.0
+target: 26 of 26 (2026-11-21). On 2026-12-08 only the suites the crash and
+load-error change touched were run: `session_protocol_test`,
+`session_profiles_test`, `shared_session_test` and `embed_test`.
 
 **Not checked:**
 - macOS 14 itself. Only this macOS 27 Mac was available; the 14.0 minimum is
   checked in the load commands.
-- The `--cef codecs` kit. It needs an engine built against the codec SDK
-  with the static libraries.
+- The `--cef official` kit since 2026-11-21.
+- Codec playback in the kit itself: the codec SDK's playback was checked
+  on 2026-11-19 (`native/browser/CODECS.md`), not again through the kit.
 - Notarization, Gatekeeper and quarantine.
 - Linux, after the client changes. They are Apple-only (`#if __APPLE__`).
 - HTTPS through the static curl. The checks serve pages over HTTP on

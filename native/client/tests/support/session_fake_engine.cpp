@@ -41,6 +41,26 @@
 // commands, and reports held dialogs closed when a navigation resets them.
 // A host answer's password is written to commands.log as "<redacted>", so
 // tests can look for the real one anywhere else.
+// Evaluating "crash" kills the page's renderer ("crash:loading" during a
+// load it starts first): a pagecrash packet follows
+// the answer, and every later command on the page but recoverPage is refused
+// as the engine refuses it ("Browser renderer terminated"). "crash:late"
+// sends the pagecrash only after the first refused navigation. recoverPage on a crashed
+// page commits its target (its url, else the page's URL) with a navigation
+// packet, then pagerecovered, and answers; on a live page it is refused as
+// the engine refuses it. A target URL containing "unresolved" fails the
+// recovery as the engine does when its load fails (a loaderror, and the page
+// stays crashed); one containing "crash-on-load" crashes it again; one
+// containing "norecover" is refused as a page that must be recreated.
+// "loaderror:bare" and "loaderror:empty" send loaderror events with an
+// unnamed code and with no fields; "stray" sends crash, recovery and load
+// error packets for page 9999, which no tab has.
+// With SUITECUT_FAKE_OLD_ENGINE=1 in its environment it is an engine from
+// before load errors: no loadErrors or recoverTarget in ready, no loaderror,
+// and recoverPage ignores its target and reloads.
+// With host events, navigating to a URL containing "unresolved" commits an
+// error page: loading, navigation, a loaderror host event (-105,
+// ERR_NAME_NOT_RESOLVED) and loading again, then an engine error.
 // Navigating to a URL containing "fail" answers with an engine error; one
 // ending in /auth or /auth-agent then asks for a login (as auth, auth:agent),
 // and one ending in /download starts a download. A
@@ -250,11 +270,16 @@ void packet(Json header, const std::string& data = {}) {
   std::cout.write(data.data(), static_cast<std::streamsize>(data.size())).flush();
 }
 bool host_events = false;
+bool old_engine = false;
 void ready(int page) {
   Json capabilities{{"frameSubscription", true}};
   if (host_events) {
     capabilities["hostEvents"] = true;
     capabilities["layerViews"] = true;
+    if (!old_engine) {
+      capabilities["loadErrors"] = true;
+      capabilities["recoverTarget"] = true;
+    }
   }
   packet(Json{{"type", "ready"},
               {"pageId", page},
@@ -337,6 +362,8 @@ int main(int argc, char** argv) {
     if (argument.starts_with("--suitecut-width=")) width = std::stoi(argument.substr(17));
     if (argument.starts_with("--suitecut-height=")) height = std::stoi(argument.substr(18));
     if (argument == "--suitecut-host-events=1") host_events = true;
+    if (const char* old = std::getenv("SUITECUT_FAKE_OLD_ENGINE"); old && std::string(old) == "1")
+      old_engine = true;
   }
   std::map<int, std::pair<int, int>> viewports;  // CSS size per page
   std::map<int, double> scales;                  // device pixels per CSS pixel, per page
@@ -357,6 +384,8 @@ int main(int argc, char** argv) {
   std::map<std::string, Held> held;  // a person's prompts: engine id -> page, opened event
   int prompt_sequence = 0, download_sequence = 0;
   std::map<int, std::string> outputs;  // bootstrap name per page with a view
+  std::set<int> crashed, crash_late;   // pages whose renderer died; of those, not yet reported
+  std::map<int, std::string> urls;     // each page's committed URL
   std::ofstream log;
   if (!profile.empty()) log.open(profile + "/commands.log", std::ios::app);
   try {
@@ -422,9 +451,53 @@ int main(int argc, char** argv) {
       int child_ready = 0, frames_for = 0;
       std::vector<Json> after;
       std::vector<std::pair<int, Json>> after_dialogs, after_host;
+      bool report_crash = false;
       if (command != "context" && !titles.contains(page)) {
         ok = false;
         error = "No page " + std::to_string(page);
+      } else if (command != "context" && command != "recoverPage" && crashed.contains(page)) {
+        ok = false;
+        error = "Browser renderer terminated";
+        // Late: only once a navigation is refused, so the session meets the
+        // refusal before the packet.
+        if (command == "navigate" || command == "navigateFrame" || command == "reload" ||
+            command == "historyBack" || command == "historyForward")
+          report_crash = crash_late.erase(page) > 0;
+      } else if (command == "recoverPage") {
+        if (!crashed.contains(page)) {
+          ok = false;
+          error = "Native renderer recovery requires a failed, open page";
+        } else {
+          const auto target = !old_engine && request.contains("url") ? request.at("url").as_string()
+                              : urls.contains(page)                  ? urls[page]
+                                                                     : "about:blank";
+          if (target.find("norecover") != std::string::npos) {
+            ok = false;
+            error =
+                "Native WebSocket renderer ownership retired; recreate the page before routing "
+                "again";
+          } else if (target.find("crash-on-load") != std::string::npos) {
+            ok = false;
+            error = "Browser renderer terminated";
+            report_crash = true;
+          } else if (target.find("unresolved") != std::string::npos) {
+            if (host_events && !old_engine)
+              host_event(page, Json{{"event", "loaderror"},
+                                    {"code", -105},
+                                    {"name", "ERR_NAME_NOT_RESOLVED"},
+                                    {"url", target}});
+            ok = false;
+            error = "Native renderer recovery navigation failed (error -105)";
+          } else {
+            crashed.erase(page);
+            crash_late.erase(page);
+            urls[page] = target;
+            titles[page] = "Title of " + target;
+            packet(Json{{"type", "navigation"}, {"pageId", page}, {"url", target}});
+            packet(Json{{"type", "pagerecovered"}, {"pageId", page}, {"rendererGeneration", 2}});
+            result = Json{{"url", target}, {"status", 200}};
+          }
+        }
       } else if (command == "context") {
         const auto action = request.at("action").as_string();
         const auto& params = request.at("params");
@@ -531,10 +604,28 @@ int main(int argc, char** argv) {
         }
       } else if (command == "navigate" || command == "navigateFrame") {
         const auto url = request.at("url").as_string();
-        if (url.find("fail") != std::string::npos) {
+        if (url.find("unresolved") != std::string::npos && host_events && !old_engine) {
+          host_event(page, Json{{"event", "loading"},
+                                {"loading", true},
+                                {"canGoBack", false},
+                                {"canGoForward", false}});
+          urls[page] = url;
+          packet(Json{{"type", "navigation"}, {"pageId", page}, {"url", url}});
+          host_event(page, Json{{"event", "loaderror"},
+                                {"code", -105},
+                                {"name", "ERR_NAME_NOT_RESOLVED"},
+                                {"url", url}});
+          host_event(page, Json{{"event", "loading"},
+                                {"loading", false},
+                                {"canGoBack", true},
+                                {"canGoForward", false}});
+          ok = false;
+          error = "net::ERR_NAME_NOT_RESOLVED";
+        } else if (url.find("fail") != std::string::npos) {
           ok = false;
           error = "net::ERR_NAME_NOT_RESOLVED";
         } else {
+          urls[page] = url;
           titles[page] = "Title of " + url;
           reset_dialogs(page, after_dialogs);
           // A navigation drops a file chooser, as the engine's reset does.
@@ -617,6 +708,28 @@ int main(int argc, char** argv) {
           continue;
         }
         if (expression == "exit") std::_Exit(0);
+        if (expression == "crash" || expression == "crash:late" || expression == "crash:loading") {
+          // crash:loading: a load starts, and the renderer dies in it.
+          if (expression == "crash:loading" && host_events)
+            host_event(page, Json{{"event", "loading"},
+                                  {"loading", true},
+                                  {"canGoBack", true},
+                                  {"canGoForward", false}});
+          crashed.insert(page);
+          if (expression == "crash:late") crash_late.insert(page);
+        }
+        if (expression == "loaderror:bare" && host_events) {
+          // A loaderror with only an unnamed code, and one with nothing.
+          after_host.emplace_back(page, Json{{"event", "loaderror"}, {"code", -999}, {"name", ""}});
+        }
+        if (expression == "loaderror:empty" && host_events)
+          after_host.emplace_back(page, Json{{"event", "loaderror"}});
+        if (expression == "stray") {
+          // Crash, recovery and load-error packets for a page nobody has.
+          packet(Json{{"type", "pagecrash"}, {"pageId", 9999}, {"error", "x"}, {"sequence", 1}});
+          packet(Json{{"type", "pagerecovered"}, {"pageId", 9999}, {"rendererGeneration", 2}});
+          host_event(9999, Json{{"event", "loaderror"}, {"code", -105}});
+        }
         if (expression == "popup" || expression == "popup-close-self") {
           const int popup = ++next_page;
           titles[popup] = "";
@@ -938,6 +1051,14 @@ int main(int argc, char** argv) {
         error = "Unexpected session-fake command: " + command;
       }
       respond(id, ok, error, result);
+      // The engine reports a crash once, whenever the renderer dies.
+      if ((command == "evaluate" && (request.at("expression") == Json("crash") ||
+                                     request.at("expression") == Json("crash:loading"))) ||
+          report_crash)
+        packet(Json{{"type", "pagecrash"},
+                    {"pageId", page},
+                    {"error", "Browser renderer terminated"},
+                    {"sequence", 1}});
 #ifdef __APPLE__
       if (frames_for && outputs.contains(frames_for)) {
         const auto size =

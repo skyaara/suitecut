@@ -56,8 +56,10 @@ tooling rather than the product; fuzzers and slow checks stay in CI.
 2. Push an annotated tag `native-v<version>` on that commit. The workflow
    refuses a tag that does not match the version.
 3. The macOS job repeats the candidate recipe: static libraries and the LGPL
-   FFmpeg from scratch, the engine with the official CEF SDK, the static and
-   shared clients with their tests, the runtime, SDK and embed kit archives
+   FFmpeg from scratch, the engine twice (with the official CEF SDK for the
+   runtime archive, and with the codec SDK, the `macosarm64` pin, for the embed
+   kit), the static and shared clients with their tests, the runtime, SDK and
+   embed kit archives
    (gates 7 and 8), the build-path check and strict signature checks after
    extraction. The Linux job builds, tests and archives the static and shared
    SDKs and builds a consumer against each.

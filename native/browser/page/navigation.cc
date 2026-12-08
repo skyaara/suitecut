@@ -1,6 +1,26 @@
 // SPDX-License-Identifier: MIT
 #include "page/source.h"
+#include <string>
 namespace suitecut::browser {
+namespace {
+// Chromium's name for a net error code (ERR_NAME_NOT_RESOLVED for -105),
+// from CEF's copy of Chromium's list; a code it doesn't name is its number.
+std::string NetErrorName(int code) {
+  struct Named {
+    int code;
+    const char* name;
+  };
+  static constexpr Named kNames[] = {
+#define NET_ERROR(label, value) {value, "ERR_" #label},
+#include "include/base/internal/cef_net_error_list.h"
+#undef NET_ERROR
+  };
+  for (const auto& named : kNames)
+    if (named.code == code) return named.name;
+  return std::to_string(code);
+}
+}  // namespace
+
 auto Source::OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, int status)
     -> void {
   if (auto tab = AdoptedTab(browser)) return tab->OnLoadEnd(browser, frame, status);
@@ -57,6 +77,15 @@ auto Source::OnLoadError(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
   }
   if (frame->IsMain() && navigation_ && code != ERR_ABORTED) {
     Complete(navigation_, false, "Native navigation failed");
+  }
+  // A host shows its own error page for a failed main-frame load. An abort
+  // is a load the person or the page replaced, not a failure.
+  if (frame->IsMain() && code != ERR_ABORTED) {
+    auto fields = CefDictionaryValue::Create();
+    fields->SetInt("code", static_cast<int>(code));
+    fields->SetString("name", NetErrorName(static_cast<int>(code)));
+    fields->SetString("url", routed_arg4);
+    HostEvent("loaderror", fields);
   }
 }
 

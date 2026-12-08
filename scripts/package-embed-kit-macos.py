@@ -26,14 +26,15 @@ service and staples the engine's ticket.
 
 Steps:
 
-  # 1. The pinned CEF SDK (official by default; --cef codecs for the
-  #    third-party build with H.264/AAC/HEVC, which carries no codec licence).
-  scripts/package-embed-kit-macos.py fetch-cef --cef official --dest .suitecut/cef-official-sdk
+  # 1. The pinned CEF SDK (the codec build by default, with H.264/AAC/HEVC:
+  #    a third-party build that carries no codec licence; --cef official for
+  #    the official build without them).
+  scripts/package-embed-kit-macos.py fetch-cef --cef codecs --dest .suitecut/cef-codecs-sdk
   # 2. Static libraries for macOS 14 (scripts/build-embed-kit-deps-macos.py).
   # 3. The engine against that SDK and those libraries, and the client
   #    (docs/embedding/embed-kit-macos.md has the cmake lines).
   # 4. The kit:
-  scripts/package-embed-kit-macos.py package --cef official --cef-sdk .suitecut/cef-official-sdk \\
+  scripts/package-embed-kit-macos.py package --cef codecs --cef-sdk .suitecut/cef-codecs-sdk \\
       --engine-build .suitecut/kit-engine-build --session .suitecut/kit-client-build/suitecut-session \\
       --deps .suitecut/kit-deps --output .suitecut/embed-kit --replace
 
@@ -348,11 +349,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     steps = parser.add_subparsers(dest='step', required=True)
     fetch = steps.add_parser('fetch-cef', help='Download, check and unpack the pinned CEF SDK')
-    fetch.add_argument('--cef', choices=['official', 'codecs'], default='official')
+    fetch.add_argument('--cef', choices=['codecs', 'official'], default='codecs')
     fetch.add_argument('--dest', type=Path, required=True)
     pack = steps.add_parser('package', help='Assemble, check and sign the kit')
-    pack.add_argument('--cef', choices=['official', 'codecs'], default='official',
-                      help='official (the default: no proprietary codecs) or codecs (OpenArch H.264/AAC/HEVC build)')
+    pack.add_argument('--cef', choices=['codecs', 'official'], default='codecs',
+                      help='codecs (the default: OpenArch H.264/AAC/HEVC build) or official (no proprietary codecs)')
     pack.add_argument('--cef-sdk', type=Path, required=True)
     pack.add_argument('--engine-build', type=Path, required=True, help='The engine build folder (its CMakeCache.txt)')
     pack.add_argument('--session', type=Path, required=True, help='suitecut-session built for macOS 14')
