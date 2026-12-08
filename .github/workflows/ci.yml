@@ -178,7 +178,13 @@ jobs:
         run: |
           commit=$(python3 -c "import json; print(json.load(open('native/browser/libyuv-build.json'))['commit'])")
           git init -q "$LIBYUV_ROOT"
-          git -C "$LIBYUV_ROOT" fetch -q --depth=1 https://chromium.googlesource.com/libyuv/libyuv "$commit"
+          # googlesource.com sometimes answers 503; retry before failing the job.
+          for attempt in 1 2 3 4 5; do
+            git -C "$LIBYUV_ROOT" fetch -q --depth=1 https://chromium.googlesource.com/libyuv/libyuv "$commit" && break
+            if [ "$attempt" = 5 ]; then exit 1; fi
+            echo "libyuv fetch failed (attempt $attempt), retrying in $((attempt * 15))s"
+            sleep $((attempt * 15))
+          done
           git -C "$LIBYUV_ROOT" checkout -q --detach FETCH_HEAD
           test "$(git -C "$LIBYUV_ROOT" rev-parse HEAD)" = "$commit"
       - name: Cache the macOS static libraries
