@@ -273,7 +273,7 @@ const engine = { x: 820, y: 40, w: 360, h: rowY(ways.length - 1) + nodeH - 40 }
   }
 
   .wd-wire.is-on path {
-    stroke: var(--credit);
+    stroke: var(--heading);
     stroke-width: 2.4;
   }
 
@@ -283,12 +283,12 @@ const engine = { x: 820, y: 40, w: 360, h: rowY(ways.length - 1) + nodeH - 40 }
   }
 
   .wd-wire.is-on .wd-head {
-    fill: var(--credit);
+    fill: var(--heading);
     stroke: none;
   }
 
   .wd-wire .wd-pulse {
-    stroke: var(--credit);
+    stroke: var(--heading);
     stroke-width: 5;
     stroke-linecap: round;
     stroke-dasharray: 0.12 1.12;
@@ -319,7 +319,7 @@ const engine = { x: 820, y: 40, w: 360, h: rowY(ways.length - 1) + nodeH - 40 }
   }
 
   .wd-wire.is-on .wd-chip {
-    stroke: var(--credit);
+    stroke: var(--heading);
   }
 
   .wd-chip-text {
@@ -333,7 +333,7 @@ const engine = { x: 820, y: 40, w: 360, h: rowY(ways.length - 1) + nodeH - 40 }
 
   /* The engine */
   .wd-engine > rect:first-child {
-    fill: color-mix(in srgb, var(--credit) 6%, var(--paper));
+    fill: var(--paper);
     stroke: var(--heading);
     stroke-width: 1.6;
   }
@@ -377,11 +377,11 @@ const engine = { x: 820, y: 40, w: 360, h: rowY(ways.length - 1) + nodeH - 40 }
   }
 
   .wd-out rect {
-    fill: var(--ledger-credit);
+    fill: var(--card-sunken);
   }
 
   .wd-out text {
-    fill: var(--ledger-credit-ink);
+    fill: var(--heading);
     font-size: 12.5px;
     font-weight: 500;
     text-anchor: middle;

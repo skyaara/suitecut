@@ -159,7 +159,7 @@ const cards = picks.flatMap((pick) => {
     position: relative;
   }
 
-  /* The products, named in a row; the current one is underlined in green. */
+  /* The products, named in a row; the current one is underlined. */
   .pr-nav {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
@@ -198,7 +198,7 @@ const cards = picks.flatMap((pick) => {
     bottom: 0;
     left: 0;
     height: 3px;
-    background: var(--credit);
+    background: var(--heading);
     transform: scaleX(0);
     transform-origin: left;
     transition: transform 400ms var(--ease-out);
@@ -272,7 +272,7 @@ const cards = picks.flatMap((pick) => {
 
   .pr-kind {
     margin: 0;
-    color: var(--ledger-credit-ink);
+    color: var(--muted);
     font: 500 12.5px / 1.5 var(--code);
   }
 

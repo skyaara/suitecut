@@ -1,7 +1,6 @@
 ---
 // The home page's picture of the product: what goes into Suitecut, the engine
 // running a page, and what comes out, with signals running along the wires.
-import '@fontsource-variable/dancing-script/wght.css'
 
 import Icon, { type IconName } from './Icon.astro'
 
@@ -190,11 +189,9 @@ const wiresOut = wires(outputs.length, 'out')
     right: 0;
     left: 0;
     margin: 0.85rem 0 0;
-    color: var(--heading);
-    font-family: 'Dancing Script Variable', 'Snell Roundhand', cursive;
-    font-size: 1.5rem;
-    font-weight: 600;
-    line-height: 1.2;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.4;
     text-align: center;
     animation: hv-rise 700ms var(--ease-out) both 450ms;
   }

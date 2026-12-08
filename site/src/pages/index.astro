@@ -294,9 +294,6 @@ const gives: { tag: string; name: string; text: string }[] = [
             ><GitHubMark /> Star on GitHub</a
           >
         </p>
-        <p class="hero-meta">
-          Open source, MIT · {release.name} for macOS on Apple silicon · Linux from source
-        </p>
       </div>
       <div class="hero-visual">
         <HeroVisual />
@@ -602,13 +599,6 @@ const gives: { tag: string; name: string; text: string }[] = [
     animation: rise 900ms var(--ease-out) both 340ms;
   }
 
-  .home .hero-meta {
-    margin-top: 1.25rem;
-    color: var(--muted);
-    font-size: 14px;
-    animation: rise 900ms var(--ease-out) both 420ms;
-  }
-
   .hero-visual {
     margin-top: clamp(3rem, 6vw, 4.5rem);
   }
@@ -881,23 +871,23 @@ const gives: { tag: string; name: string; text: string }[] = [
 
   .compare .ours {
     color: var(--heading);
-    background: color-mix(in srgb, var(--credit) 7%, var(--paper));
+    background: var(--paper);
     box-shadow:
-      inset 1px 0 0 var(--credit),
-      inset -1px 0 0 var(--credit);
+      inset 1px 0 0 var(--heading),
+      inset -1px 0 0 var(--heading);
   }
 
   .compare thead .ours {
     color: var(--on-ink);
-    background: var(--ledger-credit-ink);
+    background: var(--heading);
     box-shadow: none;
   }
 
   .compare tbody tr:last-child .ours {
     box-shadow:
-      inset 1px 0 0 var(--credit),
-      inset -1px 0 0 var(--credit),
-      inset 0 -1px 0 var(--credit);
+      inset 1px 0 0 var(--heading),
+      inset -1px 0 0 var(--heading),
+      inset 0 -1px 0 var(--heading);
   }
 
   .compare .ours .compare-mark {
@@ -1007,8 +997,8 @@ const gives: { tag: string; name: string; text: string }[] = [
     justify-self: start;
     margin-bottom: 0.4rem;
     padding: 0.15rem 0.45rem;
-    color: var(--ledger-credit-ink);
-    background: var(--ledger-credit);
+    color: var(--heading);
+    background: var(--card-sunken);
     font-size: 12px;
   }
 
@@ -1141,8 +1131,7 @@ const gives: { tag: string; name: string; text: string }[] = [
   @media (prefers-reduced-motion: reduce) {
     .hero-title,
     .home .hero-lede,
-    .home .hero-actions,
-    .home .hero-meta {
+    .home .hero-actions {
       animation: none;
     }
   }
