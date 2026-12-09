@@ -631,23 +631,24 @@ Json Host::Take(const std::string& owner, int page) {
   return Describe(page);
 }
 
-Json Host::Share(std::uint64_t connection, const std::string& owner, bool share) {
+Json Host::Share(const std::string& owner, bool share) {
   std::lock_guard lock(state_);
-  // Sharing lasts while a host connection that asked for it is open, so a
-  // host that comes after it, and may not know the op, starts without it.
   if (share)
-    sharing_[owner].insert(connection);
+    sharing_.insert(owner);
   else
     sharing_.erase(owner);
   return Json{{"share", share}};
 }
 
+void Host::HostOpened(std::uint64_t connection, const std::string& owner) {
+  std::lock_guard lock(state_);
+  hosts_[owner].insert(connection);
+}
+
 void Host::TakeByPersonLocked(const std::string& owner, int page, Tab& tab) {
   // Sharing spares only the agent's tab: a tab the person opened, or left
   // unclaimed, is theirs at their first input, as without sharing.
-  const auto found = sharing_.find(owner);
-  const bool shared = found != sharing_.end() && !found->second.empty();
-  if (!shared || tab.control != Control::agent) TakeLocked(page, tab);
+  if (!sharing_.contains(owner) || tab.control != Control::agent) TakeLocked(page, tab);
 }
 
 void Host::TakeLocked(int page, Tab& tab) {
@@ -999,9 +1000,15 @@ void Host::ReaderGone(std::uint64_t reader) {
           DropPrompts(id, "dismissed", "dialog");
         }
     }
-    for (auto shared = sharing_.begin(); shared != sharing_.end();) {
-      shared->second.erase(reader);
-      shared = shared->second.empty() ? sharing_.erase(shared) : std::next(shared);
+    for (auto open = hosts_.begin(); open != hosts_.end();) {
+      if (!open->second.erase(reader) || !open->second.empty()) {
+        ++open;
+        continue;
+      }
+      // The owner's last host went: sharing lasts no longer than the hosts
+      // that know it, so a later one, which may not, starts without it.
+      sharing_.erase(open->first);
+      open = hosts_.erase(open);
     }
     for (auto& [owner, connections] : person_hosts_) {
       if (!connections.erase(reader) || !connections.empty()) continue;
