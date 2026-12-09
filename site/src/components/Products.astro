@@ -31,7 +31,6 @@ const cards = picks.flatMap((pick) => {
     {
       cards.map((card, index) => (
         <button type="button" data-go={index} aria-current={index === 0 ? 'true' : 'false'}>
-          <span class="pr-n">{String(index + 1).padStart(2, '0')}</span>
           <span class="pr-who">{card.who}</span>
           <code>{card.product.name}</code>
         </button>
@@ -52,9 +51,6 @@ const cards = picks.flatMap((pick) => {
       cards.map((card, index) => (
         <article class="pr-card" data-card={index} aria-label={card.product.name}>
           <div class="pr-text">
-            <p class="pr-kind">
-              {card.product.kind} · {card.product.status}
-            </p>
             <h3>{card.product.name}</h3>
             <p class="pr-line">{card.product.line}</p>
             <dl>
@@ -171,9 +167,8 @@ const cards = picks.flatMap((pick) => {
   .pr-nav > button {
     position: relative;
     display: grid;
-    grid-template-columns: auto 1fr;
     align-content: start;
-    gap: 0.2rem 0.6rem;
+    gap: 0.2rem;
     padding: 1rem 1.1rem 1.1rem;
     border: 0;
     border-left: 1px solid var(--line);
@@ -214,11 +209,6 @@ const cards = picks.flatMap((pick) => {
 
   .pr-nav > button[aria-current='true']::after {
     transform: none;
-  }
-
-  .pr-n {
-    grid-row: span 2;
-    font: 500 12px / 1.6 var(--code);
   }
 
   .pr-who {
@@ -270,17 +260,10 @@ const cards = picks.flatMap((pick) => {
     padding: clamp(1.4rem, 3vw, 2.25rem);
   }
 
-  .pr-kind {
-    margin: 0;
-    color: var(--muted);
-    font: 500 12.5px / 1.5 var(--code);
-  }
-
   .pr-text h3 {
     margin: 0;
     color: var(--heading);
-    font-family: var(--code);
-    font-size: clamp(1.25rem, 2vw, 1.6rem);
+    font-size: clamp(1.35rem, 2vw, 1.75rem);
     font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.2;

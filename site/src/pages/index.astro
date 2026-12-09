@@ -3,7 +3,7 @@ import AgentLoop from '../components/AgentLoop.astro'
 import CompareFlow from '../components/CompareFlow.astro'
 import GitHubMark from '../components/GitHubMark.astro'
 import HeroVisual from '../components/HeroVisual.astro'
-import Icon, { type IconName } from '../components/Icon.astro'
+import Icon from '../components/Icon.astro'
 import Products from '../components/Products.astro'
 import WaysDiagram, { type Way } from '../components/WaysDiagram.astro'
 import { release } from '../data/release.js'
@@ -17,39 +17,33 @@ const repository = 'https://github.com/skyaara/suitecut'
 // every kind of program; then how it compares, and the guides.
 
 // The guides, for whatever you are building.
-const guides: { icon: IconName; name: string; text: string; href: string }[] = [
+const guides: { name: string; text: string; href: string }[] = [
   {
-    icon: 'bolt',
     name: 'Getting started',
     text: 'Install the alpha, link the library and open your first tab.',
     href: '/docs',
   },
   {
-    icon: 'app',
     name: 'A browser in your Mac app',
     text: 'Copy the kit into your bundle and draw tabs in your own views.',
     href: '/docs/embedding',
   },
   {
-    icon: 'agent',
     name: 'Agents and MCP',
     text: 'Give a model observe, act and wait over a real browser.',
     href: '/docs/agents',
   },
   {
-    icon: 'video',
     name: 'Recording and streaming',
     text: 'Record MP4 or WebM with sound, or stream it live over RTMP.',
     href: '/docs/recording',
   },
   {
-    icon: 'layers',
     name: 'How it works',
     text: 'Follow a frame from Chromium’s paint to your file or your view.',
     href: '/docs/how-it-works',
   },
   {
-    icon: 'code',
     name: 'Examples',
     text: 'Small programs that do one thing each, ready to build and run.',
     href: '/docs/examples',
@@ -248,24 +242,20 @@ const products = [
 
 // What Suitecut gives an agent, and the people around it, each with the words it
 // goes by in the docs.
-const gives: { tag: string; name: string; text: string }[] = [
+const gives: { name: string; text: string }[] = [
   {
-    tag: 'observe · act · wait',
     name: 'Tools made for models',
     text: 'The page comes back as a short outline with stable refs, and an action returns only what changed.',
   },
   {
-    tag: 'hand-off',
     name: 'A person can take over',
     text: 'The agent and your user share one tab, its cookies and storage. Whoever holds it acts; the other is refused.',
   },
   {
-    tag: 'MP4 · WebM · RTMP',
     name: 'Every run on video',
     text: 'Record or stream what the agent did, with the page’s sound, straight from the renderer.',
   },
   {
-    tag: 'embed kit',
     name: 'Inside your product',
     text: 'The tab lives in your app, not in a browser beside it, so your users see the agent work.',
   },
@@ -368,7 +358,6 @@ const gives: { tag: string; name: string; text: string }[] = [
         {
           gives.map((item, index) => (
             <li data-reveal style={`--d:${index * 80}ms`}>
-              <code>{item.tag}</code>
               <h3>{item.name}</h3>
               <p>{item.text}</p>
             </li>
@@ -453,12 +442,8 @@ const gives: { tag: string; name: string; text: string }[] = [
           guides.map((item, index) => (
             <li data-reveal style={`--d:${(index % 3) * 90}ms`}>
               <a href={sitePath(item.href)}>
-                <span class="guides-icon">
-                  <Icon name={item.icon} />
-                </span>
                 <h3>{item.name}</h3>
                 <p>{item.text}</p>
-                <Icon name="arrow" class="guides-arrow" />
               </a>
             </li>
           ))
@@ -895,11 +880,11 @@ const gives: { tag: string; name: string; text: string }[] = [
     background: var(--ledger-credit-ink);
   }
 
-  /* The guides */
+  /* The guides: a plain list of links, three across. */
   .guides {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
+    gap: 0 2.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -907,65 +892,25 @@ const gives: { tag: string; name: string; text: string }[] = [
 
   .guides li {
     margin: 0;
+    border-top: 1px solid var(--line);
   }
 
   .guides a {
-    position: relative;
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.35rem 1rem;
-    height: 100%;
-    padding: 1.5rem 3rem 1.5rem 1.5rem;
-    border: 1px solid var(--line);
-    background: var(--paper);
+    gap: 0.35rem;
+    padding: 1.25rem 0 1.75rem;
     text-decoration: none;
-    transition: border-color 300ms var(--ease-out);
   }
 
-  .guides a:hover {
-    border-color: var(--heading);
-  }
-
-  .guides-icon {
-    display: grid;
-    grid-row: span 2;
-    place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    color: var(--on-ink);
-    background: var(--heading);
-  }
-
-  .guides-icon :global(.icon) {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-
-  .guides h3 {
-    align-self: center;
+  .guides a:hover h3 {
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 
   .guides p {
     color: var(--muted);
     font-size: 15px;
     line-height: 1.55;
-  }
-
-  .guides a :global(.guides-arrow) {
-    position: absolute;
-    top: 1.6rem;
-    right: 1.25rem;
-    width: 1.1rem;
-    height: 1.1rem;
-    color: var(--muted);
-    transition:
-      transform 300ms var(--ease-out),
-      color 300ms var(--ease-out);
-  }
-
-  .guides a:hover :global(.guides-arrow) {
-    color: var(--heading);
-    transform: translateX(4px);
   }
 
   /* What an agent gets */
@@ -991,15 +936,6 @@ const gives: { tag: string; name: string; text: string }[] = [
 
   .gives li:first-child {
     border-left: 0;
-  }
-
-  .gives code {
-    justify-self: start;
-    margin-bottom: 0.4rem;
-    padding: 0.15rem 0.45rem;
-    color: var(--heading);
-    background: var(--card-sunken);
-    font-size: 12px;
   }
 
   .gives p {

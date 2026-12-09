@@ -400,8 +400,8 @@ const wiresOut = wires(outputs.length, 'out')
     align-items: center;
     gap: 0.35rem;
     color: var(--accent);
-    font: 500 11px / 16px var(--code);
-    letter-spacing: 0.02em;
+    font-size: 12px;
+    line-height: 16px;
   }
 
   .hv-rec::before {
@@ -409,7 +409,6 @@ const wiresOut = wires(outputs.length, 'out')
     width: 7px;
     height: 7px;
     background: var(--accent);
-    animation: hv-blink 1.2s ease-in-out infinite;
     border-radius: 50%;
   }
 
@@ -523,12 +522,6 @@ const wiresOut = wires(outputs.length, 'out')
     60%,
     to {
       stroke-dashoffset: -1;
-    }
-  }
-
-  @keyframes hv-blink {
-    50% {
-      opacity: 0.25;
     }
   }
 

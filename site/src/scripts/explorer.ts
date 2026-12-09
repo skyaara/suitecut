@@ -704,7 +704,7 @@ export function mountExplorer(): (() => void) | undefined {
               .join('')}</div>`
           : ''
       }
-      ${part.doc ? `<a class="ex-doc" href="${part.doc.href}">${escape(part.doc.label)} →</a>` : ''}
+      ${part.doc ? `<a class="ex-doc" href="${part.doc.href}">${escape(part.doc.label)}</a>` : ''}
     `)
     if (part.code) fillCode(`part:${id}`)
     markFile()
