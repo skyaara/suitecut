@@ -695,7 +695,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       bound.protocol = 1;
       bound.greeted = true;
       Json::array capabilities{"tabs",       "views",  "input.pointer", "input.key",
-                               "input.text", "events", "agent.call",    "grants"};
+                               "input.text", "events", "agent.call",    "grants",
+                               "tabs.share"};
 #ifdef __APPLE__
       capabilities.insert(capabilities.begin() + 2, Json("view.sink.mach-bootstrap"));
       // view.attach's scale, fps and format:"bgra", and view.resize's scale.
@@ -745,6 +746,7 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       // A person's prompts (files, permissions, logins, certificates,
       // downloads) are held only for a host, which can ask the person.
       if (prompts) host_.PromptHost(peer.id, owner, connection.role == Role::host);
+      if (connection.role == Role::host) host_.HostOpened(peer.id, owner);
       return reply1(id, std::move(result));
     }
     if (!connection.greeted)
@@ -860,6 +862,13 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
     } else if (op == "tabs.take") {
       host_only(connection, op);
       result = host_.Take(owner, page_of(params));
+    } else if (op == "tabs.share") {
+      // The person and the agent drive the owner's tabs together: the
+      // person's input and navigation take none; tabs.take still does.
+      host_only(connection, op);
+      if (!params.contains("share") || !params.at("share").is_bool())
+        throw Refused("invalid_request", "tabs.share says share: true or false");
+      result = host_.Share(owner, params.at("share").as_bool());
     } else if (op == "tabs.release") {
       result = host_.Release(owner, page_of(params),
                              connection.role == Role::host ? Control::human : Control::agent);

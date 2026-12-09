@@ -1317,7 +1317,7 @@ history do not change.
   "runtime":{"version":"0.2.0","cef":"156.0.30+g6028375+chromium-156.0.8078.96","chromium":"156.0.8078.96"},
   "session":"example", "owner":"chat-42", "role":"host", "tools":["core","debug"],
   "engine":{"pid":5123,"pidVersion":88812},
-  "capabilities":["tabs","views","view.sink.mach-bootstrap","view.sink.library","input.pointer","input.key","input.text","events","agent.call","grants"]}}
+  "capabilities":["tabs","views","view.sink.mach-bootstrap","view.sink.library","input.pointer","input.key","input.text","events","agent.call","grants","tabs.share"]}}
 ```
 
 - The owner and role are bound to the connection; requests do not repeat
@@ -1393,6 +1393,7 @@ connections get the stricter rules below.
 | `tabs.close` | host; agent on its tabs | `page` | `{closed:true}` |
 | `tabs.navigate` | host | `page`, `url` or `history` | `Tab`; takes the tab |
 | `tabs.take` | host | `page` | `Tab` |
+| `tabs.share` | host | `share` (bool) | `{share}`; while true, the owner's input and navigation take no tab (capability `tabs.share`) |
 | `tabs.release` | host: `human`→`unclaimed`; agent: `agent`→`unclaimed` | `page` | `Tab` |
 | `view.attach` | host | `page`, `sink`, `scale?`, `fps?`, `format?`, `menus?`, `replace?` | `{view, engine:{pid}, scale, fps, format, menus?}` |
 | `view.attach` (remote layer) | host | `page`, `sink:"remote-layer"`, `screenRect`, `scale?`, `visible?`, `menus?`, `replace?` | `{view, sink, contextId, width, height, scale, engine:{pid}, menus?}` |
@@ -1606,7 +1607,10 @@ been added. Imports run one at a time.
 2. `control` is `unclaimed`, `agent` or `human`. `generation` increases on
    every control change and at no other time.
 3. Input that takes a tab, a host navigation, and `tabs.take` make it
-   `human`.
+   `human`. While the owner's host shares (`tabs.share` true), input and
+   navigation leave the tab as it is, so the person and the agent drive it
+   together; `tabs.take` still makes it `human`. Sharing is the owner's,
+   kept by the session until changed, and starts off.
 4. An agent call on a `human` tab fails with `human_in_control` and changes
    nothing.
 5. An agent call on an `unclaimed` tab makes it `agent` before the call

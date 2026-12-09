@@ -5,7 +5,9 @@
 //
 // A tab is controlled by nobody, an agent or a person. A person's input or
 // navigation takes it; while they hold it, agent calls on it are refused with
-// code `human_in_control` until they release it.
+// code `human_in_control` until they release it. An owner whose host shares
+// (`tabs.share`) drives with its agent instead: its input and navigation
+// leave the tab as it is, and only `tabs.take` takes it.
 #pragma once
 #include "suitecut/agent_driver.hpp"
 #include "suitecut/browser.hpp"
@@ -192,6 +194,12 @@ class Host {
   // Stops the tab's load; a person's action, so it takes the tab.
   Json Stop(const std::string& owner, int page);
   Json Take(const std::string& owner, int page);
+  // Whether the owner's person and agent drive its tabs together: while
+  // they do, the person's input and navigation take no tab. Answers
+  // {"share": bool}.
+  Json Share(const std::string& owner, bool share);
+  // A host connection for `owner` greeted: sharing lasts while one is open.
+  void HostOpened(std::uint64_t connection, const std::string& owner);
   // Lets go of a tab held as |from|; a tab held otherwise is left as it is.
   Json Release(const std::string& owner, int page, Control from);
   Json Describe(int page);
@@ -325,6 +333,9 @@ class Host {
   // Throws an engine refusal: page_crashed for a crashed page's.
   [[noreturn]] static void EngineRefused(const Json& header);
   void TakeLocked(int page, Tab& tab);
+  // With state_ held: what a person's input or navigation does to |tab|. It
+  // takes it, unless |owner| shares.
+  void TakeByPersonLocked(const std::string& owner, int page, Tab& tab);
   // Sends a viewport command and keeps the scale the engine says it applied.
   double Rescale(int page, Json fields);
   double ScaleOf(int page) const;
@@ -379,6 +390,9 @@ class Host {
   // Owners with a tab being opened: it counts as open for BindStorage, so
   // the owner's profile can't change between choosing it and the tab.
   std::map<std::string, int> opening_;
+  std::set<std::string> sharing_;  // owners whose person and agent drive together
+  // owner -> its open host connections; sharing ends with the last of them
+  std::map<std::string, std::set<std::uint64_t>> hosts_;
   std::set<int> views_;                 // pages with an attached view, for view_busy
   std::set<int> layer_views_attached_;  // of those, remote-layer views
   // Each page's scale, once a resize or view set it; the launch scale before.
