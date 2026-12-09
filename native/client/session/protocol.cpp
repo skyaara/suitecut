@@ -867,7 +867,7 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       host_only(connection, op);
       if (!params.contains("share") || !params.at("share").is_bool())
         throw Refused("invalid_request", "tabs.share says share: true or false");
-      result = host_.Share(owner, params.at("share").as_bool());
+      result = host_.Share(peer.id, owner, params.at("share").as_bool());
     } else if (op == "tabs.release") {
       result = host_.Release(owner, page_of(params),
                              connection.role == Role::host ? Control::human : Control::agent);

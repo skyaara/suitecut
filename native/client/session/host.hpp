@@ -197,7 +197,7 @@ class Host {
   // Whether the owner's person and agent drive its tabs together: while
   // they do, the person's input and navigation take no tab. Answers
   // {"share": bool}.
-  Json Share(const std::string& owner, bool share);
+  Json Share(std::uint64_t connection, const std::string& owner, bool share);
   // Lets go of a tab held as |from|; a tab held otherwise is left as it is.
   Json Release(const std::string& owner, int page, Control from);
   Json Describe(int page);
@@ -388,7 +388,9 @@ class Host {
   // Owners with a tab being opened: it counts as open for BindStorage, so
   // the owner's profile can't change between choosing it and the tab.
   std::map<std::string, int> opening_;
-  std::set<std::string> sharing_;  // owners whose person and agent drive together
+  // owner -> the host connections that asked its person and agent to drive
+  // together; sharing ends with the last of them
+  std::map<std::string, std::set<std::uint64_t>> sharing_;
   std::set<int> views_;                 // pages with an attached view, for view_busy
   std::set<int> layer_views_attached_;  // of those, remote-layer views
   // Each page's scale, once a resize or view set it; the launch scale before.

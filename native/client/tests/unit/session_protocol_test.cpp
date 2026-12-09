@@ -234,8 +234,8 @@ void shared_control(Service& service) {
   const int other = page_of(host.result("tabs.open", Json{{"url", "https://sharing.test/c"}}));
   host.call("input.pointer",
             Json{{"view", other}, {"action", "down"}, {"x", 1}, {"y", 1}, {"button", "left"}});
-  check(control(tab_of(host, other)) == "unclaimed",
-        "sharing, a press leaves an unclaimed tab for either");
+  check(control(tab_of(host, other)) == "human",
+        "sharing, a press still takes a tab that isn't the agent's");
 
   check(ok(host.call("tabs.take", Json{{"page", page}})) &&
             control(tab_of(host, page)) == "human" && generation(tab_of(host, page)) == 3,

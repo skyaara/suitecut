@@ -631,17 +631,23 @@ Json Host::Take(const std::string& owner, int page) {
   return Describe(page);
 }
 
-Json Host::Share(const std::string& owner, bool share) {
+Json Host::Share(std::uint64_t connection, const std::string& owner, bool share) {
   std::lock_guard lock(state_);
+  // Sharing lasts while a host connection that asked for it is open, so a
+  // host that comes after it, and may not know the op, starts without it.
   if (share)
-    sharing_.insert(owner);
+    sharing_[owner].insert(connection);
   else
     sharing_.erase(owner);
   return Json{{"share", share}};
 }
 
 void Host::TakeByPersonLocked(const std::string& owner, int page, Tab& tab) {
-  if (!sharing_.contains(owner)) TakeLocked(page, tab);
+  // Sharing spares only the agent's tab: a tab the person opened, or left
+  // unclaimed, is theirs at their first input, as without sharing.
+  const auto found = sharing_.find(owner);
+  const bool shared = found != sharing_.end() && !found->second.empty();
+  if (!shared || tab.control != Control::agent) TakeLocked(page, tab);
 }
 
 void Host::TakeLocked(int page, Tab& tab) {
@@ -992,6 +998,10 @@ void Host::ReaderGone(std::uint64_t reader) {
           dialogs.push_back(id);
           DropPrompts(id, "dismissed", "dialog");
         }
+    }
+    for (auto shared = sharing_.begin(); shared != sharing_.end();) {
+      shared->second.erase(reader);
+      shared = shared->second.empty() ? sharing_.erase(shared) : std::next(shared);
     }
     for (auto& [owner, connections] : person_hosts_) {
       if (!connections.erase(reader) || !connections.empty()) continue;
