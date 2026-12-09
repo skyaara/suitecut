@@ -579,7 +579,10 @@ void Host::CloseTab(const std::string& owner, int page) {
 }
 
 Json Host::Navigate(const std::string& owner, int page, Json fields) {
-  Take(owner, page);
+  {
+    std::lock_guard lock(state_);
+    TakeByPersonLocked(owner, page, Owned(owner, page));
+  }
   // A page showing a dialog is blocked in it, so a navigation would wait for
   // the dialog's deadline. The person navigating has moved on: dismiss its
   // alerts, confirms and prompts, as closed. A beforeunload stays theirs to
@@ -611,7 +614,10 @@ Json Host::Navigate(const std::string& owner, int page, Json fields) {
 
 Json Host::Stop(const std::string& owner, int page) {
   if (!host_events_) throw Refused("unsupported", "This engine cannot stop a load for a host");
-  Take(owner, page);
+  {
+    std::lock_guard lock(state_);
+    TakeByPersonLocked(owner, page, Owned(owner, page));
+  }
   // A crashed tab is loading nothing: there is nothing to stop.
   if (!Crashed(page)) Engine(page, Json{{"command", "host"}, {"action", "stop"}});
   return Describe(page);
@@ -623,6 +629,19 @@ Json Host::Take(const std::string& owner, int page) {
     TakeLocked(page, Owned(owner, page));
   }
   return Describe(page);
+}
+
+Json Host::Share(const std::string& owner, bool share) {
+  std::lock_guard lock(state_);
+  if (share)
+    sharing_.insert(owner);
+  else
+    sharing_.erase(owner);
+  return Json{{"share", share}};
+}
+
+void Host::TakeByPersonLocked(const std::string& owner, int page, Tab& tab) {
+  if (!sharing_.contains(owner)) TakeLocked(page, tab);
 }
 
 void Host::TakeLocked(int page, Tab& tab) {
@@ -851,7 +870,7 @@ suitecut::Request Host::SubmitInput(const std::string& owner, int page, Json fie
   {
     std::lock_guard lock(state_);
     auto& tab = Owned(owner, page);
-    if (takes) TakeLocked(page, tab);
+    if (takes) TakeByPersonLocked(owner, page, tab);
   }
   fields["pageId"] = page;
   return transport_->submit_json(std::move(fields), std::chrono::milliseconds(30000));

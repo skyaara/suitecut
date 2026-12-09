@@ -176,6 +176,86 @@ void handshake(Service& service) {
   }
 }
 
+// tabs.share: the person and the agent drive the owner's tabs together.
+void shared_control(Service& service) {
+  const std::string owner = "sharing";
+  Client host(service, Client::host(owner));
+  Client agent(service, Client::agent(owner));
+  check(host.hello().at("result").at("capabilities").as_array().size() > 0 &&
+            [&] {
+              for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+                if (name == Json("tabs.share")) return true;
+              return false;
+            }(),
+        "hello names tabs.share");
+  check(code(agent.call("tabs.share", Json{{"share", true}})) == "forbidden",
+        "an agent may not share");
+  check(code(host.call("tabs.share", Json::object{})) == "invalid_request",
+        "tabs.share says share: true or false");
+  check(host.result("tabs.share", Json{{"share", true}}).at("share") == Json(true),
+        "a host shares");
+  {
+    Client stranger(service, Client::host("stranger"));
+    const int theirs =
+        page_of(stranger.result("tabs.open", Json{{"url", "https://stranger.test/"}}));
+    stranger.call("input.key", Json{{"view", theirs}, {"action", "down"}, {"key", "a"}});
+    check(control(tab_of(stranger, theirs)) == "human", "sharing is the owner's own");
+  }
+
+  const int page = page_of(host.result("tabs.open", Json{{"url", "https://sharing.test/"}}));
+  agent.result("agent.call",
+               Json{{"page", page}, {"tool", "evaluate"}, {"arguments", Json{{"expression", "1"}}}});
+  check(control(tab_of(host, page)) == "agent" && generation(tab_of(host, page)) == 2,
+        "the agent holds the tab");
+
+  host.call("input.pointer",
+            Json{{"view", page}, {"action", "down"}, {"x", 3}, {"y", 4}, {"button", "left"}});
+  host.call("input.pointer", Json{{"view", page}, {"action", "up"}, {"button", "left"}});
+  host.call("input.key", Json{{"view", page}, {"action", "down"}, {"key", "Enter"}});
+  host.call("input.text", Json{{"view", page}, {"text", "hi"}});
+  host.call("tabs.navigate", Json{{"page", page}, {"url", "https://sharing.test/b"}});
+  check(control(tab_of(host, page)) == "agent" && generation(tab_of(host, page)) == 2,
+        "sharing, a press, a key, text and a navigation leave the agent's tab with it");
+
+  // A press during the agent's call doesn't take the call's tab from it.
+  std::thread presser([&] {
+    std::this_thread::sleep_for(300ms);
+    Client person(service, Client::host(owner));
+    person.call("input.pointer",
+                Json{{"view", page}, {"action", "down"}, {"x", 5}, {"y", 5}, {"button", "left"}});
+  });
+  const auto kept = agent.result(
+      "agent.call",
+      Json{{"page", page}, {"tool", "evaluate"}, {"arguments", Json{{"expression", "slow:1200"}}}});
+  presser.join();
+  check(!kept.contains("controlLost") && kept.at("generation") == Json(2),
+        "the agent's call keeps its tab through the person's press");
+
+  const int other = page_of(host.result("tabs.open", Json{{"url", "https://sharing.test/c"}}));
+  host.call("input.pointer",
+            Json{{"view", other}, {"action", "down"}, {"x", 1}, {"y", 1}, {"button", "left"}});
+  check(control(tab_of(host, other)) == "unclaimed",
+        "sharing, a press leaves an unclaimed tab for either");
+
+  check(ok(host.call("tabs.take", Json{{"page", page}})) &&
+            control(tab_of(host, page)) == "human" && generation(tab_of(host, page)) == 3,
+        "tabs.take still takes the tab");
+  check(code(agent.call("agent.call", Json{{"page", page},
+                                           {"tool", "evaluate"},
+                                           {"arguments", Json{{"expression", "1"}}}})) ==
+            "human_in_control",
+        "a tab taken while sharing refuses the agent");
+  host.call("tabs.release", Json{{"page", page}});
+
+  check(host.result("tabs.share", Json{{"share", false}}).at("share") == Json(false),
+        "a host stops sharing");
+  agent.result("agent.call",
+               Json{{"page", page}, {"tool", "evaluate"}, {"arguments", Json{{"expression", "1"}}}});
+  host.call("input.key", Json{{"view", page}, {"action", "down"}, {"key", "a"}});
+  check(control(tab_of(host, page)) == "human", "not sharing, a key takes the tab again");
+
+}
+
 void control_rules(Service& service) {
   const std::string owner = "rules";
   Client host(service, Client::host(owner));
@@ -2139,6 +2219,8 @@ int main(int argc, char** argv) {
       handshake(service);
       std::cerr << "-- control_rules\n";
       control_rules(service);
+      std::cerr << "-- shared_control\n";
+      shared_control(service);
       std::cerr << "-- grants\n";
       grants(service);
       std::cerr << "-- code_mode\n";
