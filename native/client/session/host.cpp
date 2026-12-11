@@ -120,8 +120,20 @@ Host::Host(HostOptions options)
                       ready.at("capabilities").at("recoverTarget") == Json(true);
   } catch (...) {
   }
-  // Page 1 is the engine's main page; it stays blank and belongs to nobody.
-  // Every owner's tab is a page made for it.
+  // Page 1 is the engine's main page; it belongs to nobody, and every owner's
+  // tab is a page made for it. Its about:blank renderer and its compositor
+  // would idle for the whole session, so the engine closes it now. Context
+  // commands still name page 1, and the engine keeps reading them; the
+  // page-closed event for it finds no tab.
+  try {
+    transport_->call_json(Json{{"command", "context"},
+                               {"pageId", 1},
+                               {"timeoutMs", 5000},
+                               {"action", "closePage"},
+                               {"params", Json{{"pageId", 1}}}},
+                          std::chrono::milliseconds{5000});
+  } catch (...) {
+  }
   const auto catalog = agent_tool_catalog(options_.tools);
   for (const auto& tool : catalog.as_array()) {
     const auto& name = tool.at("name").as_string();
