@@ -153,7 +153,10 @@ bool Engine::PageCreated(int page, CefRefPtr<CefBrowser> browser) {
   // Admission precedes both the popup event and a real newPage reply. Encoder
   // startup is asynchronous and follows actual OSR paint, never a fake frame.
   contexts_->PageCreated(page, browser);
-  workers_->Ensure(context);
+  // Each context's worker broker is a hidden browser with its own renderer. A host that reads
+  // request events gets service and shared worker traffic from the first page on; one that
+  // reads none gets the broker when something needs it (runtime/commands.cc).
+  if (network_events_) workers_->Ensure(context);
   if (video) browser->GetHost()->Invalidate(PET_VIEW);
   return true;
 }

@@ -173,6 +173,15 @@ void Engine::Route(const std::string& line) {
     auto params = message->GetDictionary("params");
     params = params ? params->Copy(false) : CefDictionaryValue::Create();
     params->SetInt("internalOwner", id);
+    // Without request events a context has no worker broker until something needs it
+    // (runtime/lifecycle.cc). A context-wide setting (routes, headers, credentials, offline,
+    // traces, HAR) must reach service and shared workers from their start, so any context
+    // command but page lifetime, downloads and video brings the broker up before it applies.
+    if (!network_events_ && params->GetType("contextId") == VTYPE_INT && action != "newPage" &&
+        action != "closePage" && action != "close" && action != "screenshotInput" &&
+        action != "workerNetworkBody" && action != "video" && action != "download" &&
+        contexts_->RequestContextForContext(params->GetInt("contextId")))
+      workers_->Ensure(params->GetInt("contextId"));
     if (action == "websocket") {
       const int context = params->GetInt("contextId");
       if (!contexts_->RequestContextForContext(context)) {
