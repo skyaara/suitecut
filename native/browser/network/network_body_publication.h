@@ -196,9 +196,11 @@ class NativeNetworkBodyPublication {
     std::vector<uint64_t> expired_preparations;
     for (const auto& [id, deadline] : preparations_)
       if (deadline > 0 && now >= deadline) expired_preparations.push_back(id);
-    auto unavailable = CefDictionaryValue::Create();
-    unavailable->SetBool("postDataUnavailable", true);
-    for (const auto id : expired_preparations) Prepared(id, unavailable);
+    if (!expired_preparations.empty()) {
+      auto unavailable = CefDictionaryValue::Create();
+      unavailable->SetBool("postDataUnavailable", true);
+      for (const auto id : expired_preparations) Prepared(id, unavailable);
+    }
     // Completions inside the transfer tick are published by the Pump below.
     pumping_ = true;
     transfers_.Tick(now);
@@ -210,6 +212,10 @@ class NativeNetworkBodyPublication {
       if (entry.second.ready && now >= entry.second.deadline) stale.push_back(entry.first);
     for (const auto id : stale) Retire(id);
     ReleaseHead(now);
+    if (canceled_.empty()) {
+      Pump();
+      return;
+    }
     const std::vector<std::pair<uint64_t, double>> canceled(canceled_.begin(), canceled_.end());
     for (const auto& [id, deadline] : canceled) {
       if (!canceled_.erase(id)) continue;
