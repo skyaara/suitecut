@@ -72,6 +72,13 @@ class Browser : public CefApp, public CefBrowserProcessHandler {
   // nothing here reports; see process/app.cc.
   void OnBeforeCommandLineProcessing(const CefString&, CefRefPtr<CefCommandLine> command) override {
     command->AppendSwitch("disable-stack-profiler");
+    // Every window builds the omnibox's AI Mode popup, a WebUI with its own
+    // surface, before anyone types: about 35 MB of an empty window's 250. The
+    // omnibox keeps its own popup; AI Mode is a page at google.com.
+    std::string disabled = command->GetSwitchValue("disable-features");
+    command->AppendSwitchWithValue(
+        "disable-features", disabled.empty() ? "WebUIOmniboxAimPopup"
+                                             : disabled + ",WebUIOmniboxAimPopup");
   }
   // The registry is read with CEF's JSON parser, usable only from here on.
   void OnContextInitialized() override {
