@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "page/source.h"
+
+#include <cerrno>
+#include <unistd.h>
 #include <utility>
 namespace suitecut::browser {
 Source::Source(Writer& writer, Engine& engine, int page, int width, int height, double scale,
@@ -30,7 +33,16 @@ auto Source::StopReader() -> void {
   }
   command_capacity_.notify_all();
   writer_.WakeReaders();
+  if (reader_wake_[1] >= 0) {
+    const char wake = 1;
+    while (write(reader_wake_[1], &wake, 1) < 0 && errno == EINTR) {
+    }
+  }
   if (reader_.joinable()) reader_.join();
+  for (int& fd : reader_wake_) {
+    if (fd >= 0) close(fd);
+    fd = -1;
+  }
 }
 
 auto Source::SendPacket(Dict header, std::vector<uint8_t> data) -> void {

@@ -1340,8 +1340,12 @@ auto Source::ReadCommands() -> void {
   SuiteCutCommandFramer framer;
   static char buffer[1 << 16];
   while (!stopped_) {
-    pollfd fd{STDIN_FILENO, POLLIN, 0};
-    if (poll(&fd, 1, 100) <= 0) continue;
+    // Waits for input or StopReader's wake, with no timeout: polling for
+    // stopped_ every 100 ms woke an idle engine ten times a second. Without a
+    // wake pipe it still looks every 100 ms.
+    const bool wakeable = reader_wake_[0] >= 0;
+    pollfd fds[2]{{STDIN_FILENO, POLLIN, 0}, {reader_wake_[0], POLLIN, 0}};
+    if (poll(fds, wakeable ? 2 : 1, wakeable ? -1 : 100) <= 0 || !fds[0].revents) continue;
     const auto size = read(STDIN_FILENO, buffer, sizeof(buffer));
     if (size < 0 && errno == EINTR) continue;
     if (size <= 0) break;

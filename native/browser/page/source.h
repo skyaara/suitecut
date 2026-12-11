@@ -729,6 +729,7 @@ class Source : public CefClient,
   int next_handle_ = 0;
   const std::string handle_namespace_;
   std::thread reader_;
+  int reader_wake_[2] = {-1, -1};  // StopReader wakes ReadCommands through it
   CefRefPtr<CefBrowser> browser_;
   // Chrome style hands a tab opened from Chrome UI (new tab button, session
   // restore) the client of the tab beside it. That source keeps routing each

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "page/source.h"
+
+#include <fcntl.h>
+#include <unistd.h>
+
 namespace suitecut::browser {
 auto Source::FrameContextChanged(FrameState& frame) -> void {
   NativeHighlightsFrameChanged(frame.id);
@@ -231,7 +235,14 @@ auto Source::MaybeReady() -> void {
   header->SetDictionary("mainFrame", FrameJson(frame->second));
   SendPacket(header);
   FlushDownloadEvents();
-  if (page_id_ == 1) reader_ = std::thread([this] { ReadCommands(); });
+  if (page_id_ == 1) {
+    if (pipe(reader_wake_) == 0) {
+      for (const int fd : reader_wake_) fcntl(fd, F_SETFD, FD_CLOEXEC);
+    } else {
+      reader_wake_[0] = reader_wake_[1] = -1;
+    }
+    reader_ = std::thread([this] { ReadCommands(); });
+  }
   EmitFrame();
 }
 
