@@ -429,14 +429,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
       },
       [this](const std::string& error) { NetworkFatal(error); },
       [this] {
-        if (!deadline_timer_active_) {
-          deadline_timer_active_ = true;
-          CefPostDelayedTask(
-              TID_UI,
-              new Task([self = CefRefPtr<Source>(this)] { self->Deadlines(); },
-                       suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
-              10);
-        }
+        WakeDeadlines();
       },
       [] { return Now(); },
       [this](uint64_t id, size_t offset, size_t total, std::span<const uint8_t> bytes,
@@ -570,14 +563,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
             callback(false, "Native binding command dispatch failed");
           }
         }
-        if (!deadline_timer_active_) {
-          deadline_timer_active_ = true;
-          CefPostDelayedTask(
-              TID_UI,
-              new Task([self = CefRefPtr<Source>(this)] { self->Deadlines(); },
-                       suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
-              10);
-        }
+        WakeDeadlines();
       },
       [this](int owner, const suitecut::BindingControls::Target& target, Dict message, Dict params,
              suitecut::BindingControls::Result callback) {
@@ -622,14 +608,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
         SendPacket(header, std::vector<uint8_t>(json.begin(), json.end()));
       },
       [this] {
-        if (!deadline_timer_active_) {
-          deadline_timer_active_ = true;
-          CefPostDelayedTask(
-              TID_UI,
-              new Task([self = CefRefPtr<Source>(this)] { self->Deadlines(); },
-                       suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
-              10);
-        }
+        WakeDeadlines();
       },
       [] { return Now(); });
   std::string inherited_error;

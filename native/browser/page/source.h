@@ -377,6 +377,9 @@ class Source : public CefClient,
   // A locator timeout with its call log, as Playwright reports it.
   std::string LocatorTimeout(int id);
   void WakeDeadlines();
+  // Posts the one deadline timer: 10 ms while work is pending, or a long
+  // passive interval while only network retention records wait to expire.
+  void ScheduleDeadlines(bool passive);
   bool BindingCommandsNeedTick() const;
   void Deadlines();
   int AllocateDevToolsId();
@@ -566,6 +569,8 @@ class Source : public CefClient,
   int frame_css_width_ = 0, frame_css_height_ = 0;
   bool renderer_failed_ = false;
   bool show_popup_ = false, ready_ = false, initial_loaded_ = false, deadline_timer_active_ = false;
+  bool deadline_timer_passive_ = false;
+  uint64_t deadline_timer_generation_ = 0;
   CefRect popup_rect_;
   std::vector<uint8_t> view_, popup_;
   uint64_t capture_clock_sequence_ = 0;

@@ -277,15 +277,33 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
                 committed_navigation);
 }
 
+// While only network retention records (late ExtraInfo receipts, auth
+// correlations) remain, nothing waits on a precise tick: they expire on their
+// own up to 30 s later, and anything that arrives for them wakes the timer.
+// Polling them every 10 ms kept every loaded tab waking the UI thread 100
+// times a second for good on any page that makes a request now and then.
+constexpr int64_t kPassiveDeadlineIntervalMs = 1000;
+
 auto Source::WakeDeadlines() -> void {
-  if (!deadline_timer_active_) {
-    deadline_timer_active_ = true;
-    CefPostDelayedTask(
-        TID_UI,
-        new Task([self = CefRefPtr<Source>(this)] { self->Deadlines(); },
-                 suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
-        10);
-  }
+  // New work never waits behind a passive interval: replace that timer.
+  if (!deadline_timer_active_ || deadline_timer_passive_) ScheduleDeadlines(false);
+}
+
+auto Source::ScheduleDeadlines(bool passive) -> void {
+  deadline_timer_active_ = true;
+  deadline_timer_passive_ = passive;
+  const auto generation = ++deadline_timer_generation_;
+  CefPostDelayedTask(
+      TID_UI,
+      new Task(
+          [self = CefRefPtr<Source>(this), generation] {
+            // A timer that WakeDeadlines replaced retires without ticking.
+            if (generation == self->deadline_timer_generation_) self->Deadlines();
+          },
+          passive ? suitecut::AcceptedTaskWork::Kind::PassiveNetworkMonitor
+                  : suitecut::AcceptedTaskWork::Kind::Work,
+          LocatorHandlerMonitorOrigin()),
+      passive ? kPassiveDeadlineIntervalMs : 10);
 }
 
 auto Source::BindingCommandsNeedTick() const -> bool {
@@ -415,6 +433,7 @@ auto Source::Deadlines() -> void {
       (!bindings_ || !bindings_->NeedsTick());
   if (!browser_ || (non_network_deadlines_ready && (!network_ || !network_->NeedsTick()))) {
     deadline_timer_active_ = false;
+    deadline_timer_passive_ = false;
     return;
   }
   const bool passive_network_monitor = non_network_deadlines_ready && network_ &&
@@ -422,13 +441,7 @@ auto Source::Deadlines() -> void {
                                        AcceptedWorkReady(true);
   // One short-lived timer for the whole registry. Completed operations must
   // not retain one delayed Source reference per command until their timeout.
-  CefPostDelayedTask(
-      TID_UI,
-      new Task([self = CefRefPtr<Source>(this)] { self->Deadlines(); },
-               passive_network_monitor ? suitecut::AcceptedTaskWork::Kind::PassiveNetworkMonitor
-                                       : suitecut::AcceptedTaskWork::Kind::Work,
-               LocatorHandlerMonitorOrigin()),
-      10);
+  ScheduleDeadlines(passive_network_monitor);
 }
 
 }  // namespace suitecut::browser

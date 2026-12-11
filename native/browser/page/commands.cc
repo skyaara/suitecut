@@ -201,14 +201,7 @@ auto Source::Command(const std::string& line) -> void {
     writer_.Reply(id, false, "Invalid or duplicate native operation");
     return;
   }
-  if (!deadline_timer_active_) {
-    deadline_timer_active_ = true;
-    CefPostDelayedTask(
-        TID_UI,
-        new Task([self = CefRefPtr<Source>(this)] { self->Deadlines(); },
-                 suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
-        10);
-  }
+  WakeDeadlines();
   if (!engine_.TrackLocatorHandlerCommand(id, page_id_, operation->generation)) {
     Complete(id, false, "Duplicate native locator handler command ID");
     return;

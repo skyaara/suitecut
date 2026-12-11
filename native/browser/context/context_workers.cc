@@ -1369,12 +1369,28 @@ class SuiteCutContextWorkers::Client : public CefClient,
   std::map<std::string, uint64_t> degraded_;
   void Degraded(const std::string& message) { ++degraded_[message]; }
   void WakeDeadlines() {
-    if (timer_ || closing_page_) return;
+    // New work never waits behind a passive interval: replace that timer.
+    if ((timer_ && !timer_passive_) || closing_page_) return;
+    ScheduleTick(false);
+  }
+  // 10 ms while work is pending. While only network retention records (late
+  // ExtraInfo receipts, auth correlations) remain, they expire on their own
+  // within 30 s, so a long interval replaces the 10 ms poll that otherwise
+  // never stops on a page whose service worker makes a request now and then.
+  void ScheduleTick(bool passive) {
     timer_ = true;
-    CefPostDelayedTask(TID_UI, new Task([self = CefRefPtr<Client>(this)] { self->Tick(); }), 10);
+    timer_passive_ = passive;
+    const auto generation = ++timer_generation_;
+    CefPostDelayedTask(TID_UI,
+                       new Task([self = CefRefPtr<Client>(this), generation] {
+                         // A timer that WakeDeadlines replaced retires without ticking.
+                         if (generation == self->timer_generation_) self->Tick();
+                       }),
+                       passive ? 1000 : 10);
   }
   void Tick() {
     timer_ = false;
+    timer_passive_ = false;
     if (closing_page_) return;
     CookieTick();
     for (int id : operations_.Expired(Now()))
@@ -1403,8 +1419,10 @@ class SuiteCutContextWorkers::Client : public CefClient,
       }
     if ((network_fatal_ && network_fatal_->pending()) || !cookie_waiting_.empty() ||
         operations_.Size() || WorkerNeedsTick() || !controls_.empty() ||
-        (image_streams_ && image_streams_->NeedsTick()) || (network_ && network_->NeedsTick()))
+        (image_streams_ && image_streams_->NeedsTick()) || (network_ && network_->NeedsTick(true)))
       WakeDeadlines();
+    else if (network_ && network_->NeedsTick() && !timer_ && !closing_page_)
+      ScheduleTick(true);
   }
   void Diagnostics(Dict output) const {
     output->SetString("rootTargetId", root_target_id_);
@@ -1471,7 +1489,8 @@ class SuiteCutContextWorkers::Client : public CefClient,
   bool dispatch_task_ = false, dispatch_close_task_ = false;
   size_t diagnostic_messages_ = 0;
   std::string chromium_context_, root_target_id_;
-  bool ready_ = false, closing_page_ = false, timer_ = false;
+  bool ready_ = false, closing_page_ = false, timer_ = false, timer_passive_ = false;
+  uint64_t timer_generation_ = 0;
   int next_call_ = 0, next_handle_ = 0;
   uint64_t event_sequence_ = 0;
   SuiteCutOperationRegistry operations_;
