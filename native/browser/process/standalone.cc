@@ -68,6 +68,11 @@ class Browser : public CefApp, public CefBrowserProcessHandler {
   void OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar> registrar) override {
     RegisterSuiteCutInitScheme(registrar);
   }
+  // Chromium samples call stacks in a channel-less (CEF) build for metrics
+  // nothing here reports; see process/app.cc.
+  void OnBeforeCommandLineProcessing(const CefString&, CefRefPtr<CefCommandLine> command) override {
+    command->AppendSwitch("disable-stack-profiler");
+  }
   // The registry is read with CEF's JSON parser, usable only from here on.
   void OnContextInitialized() override {
     profiles_.Load();

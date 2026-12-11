@@ -25,6 +25,17 @@ auto App::OnBeforeCommandLineProcessing(const CefString&, CefRefPtr<CefCommandLi
   if (command->GetSwitchValue("suitecut-persistent-profile") != "1")
     command->AppendSwitch("use-mock-keychain");
 #endif
+  // A disposable profile would download Chrome's components (on-device models,
+  // Widevine, safe-browsing and subresource-filter lists, about 85 MB) into a
+  // directory deleted when the launch ends, and again on every launch: 40% of
+  // the CPU of a short session. A persistent profile keeps them, so it still
+  // takes their updates (certificate revocation lists among them).
+  if (command->GetSwitchValue("suitecut-persistent-profile") != "1")
+    command->AppendSwitch("disable-component-update");
+  // CEF has no channel, which Chromium treats as a developer build: it samples
+  // the call stacks of the browser, GPU and network processes for metrics this
+  // engine never reports. Nothing reads the samples.
+  command->AppendSwitch("disable-stack-profiler");
   // Context storage state has one localStorage/IndexedDB/OPFS namespace per
   // origin, including third-party frames. Keep this browser policy explicit.
   std::vector<std::string> disabled_features{"ThirdPartyStoragePartitioning"};
