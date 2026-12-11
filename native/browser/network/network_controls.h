@@ -921,9 +921,14 @@ class NetworkControls {
       if (data->GetBool("suitecutNavigationFrameUnavailable"))
         request.info->SetBool("navigationFrameUnavailable", true);
       if (data->GetBool("suitecutServiceWorker")) request.info->SetBool("serviceWorker", true);
-      const bool read_post = post_reads_ && CaptureNativePostData(request.info).kind ==
-                                                NativePostData::Kind::Unavailable;
-      PrepareBody(request.info, now_() + 30000);
+      // A host sent no request events never reads a request's body; read and publish it only
+      // for an archive that records this page.
+      const bool bodies_read =
+          request_reads_ || (observer_ && (!observer_active_ || observer_active_()));
+      const bool read_post = bodies_read && post_reads_ &&
+                             CaptureNativePostData(request.info).kind ==
+                                 NativePostData::Kind::Unavailable;
+      if (bodies_read) PrepareBody(request.info, now_() + 30000);
       request.resource = data->GetString("type").ToString();
       request.navigation = request.resource == "Document";
       request.redirected_from = redirected;

@@ -11,10 +11,6 @@ auto Source::Command(const std::string& line) -> void {
       writer_.ReleaseReply();
     return;
   }
-  // A hidden page is shown before any command runs: actions, waits and
-  // captures need its frame clock. A viewer detaching or a subscription
-  // ending is a command too, so the grace after it decides whether to hide.
-  KeepLive();
   auto value = CefParseJSON(line, JSON_PARSER_RFC);
   auto message = value ? value->GetDictionary() : nullptr;
   if (!message || message->GetInt("version") != 1 || message->GetInt("id") < 1) {
@@ -25,6 +21,12 @@ auto Source::Command(const std::string& line) -> void {
   const int id = message->GetInt("id");
   const auto command = message->GetString("command").ToString();
   const auto failed_action = message->GetString("action").ToString();
+  // A hidden page is shown before any command runs: actions, waits and
+  // captures need its frame clock. A viewer detaching or a subscription
+  // ending is a command too, so the grace after it decides whether to hide.
+  // A body receipt and a diagnostics read are the host's bookkeeping, not
+  // work on the page: a site's beacons would otherwise keep it shown.
+  if (command != "networkBody" && command != "diagnostics") KeepLive();
   const bool failed_owner_control =
       (command == "debugger" && failed_action == "close") || command == "diagnostics" ||
       command == "recoverPage" || command == "frameSubscription" || command == "surfaceOutput" ||
