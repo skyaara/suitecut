@@ -147,6 +147,13 @@ int main(int argc, char** argv) {
       return usage();
     // Fails here, before a worker starts, if a group is unknown.
     (void)suitecut::agent_tool_catalog(host.tools);
+    // Response bodies are kept for reading only where an agent has the network group (or all).
+    // Without it the engine keeps none (--suitecut-private-bodies=off: no second network agent
+    // per page and no DevTools response buffers), about 370 MB of the network service's and the
+    // renderers' memory on eight busy sites. A debug tool asking DevTools for a body
+    // (Network.getResponseBody) then gets one only from Chromium's memory cache.
+    if (host.tools.find("network") == std::string::npos && host.tools.find("all") == std::string::npos)
+      host.launch.response_bodies = false;
     service.session = session.name;
     service.idle_ms = session.idle_ms;
     auto worker = [&](int listener, int ready) {
