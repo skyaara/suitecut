@@ -586,6 +586,7 @@ class Source : public CefClient,
                                   "suitecut-background-tabs") == "hidden";
   bool page_hidden_ = false, liveness_check_pending_ = false;
   double live_until_ = 0;
+  bool deadlines_ticking_ = false;  // inside Deadlines(): wakes wait for its end
 
  public:
   // Keeps the page drawn for at least `ms`, showing it first if it was hidden.

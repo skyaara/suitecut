@@ -287,6 +287,7 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
 constexpr int64_t kPassiveDeadlineIntervalMs = 1000;
 
 auto Source::WakeDeadlines() -> void {
+  if (deadlines_ticking_) return;  // the tick's end decides
   // New work never waits behind a passive interval: replace that timer.
   if (!deadline_timer_active_ || deadline_timer_passive_) ScheduleDeadlines(false);
 }
@@ -315,6 +316,11 @@ auto Source::BindingCommandsNeedTick() const -> bool {
 }
 
 auto Source::Deadlines() -> void {
+  // What a tick starts is in the holds its end reads. A component that wakes
+  // the timer from inside the tick (the debugger's and pristine dispatch's
+  // Tick end with a wake) would otherwise re-arm it after that end found
+  // nothing to do: a hidden idle page then ticked 100 times a second for good.
+  deadlines_ticking_ = true;
   if (handle_disposals_) handle_disposals_->Tick(Now());
   if (snapshot_references_) snapshot_references_->Tick(Now());
   ScreenshotAssertionTick();
@@ -414,6 +420,7 @@ auto Source::Deadlines() -> void {
   }
   NativeVirtualTimePumpClose();
   RendererRecoveryHandlerTick();
+  deadlines_ticking_ = false;
   const bool non_network_deadlines_ready =
       (operations_.Size() == 0 || LocatorHandlerLogicalReady()) &&
       !LocatorHandlerNeedsSourceTick() && !RendererRecoveryHandlerPending() &&
