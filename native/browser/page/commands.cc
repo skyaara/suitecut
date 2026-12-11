@@ -27,6 +27,9 @@ auto Source::Command(const std::string& line) -> void {
   // A body receipt and a diagnostics read are the host's bookkeeping, not
   // work on the page: a site's beacons would otherwise keep it shown.
   if (command != "networkBody" && command != "diagnostics") KeepLive();
+  // Most commands show the page and restart its grace (page/visibility.cc); diagnostics
+  // count them so a page that never hides says what keeps reaching it.
+  ++command_counts_[failed_action.empty() ? command : command + "." + failed_action];
   const bool failed_owner_control =
       (command == "debugger" && failed_action == "close") || command == "diagnostics" ||
       command == "recoverPage" || command == "frameSubscription" || command == "surfaceOutput" ||
@@ -1006,6 +1009,19 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     }
     if (!private_response_error_.empty())
       response->SetString("privateBodyUnavailable", private_response_error_);
+    auto liveness = CefDictionaryValue::Create();
+    liveness->SetBool("hidden", page_hidden_);
+    liveness->SetInt("operations", static_cast<int>(operations_.Size()));
+    liveness->SetDouble("graceLeftMs", std::max(0.0, live_until_ - Now()));
+    liveness->SetBool("frameTransport", frame_transport_enabled_);
+#if defined(__APPLE__)
+    liveness->SetBool("surfaceOutput", static_cast<bool>(surface_output_));
+#endif
+    liveness->SetBool("layerShown", layer_shown_);
+    auto counts = CefDictionaryValue::Create();
+    for (const auto& [name, count] : command_counts_) counts->SetDouble(name, static_cast<double>(count));
+    liveness->SetDictionary("commands", counts);
+    response->SetDictionary("liveness", liveness);
     response->SetInt("pendingImageStreamCommands",
                      image_streams_ ? static_cast<int>(image_streams_->physical()) : 0);
     response->SetInt("imageStreamEntries",

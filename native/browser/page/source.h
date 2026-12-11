@@ -586,6 +586,7 @@ class Source : public CefClient,
                                   "suitecut-background-tabs") == "hidden";
   bool page_hidden_ = false, liveness_check_pending_ = false;
   double live_until_ = 0;
+  std::map<std::string, uint64_t> command_counts_;  // per command.action, for diagnostics
   bool deadlines_ticking_ = false;  // inside Deadlines(): wakes wait for its end
 
  public:
