@@ -64,6 +64,10 @@ int main(int argc, char** argv) {
     // screen: the engine hides every page nothing needs, as Chrome does with
     // background tabs, and shows it again for any command or viewer.
     host.launch.hide_background_pages = true;
+    // The session reads tabs, dialogs, downloads and crashes from the engine's
+    // events and drops the rest, and no agent tool waits on a request event:
+    // the engine need not send request events nor keep every one of them.
+    host.launch.network_events = false;
     suitecut::session::ServiceOptions service;
     suitecut::control::SessionOptions session;
     session.idle_ms = 30 * 60 * 1000;

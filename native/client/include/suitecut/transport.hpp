@@ -44,6 +44,13 @@ struct LaunchOptions {
   // bytes arrive as events too, so a host that sets a route or handles dialogs keeps this on.
   // SuiteCut engine only; the Chromium and Firefox backends ignore it.
   bool events = true;
+  // A host that polls events but reads no request or response event among them (it answers
+  // routes, dialogs and popups) sets this to false: the SuiteCut engine then neither sends those
+  // events nor keeps them for an event wait or a read by request id. It keeps each one for the
+  // page's lifetime otherwise, so the browser process grows with a page's traffic: eight busy
+  // news and shopping sites cost about 400 MB once loaded and 18 MB more each minute idle.
+  // SuiteCut engine only; false `events` turns this off too.
+  bool network_events = true;
   std::chrono::milliseconds startup_timeout{30000};
   std::chrono::milliseconds shutdown_timeout{5000};
   // Optional caller limits; 0 (the default) means no limit. SuiteCut adds
