@@ -848,6 +848,8 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   native_target_parents_.clear();
   session_trees_.clear();
   utility_worlds_.clear();
+  dom_worlds_settling_ = false;
+  dom_world_waiters_.clear();
   event_waiters_.clear();
   event_history_.clear();
   event_history_bytes_ = 0;

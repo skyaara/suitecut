@@ -375,19 +375,19 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
     const auto world = utility->second;
     utility_worlds_.erase(utility);
     const auto frame = frame_states_.find(world.frame);
-    if (frame == frame_states_.end() || frame->second.session != session ||
-        frame->second.loader != world.loader)
-      return;
-    // The frame usually navigated or went away mid-call, as ad frames do on
-    // CNN. Like Playwright, leave it without a utility world: the next
-    // operation that needs one asks again. Error() would end the browser.
-    if (!success) return;
-    auto parsed =
-        CefParseJSON(std::string(static_cast<const char*>(result), size), JSON_PARSER_RFC);
-    auto response = parsed ? parsed->GetDictionary() : nullptr;
-    if (response && response->GetType("executionContextId") == VTYPE_INT)
-      frame->second.utility_context = response->GetInt("executionContextId");
-    CheckNavigations();
+    // A failure usually means the frame navigated or went away mid-call, as ad
+    // frames do on CNN. Like Playwright, leave it without a utility world: the
+    // next operation that needs one asks again. Error() would end the browser.
+    if (success && frame != frame_states_.end() && frame->second.session == session &&
+        frame->second.loader == world.loader) {
+      auto parsed =
+          CefParseJSON(std::string(static_cast<const char*>(result), size), JSON_PARSER_RFC);
+      auto response = parsed ? parsed->GetDictionary() : nullptr;
+      if (response && response->GetType("executionContextId") == VTYPE_INT)
+        frame->second.utility_context = response->GetInt("executionContextId");
+      CheckNavigations();
+    }
+    DomWorldsSettled(false);
     return;
   }
   const auto boot = session_trees_.find(id);

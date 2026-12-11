@@ -50,7 +50,7 @@ void DeferredDevToolsFailure(int id) {
   }
   // A refused command with no owner (an object release, a world or frame
   // tree request) is dropped; whatever needs it asks again.
-  utility_worlds_.erase(id);
+  if (utility_worlds_.erase(id)) DomWorldsSettled(false);
   session_trees_.erase(id);
   if (browser_ && !closing_page_) Degraded("Native deferred protocol dispatch failed");
 }

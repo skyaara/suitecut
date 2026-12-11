@@ -331,6 +331,11 @@ class Source : public CefClient,
   void InvalidateFrameHandles(const std::string& frame);
   std::string FrameId(Dict message);
   void EnsureUtilityWorld(const std::string& id);
+  // A frame's DOM world costs its renderer about a megabyte, so a page has
+  // none until a command that can use one arrives (page/frames.cc).
+  void WantDomWorlds();
+  bool DeferForDomWorlds(int id, std::function<void()> run);
+  void DomWorldsSettled(bool expired);
   void WithFrame(int owner, const std::string& frame, std::function<void(int)> action,
                  bool utility = false);
   struct ArgumentWork {
@@ -672,6 +677,9 @@ class Source : public CefClient,
   std::set<int> context_retry_queued_;
   std::map<int, std::set<std::string>> evaluation_groups_;
   std::map<int, UtilityWorld> utility_worlds_;
+  bool dom_worlds_ = false, dom_worlds_settling_ = false, dom_worlds_release_posted_ = false;
+  double dom_worlds_deadline_ = 0;
+  std::vector<std::function<void()>> dom_world_waiters_;
   std::set<int> navigation_waiters_;
   std::map<int, Navigation> navigations_;
   std::map<int, BodyWait> body_waiters_;

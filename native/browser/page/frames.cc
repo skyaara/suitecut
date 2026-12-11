@@ -122,7 +122,7 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
     frame.milestones.insert("DOMContentLoaded");
     frame.milestones.insert("load");
   }
-  EnsureUtilityWorld(id);
+  if (dom_worlds_) EnsureUtilityWorld(id);
   if (*event) FrameEvent(event, frame);
   if (restored) {
     if (bindings_ && frame.context)
@@ -293,6 +293,7 @@ auto Source::DetachFrame(const std::string& root) -> void {
     else
       ++it;
   }
+  DomWorldsSettled(false);
   for (const auto& id : detached) {
     if (bindings_) bindings_->FrameRemoved(id);
     InvalidateFrameHandles(id);
@@ -326,6 +327,67 @@ auto Source::FrameId(Dict message) -> std::string {
                                                    : main_frame_id_;
 }
 
+// A page a person browses never needs its frames' DOM worlds, and an ad-heavy
+// site has dozens of frames. The first command that can use one asks for all
+// of them and waits for the answers, so it finds what every later command
+// finds: each frame's world in place. From then on a new document gets its
+// world as soon as it has a context.
+auto Source::WantDomWorlds() -> void {
+  if (dom_worlds_) return;
+  dom_worlds_ = true;
+  std::vector<std::string> frames;
+  for (const auto& [id, frame] : frame_states_) frames.push_back(id);
+  for (const auto& id : frames) EnsureUtilityWorld(id);
+  if (utility_worlds_.empty()) return;
+  dom_worlds_settling_ = true;
+  // A frame that never answers costs the waiting commands one second, once
+  // (Deadlines ends the wait). They then run as they would beside any frame
+  // whose world is still pending.
+  dom_worlds_deadline_ = Now() + 1000;
+}
+
+// Holds a command back while the page's first DOM worlds are being created.
+// Commands held together run in the order they arrived.
+auto Source::DeferForDomWorlds(int id, std::function<void()> run) -> bool {
+  if (!dom_worlds_settling_) return false;
+  const auto operation = operations_.Get(id);
+  if (!operation) return false;
+  const auto origin = suitecut::CurrentNativeWorkOrigin();
+  dom_world_waiters_.push_back(
+      [this, id, generation = operation->generation, origin, run = std::move(run)] {
+        if (!operations_.IsCurrent(id, generation) || !browser_ || closing_page_) return;
+        const auto original = operations_.Get(id);
+        if (original && original->deadline_ms > 0 && Now() >= original->deadline_ms) {
+          Complete(id, false, "Native operation timed out");
+          return;
+        }
+        const suitecut::NativeWorkOriginFrame scope(origin);
+        run();
+      });
+  return true;
+}
+
+// The last answer can arrive in the middle of other work (a frame detaching, a
+// refused dispatch, a deadline tick), so the held commands run from a task of
+// their own. The page keeps holding until then: a command that arrives first
+// still queues behind them.
+auto Source::DomWorldsSettled(bool expired) -> void {
+  if (!dom_worlds_settling_ || dom_worlds_release_posted_) return;
+  if (!expired && !utility_worlds_.empty()) return;
+  dom_worlds_release_posted_ = true;
+  CefPostTask(TID_UI, new Task(
+                          [self = CefRefPtr<Source>(this), expired] {
+                            self->dom_worlds_release_posted_ = false;
+                            if (!self->dom_worlds_settling_) return;
+                            // A frame created meanwhile was asked too; its answer comes back here.
+                            if (!expired && !self->utility_worlds_.empty()) return;
+                            self->dom_worlds_settling_ = false;
+                            auto waiters = std::exchange(self->dom_world_waiters_, {});
+                            for (auto& run : waiters) run();
+                          },
+                          suitecut::AcceptedTaskWork::Kind::Work, suitecut::NativeWorkOrigin{}));
+}
+
 auto Source::EnsureUtilityWorld(const std::string& id) -> void {
   const auto frame = frame_states_.find(id);
   if (frame == frame_states_.end() || !frame->second.context || frame->second.utility_context)
@@ -347,6 +409,7 @@ auto Source::EnsureUtilityWorld(const std::string& id) -> void {
     // The next operation that needs this frame's world asks for it again.
     utility_worlds_.erase(call);
     Degraded("Native DOM execution world dispatch failed");
+    DomWorldsSettled(false);
   }
 }
 

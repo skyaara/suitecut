@@ -295,7 +295,7 @@ auto Source::ToolEvent(const std::string& method, Dict data, const std::string& 
         NativeFrameDebuggerDefaultObserved(frame);
         NativePristineContextCreated(id);
         if (id == main_frame_id_ && settings_bootstrap_) SettingsCommit();
-        EnsureUtilityWorld(id);
+        if (dom_worlds_) EnsureUtilityWorld(id);
         if (bindings_) bindings_->ContextAvailable(FrameJson(frame), session, frame.context);
       } else {
         frame.utility_context = context->GetInt("id");

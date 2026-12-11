@@ -321,6 +321,7 @@ auto Source::Deadlines() -> void {
   // Tick end with a wake) would otherwise re-arm it after that end found
   // nothing to do: a hidden idle page then ticked 100 times a second for good.
   deadlines_ticking_ = true;
+  if (dom_worlds_settling_ && Now() >= dom_worlds_deadline_) DomWorldsSettled(true);
   if (handle_disposals_) handle_disposals_->Tick(Now());
   if (snapshot_references_) snapshot_references_->Tick(Now());
   ScreenshotAssertionTick();

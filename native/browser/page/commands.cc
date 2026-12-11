@@ -27,6 +27,13 @@ auto Source::Command(const std::string& line) -> void {
   // A body receipt and a diagnostics read are the host's bookkeeping, not
   // work on the page: a site's beacons would otherwise keep it shown.
   if (command != "networkBody" && command != "diagnostics") KeepLive();
+  // What a person's own browsing sends (a navigation, a raw protocol call, a
+  // viewer attaching) reads no frame's DOM world. Anything else may.
+  if (!dom_worlds_ && command != "navigate" && command != "navigateFrame" && command != "reload" &&
+      command != "historyBack" && command != "historyForward" && command != "devtools" &&
+      command != "diagnostics" && command != "networkBody" && command != "frameSubscription" &&
+      command != "surfaceOutput" && command != "layerView" && command != "cancel")
+    WantDomWorlds();
   // Most commands show the page and restart its grace (page/visibility.cc); diagnostics
   // count them so a page that never hides says what keeps reaching it.
   ++command_counts_[failed_action.empty() ? command : command + "." + failed_action];
@@ -224,17 +231,20 @@ auto Source::Command(const std::string& line) -> void {
       return;
     }
   }
-  if (NativeTraceBegin(id, message, command, timeout)) return;
-  DispatchCommand(id, message, command, timeout);
-  if (suitecut::CurrentNativeWorkOrigin().locator_handler_invocation)
-    if (const auto retry = context_retries_.find(id); retry != context_retries_.end()) {
-      auto callback = retry->second;
-      const auto origin = suitecut::CurrentNativeWorkOrigin();
-      retry->second = [origin, callback = std::move(callback)] {
-        const suitecut::NativeWorkOriginFrame scope(origin);
-        callback();
-      };
-    }
+  auto run = [this, id, message, command, timeout] {
+    if (NativeTraceBegin(id, message, command, timeout)) return;
+    DispatchCommand(id, message, command, timeout);
+    if (suitecut::CurrentNativeWorkOrigin().locator_handler_invocation)
+      if (const auto retry = context_retries_.find(id); retry != context_retries_.end()) {
+        auto callback = retry->second;
+        const auto origin = suitecut::CurrentNativeWorkOrigin();
+        retry->second = [origin, callback = std::move(callback)] {
+          const suitecut::NativeWorkOriginFrame scope(origin);
+          callback();
+        };
+      }
+  };
+  if (!DeferForDomWorlds(id, run)) run();
 }
 
 auto Source::DispatchCommand(int id, Dict message, const std::string& command, double timeout)
