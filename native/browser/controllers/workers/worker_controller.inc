@@ -388,8 +388,8 @@ bool WorkerAttached(Dict data, const std::string& parent_session) {
           self->WorkerMaybePublish(id, generation);
         };
         auto network = CefDictionaryValue::Create();
-        network->SetInt("maxTotalBufferSize", std::numeric_limits<int>::max());
-        network->SetInt("maxResourceBufferSize", std::numeric_limits<int>::max());
+        network->SetInt("maxTotalBufferSize", ::suitecut::browser::DevToolsResponseBufferBytes());
+        network->SetInt("maxResourceBufferSize", ::suitecut::browser::DevToolsResponseBufferBytes());
         network->SetInt("maxPostDataSize", std::numeric_limits<int>::max());
         if (!self->WorkerBootstrapSend(
                 session, "Network.enable", network,

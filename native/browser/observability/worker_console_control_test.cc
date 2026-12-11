@@ -13,6 +13,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "protocol/values.h"
 #include "include/cef_api_hash.h"
 #include "include/cef_parser.h"
 #include "include/cef_task.h"

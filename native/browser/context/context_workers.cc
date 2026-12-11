@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "context/context_workers.h"
+#include "protocol/values.h"
 #include "app/context_menus.h"
 #include "work/accepted_task_work.h"
 #include "locators/locator_handler_async_work.h"

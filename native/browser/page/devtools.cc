@@ -751,8 +751,8 @@ auto Source::EnableSession(const std::string& session) -> void {
   life->SetBool("enabled", true);
   SendDevTools("Page.setLifecycleEventsEnabled", life, session);
   auto network = CefDictionaryValue::Create();
-  network->SetInt("maxTotalBufferSize", kDevToolsBufferBytes);
-  network->SetInt("maxResourceBufferSize", kDevToolsBufferBytes);
+  network->SetInt("maxTotalBufferSize", DevToolsResponseBufferBytes());
+  network->SetInt("maxResourceBufferSize", DevToolsResponseBufferBytes());
   network->SetInt("maxPostDataSize", kDevToolsBufferBytes);
   if (session.empty())
     NativeHARPrimaryEnable(network);
