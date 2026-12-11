@@ -701,9 +701,8 @@ AttachedView Host::Attach(const std::string& owner, int page, const std::string&
   if (!pid) throw Refused("unsupported", "This engine can't share frames");
   const int fps = view.fps ? view.fps : options_.view_fps;
   // The scale first, so the first frame the viewer gets is already at it.
-  const double scale = view.scale
-                           ? Rescale(page, Json{{"command", "viewport"}, {"scale", *view.scale}})
-                           : ScaleOf(page);
+  const double scale = Rescale(
+      page, Json{{"command", "viewport"}, {"scale", view.scale.value_or(options_.view_scale)}});
   Engine(page,
          Json{{"command", "surfaceOutput"}, {"port", port}, {"format", view.format}, {"fps", fps}});
   // Menus as events, or back to none (a view that replaces one that took them).
@@ -730,6 +729,11 @@ void Host::Detach(const std::string& owner, int page) {
     Engine(page, Json{{"command", "surfaceOutput"}, {"port", Json{}}});
   if (host_events_) try {
       Engine(page, Json{{"command", "host"}, {"action", "menus"}, {"enabled", false}});
+    } catch (const std::exception&) {
+    }
+  // Back to the scale of a tab nobody watches.
+  if (!layer && ScaleOf(page) != options_.launch.scale) try {
+      Rescale(page, Json{{"command", "viewport"}, {"scale", options_.launch.scale}});
     } catch (const std::exception&) {
     }
   std::lock_guard lock(state_);

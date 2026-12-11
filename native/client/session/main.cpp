@@ -58,7 +58,9 @@ int main(int argc, char** argv) {
   try {
     suitecut::session::HostOptions host;
     host.launch.backend = suitecut::BrowserBackend::cef;
-    host.launch.scale = 2;
+    // Tabs draw at 1 until a view shows one, then at the view's scale (view_scale, 2 unless
+    // --scale says otherwise); agents' screenshots are in CSS pixels either way.
+    host.launch.scale = 1;
     host.launch.host_events = true;  // loading, titles, cursors and IME for hosts' windows
     // A shared session holds many people's and agents' tabs, few of them on
     // screen: the engine hides every page nothing needs, as Chrome does with
@@ -92,8 +94,11 @@ int main(int argc, char** argv) {
         host.launch.executable = value();
       else if (argument == "--profile")
         host.launch.profile = value();
-      else if (argument == "--scale")
-        host.launch.scale = static_cast<int>(Json::parse(value()).as_int());
+      else if (argument == "--scale") {
+        host.view_scale = static_cast<int>(Json::parse(value()).as_int());
+        if (host.view_scale != 1 && host.view_scale != 2)
+          throw std::invalid_argument("--scale is 1 or 2");
+      }
       else if (argument == "--view-fps") {
         host.view_fps = static_cast<int>(Json::parse(value()).as_int());
         if (host.view_fps < 1 || host.view_fps > 240)

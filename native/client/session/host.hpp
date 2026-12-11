@@ -112,6 +112,10 @@ struct HostOptions {
   // own: a ProMotion display's 120. Pages only paint when they change, so a
   // still page costs nothing at any rate.
   int view_fps = 120;
+  // A view's scale when it asks for none: a Retina display's 2. A tab no view shows draws at
+  // launch.scale, 1 in the session: the GPU process keeps a hidden offscreen page's capture
+  // buffers and last frame, four times the memory at 2 (about 600 MB for eight pages).
+  double view_scale = 2;
 };
 
 // What a view asks of the frames it is sent.
