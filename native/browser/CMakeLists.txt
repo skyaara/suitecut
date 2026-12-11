@@ -255,6 +255,15 @@ if(APPLE)
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${suitecut_version}" MACOSX_BUNDLE_BUNDLE_VERSION "${suitecut_version}")
   SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-browser)
   target_link_libraries(suitecut-browser libcef_dll_wrapper ${CEF_STANDARD_LIBS})
+  # Every process links the CEF framework at launch, as Chrome and Electron link theirs, instead
+  # of only opening it with dlopen (CefScopedLibraryLoader still runs and finds it loaded).
+  # macOS applies a launch-linked image's pointer fixups in the kernel as pages are read in, so
+  # its 12.5 MB __DATA_CONST stays clean and is shared by every process; an image opened with
+  # dlopen has dyld rewrite every page of it, 12.4 MB of private memory in each process: about
+  # 100 MB with no page open, 600 MB with eight busy sites.
+  set(suitecut_cef_framework "${CEF_ROOT}/Release/Chromium Embedded Framework.framework/Chromium Embedded Framework")
+  set(suitecut_cef_install_name "@executable_path/../Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework")
+  target_link_libraries(suitecut-browser "${suitecut_cef_framework}")
   # CEF requires a helper app for each subprocess role, including the renderer sandbox.
   foreach(entry ${CEF_HELPER_APP_SUFFIXES})
     string(REPLACE ":" ";" parts "${entry}")
@@ -264,7 +273,15 @@ if(APPLE)
     set(helper_name "suitecut-browser Helper${name_suffix}")
     add_executable(${helper} MACOSX_BUNDLE app/helper_mac.cc)
     SET_EXECUTABLE_TARGET_PROPERTIES(${helper})
-    target_link_libraries(${helper} libcef_dll_wrapper ${CEF_STANDARD_LIBS})
+    target_link_libraries(${helper} libcef_dll_wrapper ${CEF_STANDARD_LIBS} "${suitecut_cef_framework}")
+    # A helper sits three directories below the framework the main executable finds at
+    # ../Frameworks. The framework is mapped before the sandbox starts, as in Chrome's helpers.
+    add_custom_command(TARGET ${helper} POST_BUILD
+      COMMAND install_name_tool -change "${suitecut_cef_install_name}"
+        "@executable_path/../../../Chromium Embedded Framework.framework/Chromium Embedded Framework"
+        "$<TARGET_FILE:${helper}>"
+      COMMAND codesign --force --sign - "$<TARGET_FILE:${helper}>"
+      VERBATIM)
     set_target_properties(${helper} PROPERTIES OUTPUT_NAME "${helper_name}" MACOSX_BUNDLE_BUNDLE_NAME "${helper_name}" MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/app/Info.plist.in" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/suitecut-browser.app/Contents/Frameworks")
     add_dependencies(suitecut-browser ${helper})
   endforeach()
