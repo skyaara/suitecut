@@ -740,8 +740,13 @@ struct Transport::Impl {
           stop = closing;
           queued = !outgoing.empty();
           shutdown = close_started;
+          // With nothing in flight the loop wakes only to notice the engine
+          // exit when its pipes do not say so: once a second, not ten times.
+          // A call, a send or close wakes it through wake_read.
           if (stop)
             poll_timeout = 10;
+          else if (pending.empty() && !queued && body_receipts.empty() && bodies.empty())
+            poll_timeout = 1000;
           else
             for (const auto& [id, item] : pending) {
               (void)id;
