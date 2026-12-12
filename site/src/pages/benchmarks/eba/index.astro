@@ -612,7 +612,8 @@ node benchmarks/eba/report.mjs`
   <h2 id="found">What it found in Suitecut</h2>
   <p>
     The benchmark was written against Suitecut 0.1.1 and found nine problems in it. Five are fixed
-    in 0.1.2, which is the version in the tables above; four are open.
+    in 0.1.2, which is the version in the tables above. Three more are fixed in the source since and
+    are not in a release yet, so the tables do not count them; one is open.
   </p>
   <ul>
     <li>
@@ -632,22 +633,26 @@ node benchmarks/eba/report.mjs`
       engine now runs without that feature, as Playwright does.
     </li>
     <li>
-      Open: controls inside a closed shadow root are not in Suitecut's snapshot, nor in Playwright
-      MCP's. The other three tools show them.
+      Fixed after 0.1.2: controls inside a closed shadow root were not in Suitecut's snapshot, as
+      they are not in Playwright MCP's. The other three tools show them. A build from the source now
+      lists all five on the observation page and passes the closed shadow root task three times of
+      three.
     </li>
     <li>
-      Open: the outline with controls only (<code>interactive</code>) leaves out the text of a
-      table, so its Edit buttons cannot be told apart. A model given only that outline did 9 of the
-      12 agent tasks. The driver reads the default outline, which Suitecut's instructions for agents
-      name first, and the table above is that run.
+      Fixed after 0.1.2: the outline with controls only (<code>interactive</code>) left out the text
+      of a table, so its Edit buttons could not be told apart. A model given only that outline did 9
+      of the 12 agent tasks. The driver reads the default outline, which Suitecut's instructions for
+      agents name first, and the table above is that run. The controls-only outline now keeps the
+      text of a table row or list item that holds a control; the agent tasks have not been played
+      again with it.
     </li>
     <li>
       Open: four animating tabs left open cost Suitecut 65% of one core, the most of the five tools,
       though it holds the least memory.
     </li>
     <li>
-      Open: controls under an <code>inert</code> element are still in Suitecut's snapshot, though nobody
-      can use them.
+      Fixed after 0.1.2: controls under an <code>inert</code> element were in Suitecut's snapshot, though
+      nobody can use them. A build from the source lists none of them.
     </li>
   </ul>
 

@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
+`main`:
+
+- Controls inside a closed shadow root are in an agent's observation and take
+  actions by their refs. No script can reach a closed root, so the engine asks
+  DevTools for the roots of the elements that may hold one: an element that
+  shows nothing of its own children yet takes up room, and the elements of a
+  defined custom element name. It keeps the roots it finds for as long as the
+  document lives. Not found: a closed root on a built-in element, or on a
+  custom element that is not defined, when that element also shows children of
+  its own.
+- Controls and text under an `inert` element are left out of observations and
+  ARIA snapshots, as Chromium leaves them out of its accessibility tree. What
+  an open modal dialog covers is still listed.
+- `observe` with `interactive` keeps the text of a table row or list item that
+  holds a control, so buttons with one name in different rows can be told
+  apart. Rows and list items without a control still lose their text.
+
 ## 0.1.2 alpha (native) — 2026-12-12
 
 Published as the GitHub pre-release
