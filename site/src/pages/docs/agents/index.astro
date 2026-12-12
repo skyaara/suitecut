@@ -3,6 +3,7 @@ import Explainer from '../../../components/Explainer.astro'
 import { diagrams } from '../../../data/diagrams.js'
 import CodeBlock from '../../../components/CodeBlock.astro'
 import DocsLayout from '../../../layouts/DocsLayout.astro'
+import { sitePath } from '../../../lib/paths.js'
 
 const buildCommands = `cmake --preset release -S native/client
 cmake --build .suitecut/build/client-release --parallel 2
@@ -195,6 +196,8 @@ suitecut-native-control --connect 9222 --mcp`
     reading, tab, frame, viewport, upload and history tools. Add <code>network</code>,
     <code>state</code>, <code>debug</code> or <code>media</code>, or use <code>all</code> for the full
     53-tool driver. Groups limit what's advertised; they aren't a sandbox.
+    <a href={sitePath('/docs/opt-ins')}>Opt-ins</a> lists each group's tools and what it lets an agent
+    read.
   </p>
   <CodeBlock label="Terminal" code={toolGroups} />
   <p>
@@ -314,9 +317,18 @@ suitecut-native-control --connect 9222 --mcp`
   </p>
   <CodeBlock code={recordingTool} label="Terminal" lang="bash" />
 
+  <h3 id="raw-devtools">Raw DevTools is its own group</h3>
+  <p>
+    The <code>devtools</code> tool, which sends any DevTools protocol method, has left the
+    <code>debug</code> group for a group of its own, <code>devtools</code>, that no host has by
+    default. It could read HttpOnly cookies and response bodies without the <code>state</code> and
+    <code>network</code> groups. <code>--tools devtools</code> or <code>--tools all</code> selects it;
+    <a href={sitePath('/docs/opt-ins#devtools')}>opt-ins</a> has the rest.
+  </p>
+
   <h3 id="lighter-sessions">Lighter agent sessions</h3>
   <p>
-    A host whose tools are fixed and leave out <code>network</code>, <code>debug</code> and
+    A host whose tools are fixed and leave out <code>network</code>, <code>devtools</code> and
     <code>all</code> starts the engine without the network agent that captures response bodies and without
     request and response events, which saved about 2 to 3.5 seconds of browser main-thread time over the
     benchmark's pages and tasks. Named sessions keep both.

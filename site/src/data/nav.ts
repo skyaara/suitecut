@@ -32,12 +32,20 @@ export const docsNav: readonly DocsGroup[] = [
     title: 'Reference',
     pages: [
       { key: 'examples', label: 'Examples', href: '/examples' },
+      { key: 'opt-ins', label: 'Opt-ins', href: '/docs/opt-ins' },
       { key: 'performance', label: 'Performance', href: '/docs/performance' },
     ],
   },
 ]
 
 export type DocsKey =
-  'overview' | 'how-it-works' | 'agents' | 'recording' | 'embedding' | 'examples' | 'performance'
+  | 'overview'
+  | 'how-it-works'
+  | 'agents'
+  | 'recording'
+  | 'embedding'
+  | 'examples'
+  | 'opt-ins'
+  | 'performance'
 
 export const docsPages: readonly DocsPage[] = docsNav.flatMap((group) => group.pages)
