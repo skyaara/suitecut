@@ -672,8 +672,11 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       std::string(config->GetBool("force") ? "true" : "false") + "&&" + Literal(action) +
       "!=='fill'&&" + Literal(action) +
       "!=='clear'){let "
-      "target=document.elementFromPoint(x,y);while(target&&target.shadowRoot){const "
-      "child=target.shadowRoot.elementsFromPoint(x,y)[0];if(!child||child===target)break;target="
+      "target=document.elementFromPoint(x,y);const closed=new Map();for(let "
+      "root=e.getRootNode();root instanceof ShadowRoot;root=root.host.getRootNode())"
+      "if(root.mode==='closed')closed.set(root.host,root);for(let "
+      "root;target&&(root=target.shadowRoot||closed.get(target));){const "
+      "child=root.elementsFromPoint(x,y)[0];if(!child||child===target)break;target="
       "child;}let receives=false;for(let "
       "n=target;n;n=n.assignedSlot||n.parentElement||(n.parentNode?.nodeType===11&&n.parentNode."
       "host)){if(n===e){receives=true;"

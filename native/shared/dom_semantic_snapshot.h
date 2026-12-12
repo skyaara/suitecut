@@ -12,16 +12,18 @@ inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query
   const style=e=>{tick();let value=styles.get(e);if(!value){value=getComputedStyle(e);styles.set(e,value);}return value;};
   const role=e=>{tick();let value=roles.get(e);if(value===undefined){value=['iframe','frame'].includes(e.localName)?'iframe':tools.role(e);roles.set(e,value);}return value;};
   const parent=e=>e.assignedSlot||e.parentElement||(e.parentNode?.nodeType===11&&e.parentNode.host)||null;
+  // A closed shadow root is one the engine found and kept in this world; see the semantic controller.
+  const closedRoots=globalThis.__suitecutClosedRoots?.roots,shadow=e=>e.shadowRoot||closedRoots?.get(e)||null;
   // Whether an element or an ancestor hides it, cached per element: the walk
   // visits parents first, so each answer costs one style read.
   const hiddenChain=new WeakMap();
-  const selfHidden=p=>{const s=style(p);if(s.display==='none'||s.visibility==='hidden'||s.visibility==='collapse'||p.getAttribute('aria-hidden')==='true')return true;const up=parent(p);return up?.localName==='details'&&!up.open&&p!==up.querySelector('summary');};
+  const selfHidden=p=>{const s=style(p);if(s.display==='none'||s.visibility==='hidden'||s.visibility==='collapse'||p.getAttribute('aria-hidden')==='true'||p.inert===true)return true;const up=parent(p);return up?.localName==='details'&&!up.open&&p!==up.querySelector('summary');};
   const chainHidden=e=>{const path=[];let p=e,known=false;while(p&&!hiddenChain.has(p)){tick();path.push(p);p=parent(p);}if(p)known=hiddenChain.get(p);for(let i=path.length-1;i>=0;--i){known=known||selfHidden(path[i]);hiddenChain.set(path[i],known);}return known;};
   const hidden=e=>tools.hidden(e)||chainHidden(e);
   // AI snapshots write same-origin absolute links as their path, which the page URL resolves.
   // Only a '/' path keeps its meaning; a <base> on another origin would change it.
   let baseOrigin;const sameOriginPath=href=>{const origin=location.origin;if(baseOrigin===undefined){try{baseOrigin=new URL(document.baseURI).origin;}catch{baseOrigin=null;}}return origin!=='null'&&baseOrigin===origin&&href.startsWith(origin+'/')&&href[origin.length+1]!=='/'?href.slice(origin.length):href;};
-  const physical=e=>{tick();if(e.localName==='iframe'||e.localName==='frame')return [];if(e.localName==='slot'){const assigned=e.assignedNodes({flatten:true});return assigned.length?[...assigned]:[...e.childNodes];}return [...(e.shadowRoot?e.shadowRoot.childNodes:e.childNodes)];};
+  const physical=e=>{tick();if(e.localName==='iframe'||e.localName==='frame')return [];if(e.localName==='slot'){const assigned=e.assignedNodes({flatten:true});return assigned.length?[...assigned]:[...e.childNodes];}return [...(shadow(e)?shadow(e).childNodes:e.childNodes)];};
   const owners=new WeakMap(),owned=new WeakMap();const indexed=new Set(),index=[scope.ownerDocument.documentElement];
   while(index.length){tick();const e=index.pop();if(!e||indexed.has(e))continue;indexed.add(e);if(e.nodeType!==1)continue;
     if(options.ai===true&&e instanceof HTMLInputElement&&e.type==='password')passwordControls.add(e);

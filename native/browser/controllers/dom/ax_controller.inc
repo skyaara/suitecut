@@ -49,18 +49,21 @@ bool AXCurrent(const std::shared_ptr<AXCapture>& work) {
 void AXError(const std::shared_ptr<AXCapture>& work, const std::string& error) {
   if (AXCurrent(work)) Complete(work->owner, false, error);
 }
+// `raw`, when given, sees a successful reply's text first; returning true means it took the
+// reply, which is then not parsed. It is for a reply too large or too deep to parse.
 void AXRequest(const std::shared_ptr<AXCapture>& work, const std::string& method, Dict params,
-               std::function<void(Dict)> done) {
+               std::function<void(Dict)> done, std::function<bool(const std::string&)> raw = {}) {
   if (!AXCurrent(work)) return;
   ++ax_physical_;
   auto physical = std::make_shared<AXPhysicalLatch>();
   physical->release = [this] { --ax_physical_; };
   DevTools(
       work->owner, method, params,
-      [this, work, method, physical, done = std::move(done)](bool ok,
-                                                             const std::string& json) mutable {
+      [this, work, method, physical, done = std::move(done), raw = std::move(raw)](
+          bool ok, const std::string& json) mutable {
         physical->Settle();  // The real native command has now physically settled.
         if (!AXCurrent(work)) return;
+        if (ok && raw && raw(json)) return;
         auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
         auto result = parsed ? parsed->GetDictionary() : nullptr;
         if (!ok || !result || result->HasKey("exceptionDetails")) {

@@ -2,6 +2,7 @@
 // Identical public-API HTTP workflows for native CEF, Chromium and Firefox.
 #include "suitecut/agent_driver.hpp"
 #include "suitecut/browser.hpp"
+#include "suitecut/simple_agent.hpp"
 #include <arpa/inet.h>
 #include "posix_fixture.hpp"
 #include <sys/socket.h>
@@ -161,6 +162,35 @@ class Fixture {
           "<!doctype html><meta charset=utf-8><title>waiting</title><h1>Keys</h1>"
           "<script>addEventListener('keydown',e=>{if(e.key==='k')document.title='pressed'})"
           "</script>";
+    } else if (path.starts_with("/boxes")) {
+      // Many empty boxes that take up room, as icons do, and no closed shadow root.
+      type = "text/html; charset=utf-8";
+      body =
+          "<!doctype html><meta charset=utf-8><title>boxes</title><button>Only button</button>"
+          "<script>for(let i=0;i<60;i++){const box=document.createElement('span');"
+          "box.style.cssText='display:inline-block;width:8px;height:8px';"
+          "document.body.append(box)}</script>";
+    } else if (path.starts_with("/roots")) {
+      // Controls in closed shadow roots, which no script can reach, and one under inert. The
+      // empty boxes make the engine read the whole tree once before it looks at each host.
+      type = "text/html; charset=utf-8";
+      body = R"HTML(<!doctype html><meta charset=utf-8><title>roots</title>
+<script>for(let i=0;i<60;i++)document.write('<span style="display:inline-block;width:8px;height:8px"></span>')</script>
+<closed-box></closed-box>
+<div id=spacer style="height:40px"></div>
+<div id=late></div>
+<fancy-card><span>Slotted words</span></fancy-card>
+<div inert><button>Inert decoy</button><p>Inert words</p></div>
+<button onclick="attachLate()">Attach late</button>
+<script>
+const closed=(name,html,ready)=>customElements.define(name,class extends HTMLElement{connectedCallback(){const root=this.attachShadow({mode:'closed'});root.innerHTML=html;if(ready)ready(root);}});
+closed('inner-box','<button>Inner go</button>',root=>root.querySelector('button').onclick=e=>{if(e.isTrusted)document.title='inner clicked'});
+closed('closed-box','<button>Closed save</button><input aria-label="Closed name"><inner-box></inner-box>',root=>{
+  root.querySelector('button').onclick=e=>{if(e.isTrusted)document.title='closed clicked'};
+  root.querySelector('input').oninput=e=>{document.title='typed '+e.target.value};});
+closed('fancy-card','<button>Card action</button><slot></slot>');
+window.attachLate=()=>{const root=document.querySelector('#late').attachShadow({mode:'closed'});root.innerHTML='<button>Late button</button>';};
+</script>)HTML";
     } else if (path.starts_with("/download")) {
       body = download_body;
       type = "application/octet-stream";
@@ -908,6 +938,64 @@ int main(int argc, char** argv) {
         }
         out["keysLost"] = lost;
         check(lost == 0, "a key pressed right after a navigation is never lost", checks);
+
+        // What a person can use inside a closed shadow root is in the agent's observation and
+        // can be acted on by its ref; what sits under inert is not there.
+        {
+          suitecut::SimpleAgent simple(driver);
+          driver.call("navigate", Json{{"url", fixture.origin() + "/roots"}});
+          const auto read = [&] {
+            return simple.call("observe", Json{{"format", "outline"}}).at("outline").as_string();
+          };
+          const auto ref = [](const std::string& outline, const std::string& line) {
+            const auto at = outline.find(line + " [ref=");
+            if (at == std::string::npos) return std::string();
+            const auto from = at + line.size() + 6;
+            return outline.substr(from, outline.find(']', from) - from);
+          };
+          auto outline = read();
+          out["rootsOutline"] = outline;
+          check(!ref(outline, "button \"Closed save\"").empty() &&
+                    !ref(outline, "textbox \"Closed name\"").empty(),
+                "controls in a closed shadow root are in the observation", checks);
+          check(!ref(outline, "button \"Inner go\"").empty(),
+                "and so is one in a closed root inside a closed root", checks);
+          check(!ref(outline, "button \"Card action\"").empty() &&
+                    outline.find("Slotted words") != std::string::npos,
+                "a closed root's controls and the children it slots are both there", checks);
+          check(outline.find("Inert") == std::string::npos &&
+                    !ref(outline, "button \"Attach late\"").empty(),
+                "what sits under inert is left out", checks);
+          simple.call("act",
+                      Json{{"action", "click"}, {"ref", ref(outline, "button \"Closed save\"")}});
+          check(until([&] {
+                  return driver.call("get", Json{{"kind", "title"}}) == Json("closed clicked");
+                }),
+                "a button in a closed shadow root takes a click by its ref", checks);
+          simple.call("act", Json{{"action", "fill"},
+                                  {"ref", ref(read(), "textbox \"Closed name\"")},
+                                  {"value", "Ada"}});
+          check(until([&] {
+                  return driver.call("get", Json{{"kind", "title"}}) == Json("typed Ada");
+                }),
+                "a field in a closed shadow root takes text", checks);
+          simple.call("act",
+                      Json{{"action", "click"}, {"ref", ref(read(), "button \"Inner go\"")}});
+          check(until([&] {
+                  return driver.call("get", Json{{"kind", "title"}}) == Json("inner clicked");
+                }),
+                "a button two closed roots down takes a click", checks);
+          simple.call("act",
+                      Json{{"action", "click"}, {"ref", ref(read(), "button \"Attach late\"")}});
+          check(until([&] { return !ref(read(), "button \"Late button\"").empty(); }),
+                "a closed root attached after the first observation is found", checks);
+          driver.call("navigate", Json{{"url", fixture.origin() + "/boxes"}});
+          const auto boxes = read();
+          check(boxes == "- button \"Only button\" [ref=" + ref(boxes, "button \"Only button\"") +
+                             "]" &&
+                    read() == boxes,
+                "a page of empty boxes with no closed root reads as before", checks);
+        }
 
         driver.set_url_schemes({"http", "https", "about", "data"});
         std::string refusal;

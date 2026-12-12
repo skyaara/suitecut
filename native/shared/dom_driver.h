@@ -101,7 +101,7 @@ inline std::string SuiteCutDOMDriverSource() {
     const x=position?r.left+parseFloat(getComputedStyle(e).borderLeftWidth)+position.x:(Math.max(0,r.left)+Math.min(innerWidth,r.right))/2;
     const y=position?r.top+parseFloat(getComputedStyle(e).borderTopWidth)+position.y:(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2;
     if(!(Number.isFinite(x)&&Number.isFinite(y))||x<0||y<0||x>=innerWidth||y>=innerHeight)return {ready:false,reason:'element inside viewport'};
-    if(!force){let hit=document.elementFromPoint(x,y);while(hit?.shadowRoot){const inner=hit.shadowRoot.elementFromPoint(x,y);if(!inner||inner===hit)break;hit=inner;}let receives=false;for(let n=hit;n;n=parent(n))if(n===e){receives=true;break;}if(!receives&&request.dragging===true){const source=dragSource?.deref();if(source&&source.isConnected)for(let n=hit;n;n=parent(n))if(n===source){receives=true;break;}}if(!receives)return {ready:false,reason:'element to receive pointer events'};}
+    if(!force){const closed=new Map();for(let root=e.getRootNode();root instanceof ShadowRoot;root=root.host.getRootNode())if(root.mode==='closed')closed.set(root.host,root);let hit=document.elementFromPoint(x,y);for(let root;hit&&(root=hit.shadowRoot||closed.get(hit));){const inner=root.elementFromPoint(x,y);if(!inner||inner===hit)break;hit=inner;}let receives=false;for(let n=hit;n;n=parent(n))if(n===e){receives=true;break;}if(!receives&&request.dragging===true){const source=dragSource?.deref();if(source&&source.isConnected)for(let n=hit;n;n=parent(n))if(n===source){receives=true;break;}}if(!receives)return {ready:false,reason:'element to receive pointer events'};}
     return {ready:true,identity:id(e),x,y,box:[r.x,r.y,r.width,r.height]};
   };
   const observe=request=>{

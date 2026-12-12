@@ -42,6 +42,8 @@ inline constexpr char kSuiteCutDomQuery[] =
   const tick=()=>{};
   const validating=options.validateOnly===true,validationElement=validating?document.createElement('div'):null;
   const parent=e=>{tick();return e.parentElement||((e.parentNode?.nodeType===11&&e.parentNode.host)||null);};
+  // An element's shadow root, open or a closed one the engine found and kept in this world.
+  const closedRoots=globalThis.__suitecutClosedRoots?.roots,shadowOf=e=>e.shadowRoot||closedRoots?.get(e)||null;
   const children=(root,light=false)=>{tick();return [...(root.children||[]),...(!light&&root.shadowRoot?root.shadowRoot.children:[])];};
   const enumerate=(root,light=false)=>{
     const out=[],stack=children(root,light).reverse();
@@ -321,7 +323,7 @@ inline constexpr char kSuiteCutDomQuery[] =
       if(!(entry instanceof Element))continue;const style=getComputedStyle(entry);if(style.display==='none')continue;
       if(style.display==='contents'){
         const assigned=entry instanceof HTMLSlotElement?entry.assignedNodes({flatten:true}):null;
-        const nested=assigned&&assigned.length?assigned:entry.shadowRoot?entry.shadowRoot.childNodes:entry.childNodes;
+        const nested=assigned&&assigned.length?assigned:shadowOf(entry)?shadowOf(entry).childNodes:entry.childNodes;
         for(const child of nested){tick();stack.push(child);}continue;
       }
       if(style.visibility==='hidden'||style.visibility==='collapse'||!check(entry))continue;const box=entry.getBoundingClientRect();if(measure(box))return true;
@@ -378,7 +380,7 @@ inline constexpr char kSuiteCutDomQuery[] =
       if(special){const child=[...node.children].find(e=>e.localName===special);if(child)return normalize(name(child,{referenced:true},seen,depth+1));}
       if(tag==='iframe')return normalize(nameTitle(node,titleSource)||'');
       if(context.referenced||context.embedded||contentRoles.has(r)){
-        let nodes=node.localName==='slot'&&node.assignedNodes().length?node.assignedNodes({flatten:true}):node.shadowRoot?[...node.shadowRoot.childNodes]:[...node.childNodes];
+        let nodes=node.localName==='slot'&&node.assignedNodes().length?node.assignedNodes({flatten:true}):shadowOf(node)?[...shadowOf(node).childNodes]:[...node.childNodes];
         const owned=nativeRegexSplit((node.getAttribute('aria-owns')||'').trim(),/\s+/).filter(Boolean).map(id=>byId(node,id)).filter(e=>e&&!nodes.includes(e));nodes=[...nodes,...owned];
         let result=pseudo(node,'::before');for(const child of nodes){const value=name(child,{referenced:context.referenced,embedded:true},seen,depth+1);const display=nativeNodeType(child)===1?hiddenStyle(child).display:'';const block=owned.includes(child)||(!!display&&display!=='contents'&&!display.startsWith('inline'));result+=(block?' ':'')+value+(block?' ':'');}result+=pseudo(node,'::after');
         if(normalize(result))return context.embedded?result:normalize(result);
