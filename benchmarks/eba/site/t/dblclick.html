@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-task="dblclick">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Files</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Files</h1>
+    <ul>
+      <li><span id="file" role="button" tabindex="0" aria-label="Quarterly report">Quarterly report</span></li>
+      <li><span role="button" tabindex="0" aria-label="Budget">Budget</span></li>
+    </ul>
+    <p id="state">Double-click a file to rename it.</p>
+    <script>
+      let singles = 0
+      const file = document.getElementById('file')
+      file.addEventListener('click', () => singles++)
+      file.addEventListener('dblclick', (event) => {
+        document.getElementById('state').textContent = 'Renaming Quarterly report'
+        void eba.report({ renaming: 'Quarterly report', singles, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

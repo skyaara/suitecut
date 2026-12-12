@@ -1,0 +1,174 @@
+{
+  "tool": "chrome-devtools-mcp",
+  "model": "Claude Sonnet 5.5",
+  "surface": "chrome-devtools-mcp MCP server over stdio, default tool set, --headless --isolated --no-usage-statistics, CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS set, installed Google Chrome stable",
+  "version": "chrome_devtools 1.16.0",
+  "date": "2026-12-12T15:48:33.350Z",
+  "budget": 40,
+  "tasks": [
+    {
+      "id": "form-combobox",
+      "ok": true,
+      "reported": {
+        "city": "Paris",
+        "picked": true,
+        "trusted": true
+      },
+      "calls": 7,
+      "snapshots": 4,
+      "chars": 1535,
+      "errors": 0,
+      "ms": 9533
+    },
+    {
+      "id": "frame-cross",
+      "ok": true,
+      "reported": {
+        "code": "SPRING",
+        "site": "localhost",
+        "frame": true,
+        "trusted": true
+      },
+      "calls": 4,
+      "snapshots": 2,
+      "chars": 1155,
+      "errors": 0,
+      "ms": 4838
+    },
+    {
+      "id": "shadow-closed",
+      "ok": true,
+      "reported": {
+        "note": "Enjoy",
+        "trusted": true
+      },
+      "calls": 4,
+      "snapshots": 2,
+      "chars": 688,
+      "errors": 0,
+      "ms": 3129
+    },
+    {
+      "id": "overlay-sticky",
+      "ok": true,
+      "reported": {
+        "section": 9,
+        "header": 0,
+        "trusted": true
+      },
+      "calls": 3,
+      "snapshots": 2,
+      "chars": 2156,
+      "errors": 0,
+      "ms": 4528
+    },
+    {
+      "id": "drag-html5",
+      "ok": true,
+      "reported": {
+        "column": "done",
+        "trusted": true
+      },
+      "calls": 3,
+      "snapshots": 2,
+      "chars": 610,
+      "errors": 0,
+      "ms": 4411
+    },
+    {
+      "id": "dialog-prompt",
+      "ok": true,
+      "reported": {
+        "answer": "teal",
+        "trusted": true
+      },
+      "calls": 3,
+      "snapshots": 2,
+      "chars": 576,
+      "errors": 0,
+      "ms": 4085
+    },
+    {
+      "id": "popup-tab",
+      "ok": true,
+      "reported": {
+        "paid": 1042,
+        "popup": true,
+        "trusted": true
+      },
+      "calls": 6,
+      "snapshots": 3,
+      "chars": 964,
+      "errors": 0,
+      "ms": 7114
+    },
+    {
+      "id": "upload-file",
+      "ok": true,
+      "reported": {
+        "name": "receipt.txt",
+        "text": "EBA-RECEIPT-42",
+        "trusted": true
+      },
+      "calls": 4,
+      "snapshots": 2,
+      "chars": 671,
+      "errors": 0,
+      "ms": 5293
+    },
+    {
+      "id": "agent-virtual-list",
+      "ok": true,
+      "reported": {
+        "invoice": 2417,
+        "trusted": true
+      },
+      "calls": 31,
+      "snapshots": 17,
+      "chars": 24149,
+      "errors": 3,
+      "ms": 95741
+    },
+    {
+      "id": "agent-ambiguous-table",
+      "ok": true,
+      "reported": {
+        "row": "Globex",
+        "trusted": true
+      },
+      "calls": 3,
+      "snapshots": 2,
+      "chars": 1984,
+      "errors": 0,
+      "ms": 4412
+    },
+    {
+      "id": "agent-wizard",
+      "ok": true,
+      "reported": {
+        "plan": "pro",
+        "seats": 5,
+        "billing": "yearly",
+        "trusted": true
+      },
+      "calls": 11,
+      "snapshots": 5,
+      "chars": 2332,
+      "errors": 0,
+      "ms": 9617
+    },
+    {
+      "id": "agent-read-compute",
+      "ok": true,
+      "reported": {
+        "total": "2870.25",
+        "trusted": true
+      },
+      "calls": 4,
+      "snapshots": 2,
+      "chars": 1832,
+      "errors": 0,
+      "ms": 3465
+    }
+  ]
+}

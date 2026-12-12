@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" data-task="form-date">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trip dates</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Trip dates</h1>
+    <label for="departure">Departure</label>
+    <input id="departure" type="date" />
+    <p><button id="go">Search flights</button></p>
+    <script>
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({ departure: document.getElementById('departure').value, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

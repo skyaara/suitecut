@@ -1,0 +1,160 @@
+{
+  "tool": "browser-use",
+  "model": "Claude Sonnet 5.5",
+  "surface": "browser-use agent REPL without the model (one cell of its python tool per call): Browser('chromium', headless=True) on the library's temporary profile, every other browser option default; Repl(mode='ultrafast', highlight_actions=True); snapshot bu.state() (default max=3000 characters; whole is bu.state(max=30000)), or the state the library prints by itself after a bu action; actions bu.click(id), bu.type(id, text) (also select and date), press_key, goto_url + wait_for_load, new_tab, list_tabs + switch_tab, screenshot(), and for upload the line its prompt gives, cdp('DOM.setFileInputFiles', backendNodeId=id, files=[path]); probes js(), cdp('Network.getCookies'), drain_events(), cdp('Network.getResponseBody'); ANONYMIZED_TELEMETRY=false, BH_TELEMETRY=0, BROWSER_USE_NO_UPDATE_CHECK=1, BH_UPDATE_CHECK=0, BROWSER_USE_AUTO_LOGIN=false, no API key; browser-harness files (BH_HOME, BH_RUNTIME_DIR, BH_TMP_DIR) in the run's temp dir",
+  "version": "browser-use 1.0.12, browser-harness 0.1.16, Chrome/158.0.8127.108",
+  "date": "2026-12-12T15:50:41.116Z",
+  "budget": 40,
+  "tasks": [
+    {
+      "id": "form-combobox",
+      "ok": true,
+      "reported": {
+        "city": "Paris",
+        "picked": true,
+        "trusted": true
+      },
+      "calls": 9,
+      "snapshots": 5,
+      "chars": 1016,
+      "errors": 0,
+      "ms": 9643
+    },
+    {
+      "id": "frame-cross",
+      "ok": false,
+      "calls": 13,
+      "snapshots": 5,
+      "chars": 840,
+      "errors": 0,
+      "ms": 9643
+    },
+    {
+      "id": "shadow-closed",
+      "ok": true,
+      "reported": {
+        "note": "Enjoy",
+        "trusted": true
+      },
+      "calls": 4,
+      "snapshots": 2,
+      "chars": 386,
+      "errors": 0,
+      "ms": 2646
+    },
+    {
+      "id": "overlay-sticky",
+      "ok": true,
+      "reported": {
+        "section": 9,
+        "header": 0,
+        "trusted": true
+      },
+      "calls": 3,
+      "snapshots": 2,
+      "chars": 1462,
+      "errors": 0,
+      "ms": 4602
+    },
+    {
+      "id": "drag-html5",
+      "ok": false,
+      "calls": 6,
+      "snapshots": 3,
+      "chars": 509,
+      "errors": 1,
+      "ms": 7007
+    },
+    {
+      "id": "dialog-prompt",
+      "ok": false,
+      "reported": {
+        "answer": "",
+        "trusted": true
+      },
+      "calls": 3,
+      "snapshots": 2,
+      "chars": 338,
+      "errors": 0,
+      "ms": 4951
+    },
+    {
+      "id": "popup-tab",
+      "ok": true,
+      "reported": {
+        "paid": 1042,
+        "popup": true,
+        "trusted": true
+      },
+      "calls": 6,
+      "snapshots": 3,
+      "chars": 527,
+      "errors": 0,
+      "ms": 5250
+    },
+    {
+      "id": "upload-file",
+      "ok": true,
+      "reported": {
+        "name": "receipt.txt",
+        "text": "EBA-RECEIPT-42",
+        "trusted": true
+      },
+      "calls": 4,
+      "snapshots": 2,
+      "chars": 369,
+      "errors": 0,
+      "ms": 3594
+    },
+    {
+      "id": "agent-virtual-list",
+      "ok": false,
+      "calls": 24,
+      "snapshots": 13,
+      "chars": 12749,
+      "errors": 2,
+      "ms": 26614
+    },
+    {
+      "id": "agent-ambiguous-table",
+      "ok": true,
+      "reported": {
+        "row": "Globex",
+        "trusted": true
+      },
+      "calls": 3,
+      "snapshots": 2,
+      "chars": 976,
+      "errors": 0,
+      "ms": 5525
+    },
+    {
+      "id": "agent-wizard",
+      "ok": true,
+      "reported": {
+        "plan": "pro",
+        "seats": 5,
+        "billing": "yearly",
+        "trusted": true
+      },
+      "calls": 10,
+      "snapshots": 4,
+      "chars": 1026,
+      "errors": 0,
+      "ms": 9656
+    },
+    {
+      "id": "agent-read-compute",
+      "ok": true,
+      "reported": {
+        "total": "2870.25",
+        "trusted": true
+      },
+      "calls": 4,
+      "snapshots": 2,
+      "chars": 794,
+      "errors": 0,
+      "ms": 3129
+    }
+  ]
+}

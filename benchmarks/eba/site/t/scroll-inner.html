@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-task="scroll-inner">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pick an item</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Pick an item</h1>
+    <div id="box" role="group" aria-label="Items" style="height: 220px; width: 320px; overflow: auto; border: 1px solid #999"></div>
+    <script>
+      const box = document.getElementById('box')
+      for (let index = 1; index <= 200; index++) {
+        const button = document.createElement('button')
+        button.style.display = 'block'
+        button.style.margin = '4px'
+        button.textContent = `Select item ${index}`
+        button.addEventListener('click', (event) => void eba.report({ item: index, trusted: event.isTrusted }))
+        box.append(button)
+      }
+    </script>
+  </body>
+</html>

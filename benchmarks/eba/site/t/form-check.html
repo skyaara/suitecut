@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-task="form-check">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Order options</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Order options</h1>
+    <fieldset>
+      <legend>Shipping</legend>
+      <label><input type="radio" name="shipping" value="standard" checked /> Standard</label>
+      <label><input type="radio" name="shipping" value="express" /> Express</label>
+    </fieldset>
+    <label><input type="checkbox" id="terms" /> I accept the terms</label>
+    <p><button id="go">Place order</button></p>
+    <script>
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({
+          shipping: document.querySelector('input[name=shipping]:checked').value,
+          terms: document.getElementById('terms').checked,
+          trusted: event.isTrusted,
+        })
+      })
+    </script>
+  </body>
+</html>

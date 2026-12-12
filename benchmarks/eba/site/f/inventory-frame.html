@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-task="inventory-frame">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inventory frame</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <div id="host"></div>
+    <script>
+      const query = new URLSearchParams(location.search)
+      const part = query.get('part') || 'frame'
+      const count = Math.max(1, Math.min(2000, Number(query.get('n')) || 5))
+      const kinds = ['button', 'link', 'textbox', 'checkbox']
+      for (let index = 1; index <= count; index++) {
+        const name = `EBA-${part}-${index}`
+        const kind = kinds[index % kinds.length]
+        let node
+        if (kind === 'button') node = Object.assign(document.createElement('button'), { textContent: name })
+        else if (kind === 'link') node = Object.assign(document.createElement('a'), { textContent: name, href: `#${name}` })
+        else {
+          node = document.createElement('label')
+          const input = document.createElement('input')
+          if (kind === 'checkbox') input.type = 'checkbox'
+          node.append(input, ` ${name}`)
+        }
+        document.getElementById('host').append(node, ' ')
+      }
+    </script>
+  </body>
+</html>

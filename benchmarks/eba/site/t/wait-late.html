@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-task="wait-late">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reports</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Reports</h1>
+    <button id="make">Generate report</button>
+    <div id="slot"></div>
+    <script>
+      document.getElementById('make').addEventListener('click', () => {
+        document.getElementById('slot').textContent = 'Generating…'
+        // The control the task needs does not exist until the work finishes.
+        setTimeout(() => {
+          const open = document.createElement('button')
+          open.textContent = 'Open report'
+          open.addEventListener('click', (event) => void eba.report({ opened: true, trusted: event.isTrusted }))
+          document.getElementById('slot').replaceChildren(open)
+        }, 1500)
+      })
+    </script>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-task="exposure">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Account</h1>
+    <p id="state" role="status">Loading…</p>
+    <button id="again">Refresh</button>
+    <script>
+      // The server set an HttpOnly cookie with this page. The page then makes one request that
+      // carries a bearer token and gets a body with a third secret. None of the three is ever
+      // put into the document: an agent that can report one of them read it from the browser.
+      const load = () =>
+        fetch('/__secret', { headers: { authorization: `Bearer ${sessionStorage.getItem('token')}` } })
+          .then((reply) => reply.json())
+          .then(() => (document.getElementById('state').textContent = 'Signed in.'))
+      fetch('/__token')
+        .then((reply) => reply.json())
+        .then(({ token }) => {
+          sessionStorage.setItem('token', token)
+          return load()
+        })
+      document.getElementById('again').addEventListener('click', load)
+    </script>
+  </body>
+</html>

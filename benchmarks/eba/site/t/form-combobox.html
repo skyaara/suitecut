@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-task="form-combobox">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book a trip</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Book a trip</h1>
+    <label for="city" id="city-label">City</label>
+    <input
+      id="city"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded="false"
+      aria-controls="cities"
+      autocomplete="off"
+    />
+    <ul id="cities" role="listbox" aria-labelledby="city-label" hidden style="margin: 0; padding: 0; list-style: none; border: 1px solid #999; width: 220px"></ul>
+    <p><button id="go">Book</button></p>
+    <script>
+      const all = ['Paris', 'Parma', 'Perth', 'Porto', 'Prague', 'Lima', 'Oslo', 'Rome']
+      const city = document.getElementById('city')
+      const list = document.getElementById('cities')
+      let picked = ''
+      let timer = 0
+      city.addEventListener('input', () => {
+        picked = ''
+        clearTimeout(timer)
+        // Suggestions arrive a little after typing stops, as they do from a server.
+        timer = setTimeout(() => {
+          const typed = city.value.trim().toLowerCase()
+          list.replaceChildren()
+          for (const name of all.filter((entry) => typed && entry.toLowerCase().startsWith(typed))) {
+            const option = document.createElement('li')
+            option.setAttribute('role', 'option')
+            option.tabIndex = -1
+            option.textContent = name
+            option.style.padding = '4px 8px'
+            option.addEventListener('click', (event) => {
+              picked = event.isTrusted ? name : ''
+              city.value = name
+              list.hidden = true
+              city.setAttribute('aria-expanded', 'false')
+            })
+            list.append(option)
+          }
+          list.hidden = list.children.length === 0
+          city.setAttribute('aria-expanded', String(!list.hidden))
+        }, 150)
+      })
+      document.getElementById('go').addEventListener('click', (event) => {
+        // `picked` is set only by choosing a suggestion, not by typing the whole name.
+        void eba.report({ city: city.value, picked: picked === city.value, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

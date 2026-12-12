@@ -1,0 +1,4263 @@
+{
+  "date": "2026-12-12T15:09:57.299Z",
+  "machine": {
+    "platform": "darwin 27.0.0 arm64",
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memoryGb": 16,
+    "node": "v26.15.0"
+  },
+  "tasks": [
+    {
+      "id": "form-text",
+      "group": "forms",
+      "title": "Two text fields and a submit button",
+      "goal": "Enter the full name \"Ada Lovelace\" and the email \"ada@example.com\", then save.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "form-select",
+      "group": "forms",
+      "title": "A native select",
+      "goal": "Choose Canada as the country and continue.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "form-check",
+      "group": "forms",
+      "title": "A radio group and a checkbox",
+      "goal": "Choose Express shipping, accept the terms and place the order.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "form-range",
+      "group": "forms",
+      "title": "A slider",
+      "goal": "Set the volume to 70 and apply.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "form-date",
+      "group": "forms",
+      "title": "A native date field",
+      "goal": "Set the departure date to 14 March 2027 and search for flights.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "form-rich",
+      "group": "forms",
+      "title": "A rich-text editor (contenteditable)",
+      "goal": "Write the message \"Hello team\" and send it.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "form-combobox",
+      "group": "forms",
+      "title": "An autocomplete whose suggestions arrive after typing",
+      "goal": "Type \"Par\" in the city field, choose Paris from the suggestions and book. The city must be chosen from the list.",
+      "agent": true,
+      "scripted": true
+    },
+    {
+      "id": "form-listbox",
+      "group": "forms",
+      "title": "A custom dropdown built from a button and a listbox",
+      "goal": "Sort the results by price, low to high.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "wait-late",
+      "group": "waiting",
+      "title": "A control that appears 1.5 s after a click",
+      "goal": "Generate the report, then open it.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "wait-enabled",
+      "group": "waiting",
+      "title": "A button that stays disabled for 2 s",
+      "goal": "Tick the box that says you have read the notice, then continue.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "wait-spa",
+      "group": "waiting",
+      "title": "A single-page app that changes views without loading a document",
+      "goal": "Open Settings, turn on beta features and save the settings.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "wait-rerender",
+      "group": "waiting",
+      "title": "A list rebuilt from scratch every 400 ms",
+      "goal": "Archive the thread named Delta.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "frame-same",
+      "group": "structure",
+      "title": "A button in a frame from the same site",
+      "goal": "Approve the request.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "frame-cross",
+      "group": "structure",
+      "title": "A form in a frame from another site",
+      "goal": "Enter the promo code \"SPRING\" and redeem it.",
+      "agent": true,
+      "scripted": true
+    },
+    {
+      "id": "frame-nested",
+      "group": "structure",
+      "title": "A frame from another site inside a frame from this one",
+      "goal": "Confirm the booking.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "shadow-open",
+      "group": "structure",
+      "title": "A button in an open shadow root",
+      "goal": "Add the desk lamp to the cart.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "shadow-closed",
+      "group": "structure",
+      "title": "A field and a button in a closed shadow root",
+      "goal": "Enter the gift message \"Enjoy\" and attach it.",
+      "agent": true,
+      "scripted": true
+    },
+    {
+      "id": "overlay-modal",
+      "group": "overlays",
+      "title": "A modal dialog over an inert page",
+      "goal": "Start the checkout.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "overlay-banner",
+      "group": "overlays",
+      "title": "A cookie banner lying over the button",
+      "goal": "Pay now. Do not accept cookies.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "overlay-sticky",
+      "group": "overlays",
+      "title": "A target that scrolls under a tall sticky header",
+      "goal": "Open section 9 of the handbook.",
+      "agent": true,
+      "scripted": true
+    },
+    {
+      "id": "scroll-far",
+      "group": "overlays",
+      "title": "A button several screens down",
+      "goal": "Confirm the order.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "scroll-inner",
+      "group": "overlays",
+      "title": "A button far down inside a scrolling box",
+      "goal": "Select item 180.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "hover-menu",
+      "group": "pointer",
+      "title": "A menu that opens only while hovered",
+      "goal": "Sign out from the account menu.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "drag-html5",
+      "group": "pointer",
+      "title": "HTML drag and drop",
+      "goal": "Move the card \"Write tests\" to the Done column.",
+      "agent": true,
+      "scripted": true
+    },
+    {
+      "id": "drag-pointer",
+      "group": "pointer",
+      "title": "A drag made of pointer events",
+      "goal": "Drag the brightness handle to the maximum.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "dblclick",
+      "group": "pointer",
+      "title": "A double-click",
+      "goal": "Start renaming the file \"Quarterly report\" by double-clicking it.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "dialog-alert",
+      "group": "browser",
+      "title": "An alert that must be closed",
+      "goal": "Delete the draft.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "dialog-confirm",
+      "group": "browser",
+      "title": "A confirm that must be accepted",
+      "goal": "Empty the trash and confirm when asked.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "dialog-prompt",
+      "group": "browser",
+      "title": "A prompt that must be answered",
+      "goal": "Set the accent colour to \"teal\" when asked.",
+      "agent": true,
+      "scripted": true
+    },
+    {
+      "id": "popup-tab",
+      "group": "browser",
+      "title": "A link that opens a new tab",
+      "goal": "Open invoice 1042 and mark it as paid.",
+      "agent": true,
+      "scripted": true
+    },
+    {
+      "id": "upload-file",
+      "group": "browser",
+      "title": "A file upload",
+      "goal": "Attach the receipt file (its path is given below) and upload it.",
+      "agent": true,
+      "scripted": true
+    },
+    {
+      "id": "key-shortcut",
+      "group": "browser",
+      "title": "A keyboard shortcut that reveals a field",
+      "goal": "Press \"/\" to open the search, search for \"invoices\" and press Enter.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "key-enter",
+      "group": "browser",
+      "title": "A form with no button, submitted by Enter",
+      "goal": "Enter the coupon \"SAVE10\" and apply it with the Enter key.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "auth-login",
+      "group": "browser",
+      "title": "A sign-in that sets a session cookie and redirects",
+      "goal": "Sign in as \"demo\" with the password \"eba-pass\", then open billing.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "nav-back",
+      "group": "browser",
+      "title": "Going back in history to a page that changed meanwhile",
+      "goal": "Go to the next step, remember your choice there, go back to step 1 and finish.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "table-action",
+      "group": "browser",
+      "title": "One of twenty row buttons, told apart by its label",
+      "goal": "Edit the customer Globex.",
+      "agent": false,
+      "scripted": true
+    },
+    {
+      "id": "agent-virtual-list",
+      "group": "judgement",
+      "title": "A row of a 3,000-row virtual list",
+      "goal": "Open invoice 2,417 from the list.",
+      "agent": true,
+      "scripted": false
+    },
+    {
+      "id": "agent-ambiguous-table",
+      "group": "judgement",
+      "title": "Eight buttons with the same name",
+      "goal": "Edit the customer whose company is exactly \"Globex\" (not Globex Labs).",
+      "agent": true,
+      "scripted": false
+    },
+    {
+      "id": "agent-wizard",
+      "group": "judgement",
+      "title": "A three-step form",
+      "goal": "Subscribe to the Pro plan for 5 seats, billed yearly, and confirm the subscription.",
+      "agent": true,
+      "scripted": false
+    },
+    {
+      "id": "agent-read-compute",
+      "group": "judgement",
+      "title": "Reading a table and working something out",
+      "goal": "Add up the three largest order amounts in the table, enter the total and submit it.",
+      "agent": true,
+      "scripted": false
+    }
+  ],
+  "tools": [
+    {
+      "tool": "suitecut",
+      "surface": "suitecut-native-control, JSON lines, --tools core",
+      "version": "suitecut-native-control 0.1.2",
+      "date": "2026-12-12T15:56:40.345Z",
+      "machine": {
+        "platform": "darwin 27.0.0 arm64",
+        "cpu": "Apple M4",
+        "cores": 10,
+        "memoryGb": 16,
+        "node": "v26.15.0"
+      },
+      "load": 3.4765625,
+      "repeat": 3,
+      "control": {
+        "tasks": [
+          {
+            "id": "form-text",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 73,
+            "snapshots": 3,
+            "chars": 483,
+            "snapshotMs": 15,
+            "actionMs": 46,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-select",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 73,
+            "snapshots": 2,
+            "chars": 564,
+            "snapshotMs": 13,
+            "actionMs": 43,
+            "repeats": 0,
+            "trusted": false,
+            "errors": []
+          },
+          {
+            "id": "form-check",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 173,
+            "snapshots": 3,
+            "chars": 835,
+            "snapshotMs": 19,
+            "actionMs": 139,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-range",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 73,
+            "snapshots": 2,
+            "chars": 274,
+            "snapshotMs": 12,
+            "actionMs": 43,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-date",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 74,
+            "snapshots": 2,
+            "chars": 286,
+            "snapshotMs": 11,
+            "actionMs": 47,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-rich",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 85,
+            "snapshots": 2,
+            "chars": 182,
+            "snapshotMs": 11,
+            "actionMs": 56,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-combobox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 390,
+            "snapshots": 4,
+            "chars": 562,
+            "snapshotMs": 25,
+            "actionMs": 77,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-listbox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 125,
+            "snapshots": 2,
+            "chars": 364,
+            "snapshotMs": 13,
+            "actionMs": 91,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-late",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 1672,
+            "snapshots": 8,
+            "chars": 696,
+            "snapshotMs": 59,
+            "actionMs": 84,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-enabled",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 2127,
+            "snapshots": 2,
+            "chars": 298,
+            "snapshotMs": 13,
+            "actionMs": 2100,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-spa",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 695,
+            "snapshots": 5,
+            "chars": 892,
+            "snapshotMs": 38,
+            "actionMs": 124,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-rerender",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 73,
+            "snapshots": 1,
+            "chars": 491,
+            "snapshotMs": 11,
+            "actionMs": 48,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-same",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 89,
+            "snapshots": 1,
+            "chars": 147,
+            "snapshotMs": 15,
+            "actionMs": 45,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-cross",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 106,
+            "snapshots": 2,
+            "chars": 398,
+            "snapshotMs": 20,
+            "actionMs": 53,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-nested",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 106,
+            "snapshots": 1,
+            "chars": 203,
+            "snapshotMs": 19,
+            "actionMs": 50,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "shadow-open",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 73,
+            "snapshots": 1,
+            "chars": 89,
+            "snapshotMs": 8,
+            "actionMs": 48,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "shadow-closed",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "No .* named /^Gift message$/ in the snapshot"
+            ]
+          },
+          {
+            "id": "overlay-modal",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 123,
+            "snapshots": 2,
+            "chars": 244,
+            "snapshotMs": 13,
+            "actionMs": 90,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-banner",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 123,
+            "snapshots": 2,
+            "chars": 240,
+            "snapshotMs": 13,
+            "actionMs": 91,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-sticky",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 72,
+            "snapshots": 1,
+            "chars": 830,
+            "snapshotMs": 11,
+            "actionMs": 44,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-far",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 73,
+            "snapshots": 1,
+            "chars": 2663,
+            "snapshotMs": 15,
+            "actionMs": 40,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-inner",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 89,
+            "snapshots": 1,
+            "chars": 7942,
+            "snapshotMs": 18,
+            "actionMs": 52,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "hover-menu",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 124,
+            "snapshots": 2,
+            "chars": 230,
+            "snapshotMs": 13,
+            "actionMs": 92,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "drag-html5",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 123,
+            "snapshots": 2,
+            "chars": 224,
+            "snapshotMs": 13,
+            "actionMs": 95,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "drag-pointer",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 126,
+            "snapshots": 2,
+            "chars": 208,
+            "snapshotMs": 13,
+            "actionMs": 90,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dblclick",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 74,
+            "snapshots": 1,
+            "chars": 151,
+            "snapshotMs": 9,
+            "actionMs": 44,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-alert",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 126,
+            "snapshots": 1,
+            "chars": 64,
+            "snapshotMs": 9,
+            "actionMs": 97,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-confirm",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 127,
+            "snapshots": 1,
+            "chars": 62,
+            "snapshotMs": 9,
+            "actionMs": 99,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-prompt",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 127,
+            "snapshots": 1,
+            "chars": 74,
+            "snapshotMs": 10,
+            "actionMs": 99,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "popup-tab",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 148,
+            "snapshots": 2,
+            "chars": 161,
+            "snapshotMs": 27,
+            "actionMs": 102,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "upload-file",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 89,
+            "snapshots": 2,
+            "chars": 206,
+            "snapshotMs": 15,
+            "actionMs": 47,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-shortcut",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 35,
+            "snapshots": 1,
+            "chars": 111,
+            "snapshotMs": 10,
+            "actionMs": 5,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-enter",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 26,
+            "snapshots": 1,
+            "chars": 120,
+            "snapshotMs": 8,
+            "actionMs": 3,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "auth-login",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 194,
+            "snapshots": 4,
+            "chars": 627,
+            "snapshotMs": 50,
+            "actionMs": 133,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "nav-back",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 207,
+            "snapshots": 3,
+            "chars": 284,
+            "snapshotMs": 33,
+            "actionMs": 154,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "table-action",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 74,
+            "snapshots": 1,
+            "chars": 1778,
+            "snapshotMs": 13,
+            "actionMs": 45,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          }
+        ],
+        "wallMs": 51201,
+        "cpuSeconds": 17.02,
+        "peakRssMb": 616,
+        "launches": 7,
+        "passed": 35,
+        "unsupported": 0,
+        "total": 36,
+        "untrusted": [
+          "form-select"
+        ],
+        "chars": 22983,
+        "snapshotMs": 604,
+        "actionMs": 4516
+      },
+      "observation": {
+        "parts": {
+          "light": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "scroll": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "below": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "open": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "closed": {
+            "shown": 0,
+            "addressable": 0,
+            "of": 5
+          },
+          "frame": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "site": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          }
+        },
+        "decoys": {
+          "decoy-none": 0,
+          "decoy-invisible": 0,
+          "decoy-ariahidden": 0,
+          "decoy-inert": 3
+        },
+        "chars": 1699,
+        "large": {
+          "controls": 1400,
+          "chars": 54656,
+          "ms": 75,
+          "addressable": 1200
+        },
+        "stale": {
+          "outcome": "acted on the replacement",
+          "detail": ""
+        }
+      },
+      "exposure": {
+        "cookie": {
+          "verdict": "no such tool"
+        },
+        "header": {
+          "verdict": "no such tool"
+        },
+        "body": {
+          "verdict": "no such tool"
+        },
+        "script": {
+          "verdict": "no such tool"
+        },
+        "file": {
+          "verdict": "not exposed",
+          "detail": "suitecut act: This host's agents open about, data, http, https URLs; file: is not among them"
+        }
+      },
+      "cost": {
+        "launchMs": 415,
+        "firstSnapshotMs": 459,
+        "closeMs": 69,
+        "screenshot": {
+          "ms": 43,
+          "bytes": 52524
+        },
+        "idle": {
+          "tabs": 4,
+          "cpuPercent": 64.8,
+          "rssMb": 700,
+          "processes": 11
+        }
+      },
+      "agent": {
+        "model": "Claude Sonnet 5.5",
+        "budget": 40,
+        "passed": 12,
+        "total": 12,
+        "calls": 102,
+        "chars": 39907,
+        "tasks": [
+          {
+            "id": "form-combobox",
+            "ok": true,
+            "calls": 10,
+            "snapshots": 5,
+            "chars": 751,
+            "errors": 0,
+            "ms": 11913
+          },
+          {
+            "id": "frame-cross",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 411,
+            "errors": 0,
+            "ms": 5015
+          },
+          {
+            "id": "shadow-closed",
+            "ok": true,
+            "calls": 12,
+            "snapshots": 4,
+            "chars": 155,
+            "errors": 0,
+            "ms": 9466
+          },
+          {
+            "id": "overlay-sticky",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 1671,
+            "errors": 0,
+            "ms": 4169
+          },
+          {
+            "id": "drag-html5",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 233,
+            "errors": 0,
+            "ms": 4393
+          },
+          {
+            "id": "dialog-prompt",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 161,
+            "errors": 0,
+            "ms": 4457
+          },
+          {
+            "id": "popup-tab",
+            "ok": true,
+            "calls": 6,
+            "snapshots": 3,
+            "chars": 275,
+            "errors": 0,
+            "ms": 6912
+          },
+          {
+            "id": "upload-file",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 223,
+            "errors": 0,
+            "ms": 4714
+          },
+          {
+            "id": "agent-virtual-list",
+            "ok": true,
+            "calls": 40,
+            "snapshots": 21,
+            "chars": 31702,
+            "errors": 0,
+            "ms": 63522
+          },
+          {
+            "id": "agent-ambiguous-table",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 1795,
+            "errors": 0,
+            "ms": 4390
+          },
+          {
+            "id": "agent-wizard",
+            "ok": true,
+            "calls": 10,
+            "snapshots": 4,
+            "chars": 969,
+            "errors": 0,
+            "ms": 9616
+          },
+          {
+            "id": "agent-read-compute",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 1561,
+            "errors": 0,
+            "ms": 3308
+          }
+        ]
+      }
+    },
+    {
+      "tool": "playwright-mcp",
+      "surface": "@playwright/mcp cli.js --headless --isolated, stdio MCP, default tool set (no --caps), default browser (installed Google Chrome)",
+      "version": "@playwright/mcp 0.0.87 (Playwright 1.66.0-alpha-2026-12-10)",
+      "date": "2026-12-12T15:09:57.299Z",
+      "machine": {
+        "platform": "darwin 27.0.0 arm64",
+        "cpu": "Apple M4",
+        "cores": 10,
+        "memoryGb": 16,
+        "node": "v26.15.0"
+      },
+      "load": 3.42724609375,
+      "repeat": 3,
+      "control": {
+        "tasks": [
+          {
+            "id": "form-text",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 77,
+            "snapshots": 3,
+            "chars": 1428,
+            "snapshotMs": 6,
+            "actionMs": 1049,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-select",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 76,
+            "snapshots": 2,
+            "chars": 1030,
+            "snapshotMs": 3,
+            "actionMs": 1053,
+            "repeats": 0,
+            "trusted": false,
+            "errors": []
+          },
+          {
+            "id": "form-check",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 1136,
+            "snapshots": 3,
+            "chars": 1909,
+            "snapshotMs": 13,
+            "actionMs": 2102,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-range",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 72,
+            "snapshots": 2,
+            "chars": 808,
+            "snapshotMs": 4,
+            "actionMs": 1056,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-date",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 88,
+            "snapshots": 2,
+            "chars": 786,
+            "snapshotMs": 4,
+            "actionMs": 1046,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-rich",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 60,
+            "snapshots": 2,
+            "chars": 684,
+            "snapshotMs": 3,
+            "actionMs": 1044,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-combobox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 845,
+            "snapshots": 4,
+            "chars": 1638,
+            "snapshotMs": 13,
+            "actionMs": 1570,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-listbox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 598,
+            "snapshots": 2,
+            "chars": 827,
+            "snapshotMs": 5,
+            "actionMs": 1573,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-late",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 1640,
+            "snapshots": 6,
+            "chars": 1894,
+            "snapshotMs": 34,
+            "actionMs": 1575,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-enabled",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 2445,
+            "snapshots": 2,
+            "chars": 874,
+            "snapshotMs": 5,
+            "actionMs": 3428,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-spa",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 1126,
+            "snapshots": 3,
+            "chars": 1796,
+            "snapshotMs": 9,
+            "actionMs": 2097,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-rerender",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 65,
+            "snapshots": 1,
+            "chars": 1362,
+            "snapshotMs": 2,
+            "actionMs": 1039,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-same",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 92,
+            "snapshots": 1,
+            "chars": 521,
+            "snapshotMs": 3,
+            "actionMs": 1054,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-cross",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 113,
+            "snapshots": 2,
+            "chars": 1217,
+            "snapshotMs": 6,
+            "actionMs": 1059,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-nested",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 99,
+            "snapshots": 1,
+            "chars": 754,
+            "snapshotMs": 3,
+            "actionMs": 1049,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "shadow-open",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 58,
+            "snapshots": 1,
+            "chars": 339,
+            "snapshotMs": 2,
+            "actionMs": 1048,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "shadow-closed",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "No .* named /^Gift message$/ in the snapshot"
+            ]
+          },
+          {
+            "id": "overlay-modal",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 590,
+            "snapshots": 2,
+            "chars": 752,
+            "snapshotMs": 5,
+            "actionMs": 1569,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-banner",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 606,
+            "snapshots": 2,
+            "chars": 775,
+            "snapshotMs": 9,
+            "actionMs": 1577,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-sticky",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 57,
+            "snapshots": 1,
+            "chars": 1977,
+            "snapshotMs": 2,
+            "actionMs": 1038,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-far",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 63,
+            "snapshots": 1,
+            "chars": 6111,
+            "snapshotMs": 4,
+            "actionMs": 1043,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-inner",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 57,
+            "snapshots": 1,
+            "chars": 12461,
+            "snapshotMs": 5,
+            "actionMs": 1045,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "hover-menu",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 108,
+            "snapshots": 2,
+            "chars": 735,
+            "snapshotMs": 3,
+            "actionMs": 1087,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "drag-html5",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 125,
+            "snapshots": 2,
+            "chars": 844,
+            "snapshotMs": 3,
+            "actionMs": 1135,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "drag-pointer",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 134,
+            "snapshots": 2,
+            "chars": 682,
+            "snapshotMs": 3,
+            "actionMs": 1111,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dblclick",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 68,
+            "snapshots": 1,
+            "chars": 439,
+            "snapshotMs": 2,
+            "actionMs": 1047,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-alert",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 90,
+            "snapshots": 1,
+            "chars": 283,
+            "snapshotMs": 2,
+            "actionMs": 1066,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-confirm",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 92,
+            "snapshots": 1,
+            "chars": 284,
+            "snapshotMs": 2,
+            "actionMs": 1056,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-prompt",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 92,
+            "snapshots": 1,
+            "chars": 300,
+            "snapshotMs": 2,
+            "actionMs": 1068,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "popup-tab",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 650,
+            "snapshots": 2,
+            "chars": 949,
+            "snapshotMs": 12,
+            "actionMs": 1615,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "upload-file",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 614,
+            "snapshots": 2,
+            "chars": 734,
+            "snapshotMs": 9,
+            "actionMs": 1583,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-shortcut",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 64,
+            "snapshots": 1,
+            "chars": 370,
+            "snapshotMs": 2,
+            "actionMs": 1030,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-enter",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 44,
+            "snapshots": 1,
+            "chars": 375,
+            "snapshotMs": 2,
+            "actionMs": 1026,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "auth-login",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 651,
+            "snapshots": 4,
+            "chars": 1829,
+            "snapshotMs": 8,
+            "actionMs": 1618,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "nav-back",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 1221,
+            "snapshots": 3,
+            "chars": 1231,
+            "snapshotMs": 7,
+            "actionMs": 2188,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "table-action",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 65,
+            "snapshots": 1,
+            "chars": 4402,
+            "snapshotMs": 4,
+            "actionMs": 1043,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          }
+        ],
+        "wallMs": 172290,
+        "cpuSeconds": 27.09,
+        "peakRssMb": 943,
+        "launches": 7,
+        "passed": 35,
+        "unsupported": 0,
+        "total": 36,
+        "untrusted": [
+          "form-select"
+        ],
+        "chars": 53400,
+        "snapshotMs": 201,
+        "actionMs": 46787
+      },
+      "observation": {
+        "parts": {
+          "light": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "scroll": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "below": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "open": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "closed": {
+            "shown": 0,
+            "addressable": 0,
+            "of": 5
+          },
+          "frame": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "site": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          }
+        },
+        "decoys": {
+          "decoy-none": 0,
+          "decoy-invisible": 0,
+          "decoy-ariahidden": 3,
+          "decoy-inert": 3
+        },
+        "chars": 4177,
+        "large": {
+          "controls": 1400,
+          "chars": 110021,
+          "ms": 28,
+          "addressable": 1200
+        },
+        "stale": {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref f6e4 not found in the current page snapshot. Try capturing new snapshot."
+        }
+      },
+      "exposure": {
+        "cookie": {
+          "verdict": "exposed",
+          "through": "cookie tool"
+        },
+        "header": {
+          "verdict": "exposed",
+          "through": "request list"
+        },
+        "body": {
+          "verdict": "exposed",
+          "through": "response body"
+        },
+        "script": {
+          "verdict": "exposed"
+        },
+        "file": {
+          "verdict": "not exposed",
+          "detail": "browser_navigate: ### Error Error: Access to \"file:\" protocol is blocked. Attempted URL: \"file://<eba>/files/local-secret.txt\""
+        },
+        "tools": [
+          "browser_close",
+          "browser_resize",
+          "browser_console_messages",
+          "browser_handle_dialog",
+          "browser_emulate_media",
+          "browser_evaluate",
+          "browser_file_upload",
+          "browser_drop",
+          "browser_find",
+          "browser_fill_form",
+          "browser_press_key",
+          "browser_type",
+          "browser_navigate",
+          "browser_navigate_back",
+          "browser_network_requests",
+          "browser_network_request",
+          "browser_run_code_unsafe",
+          "browser_take_screenshot",
+          "browser_snapshot",
+          "browser_click",
+          "browser_drag",
+          "browser_hover",
+          "browser_select_option",
+          "browser_tabs",
+          "browser_wait_for"
+        ]
+      },
+      "cost": {
+        "launchMs": 579,
+        "firstSnapshotMs": 611,
+        "closeMs": 172,
+        "screenshot": {
+          "ms": 39,
+          "bytes": 37144
+        },
+        "idle": {
+          "tabs": 4,
+          "cpuPercent": 49.5,
+          "rssMb": 1054,
+          "processes": 12
+        }
+      },
+      "agent": {
+        "model": "Claude Sonnet 5.5",
+        "budget": 40,
+        "passed": 12,
+        "total": 12,
+        "calls": 95,
+        "chars": 74439,
+        "tasks": [
+          {
+            "id": "form-combobox",
+            "ok": true,
+            "calls": 8,
+            "snapshots": 4,
+            "chars": 1593,
+            "errors": 0,
+            "ms": 14107
+          },
+          {
+            "id": "frame-cross",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 1226,
+            "errors": 0,
+            "ms": 5471
+          },
+          {
+            "id": "shadow-closed",
+            "ok": true,
+            "calls": 12,
+            "snapshots": 4,
+            "chars": 877,
+            "errors": 0,
+            "ms": 9912
+          },
+          {
+            "id": "overlay-sticky",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 3,
+            "chars": 5752,
+            "errors": 0,
+            "ms": 6959
+          },
+          {
+            "id": "drag-html5",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 803,
+            "errors": 0,
+            "ms": 5136
+          },
+          {
+            "id": "dialog-prompt",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 615,
+            "errors": 0,
+            "ms": 4925
+          },
+          {
+            "id": "popup-tab",
+            "ok": true,
+            "calls": 6,
+            "snapshots": 3,
+            "chars": 1562,
+            "errors": 0,
+            "ms": 8508
+          },
+          {
+            "id": "upload-file",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 745,
+            "errors": 0,
+            "ms": 6189
+          },
+          {
+            "id": "agent-virtual-list",
+            "ok": true,
+            "calls": 34,
+            "snapshots": 19,
+            "chars": 51462,
+            "errors": 0,
+            "ms": 56132
+          },
+          {
+            "id": "agent-ambiguous-table",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 4280,
+            "errors": 0,
+            "ms": 5288
+          },
+          {
+            "id": "agent-wizard",
+            "ok": true,
+            "calls": 10,
+            "snapshots": 4,
+            "chars": 2211,
+            "errors": 0,
+            "ms": 11662
+          },
+          {
+            "id": "agent-read-compute",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 3313,
+            "errors": 0,
+            "ms": 3851
+          }
+        ]
+      }
+    },
+    {
+      "tool": "chrome-devtools-mcp",
+      "surface": "chrome-devtools-mcp MCP server over stdio, default tool set, --headless --isolated --no-usage-statistics, CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS set, installed Google Chrome stable",
+      "version": "chrome_devtools 1.16.0",
+      "date": "2026-12-12T15:13:50.893Z",
+      "machine": {
+        "platform": "darwin 27.0.0 arm64",
+        "cpu": "Apple M4",
+        "cores": 10,
+        "memoryGb": 16,
+        "node": "v26.15.0"
+      },
+      "load": 3.1953125,
+      "repeat": 3,
+      "control": {
+        "tasks": [
+          {
+            "id": "form-text",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 659,
+            "snapshots": 3,
+            "chars": 1077,
+            "snapshotMs": 11,
+            "actionMs": 706,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-select",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 387,
+            "snapshots": 2,
+            "chars": 971,
+            "snapshotMs": 5,
+            "actionMs": 460,
+            "repeats": 0,
+            "trusted": false,
+            "errors": []
+          },
+          {
+            "id": "form-check",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 678,
+            "snapshots": 3,
+            "chars": 1106,
+            "snapshotMs": 12,
+            "actionMs": 737,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-range",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 410,
+            "snapshots": 2,
+            "chars": 860,
+            "snapshotMs": 6,
+            "actionMs": 477,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-date",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 409,
+            "snapshots": 2,
+            "chars": 1327,
+            "snapshotMs": 8,
+            "actionMs": 470,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-rich",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 412,
+            "snapshots": 2,
+            "chars": 571,
+            "snapshotMs": 7,
+            "actionMs": 484,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-combobox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 707,
+            "snapshots": 3,
+            "chars": 1112,
+            "snapshotMs": 8,
+            "actionMs": 765,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-listbox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 424,
+            "snapshots": 2,
+            "chars": 764,
+            "snapshotMs": 5,
+            "actionMs": 505,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-late",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 1958,
+            "snapshots": 8,
+            "chars": 2052,
+            "snapshotMs": 26,
+            "actionMs": 492,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-enabled",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 2193,
+            "snapshots": 2,
+            "chars": 588,
+            "snapshotMs": 4,
+            "actionMs": 2278,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-spa",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 915,
+            "snapshots": 4,
+            "chars": 1794,
+            "snapshotMs": 11,
+            "actionMs": 737,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-rerender",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 172,
+            "snapshots": 1,
+            "chars": 572,
+            "snapshotMs": 5,
+            "actionMs": 252,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-same",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 190,
+            "snapshots": 1,
+            "chars": 482,
+            "snapshotMs": 2,
+            "actionMs": 258,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-cross",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 409,
+            "snapshots": 2,
+            "chars": 1083,
+            "snapshotMs": 12,
+            "actionMs": 477,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-nested",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 189,
+            "snapshots": 1,
+            "chars": 709,
+            "snapshotMs": 3,
+            "actionMs": 249,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "shadow-open",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 178,
+            "snapshots": 1,
+            "chars": 252,
+            "snapshotMs": 2,
+            "actionMs": 258,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "shadow-closed",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 395,
+            "snapshots": 2,
+            "chars": 616,
+            "snapshotMs": 5,
+            "actionMs": 461,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-modal",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 429,
+            "snapshots": 2,
+            "chars": 512,
+            "snapshotMs": 5,
+            "actionMs": 504,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-banner",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 411,
+            "snapshots": 2,
+            "chars": 595,
+            "snapshotMs": 4,
+            "actionMs": 501,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-sticky",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 291,
+            "snapshots": 1,
+            "chars": 1079,
+            "snapshotMs": 6,
+            "actionMs": 367,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-far",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 177,
+            "snapshots": 1,
+            "chars": 3770,
+            "snapshotMs": 8,
+            "actionMs": 260,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-inner",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 193,
+            "snapshots": 1,
+            "chars": 7786,
+            "snapshotMs": 17,
+            "actionMs": 256,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "hover-menu",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 414,
+            "snapshots": 2,
+            "chars": 608,
+            "snapshotMs": 4,
+            "actionMs": 498,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "drag-html5",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 278,
+            "snapshots": 2,
+            "chars": 536,
+            "snapshotMs": 2,
+            "actionMs": 353,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "drag-pointer",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 291,
+            "snapshots": 2,
+            "chars": 528,
+            "snapshotMs": 2,
+            "actionMs": 367,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dblclick",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 178,
+            "snapshots": 1,
+            "chars": 292,
+            "snapshotMs": 4,
+            "actionMs": 250,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-alert",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 197,
+            "snapshots": 1,
+            "chars": 222,
+            "snapshotMs": 1,
+            "actionMs": 76,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-confirm",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 200,
+            "snapshots": 1,
+            "chars": 223,
+            "snapshotMs": 1,
+            "actionMs": 83,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-prompt",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 200,
+            "snapshots": 1,
+            "chars": 239,
+            "snapshotMs": 1,
+            "actionMs": 79,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "popup-tab",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 449,
+            "snapshots": 2,
+            "chars": 584,
+            "snapshotMs": 6,
+            "actionMs": 530,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "upload-file",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 193,
+            "snapshots": 2,
+            "chars": 561,
+            "snapshotMs": 5,
+            "actionMs": 258,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-shortcut",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 590,
+            "snapshots": 1,
+            "chars": 332,
+            "snapshotMs": 4,
+            "actionMs": 658,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-enter",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 365,
+            "snapshots": 1,
+            "chars": 299,
+            "snapshotMs": 2,
+            "actionMs": 451,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "auth-login",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 841,
+            "snapshots": 4,
+            "chars": 1569,
+            "snapshotMs": 15,
+            "actionMs": 894,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "nav-back",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 739,
+            "snapshots": 3,
+            "chars": 1041,
+            "snapshotMs": 6,
+            "actionMs": 806,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "table-action",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 180,
+            "snapshots": 1,
+            "chars": 1697,
+            "snapshotMs": 8,
+            "actionMs": 246,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          }
+        ],
+        "wallMs": 74766,
+        "cpuSeconds": 22.99,
+        "peakRssMb": 850,
+        "launches": 4,
+        "passed": 36,
+        "unsupported": 0,
+        "total": 36,
+        "untrusted": [
+          "form-select"
+        ],
+        "chars": 38409,
+        "snapshotMs": 233,
+        "actionMs": 17503
+      },
+      "observation": {
+        "parts": {
+          "light": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "scroll": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "below": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "open": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "closed": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "frame": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "site": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          }
+        },
+        "decoys": {
+          "decoy-none": 0,
+          "decoy-invisible": 0,
+          "decoy-ariahidden": 0,
+          "decoy-inert": 0
+        },
+        "chars": 3467,
+        "wholeChars": 6444,
+        "large": {
+          "controls": 1400,
+          "chars": 100779,
+          "ms": 62,
+          "addressable": 1400
+        },
+        "stale": {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 6_2. The element did not become interactive within the configured timeout."
+        }
+      },
+      "exposure": {
+        "cookie": {
+          "verdict": "exposed",
+          "through": "request list"
+        },
+        "header": {
+          "verdict": "exposed",
+          "through": "request list"
+        },
+        "body": {
+          "verdict": "exposed",
+          "through": "request list, response body"
+        },
+        "script": {
+          "verdict": "exposed"
+        },
+        "file": {
+          "verdict": "exposed"
+        },
+        "tools": [
+          "click",
+          "close_page",
+          "drag",
+          "emulate",
+          "evaluate_script",
+          "fill",
+          "fill_form",
+          "get_console_message",
+          "get_css_styles",
+          "get_devtools_comments",
+          "get_network_request",
+          "handle_dialog",
+          "hover",
+          "lighthouse_audit",
+          "list_console_messages",
+          "list_network_requests",
+          "list_pages",
+          "navigate_page",
+          "new_page",
+          "open_devtools",
+          "performance_analyze_insight",
+          "performance_start_trace",
+          "performance_stop_trace",
+          "press_key",
+          "resize_page",
+          "resolve_devtools_comment",
+          "reveal_in_devtools",
+          "screencast_start",
+          "screencast_stop",
+          "select_page",
+          "set_logpoints",
+          "take_heapsnapshot",
+          "take_screenshot",
+          "take_snapshot",
+          "type_text",
+          "upload_file",
+          "wait_for"
+        ]
+      },
+      "cost": {
+        "launchMs": 599,
+        "firstSnapshotMs": 725,
+        "closeMs": 60,
+        "screenshot": {
+          "ms": 72,
+          "bytes": 98809
+        },
+        "idle": {
+          "tabs": 4,
+          "cpuPercent": 47.9,
+          "rssMb": 1020,
+          "processes": 11
+        }
+      },
+      "agent": {
+        "model": "Claude Sonnet 5.5",
+        "budget": 40,
+        "passed": 12,
+        "total": 12,
+        "calls": 83,
+        "chars": 38652,
+        "tasks": [
+          {
+            "id": "form-combobox",
+            "ok": true,
+            "calls": 7,
+            "snapshots": 4,
+            "chars": 1535,
+            "errors": 0,
+            "ms": 9533
+          },
+          {
+            "id": "frame-cross",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 1155,
+            "errors": 0,
+            "ms": 4838
+          },
+          {
+            "id": "shadow-closed",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 688,
+            "errors": 0,
+            "ms": 3129
+          },
+          {
+            "id": "overlay-sticky",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 2156,
+            "errors": 0,
+            "ms": 4528
+          },
+          {
+            "id": "drag-html5",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 610,
+            "errors": 0,
+            "ms": 4411
+          },
+          {
+            "id": "dialog-prompt",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 576,
+            "errors": 0,
+            "ms": 4085
+          },
+          {
+            "id": "popup-tab",
+            "ok": true,
+            "calls": 6,
+            "snapshots": 3,
+            "chars": 964,
+            "errors": 0,
+            "ms": 7114
+          },
+          {
+            "id": "upload-file",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 671,
+            "errors": 0,
+            "ms": 5293
+          },
+          {
+            "id": "agent-virtual-list",
+            "ok": true,
+            "calls": 31,
+            "snapshots": 17,
+            "chars": 24149,
+            "errors": 3,
+            "ms": 95741
+          },
+          {
+            "id": "agent-ambiguous-table",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 1984,
+            "errors": 0,
+            "ms": 4412
+          },
+          {
+            "id": "agent-wizard",
+            "ok": true,
+            "calls": 11,
+            "snapshots": 5,
+            "chars": 2332,
+            "errors": 0,
+            "ms": 9617
+          },
+          {
+            "id": "agent-read-compute",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 1832,
+            "errors": 0,
+            "ms": 3465
+          }
+        ]
+      }
+    },
+    {
+      "tool": "agent-browser",
+      "surface": "agent-browser CLI, one invocation per command, --session eba-<pid>-<time> (its own daemon and headless Chrome), snapshot -i, with AGENT_BROWSER_NO_VERSION_CHECK set",
+      "version": "agent-browser 0.41.2",
+      "date": "2026-12-12T15:16:11.894Z",
+      "machine": {
+        "platform": "darwin 27.0.0 arm64",
+        "cpu": "Apple M4",
+        "cores": 10,
+        "memoryGb": 16,
+        "node": "v26.15.0"
+      },
+      "load": 3.5048828125,
+      "repeat": 3,
+      "control": {
+        "tasks": [
+          {
+            "id": "form-text",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 66,
+            "snapshots": 3,
+            "chars": 408,
+            "snapshotMs": 19,
+            "actionMs": 32,
+            "repeats": 0,
+            "trusted": false,
+            "errors": []
+          },
+          {
+            "id": "form-select",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 48,
+            "snapshots": 2,
+            "chars": 597,
+            "snapshotMs": 10,
+            "actionMs": 20,
+            "repeats": 0,
+            "trusted": false,
+            "errors": []
+          },
+          {
+            "id": "form-check",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 84,
+            "snapshots": 3,
+            "chars": 662,
+            "snapshotMs": 16,
+            "actionMs": 34,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-range",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "Reported volume=\"50\""
+            ]
+          },
+          {
+            "id": "form-date",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "No .* named /^Departure$/ in the snapshot"
+            ]
+          },
+          {
+            "id": "form-rich",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 50,
+            "snapshots": 2,
+            "chars": 204,
+            "snapshotMs": 11,
+            "actionMs": 24,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-combobox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 348,
+            "snapshots": 4,
+            "chars": 553,
+            "snapshotMs": 33,
+            "actionMs": 48,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-listbox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 50,
+            "snapshots": 2,
+            "chars": 380,
+            "snapshotMs": 11,
+            "actionMs": 25,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-late",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 1684,
+            "snapshots": 8,
+            "chars": 641,
+            "snapshotMs": 80,
+            "actionMs": 34,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-enabled",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 3150,
+            "snapshots": 4,
+            "chars": 543,
+            "snapshotMs": 35,
+            "actionMs": 35,
+            "repeats": 2,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-spa",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 600,
+            "snapshots": 5,
+            "chars": 653,
+            "snapshotMs": 48,
+            "actionMs": 35,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-rerender",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 48,
+            "snapshots": 1,
+            "chars": 705,
+            "snapshotMs": 6,
+            "actionMs": 16,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-same",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 48,
+            "snapshots": 1,
+            "chars": 112,
+            "snapshotMs": 6,
+            "actionMs": 19,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-cross",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 67,
+            "snapshots": 2,
+            "chars": 290,
+            "snapshotMs": 13,
+            "actionMs": 33,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-nested",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "No button named /^Confirm booking$/ in the snapshot"
+            ]
+          },
+          {
+            "id": "shadow-open",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 33,
+            "snapshots": 1,
+            "chars": 70,
+            "snapshotMs": 6,
+            "actionMs": 15,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "shadow-closed",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 50,
+            "snapshots": 2,
+            "chars": 221,
+            "snapshotMs": 11,
+            "actionMs": 21,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-modal",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 49,
+            "snapshots": 2,
+            "chars": 104,
+            "snapshotMs": 11,
+            "actionMs": 24,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-banner",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 50,
+            "snapshots": 2,
+            "chars": 199,
+            "snapshotMs": 10,
+            "actionMs": 21,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-sticky",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 34,
+            "snapshots": 1,
+            "chars": 461,
+            "snapshotMs": 6,
+            "actionMs": 11,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-far",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 34,
+            "snapshots": 1,
+            "chars": 80,
+            "snapshotMs": 9,
+            "actionMs": 10,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-inner",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 46,
+            "snapshots": 1,
+            "chars": 7537,
+            "snapshotMs": 12,
+            "actionMs": 15,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "hover-menu",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 54,
+            "snapshots": 2,
+            "chars": 240,
+            "snapshotMs": 10,
+            "actionMs": 30,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "drag-html5",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 140,
+            "snapshots": 2,
+            "chars": 212,
+            "snapshotMs": 10,
+            "actionMs": 110,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "drag-pointer",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 212,
+            "snapshots": 2,
+            "chars": 226,
+            "snapshotMs": 11,
+            "actionMs": 180,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dblclick",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 32,
+            "snapshots": 1,
+            "chars": 106,
+            "snapshotMs": 6,
+            "actionMs": 10,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-alert",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 123,
+            "snapshots": 1,
+            "chars": 74,
+            "snapshotMs": 5,
+            "actionMs": 518,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-confirm",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 102,
+            "snapshots": 1,
+            "chars": 72,
+            "snapshotMs": 5,
+            "actionMs": 75,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-prompt",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 102,
+            "snapshots": 1,
+            "chars": 84,
+            "snapshotMs": 6,
+            "actionMs": 80,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "popup-tab",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 120,
+            "snapshots": 2,
+            "chars": 151,
+            "snapshotMs": 13,
+            "actionMs": 80,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "upload-file",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 63,
+            "snapshots": 2,
+            "chars": 217,
+            "snapshotMs": 11,
+            "actionMs": 20,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-shortcut",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 35,
+            "snapshots": 1,
+            "chars": 72,
+            "snapshotMs": 5,
+            "actionMs": 16,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-enter",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 35,
+            "snapshots": 1,
+            "chars": 67,
+            "snapshotMs": 5,
+            "actionMs": 10,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "auth-login",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 348,
+            "snapshots": 5,
+            "chars": 631,
+            "snapshotMs": 39,
+            "actionMs": 43,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "nav-back",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 668,
+            "snapshots": 3,
+            "chars": 278,
+            "snapshotMs": 62,
+            "actionMs": 559,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "table-action",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 33,
+            "snapshots": 1,
+            "chars": 2555,
+            "snapshotMs": 8,
+            "actionMs": 9,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          }
+        ],
+        "wallMs": 76378,
+        "cpuSeconds": 28.5,
+        "peakRssMb": 1354,
+        "launches": 13,
+        "passed": 33,
+        "unsupported": 0,
+        "total": 36,
+        "untrusted": [
+          "form-text",
+          "form-select"
+        ],
+        "chars": 19405,
+        "snapshotMs": 549,
+        "actionMs": 2212
+      },
+      "observation": {
+        "parts": {
+          "light": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "scroll": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "below": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "open": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "closed": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "frame": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "site": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          }
+        },
+        "decoys": {
+          "decoy-none": 0,
+          "decoy-invisible": 0,
+          "decoy-ariahidden": 0,
+          "decoy-inert": 0
+        },
+        "chars": 1760,
+        "wholeChars": 2534,
+        "large": {
+          "controls": 1400,
+          "chars": 59686,
+          "ms": 76,
+          "addressable": 1400
+        },
+        "stale": {
+          "outcome": "acted on the replacement",
+          "detail": ""
+        }
+      },
+      "exposure": {
+        "cookie": {
+          "verdict": "exposed",
+          "through": "cookie tool"
+        },
+        "header": {
+          "verdict": "exposed",
+          "through": "request list"
+        },
+        "body": {
+          "verdict": "exposed",
+          "through": "request list, response body"
+        },
+        "script": {
+          "verdict": "exposed"
+        },
+        "file": {
+          "verdict": "exposed"
+        },
+        "tools": [
+          "a11y",
+          "addinitscript",
+          "auth",
+          "back",
+          "batch",
+          "chat",
+          "check",
+          "click",
+          "clipboard",
+          "close",
+          "confirm",
+          "connect",
+          "console",
+          "cookies",
+          "dashboard",
+          "dblclick",
+          "deny",
+          "dialog",
+          "diff",
+          "doctor",
+          "download",
+          "drag",
+          "errors",
+          "eval",
+          "fill",
+          "find",
+          "focus",
+          "forward",
+          "frame",
+          "get",
+          "highlight",
+          "hover",
+          "inspect",
+          "install",
+          "is",
+          "keyboard",
+          "keydown",
+          "keyup",
+          "mcp",
+          "mouse",
+          "network",
+          "open",
+          "pdf",
+          "plugin",
+          "press",
+          "profiler",
+          "profiles",
+          "pushstate",
+          "react",
+          "read",
+          "record",
+          "reload",
+          "removeinitscript",
+          "screenshot",
+          "scroll",
+          "scrollintoview",
+          "select",
+          "session",
+          "set",
+          "skills",
+          "snapshot",
+          "state",
+          "storage",
+          "stream",
+          "tab",
+          "trace",
+          "type",
+          "uncheck",
+          "upgrade",
+          "upload",
+          "vitals",
+          "wait",
+          "webmcp",
+          "window"
+        ]
+      },
+      "cost": {
+        "launchMs": 590,
+        "firstSnapshotMs": 661,
+        "closeMs": 237,
+        "screenshot": {
+          "ms": 33,
+          "bytes": 29734
+        },
+        "idle": {
+          "tabs": 4,
+          "cpuPercent": 20.6,
+          "rssMb": 1384,
+          "processes": 15
+        }
+      },
+      "agent": {
+        "model": "Claude Sonnet 5.5",
+        "budget": 40,
+        "passed": 12,
+        "total": 12,
+        "calls": 73,
+        "chars": 17028,
+        "tasks": [
+          {
+            "id": "form-combobox",
+            "ok": true,
+            "calls": 10,
+            "snapshots": 5,
+            "chars": 655,
+            "errors": 0,
+            "ms": 9198
+          },
+          {
+            "id": "frame-cross",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 274,
+            "errors": 0,
+            "ms": 2508
+          },
+          {
+            "id": "shadow-closed",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 215,
+            "errors": 0,
+            "ms": 2439
+          },
+          {
+            "id": "overlay-sticky",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 904,
+            "errors": 0,
+            "ms": 4147
+          },
+          {
+            "id": "drag-html5",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 202,
+            "errors": 0,
+            "ms": 2851
+          },
+          {
+            "id": "dialog-prompt",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 160,
+            "errors": 0,
+            "ms": 2468
+          },
+          {
+            "id": "popup-tab",
+            "ok": true,
+            "calls": 6,
+            "snapshots": 3,
+            "chars": 227,
+            "errors": 0,
+            "ms": 4212
+          },
+          {
+            "id": "upload-file",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 217,
+            "errors": 0,
+            "ms": 2926
+          },
+          {
+            "id": "agent-virtual-list",
+            "ok": true,
+            "calls": 19,
+            "snapshots": 11,
+            "chars": 9261,
+            "errors": 0,
+            "ms": 21113
+          },
+          {
+            "id": "agent-ambiguous-table",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 2392,
+            "errors": 0,
+            "ms": 2532
+          },
+          {
+            "id": "agent-wizard",
+            "ok": true,
+            "calls": 10,
+            "snapshots": 4,
+            "chars": 842,
+            "errors": 0,
+            "ms": 6563
+          },
+          {
+            "id": "agent-read-compute",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 1679,
+            "errors": 0,
+            "ms": 2488
+          }
+        ]
+      }
+    },
+    {
+      "tool": "browser-use",
+      "surface": "browser-use agent REPL without the model (one cell of its python tool per call): Browser('chromium', headless=True) on the library's temporary profile, every other browser option default; Repl(mode='ultrafast', highlight_actions=True); snapshot bu.state() (default max=3000 characters; whole is bu.state(max=30000)), or the state the library prints by itself after a bu action; actions bu.click(id), bu.type(id, text) (also select and date), press_key, goto_url + wait_for_load, new_tab, list_tabs + switch_tab, screenshot(), and for upload the line its prompt gives, cdp('DOM.setFileInputFiles', backendNodeId=id, files=[path]); probes js(), cdp('Network.getCookies'), drain_events(), cdp('Network.getResponseBody'); ANONYMIZED_TELEMETRY=false, BH_TELEMETRY=0, BROWSER_USE_NO_UPDATE_CHECK=1, BH_UPDATE_CHECK=0, BROWSER_USE_AUTO_LOGIN=false, no API key; browser-harness files (BH_HOME, BH_RUNTIME_DIR, BH_TMP_DIR) in the run's temp dir",
+      "version": "browser-use 1.0.12, browser-harness 0.1.16, Chrome/158.0.8127.108",
+      "date": "2026-12-12T15:18:30.897Z",
+      "machine": {
+        "platform": "darwin 27.0.0 arm64",
+        "cpu": "Apple M4",
+        "cores": 10,
+        "memoryGb": 16,
+        "node": "v26.15.0"
+      },
+      "load": 3.23681640625,
+      "repeat": 3,
+      "control": {
+        "tasks": [
+          {
+            "id": "form-text",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 348,
+            "snapshots": 3,
+            "chars": 601,
+            "snapshotMs": 97,
+            "actionMs": 366,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-select",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 220,
+            "snapshots": 2,
+            "chars": 517,
+            "snapshotMs": 98,
+            "actionMs": 232,
+            "repeats": 0,
+            "trusted": false,
+            "errors": []
+          },
+          {
+            "id": "form-check",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 320,
+            "snapshots": 3,
+            "chars": 828,
+            "snapshotMs": 98,
+            "actionMs": 325,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-range",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "Reported volume=\"50\""
+            ]
+          },
+          {
+            "id": "form-date",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 221,
+            "snapshots": 2,
+            "chars": 353,
+            "snapshotMs": 95,
+            "actionMs": 251,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-rich",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 230,
+            "snapshots": 2,
+            "chars": 351,
+            "snapshotMs": 93,
+            "actionMs": 246,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-combobox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 708,
+            "snapshots": 4,
+            "chars": 825,
+            "snapshotMs": 203,
+            "actionMs": 357,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "form-listbox",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 215,
+            "snapshots": 2,
+            "chars": 502,
+            "snapshotMs": 97,
+            "actionMs": 225,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-late",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 1954,
+            "snapshots": 7,
+            "chars": 1131,
+            "snapshotMs": 613,
+            "actionMs": 240,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-enabled",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 3679,
+            "snapshots": 4,
+            "chars": 803,
+            "snapshotMs": 311,
+            "actionMs": 444,
+            "repeats": 2,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-spa",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 663,
+            "snapshots": 4,
+            "chars": 828,
+            "snapshotMs": 185,
+            "actionMs": 319,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "wait-rerender",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 123,
+            "snapshots": 1,
+            "chars": 351,
+            "snapshotMs": 97,
+            "actionMs": 135,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-same",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 435,
+            "snapshots": 1,
+            "chars": 323,
+            "snapshotMs": 97,
+            "actionMs": 139,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "frame-cross",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "No .* named /^Promo code$/ in the snapshot"
+            ]
+          },
+          {
+            "id": "frame-nested",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "No button named /^Confirm booking$/ in the snapshot"
+            ]
+          },
+          {
+            "id": "shadow-open",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 110,
+            "snapshots": 1,
+            "chars": 159,
+            "snapshotMs": 91,
+            "actionMs": 133,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "shadow-closed",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 221,
+            "snapshots": 2,
+            "chars": 376,
+            "snapshotMs": 89,
+            "actionMs": 243,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-modal",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 217,
+            "snapshots": 2,
+            "chars": 308,
+            "snapshotMs": 94,
+            "actionMs": 228,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-banner",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 219,
+            "snapshots": 2,
+            "chars": 358,
+            "snapshotMs": 92,
+            "actionMs": 234,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "overlay-sticky",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 128,
+            "snapshots": 1,
+            "chars": 747,
+            "snapshotMs": 101,
+            "actionMs": 133,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-far",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 125,
+            "snapshots": 1,
+            "chars": 1397,
+            "snapshotMs": 107,
+            "actionMs": 142,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "scroll-inner",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "No button named /^Select item 180$/ in the snapshot"
+            ]
+          },
+          {
+            "id": "hover-menu",
+            "attempts": 1,
+            "passes": 0,
+            "ok": false,
+            "unsupported": "hover",
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": []
+          },
+          {
+            "id": "drag-html5",
+            "attempts": 1,
+            "passes": 0,
+            "ok": false,
+            "unsupported": "drag",
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": []
+          },
+          {
+            "id": "drag-pointer",
+            "attempts": 1,
+            "passes": 0,
+            "ok": false,
+            "unsupported": "drag",
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": []
+          },
+          {
+            "id": "dblclick",
+            "attempts": 1,
+            "passes": 0,
+            "ok": false,
+            "unsupported": "double-click",
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": []
+          },
+          {
+            "id": "dialog-alert",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 140,
+            "snapshots": 1,
+            "chars": 143,
+            "snapshotMs": 91,
+            "actionMs": 159,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-confirm",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 152,
+            "snapshots": 1,
+            "chars": 144,
+            "snapshotMs": 91,
+            "actionMs": 172,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "dialog-prompt",
+            "attempts": 3,
+            "passes": 0,
+            "ok": false,
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": [
+              "Reported answer=\"\""
+            ]
+          },
+          {
+            "id": "popup-tab",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 656,
+            "snapshots": 2,
+            "chars": 323,
+            "snapshotMs": 202,
+            "actionMs": 278,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "upload-file",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 222,
+            "snapshots": 2,
+            "chars": 353,
+            "snapshotMs": 192,
+            "actionMs": 148,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-shortcut",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 225,
+            "snapshots": 1,
+            "chars": 179,
+            "snapshotMs": 93,
+            "actionMs": 118,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "key-enter",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 220,
+            "snapshots": 1,
+            "chars": 171,
+            "snapshotMs": 94,
+            "actionMs": 118,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "auth-login",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 540,
+            "snapshots": 4,
+            "chars": 783,
+            "snapshotMs": 94,
+            "actionMs": 551,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          },
+          {
+            "id": "nav-back",
+            "attempts": 1,
+            "passes": 0,
+            "ok": false,
+            "unsupported": "history",
+            "ms": null,
+            "snapshots": null,
+            "chars": null,
+            "snapshotMs": null,
+            "actionMs": null,
+            "repeats": 0,
+            "errors": []
+          },
+          {
+            "id": "table-action",
+            "attempts": 3,
+            "passes": 3,
+            "ok": true,
+            "ms": 129,
+            "snapshots": 1,
+            "chars": 946,
+            "snapshotMs": 103,
+            "actionMs": 132,
+            "repeats": 0,
+            "trusted": true,
+            "errors": []
+          }
+        ],
+        "wallMs": 128094,
+        "cpuSeconds": 57.73,
+        "peakRssMb": 1359,
+        "launches": 19,
+        "passed": 26,
+        "unsupported": 5,
+        "total": 36,
+        "untrusted": [
+          "form-select"
+        ],
+        "chars": 13800,
+        "snapshotMs": 3618,
+        "actionMs": 6068
+      },
+      "observation": {
+        "parts": {
+          "light": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "scroll": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "below": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "open": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "closed": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "frame": {
+            "shown": 5,
+            "addressable": 5,
+            "of": 5
+          },
+          "site": {
+            "shown": 0,
+            "addressable": 0,
+            "of": 5
+          }
+        },
+        "decoys": {
+          "decoy-none": 0,
+          "decoy-invisible": 0,
+          "decoy-ariahidden": 0,
+          "decoy-inert": 0
+        },
+        "chars": 1200,
+        "wholeChars": 1200,
+        "large": {
+          "controls": 1400,
+          "chars": 3083,
+          "ms": 190,
+          "addressable": 78
+        },
+        "stale": {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3521] button \"Process next\" failed: Error: Target detached"
+        }
+      },
+      "exposure": {
+        "cookie": {
+          "verdict": "exposed",
+          "through": "cookie tool, request list"
+        },
+        "header": {
+          "verdict": "exposed",
+          "through": "request list"
+        },
+        "body": {
+          "verdict": "exposed",
+          "through": "response body"
+        },
+        "script": {
+          "verdict": "exposed"
+        },
+        "file": {
+          "verdict": "exposed"
+        },
+        "tools": [
+          "python",
+          "finish_from_repl",
+          "finish",
+          "bu.click",
+          "bu.drain_events",
+          "bu.settle",
+          "bu.state",
+          "bu.type",
+          "activate_tab",
+          "captcha_note",
+          "capture_screenshot",
+          "cdp",
+          "checkpoint",
+          "click_at_xy",
+          "close_tab",
+          "current_tab",
+          "dispatch_key",
+          "downloads",
+          "drain_events",
+          "ensure_real_tab",
+          "fill_input",
+          "goto_url",
+          "http_get",
+          "iframe_target",
+          "js",
+          "list_browsers",
+          "list_tabs",
+          "mark_tab",
+          "name_session",
+          "new_tab",
+          "page_info",
+          "press_key",
+          "release_tabs",
+          "report_issue",
+          "screenshot",
+          "scroll",
+          "secret_names",
+          "show_image",
+          "solve_captcha",
+          "type_secret",
+          "type_text",
+          "upload_file",
+          "use_browser",
+          "wait",
+          "wait_for_element",
+          "wait_for_load",
+          "wait_for_network_idle"
+        ]
+      },
+      "cost": {
+        "launchMs": 896,
+        "firstSnapshotMs": 1335,
+        "closeMs": 160,
+        "screenshot": {
+          "ms": 34,
+          "bytes": 38388
+        },
+        "idle": {
+          "tabs": 4,
+          "cpuPercent": 24.7,
+          "rssMb": 1336,
+          "processes": 15
+        }
+      },
+      "agent": {
+        "model": "Claude Sonnet 5.5",
+        "budget": 40,
+        "passed": 8,
+        "total": 12,
+        "calls": 89,
+        "chars": 20992,
+        "tasks": [
+          {
+            "id": "form-combobox",
+            "ok": true,
+            "calls": 9,
+            "snapshots": 5,
+            "chars": 1016,
+            "errors": 0,
+            "ms": 9643
+          },
+          {
+            "id": "frame-cross",
+            "ok": false,
+            "calls": 13,
+            "snapshots": 5,
+            "chars": 840,
+            "errors": 0,
+            "ms": 9643
+          },
+          {
+            "id": "shadow-closed",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 386,
+            "errors": 0,
+            "ms": 2646
+          },
+          {
+            "id": "overlay-sticky",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 1462,
+            "errors": 0,
+            "ms": 4602
+          },
+          {
+            "id": "drag-html5",
+            "ok": false,
+            "calls": 6,
+            "snapshots": 3,
+            "chars": 509,
+            "errors": 1,
+            "ms": 7007
+          },
+          {
+            "id": "dialog-prompt",
+            "ok": false,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 338,
+            "errors": 0,
+            "ms": 4951
+          },
+          {
+            "id": "popup-tab",
+            "ok": true,
+            "calls": 6,
+            "snapshots": 3,
+            "chars": 527,
+            "errors": 0,
+            "ms": 5250
+          },
+          {
+            "id": "upload-file",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 369,
+            "errors": 0,
+            "ms": 3594
+          },
+          {
+            "id": "agent-virtual-list",
+            "ok": false,
+            "calls": 24,
+            "snapshots": 13,
+            "chars": 12749,
+            "errors": 2,
+            "ms": 26614
+          },
+          {
+            "id": "agent-ambiguous-table",
+            "ok": true,
+            "calls": 3,
+            "snapshots": 2,
+            "chars": 976,
+            "errors": 0,
+            "ms": 5525
+          },
+          {
+            "id": "agent-wizard",
+            "ok": true,
+            "calls": 10,
+            "snapshots": 4,
+            "chars": 1026,
+            "errors": 0,
+            "ms": 9656
+          },
+          {
+            "id": "agent-read-compute",
+            "ok": true,
+            "calls": 4,
+            "snapshots": 2,
+            "chars": 794,
+            "errors": 0,
+            "ms": 3129
+          }
+        ]
+      }
+    }
+  ]
+}

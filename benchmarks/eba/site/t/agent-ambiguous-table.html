@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-task="agent-ambiguous-table">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Customers</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Customers</h1>
+    <table>
+      <thead><tr><th>Company</th><th>Owner</th><th>Seats</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <script>
+      // Every row's button has the same name; only the row tells them apart.
+      const data = [['Acme', 'R. Coyote', 12], ['Bluth', 'M. Bluth', 7], ['Globex', 'H. Scorpio', 40], ['Hooli', 'G. Belson', 300], ['Initech', 'B. Lumbergh', 25], ['Globex Labs', 'F. Grimes', 3], ['Soylent', 'W. Simonson', 18], ['Tyrell', 'E. Tyrell', 90]]
+      const rows = document.getElementById('rows')
+      for (const [company, owner, seats] of data) {
+        const row = document.createElement('tr')
+        row.innerHTML = `<td>${company}</td><td>${owner}</td><td>${seats}</td><td></td>`
+        const button = document.createElement('button')
+        button.textContent = 'Edit'
+        button.addEventListener('click', (event) => void eba.report({ row: company, trusted: event.isTrusted }))
+        row.lastElementChild.append(button)
+        rows.append(row)
+      }
+    </script>
+  </body>
+</html>

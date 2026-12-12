@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-task="agent-wizard">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Choose a plan</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1 id="title">Choose a plan</h1>
+    <main id="step"></main>
+    <script>
+      const state = { plan: '', seats: 1, billing: 'monthly' }
+      const step = document.getElementById('step')
+      const title = document.getElementById('title')
+      const steps = [
+        () => {
+          title.textContent = 'Choose a plan'
+          step.innerHTML =
+            '<fieldset><legend>Plan</legend>' +
+            ['Starter', 'Pro', 'Enterprise'].map((plan) => `<label><input type="radio" name="plan" value="${plan.toLowerCase()}" ${state.plan === plan.toLowerCase() ? 'checked' : ''} /> ${plan}</label>`).join('') +
+            '</fieldset><p><button id="next">Next</button></p><p id="error" role="alert"></p>'
+          document.getElementById('next').addEventListener('click', () => {
+            state.plan = step.querySelector('input[name=plan]:checked')?.value ?? ''
+            if (state.plan) show(1)
+            else document.getElementById('error').textContent = 'Choose a plan first.'
+          })
+        },
+        () => {
+          title.textContent = 'Team size'
+          step.innerHTML = `<label for="seats">Seats</label><input id="seats" type="number" min="1" max="500" value="${state.seats}" /><p><button id="back">Back</button> <button id="next">Next</button></p>`
+          document.getElementById('back').addEventListener('click', () => show(0))
+          document.getElementById('next').addEventListener('click', () => {
+            state.seats = Number(document.getElementById('seats').value)
+            show(2)
+          })
+        },
+        () => {
+          title.textContent = 'Billing'
+          step.innerHTML = `<label for="billing">Billing period</label><select id="billing"><option value="monthly">Monthly</option><option value="yearly">Yearly (2 months free)</option></select><p><button id="back">Back</button> <button id="confirm">Confirm subscription</button></p>`
+          document.getElementById('billing').value = state.billing
+          document.getElementById('back').addEventListener('click', () => show(1))
+          document.getElementById('confirm').addEventListener('click', (event) => {
+            state.billing = document.getElementById('billing').value
+            void eba.report({ ...state, trusted: event.isTrusted })
+          })
+        },
+      ]
+      const show = (index) => steps[index]()
+      show(0)
+    </script>
+  </body>
+</html>

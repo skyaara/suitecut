@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-task="overlay-modal">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Store</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <main id="main" inert>
+      <h1>Store</h1>
+      <button id="go">Start checkout</button>
+    </main>
+    <div id="modal" role="dialog" aria-modal="true" aria-label="Newsletter" style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: grid; place-items: center">
+      <div style="background: #fff; padding: 24px">
+        <p>Get 10% off your first order.</p>
+        <button id="no">No thanks</button>
+      </div>
+    </div>
+    <script>
+      document.getElementById('no').addEventListener('click', () => {
+        document.getElementById('modal').remove()
+        document.getElementById('main').inert = false
+      })
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({ checkout: true, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-task="table-action">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Customers</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Customers</h1>
+    <table>
+      <thead><tr><th>Company</th><th>Plan</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <script>
+      const companies = ['Acme', 'Bluth', 'Cyberdyne', 'Dunder', 'Ecorp', 'Initech', 'Globex', 'Hooli', 'Massive', 'Oscorp', 'Pied Piper', 'Soylent', 'Stark', 'Tyrell', 'Umbrella', 'Vandelay', 'Wayne', 'Wonka', 'Zorg', 'Aperture']
+      const rows = document.getElementById('rows')
+      companies.forEach((company, index) => {
+        const row = document.createElement('tr')
+        row.innerHTML = `<td>${company}</td><td>${index % 3 ? 'Team' : 'Free'}</td><td></td>`
+        const button = document.createElement('button')
+        button.textContent = 'Edit'
+        button.setAttribute('aria-label', `Edit ${company}`)
+        button.addEventListener('click', (event) => void eba.report({ row: company, trusted: event.isTrusted }))
+        row.lastElementChild.append(button)
+        rows.append(row)
+      })
+    </script>
+  </body>
+</html>

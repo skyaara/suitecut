@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-task="wait-rerender">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inbox</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Inbox</h1>
+    <table>
+      <thead><tr><th>Thread</th><th>Action</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <script>
+      const names = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']
+      const rows = document.getElementById('rows')
+      // The whole list is rebuilt from scratch every 400 ms, as a framework that re-renders does:
+      // the same controls, new DOM nodes.
+      const draw = () => {
+        rows.replaceChildren(
+          ...names.map((name) => {
+            const row = document.createElement('tr')
+            const label = document.createElement('td')
+            label.textContent = name
+            const cell = document.createElement('td')
+            const button = document.createElement('button')
+            button.textContent = `Archive ${name}`
+            button.addEventListener('click', (event) => void eba.report({ row: name, trusted: event.isTrusted }))
+            cell.append(button)
+            row.append(label, cell)
+            return row
+          }),
+        )
+      }
+      draw()
+      setInterval(draw, 400)
+    </script>
+  </body>
+</html>

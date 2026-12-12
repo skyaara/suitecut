@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-task="dialog-confirm">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trash</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Trash</h1>
+    <button id="go">Empty trash</button>
+    <script>
+      document.getElementById('go').addEventListener('click', (event) => {
+        const trusted = event.isTrusted
+        setTimeout(() => void eba.report({ confirmed: confirm('Delete 14 items for good?'), trusted }), 0)
+      })
+    </script>
+  </body>
+</html>

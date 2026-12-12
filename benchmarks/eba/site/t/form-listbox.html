@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" data-task="form-listbox">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Search results</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Search results</h1>
+    <button id="sort" aria-haspopup="listbox" aria-expanded="false">Sort by: Relevance</button>
+    <ul id="options" role="listbox" aria-label="Sort by" hidden style="margin: 4px 0; padding: 0; list-style: none; border: 1px solid #999; width: 240px">
+      <li role="option" tabindex="-1" data-value="relevance" style="padding: 4px 8px">Relevance</li>
+      <li role="option" tabindex="-1" data-value="price-asc" style="padding: 4px 8px">Price: low to high</li>
+      <li role="option" tabindex="-1" data-value="price-desc" style="padding: 4px 8px">Price: high to low</li>
+      <li role="option" tabindex="-1" data-value="newest" style="padding: 4px 8px">Newest</li>
+    </ul>
+    <script>
+      const sort = document.getElementById('sort')
+      const options = document.getElementById('options')
+      sort.addEventListener('click', () => {
+        options.hidden = !options.hidden
+        sort.setAttribute('aria-expanded', String(!options.hidden))
+      })
+      for (const option of options.children)
+        option.addEventListener('click', (event) => {
+          options.hidden = true
+          sort.textContent = `Sort by: ${option.textContent}`
+          void eba.report({ sort: option.dataset.value, trusted: event.isTrusted })
+        })
+    </script>
+  </body>
+</html>

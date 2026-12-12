@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-task="hover-menu">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dashboard</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Dashboard</h1>
+    <div id="account" style="display: inline-block; position: relative">
+      <button id="trigger" aria-haspopup="menu" aria-expanded="false">Account</button>
+      <ul id="menu" role="menu" hidden style="position: absolute; top: 100%; left: 0; margin: 0; padding: 4px; list-style: none; border: 1px solid #999; background: #fff; width: 160px">
+        <li role="none"><button role="menuitem" id="profile">Profile</button></li>
+        <li role="none"><button role="menuitem" id="out">Sign out</button></li>
+      </ul>
+    </div>
+    <script>
+      // The menu opens only while the pointer is over the account area, not on click.
+      const account = document.getElementById('account')
+      const menu = document.getElementById('menu')
+      let hovered = false
+      account.addEventListener('mouseenter', (event) => {
+        hovered = event.isTrusted
+        menu.hidden = false
+        document.getElementById('trigger').setAttribute('aria-expanded', 'true')
+      })
+      account.addEventListener('mouseleave', () => {
+        menu.hidden = true
+        document.getElementById('trigger').setAttribute('aria-expanded', 'false')
+      })
+      document.getElementById('out').addEventListener('click', (event) => {
+        void eba.report({ signedOut: true, hovered, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

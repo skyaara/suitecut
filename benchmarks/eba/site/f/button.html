@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" data-task="button">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Frame</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <button id="go"></button>
+    <script>
+      const label = new URLSearchParams(location.search).get('label') || 'Go'
+      const go = document.getElementById('go')
+      go.textContent = label
+      go.addEventListener('click', (event) => {
+        void eba.report({ clicked: label, frame: self !== top, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

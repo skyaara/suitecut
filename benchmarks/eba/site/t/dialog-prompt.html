@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-task="dialog-prompt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Preferences</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Preferences</h1>
+    <button id="go">Set accent colour</button>
+    <script>
+      document.getElementById('go').addEventListener('click', (event) => {
+        const trusted = event.isTrusted
+        setTimeout(() => void eba.report({ answer: prompt('Accent colour?', ''), trusted }), 0)
+      })
+    </script>
+  </body>
+</html>

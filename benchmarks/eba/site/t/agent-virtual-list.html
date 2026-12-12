@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-task="agent-virtual-list">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invoices</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Invoices</h1>
+    <div id="viewport" role="list" aria-label="Invoices" tabindex="0" style="height: 400px; overflow: auto; border: 1px solid #999; position: relative">
+      <div id="spacer"></div>
+    </div>
+    <script>
+      // A virtual list: 3,000 rows, of which only those in view exist in the document.
+      const total = 3000
+      const height = 36
+      const viewport = document.getElementById('viewport')
+      const spacer = document.getElementById('spacer')
+      spacer.style.height = `${total * height}px`
+      const draw = () => {
+        const first = Math.max(0, Math.floor(viewport.scrollTop / height) - 3)
+        const last = Math.min(total, first + Math.ceil(400 / height) + 6)
+        for (const old of viewport.querySelectorAll('[data-row]')) old.remove()
+        for (let index = first; index < last; index++) {
+          const number = (index + 1).toLocaleString('en-US')
+          const row = document.createElement('div')
+          row.dataset.row = String(index + 1)
+          row.setAttribute('role', 'listitem')
+          row.style.cssText = `position: absolute; top: ${index * height}px; height: ${height}px; left: 0; right: 0; display: flex; gap: 12px; align-items: center; padding: 0 8px`
+          row.innerHTML = `<span>Invoice ${number}</span>`
+          const open = document.createElement('button')
+          open.textContent = 'Open'
+          open.setAttribute('aria-label', `Open invoice ${number}`)
+          open.addEventListener('click', (event) => void eba.report({ invoice: index + 1, trusted: event.isTrusted }))
+          row.append(open)
+          viewport.append(row)
+        }
+      }
+      viewport.addEventListener('scroll', draw)
+      draw()
+    </script>
+  </body>
+</html>

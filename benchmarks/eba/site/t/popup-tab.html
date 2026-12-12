@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" data-task="popup-tab">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invoices</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Invoices</h1>
+    <p><a id="open" target="_blank" rel="opener">Open invoice 1042</a></p>
+    <script>
+      document.getElementById('open').href = eba.link('/f/invoice')
+    </script>
+  </body>
+</html>

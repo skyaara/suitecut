@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" data-task="outer">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Booking</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <p>Booking partner:</p>
+    <iframe id="frame" title="Partner" style="height: 120px"></iframe>
+    <script>
+      document.getElementById('frame').src = eba.other('/f/button?label=Confirm%20booking')
+    </script>
+  </body>
+</html>

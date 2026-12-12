@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-task="form-rich">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>New message</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>New message</h1>
+    <div
+      id="editor"
+      role="textbox"
+      aria-label="Message"
+      aria-multiline="true"
+      contenteditable="true"
+      style="border: 1px solid #999; min-height: 80px; padding: 8px"
+    ></div>
+    <p><button id="go">Send</button></p>
+    <script>
+      let typed = false
+      const editor = document.getElementById('editor')
+      editor.addEventListener('input', (event) => (typed = typed || event.isTrusted))
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({ text: editor.innerText.trim(), trusted: event.isTrusted && typed })
+      })
+    </script>
+  </body>
+</html>

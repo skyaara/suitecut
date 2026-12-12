@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" data-task="frame-cross">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Checkout</h1>
+    <p>The promotion form is a frame from another site.</p>
+    <iframe id="frame" title="Promotions"></iframe>
+    <script>
+      document.getElementById('frame').src = eba.other('/f/promo')
+    </script>
+  </body>
+</html>

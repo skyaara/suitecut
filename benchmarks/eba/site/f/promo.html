@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-task="promo">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Promotions</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <label for="code">Promo code</label>
+    <input id="code" autocomplete="off" />
+    <button id="go">Redeem</button>
+    <script>
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({
+          code: document.getElementById('code').value,
+          site: location.hostname,
+          frame: self !== top,
+          trusted: event.isTrusted,
+        })
+      })
+    </script>
+  </body>
+</html>

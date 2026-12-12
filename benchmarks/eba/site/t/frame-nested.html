@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" data-task="frame-nested">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Travel</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Travel</h1>
+    <p>A frame from this site holds a frame from another site.</p>
+    <iframe id="frame" title="Booking" style="height: 260px"></iframe>
+    <script>
+      document.getElementById('frame').src = eba.link('/f/outer')
+    </script>
+  </body>
+</html>

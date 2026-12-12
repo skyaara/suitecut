@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-task="key-enter">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Basket</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Basket</h1>
+    <form id="form">
+      <label for="coupon">Coupon</label>
+      <input id="coupon" autocomplete="off" />
+    </form>
+    <p>Press Enter in the field to apply it.</p>
+    <script>
+      // No button: the form is submitted by the Enter key alone.
+      document.getElementById('form').addEventListener('submit', (event) => {
+        event.preventDefault()
+        void eba.report({ coupon: document.getElementById('coupon').value, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

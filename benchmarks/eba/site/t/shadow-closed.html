@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-task="shadow-closed">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gift options</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Gift options</h1>
+    <gift-note></gift-note>
+    <script>
+      customElements.define(
+        'gift-note',
+        class extends HTMLElement {
+          connectedCallback() {
+            // A closed root: page scripts and injected scripts cannot reach inside it.
+            const root = this.attachShadow({ mode: 'closed' })
+            root.innerHTML =
+              '<label for="note">Gift message</label> <input id="note" autocomplete="off" /> <button>Attach</button>'
+            root.querySelector('button').addEventListener('click', (event) => {
+              void eba.report({ note: root.getElementById('note').value, trusted: event.isTrusted })
+            })
+          }
+        },
+      )
+    </script>
+  </body>
+</html>

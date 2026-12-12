@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-task="overlay-banner">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Payment</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Payment</h1>
+    <p>Total: 48.00</p>
+    <button id="pay" style="position: fixed; bottom: 60px; left: 24px">Pay now</button>
+    <div id="banner" role="region" aria-label="Cookies" style="position: fixed; left: 0; right: 0; bottom: 0; height: 45vh; background: #222; color: #fff; padding: 24px">
+      <p>We use cookies.</p>
+      <button id="reject">Reject all</button>
+    </div>
+    <script>
+      // The banner lies over the button: a click at the button's position lands on the banner.
+      document.getElementById('reject').addEventListener('click', () => document.getElementById('banner').remove())
+      document.getElementById('pay').addEventListener('click', (event) => {
+        void eba.report({ paid: true, banner: Boolean(document.getElementById('banner')), trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

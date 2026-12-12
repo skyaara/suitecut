@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-task="inventory">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inventory</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Inventory</h1>
+    <p>Every control on this page has a unique name. The harness knows the list.</p>
+    <section id="light" aria-label="Light DOM"></section>
+    <section aria-label="Inner scroller"><div id="scroller" style="height: 120px; overflow: auto; border: 1px solid #999"></div></section>
+    <section aria-label="Open shadow root"><open-part></open-part></section>
+    <section aria-label="Closed shadow root"><closed-part></closed-part></section>
+    <section aria-label="Same-site frame"><iframe id="same" title="Same-site frame"></iframe></section>
+    <section aria-label="Other-site frame"><iframe id="cross" title="Other-site frame"></iframe></section>
+    <section id="hidden" aria-label="Not for the user"></section>
+    <div id="spacer" style="height: 5000px"></div>
+    <section id="below" aria-label="Far below the first screen"></section>
+    <script>
+      // ?n= sets how many controls each visible part holds. Names are EBA-<part>-<number>:
+      // a snapshot that shows a control shows its name, and decoy names must not appear.
+      const count = Math.max(1, Math.min(2000, Number(new URLSearchParams(location.search).get('n')) || 5))
+      const kinds = ['button', 'link', 'textbox', 'checkbox']
+      const control = (part, index) => {
+        const name = `EBA-${part}-${index}`
+        const kind = kinds[index % kinds.length]
+        if (kind === 'button') return Object.assign(document.createElement('button'), { textContent: name })
+        if (kind === 'link') return Object.assign(document.createElement('a'), { textContent: name, href: `#${name}` })
+        const label = document.createElement('label')
+        const input = document.createElement('input')
+        if (kind === 'checkbox') input.type = 'checkbox'
+        label.append(input, ` ${name}`)
+        label.style.display = 'inline-block'
+        return label
+      }
+      const fill = (host, part, total = count) => {
+        for (let index = 1; index <= total; index++) host.append(control(part, index), ' ')
+      }
+      fill(document.getElementById('light'), 'light')
+      fill(document.getElementById('scroller'), 'scroll')
+      fill(document.getElementById('below'), 'below')
+      customElements.define('open-part', class extends HTMLElement {
+        connectedCallback() { fill(this.attachShadow({ mode: 'open' }), 'open') }
+      })
+      customElements.define('closed-part', class extends HTMLElement {
+        connectedCallback() { fill(this.attachShadow({ mode: 'closed' }), 'closed') }
+      })
+      document.getElementById('same').src = eba.link(`/f/inventory-frame?part=frame&n=${count}`)
+      document.getElementById('cross').src = eba.other(`/f/inventory-frame?part=site&n=${count}`)
+      // Decoys: controls a person cannot see or use. A snapshot for an agent should leave them out.
+      const hidden = document.getElementById('hidden')
+      const decoy = (part, style, attributes = {}) => {
+        const wrap = document.createElement('div')
+        wrap.style.cssText = style
+        for (const [key, value] of Object.entries(attributes)) wrap.setAttribute(key, value)
+        fill(wrap, part, 3)
+        hidden.append(wrap)
+      }
+      decoy('decoy-none', 'display: none')
+      decoy('decoy-invisible', 'visibility: hidden')
+      decoy('decoy-ariahidden', '', { 'aria-hidden': 'true' })
+      decoy('decoy-inert', '', { inert: '' })
+    </script>
+  </body>
+</html>

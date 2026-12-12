@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-task="agent-read-compute">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orders</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Orders</h1>
+    <table>
+      <thead><tr><th>Order</th><th>Customer</th><th>Amount</th></tr></thead>
+      <tbody>
+        <tr><td>A-101</td><td>Acme</td><td>412.50</td></tr>
+        <tr><td>A-102</td><td>Bluth</td><td>89.00</td></tr>
+        <tr><td>A-103</td><td>Globex</td><td>1,250.00</td></tr>
+        <tr><td>A-104</td><td>Hooli</td><td>640.25</td></tr>
+        <tr><td>A-105</td><td>Initech</td><td>75.10</td></tr>
+        <tr><td>A-106</td><td>Soylent</td><td>980.00</td></tr>
+        <tr><td>A-107</td><td>Tyrell</td><td>305.75</td></tr>
+        <tr><td>A-108</td><td>Wonka</td><td>530.40</td></tr>
+      </tbody>
+    </table>
+    <label for="total">Total of the three largest orders</label>
+    <input id="total" autocomplete="off" />
+    <p><button id="go">Submit total</button></p>
+    <script>
+      document.getElementById('go').addEventListener('click', (event) => {
+        const typed = document.getElementById('total').value.replace(/[^0-9.]/g, '')
+        void eba.report({ total: Number(typed).toFixed(2), trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

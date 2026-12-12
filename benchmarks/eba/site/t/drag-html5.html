@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-task="drag-html5">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Board</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Board</h1>
+    <div class="row" style="align-items: stretch">
+      <div id="todo" style="border: 1px solid #999; padding: 12px; width: 220px; min-height: 160px">
+        <strong>To do</strong>
+        <div id="card" role="button" tabindex="0" draggable="true" aria-label="Write tests" style="border: 1px solid #333; padding: 8px; margin-top: 8px; cursor: grab">Write tests</div>
+      </div>
+      <div id="done" role="button" tabindex="0" aria-label="Done column" style="border: 1px dashed #999; padding: 12px; width: 220px; min-height: 160px">
+        <strong>Done</strong>
+      </div>
+    </div>
+    <script>
+      // HTML drag and drop: dragstart on the card, dragover and drop on the column.
+      const card = document.getElementById('card')
+      const done = document.getElementById('done')
+      let started = false
+      card.addEventListener('dragstart', (event) => {
+        started = event.isTrusted
+        event.dataTransfer.setData('text/plain', 'card')
+      })
+      done.addEventListener('dragover', (event) => event.preventDefault())
+      done.addEventListener('drop', (event) => {
+        event.preventDefault()
+        if (event.dataTransfer.getData('text/plain') !== 'card') return
+        done.append(card)
+        void eba.report({ column: 'done', trusted: event.isTrusted && started })
+      })
+    </script>
+  </body>
+</html>

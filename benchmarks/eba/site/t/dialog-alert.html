@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-task="dialog-alert">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Drafts</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Drafts</h1>
+    <button id="go">Delete draft</button>
+    <script>
+      document.getElementById('go').addEventListener('click', (event) => {
+        const trusted = event.isTrusted
+        // Reported only once the alert has been closed.
+        setTimeout(() => {
+          alert('Draft deleted')
+          void eba.report({ alerted: true, trusted })
+        }, 0)
+      })
+    </script>
+  </body>
+</html>

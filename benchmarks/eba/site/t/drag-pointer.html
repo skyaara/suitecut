@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-task="drag-pointer">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brightness</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Brightness</h1>
+    <div id="track" style="position: relative; width: 500px; height: 40px; background: #ddd; touch-action: none">
+      <div id="goal" role="button" tabindex="0" aria-label="Maximum" style="position: absolute; right: 0; top: 0; width: 60px; height: 40px; background: #9c9"></div>
+      <div id="knob" role="button" tabindex="0" aria-label="Brightness handle" style="position: absolute; left: 0; top: 0; width: 40px; height: 40px; background: #333; cursor: grab"></div>
+    </div>
+    <script>
+      // A drag made of pointer events, as most sliders and sortable lists are built.
+      const track = document.getElementById('track')
+      const knob = document.getElementById('knob')
+      let dragging = false
+      let moves = 0
+      let trusted = true
+      knob.addEventListener('pointerdown', (event) => {
+        dragging = true
+        moves = 0
+        trusted = event.isTrusted
+        knob.setPointerCapture?.(event.pointerId)
+      })
+      addEventListener('pointermove', (event) => {
+        if (!dragging) return
+        moves++
+        trusted = trusted && event.isTrusted
+        const left = Math.max(0, Math.min(460, event.clientX - track.getBoundingClientRect().left - 20))
+        knob.style.left = `${left}px`
+      })
+      addEventListener('pointerup', (event) => {
+        if (!dragging) return
+        dragging = false
+        const left = parseFloat(knob.style.left) || 0
+        if (left >= 420) void eba.report({ atMaximum: true, moved: moves > 0, trusted: trusted && event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

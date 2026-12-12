@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-task="stale-ref">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Queue</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Queue</h1>
+    <div id="slot"></div>
+    <p id="count" role="status">Renders: 0</p>
+    <script>
+      // The button is replaced by an identical new one every 3 s. A reference taken more than
+      // 3 s ago points at a node that is gone.
+      const slot = document.getElementById('slot')
+      let renders = 0
+      const draw = () => {
+        const button = document.createElement('button')
+        button.textContent = 'Process next'
+        button.addEventListener('click', (event) => void eba.report({ processed: true, renders, trusted: event.isTrusted }))
+        slot.replaceChildren(button)
+        document.getElementById('count').textContent = `Renders: ${++renders}`
+      }
+      draw()
+      setInterval(draw, 3000)
+    </script>
+  </body>
+</html>

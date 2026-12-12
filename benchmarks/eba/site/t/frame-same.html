@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" data-task="frame-same">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Approvals</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Approvals</h1>
+    <p>The request is shown in a frame from this site.</p>
+    <iframe id="frame" title="Request"></iframe>
+    <script>
+      document.getElementById('frame').src = eba.link('/f/button?label=Approve%20request')
+    </script>
+  </body>
+</html>

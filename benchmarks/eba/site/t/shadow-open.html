@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-task="shadow-open">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Product</h1>
+    <buy-box></buy-box>
+    <script>
+      customElements.define(
+        'buy-box',
+        class extends HTMLElement {
+          connectedCallback() {
+            const root = this.attachShadow({ mode: 'open' })
+            root.innerHTML = '<p>Desk lamp, 39.00</p><button>Add to cart</button>'
+            root.querySelector('button').addEventListener('click', (event) => {
+              void eba.report({ added: true, trusted: event.isTrusted })
+            })
+          }
+        },
+      )
+    </script>
+  </body>
+</html>

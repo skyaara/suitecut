@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-task="form-text">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Profile</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Profile</h1>
+    <form id="form">
+      <label for="name">Full name</label>
+      <input id="name" autocomplete="off" />
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="off" />
+      <p><button type="submit">Save</button></p>
+    </form>
+    <script>
+      const keys = []
+      for (const id of ['name', 'email'])
+        document.getElementById(id).addEventListener('input', (event) => keys.push(event.isTrusted))
+      document.getElementById('form').addEventListener('submit', (event) => {
+        event.preventDefault()
+        void eba.report({
+          name: document.getElementById('name').value,
+          email: document.getElementById('email').value,
+          trusted: event.isTrusted && keys.length > 0 && keys.every(Boolean),
+        })
+      })
+    </script>
+  </body>
+</html>

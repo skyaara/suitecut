@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-task="scroll-far">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Order summary</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Order summary</h1>
+    <div id="lines"></div>
+    <button id="go">Confirm order</button>
+    <script>
+      const lines = document.getElementById('lines')
+      for (let index = 1; index <= 150; index++) {
+        const line = document.createElement('p')
+        line.style.height = '24px'
+        line.textContent = `Line ${index}`
+        lines.append(line)
+      }
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({ confirmed: true, scrollY: Math.round(scrollY), trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

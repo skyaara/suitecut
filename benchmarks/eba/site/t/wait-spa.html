@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-task="wait-spa">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Console</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <nav class="row">
+      <a href="/t/wait-spa/overview" data-route="overview">Overview</a>
+      <a href="/t/wait-spa/settings" data-route="settings">Settings</a>
+    </nav>
+    <main id="view"></main>
+    <script>
+      // A single-page app: links change the URL and the view without loading a document.
+      const view = document.getElementById('view')
+      const base = `/t/wait-spa${location.search}`
+      const views = {
+        overview: () => {
+          view.innerHTML = '<h1>Overview</h1><p>Everything is running.</p>'
+        },
+        settings: () => {
+          view.innerHTML =
+            '<h1>Settings</h1><label><input type="checkbox" id="beta" /> Beta features</label>' +
+            '<p><button id="save">Save settings</button></p>'
+          document.getElementById('save').addEventListener('click', (event) => {
+            void eba.report({
+              route: history.state?.route ?? '',
+              beta: document.getElementById('beta').checked,
+              trusted: event.isTrusted,
+            })
+          })
+        },
+      }
+      const show = (route) => views[route]?.()
+      for (const link of document.querySelectorAll('a[data-route]'))
+        link.addEventListener('click', (event) => {
+          event.preventDefault()
+          const route = link.dataset.route
+          history.pushState({ route }, '', base)
+          // The new view is drawn a moment after the URL changes.
+          setTimeout(() => show(route), 300)
+        })
+      addEventListener('popstate', (event) => show(event.state?.route ?? 'overview'))
+      show('overview')
+    </script>
+  </body>
+</html>

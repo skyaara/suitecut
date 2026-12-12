@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-task="wait-enabled">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Notice</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Notice</h1>
+    <label><input type="checkbox" id="read" /> I have read the notice</label>
+    <p><button id="go" disabled>Continue</button></p>
+    <script>
+      const go = document.getElementById('go')
+      // The button exists from the start but stays disabled for two seconds after the box is ticked.
+      document.getElementById('read').addEventListener('change', (event) => {
+        if (event.target.checked) setTimeout(() => (go.disabled = false), 2000)
+        else go.disabled = true
+      })
+      go.addEventListener('click', (event) => void eba.report({ continued: true, trusted: event.isTrusted }))
+    </script>
+  </body>
+</html>

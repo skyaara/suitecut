@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-task="form-range">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Playback</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Playback</h1>
+    <label for="volume">Volume</label>
+    <input id="volume" type="range" min="0" max="100" step="10" value="30" />
+    <output id="shown">30</output>
+    <p><button id="go">Apply</button></p>
+    <script>
+      const volume = document.getElementById('volume')
+      volume.addEventListener('input', () => (document.getElementById('shown').textContent = volume.value))
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({ volume: volume.value, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

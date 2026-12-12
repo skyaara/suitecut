@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-task="nav-step2">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Step 2</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Step 2</h1>
+    <button id="keep">Remember my choice</button>
+    <p id="state" role="status"></p>
+    <p>Then go back to step 1.</p>
+    <script>
+      document.getElementById('keep').addEventListener('click', () => {
+        sessionStorage.setItem(`eba-choice-${eba.run}`, 'yes')
+        document.getElementById('state').textContent = 'Choice remembered.'
+      })
+    </script>
+  </body>
+</html>

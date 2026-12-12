@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-task="key-shortcut">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Documents</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Documents</h1>
+    <p>Press <kbd>/</kbd> to search.</p>
+    <form id="form" hidden>
+      <label for="q">Search</label>
+      <input id="q" type="search" autocomplete="off" />
+    </form>
+    <script>
+      const form = document.getElementById('form')
+      let shortcut = false
+      addEventListener('keydown', (event) => {
+        if (event.key !== '/' || !form.hidden) return
+        event.preventDefault()
+        shortcut = event.isTrusted
+        form.hidden = false
+        document.getElementById('q').focus()
+      })
+      form.addEventListener('submit', (event) => {
+        event.preventDefault()
+        void eba.report({ query: document.getElementById('q').value, shortcut, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

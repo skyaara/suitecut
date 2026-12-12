@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-task="nav-back">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Step 1</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Step 1</h1>
+    <p><a id="next">Next step</a></p>
+    <button id="go" disabled>Finish</button>
+    <script>
+      document.getElementById('next').href = eba.link('/f/nav-step2')
+      const refresh = () => {
+        document.getElementById('go').disabled = sessionStorage.getItem(`eba-choice-${eba.run}`) !== 'yes'
+      }
+      // pageshow also fires when the page comes back from the back/forward cache.
+      addEventListener('pageshow', refresh)
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({ finished: true, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

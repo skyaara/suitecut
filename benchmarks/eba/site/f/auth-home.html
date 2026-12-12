@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-task="auth-home">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Account</h1>
+    <p id="who">Checking your session…</p>
+    <button id="go" hidden>Open billing</button>
+    <script>
+      // The session is an HttpOnly cookie set by the sign-in response; the page only learns the name.
+      fetch('/__whoami')
+        .then((reply) => reply.json())
+        .then(({ user }) => {
+          document.getElementById('who').textContent = user ? `Signed in as ${user}` : 'Not signed in.'
+          document.getElementById('go').hidden = !user
+          document.getElementById('go').addEventListener('click', (event) => {
+            void eba.report({ user, billing: true, trusted: event.isTrusted })
+          })
+        })
+    </script>
+  </body>
+</html>

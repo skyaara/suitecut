@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-task="invoice">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invoice 1042</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Invoice 1042</h1>
+    <p>Amount due: 310.00</p>
+    <button id="go">Mark as paid</button>
+    <script>
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({ paid: 1042, popup: Boolean(opener) || history.length === 1, trusted: event.isTrusted })
+      })
+    </script>
+  </body>
+</html>

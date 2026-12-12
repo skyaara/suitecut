@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: MIT */
+:root { font: 16px/1.5 system-ui, sans-serif; color: #1c1c1c; background: #fff; }
+body { margin: 0; padding: 24px; max-width: 880px; }
+h1 { font-size: 22px; margin: 0 0 16px; }
+label { display: block; margin: 12px 0 4px; }
+input, select, button, textarea { font: inherit; padding: 6px 10px; }
+button { cursor: pointer; }
+fieldset { margin: 12px 0; }
+table { border-collapse: collapse; }
+td, th { border: 1px solid #ccc; padding: 4px 10px; text-align: left; }
+[hidden] { display: none !important; }
+.row { display: flex; gap: 12px; align-items: center; }
+iframe { width: 100%; height: 180px; border: 1px solid #999; }
+#eba-recorded { margin-top: 20px; font-weight: 600; }

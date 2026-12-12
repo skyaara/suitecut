@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-task="form-select">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shipping country</title>
+    <link rel="stylesheet" href="/eba.css" />
+    <script src="/eba.js"></script>
+  </head>
+  <body>
+    <h1>Shipping country</h1>
+    <label for="country">Country</label>
+    <select id="country">
+      <option value="">Choose…</option>
+      <option value="AU">Australia</option>
+      <option value="BR">Brazil</option>
+      <option value="CA">Canada</option>
+      <option value="DK">Denmark</option>
+    </select>
+    <p><button id="go">Continue</button></p>
+    <script>
+      let changed = false
+      document.getElementById('country').addEventListener('change', (event) => (changed = event.isTrusted))
+      document.getElementById('go').addEventListener('click', (event) => {
+        void eba.report({ country: document.getElementById('country').value, trusted: event.isTrusted && changed })
+      })
+    </script>
+  </body>
+</html>
