@@ -535,6 +535,8 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     bool matched = false;  // Its own line contains the query.
     bool prose = false;    // A line of page text, which the text that follows it joins.
     bool keep = true;
+    // For text kept in a controls-only outline: the row or list item it tells apart.
+    std::size_t row = kNone;
     std::size_t lines = 0;  // Kept lines directly inside it.
   };
   struct Frame {
@@ -545,6 +547,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     bool pointer = false;
     bool draft = false;
     bool block = false;  // Leaving it ends a passage of text.
+    std::size_t row = kNone;  // The row or list item around the nodes.
   };
   std::vector<Item> items;
   // Names are compared by address further down the walk, so they must not move.
@@ -572,7 +575,8 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
   // (emphasis, code) has come between them.
   bool joinable = false;
   const auto say = [&](std::string_view value, const Frame& frame) {
-    if (options.interactive) return;
+    // Controls only: text stays where it tells one row's controls from the next row's.
+    if (options.interactive && frame.row == kNone) return;
     auto content = squeezed(value);
     if (content.empty()) return;
     const bool joins =
@@ -597,6 +601,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     quote(line, content);
     add(Kind::text, std::move(line), frame.item, matched);
     items.back().prose = true;
+    if (options.interactive) items.back().row = frame.row;
     joinable = true;
   };
   while (!frames.empty()) {
@@ -637,7 +642,8 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
                 frame.said,
                 frame.pointer || pointer(node),
                 frame.draft || holds_draft(node),
-                block};
+                block,
+                frame.row};
     if (!text(node, "ref").empty() && (hidden || listed(node, frame.pointer))) {
       // A nameless control is known by the text it carries, whole or not at all, and never by what
       // a person typed into it.
@@ -688,6 +694,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
       items.back().wrapper = !named && !landmark(role);
       items.back().alone = named || landmark(role);
       items.back().empty = named && standalone(role);
+      if (named_by_content(role)) inner.row = inner.item;
       if (named) {
         names.push_back(std::move(name));
         inner.said = &names.back();
@@ -699,10 +706,20 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     if (parent) frames.push_back(inner);
   }
 
+  // Controls only: a row's text goes when the row holds no control for it to tell apart. Children
+  // follow their container, so one backward pass finds the rows that hold one.
+  if (options.interactive) {
+    std::vector<bool> holds(items.size(), false);
+    for (auto at = items.size(); at-- > 0;)
+      if ((items[at].kind == Kind::control || holds[at]) && items[at].parent != kNone)
+        holds[items[at].parent] = true;
+    for (auto& item : items)
+      if (item.row != kNone && !holds[item.row]) item.keep = false;
+  }
   // A query keeps the lines that match and the items around each of them; the wrappers among those
   // are then judged like any others.
   if (!wanted.empty()) {
-    for (auto& item : items) item.keep = item.matched;
+    for (auto& item : items) item.keep = item.keep && item.matched;
     for (auto at = items.size(); at-- > 0;)
       if (items[at].keep && items[at].parent != kNone) items[items[at].parent].keep = true;
   }

@@ -26,7 +26,8 @@ host supplies reasoning; the executable performs native browser operations.
    stop on failure; consult per-action results before continuing. Do not retry
    dispatched mutations automatically after an uncertain result.
 6. To read less, use `snapshot --interactive` (controls, headings and landmarks,
-   without page text), `find TEXT` (the matching lines and their containers) or
+   with page text only in the table rows and list items that hold a control),
+   `find TEXT` (the matching lines and their containers) or
    `snapshot --scope CSS` (one part of the page). `snapshot --urls` adds link
    targets. `snapshot --delta` returns only the lines that changed since the
    outline you last read. Check the `truncated` and `reset` flags. Use `snapshot --full`,

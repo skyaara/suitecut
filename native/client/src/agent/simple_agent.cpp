@@ -217,6 +217,7 @@ Json SimpleAgent::tools() {
       "Modes: snapshot, frames, dialogs, screenshot. Format outline is the page as indented "
       "text in reading order, one line per control, heading, landmark and text, e.g. "
       "- link \"Issues\" [ref=e35]; pass a line's ref to act. interactive leaves out text, "
+      "except in a table row or list item that holds a control, "
       "query keeps matching lines with their containers, scope reads one CSS subtree, "
       "delta returns only the lines that changed since the outline you last read.",
       Json{

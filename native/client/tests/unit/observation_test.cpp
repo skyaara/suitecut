@@ -535,6 +535,64 @@ int main() {
                 controls.find("- heading \"Files\" [level=2]") != std::string::npos &&
                 controls.find("- link \"Code\" [ref=e8] [url=\"/target\"]") != std::string::npos,
             "Interactive outline kept text or lost a heading, control or link target");
+      // Controls only keeps the text that tells one row's button from the next row's, and drops
+      // the text of rows and list items with no control in them.
+      const auto edit = [](const char* ref) {
+        return Json{{"role", "cell"},
+                    {"children", Json::array{Json{{"role", "button"},
+                                                  {"name", "Edit"},
+                                                  {"ref", ref},
+                                                  {"children", Json::array{"Edit"}}}}}};
+      };
+      const auto cell = [](const char* text) {
+        return Json{{"role", "cell"}, {"children", Json::array{text}}};
+      };
+      const Json::array people{
+          "Staff",
+          Json{{"role", "table"},
+               {"name", "People"},
+               {"children",
+                Json::array{Json{{"role", "row"},
+                                 {"name", "Name Email"},
+                                 {"children", Json::array{cell("Name"), cell("Email")}}},
+                            Json{{"role", "row"},
+                                 {"name", "Ada ada@example.com Edit"},
+                                 {"children",
+                                  Json::array{cell("Ada"), cell("ada@example.com"), edit("e1")}}},
+                            Json{{"role", "row"},
+                                 {"name", "Grace grace@example.com Edit"},
+                                 {"children", Json::array{cell("Grace"), cell("grace@example.com"),
+                                                          edit("e2")}}}}}},
+          Json{{"role", "list"},
+               {"children",
+                Json::array{Json{{"role", "listitem"}, {"children", Json::array{"Only words"}}},
+                            Json{{"role", "listitem"},
+                                 {"children", Json::array{"Buy milk", Json{{"role", "button"},
+                                                                           {"name", "Delete"},
+                                                                           {"ref", "e3"}}}}}}}}};
+      const auto row_lines = outline_observation(people, lean).at("outline").as_string();
+      const std::string expected_rows =
+          "- table \"People\"\n"
+          "  - row\n"
+          "    - text \"Ada\"\n"
+          "    - text \"ada@example.com\"\n"
+          "    - button \"Edit\" [ref=e1]\n"
+          "  - row\n"
+          "    - text \"Grace\"\n"
+          "    - text \"grace@example.com\"\n"
+          "    - button \"Edit\" [ref=e2]\n"
+          "- listitem\n"
+          "  - text \"Buy milk\"\n"
+          "  - button \"Delete\" [ref=e3]";
+      if (row_lines != expected_rows)
+        throw std::runtime_error("Interactive outline of rows differs:\n" + row_lines);
+      lean.query = "grace";
+      const auto asked = outline_observation(people, lean).at("outline").as_string();
+      if (asked != "- table \"People\"\n  - text \"Grace\"\n  - text \"grace@example.com\"")
+        throw std::runtime_error("Interactive outline query lost a row's text:\n" + asked);
+      lean.query = "only words";
+      check(outline_observation(people, lean).at("outline") == Json(""),
+            "Interactive outline query matched text the outline leaves out");
       suitecut::OutlineOptions find;
       find.query = "CODE";
       check(outline_observation(page, find).at("outline") ==
