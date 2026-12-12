@@ -40,7 +40,8 @@ cmake --build .suitecut/cef-regression-client --parallel 2 --target \
   suitecut-native-cef_saved_profiles \
   suitecut-native-code_mode_workflows \
   suitecut-native-cef_hidden_pages \
-  suitecut-native-cef_hidden_media
+  suitecut-native-cef_hidden_media \
+  suitecut-native-cef_tracking_contract
 python3 tests/cef --list
 python3 tests/cef \
   --engine /absolute/path/to/suitecut-browser \
@@ -73,6 +74,7 @@ not a substitute for building the chosen binaries from the intended source.
 | `cpp.code-mode`            | `suitecut-native-code_mode_workflows`     | Code mode: agent-written scripts drive a page through the tools, with errors, deadlines and recording |
 | `cpp.hidden-pages`         | `suitecut-native-cef_hidden_pages`        | Hidden background pages: hiding after the grace, a tab switch with no stale frame, captures, the agent's tools, navigation, reload, close, restart and dialogs on hidden pages, with attach and input latencies |
 | `cpp.hidden-media`         | `suitecut-native-cef_hidden_media`        | Hidden pages with media: tabs playing sound hide and keep playing, video resumes, which sound a recording that asks for it gets, a recording started on a hidden page, two sinks on one page; needs FFmpeg |
+| `cpp.tracking-contract`    | `suitecut-native-cef_tracking_contract`   | Console and request tracking as a host sees it, with request events on and off: the console record per frame (own-site, other-site, added late, worker, popup), navigation answers and failures, network-idle waits, request events, extra headers, offline and HTTP credentials in every frame, routes, a HAR started late, twelve other-site frames, and a page left alone until it hides |
 
 Each case declares its report file, success predicates and minimum assertion
 inventory in the manifest; see [the evidence contract](../tests/cef/CONTRIBUTING.md#evidence-contract).

@@ -236,5 +236,28 @@
       ]
     },
     "requires": ["ffmpeg"]
+  },
+  {
+    "id": "cpp.tracking-contract",
+    "binary": "suitecut-native-cef_tracking_contract",
+    "timeout": 480,
+    "tags": ["network", "console", "lifecycle", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 311
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
   }
 ]
