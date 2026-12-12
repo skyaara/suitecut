@@ -329,7 +329,8 @@ int host_events_main(int argc, char** argv) {
     options.owner = "events";
     options.client_name = "cef_host_events";
     options.timeout_ms = 20000;
-    options.flags = SC_SESSION_START | SC_SESSION_PROMPTS;
+    // devtools: the crash checks kill a renderer with Page.crash.
+    options.flags = SC_SESSION_START | SC_SESSION_PROMPTS | SC_SESSION_DEVTOOLS;
     if (sc_session_open(&options, &session, &error) != SC_OK)
       throw std::runtime_error(std::string("open: ") + error.message);
     sc_json* described = nullptr;

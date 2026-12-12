@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The raw `devtools` tool is no longer in the `debug` group. It is a group of
+  its own, `devtools`, that no session has by default. It was the one default
+  tool that reached what the other groups gate: any cookie, HttpOnly ones
+  included, any response body, request interception, and switching off the
+  tracking the engine's waits rely on. `debug` keeps `evaluate`, `console`,
+  `initScript`, `emulation`, `tracing` and `profiler`. To give agents raw
+  DevTools, start the service with it (`suitecut-session --tools
+  core,debug,media,devtools`, or `SC_SESSION_DEVTOOLS` in
+  `sc_session_options.flags`) and name `devtools` in the agent's grant;
+  `suitecut-native-control --tools devtools` and `--tools all` select it for
+  the CLI and MCP. A host that reads response bodies through the raw tool
+  now asks for `devtools` instead of `debug`.
 - A page can go network-idle again after one of its documents was replaced
   while a request was still unanswered. Chromium reports no end for such a
   request, and the engine kept counting it as active on that frame, so every

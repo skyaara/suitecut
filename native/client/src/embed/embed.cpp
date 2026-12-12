@@ -630,7 +630,7 @@ sc_status sc_session_open(const sc_session_options* options, sc_session** out, s
       throw std::invalid_argument("The session directory is absolute");
     const auto role = raw_enum(options->role);
     if (role != SC_ROLE_HOST && role != SC_ROLE_AGENT) throw std::invalid_argument("Unknown role");
-    if (options->flags & ~(SC_SESSION_START | SC_SESSION_PROMPTS))
+    if (options->flags & ~(SC_SESSION_START | SC_SESSION_PROMPTS | SC_SESSION_DEVTOOLS))
       throw std::invalid_argument("Unknown session flags");
     auto core = std::make_shared<SessionCore>();
     core->socket_path = std::string(options->directory) + "/" + options->name + ".sock";
@@ -661,6 +661,9 @@ sc_status sc_session_open(const sc_session_options* options, sc_session** out, s
       if (options->scale) argv.insert(argv.end(), {"--scale", std::to_string(options->scale)});
       if (options->idle_ms)
         argv.insert(argv.end(), {"--idle-ms", std::to_string(options->idle_ms)});
+      // The service's own default groups, plus the one no session has unless asked.
+      if (options->flags & SC_SESSION_DEVTOOLS)
+        argv.insert(argv.end(), {"--tools", "core,debug,media,devtools"});
       argv.push_back("start");
       const auto started =
           embed::Run(argv, std::max<std::chrono::milliseconds>(core->timeout, 60s));

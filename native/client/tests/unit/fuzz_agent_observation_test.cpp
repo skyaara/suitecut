@@ -77,7 +77,7 @@ int main() {
       if ((observation.at("truncated").as_bool()) && !diff.at("removalsSuppressed").as_bool())
         throw std::runtime_error("Incomplete projection inferred removals");
     }
-    for (const auto* profile : {"core", "network,state", "debug", "media", "all"})
+    for (const auto* profile : {"core", "network,state", "debug", "devtools", "media", "all"})
       if (suitecut::agent_tool_catalog(profile).as_array().empty())
         throw std::runtime_error("Empty capability catalogue");
     std::cout << "{\"iterations\":" << iterations

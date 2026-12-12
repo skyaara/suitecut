@@ -33,6 +33,20 @@ int main() {
     check(contains(suitecut::agent_tool_catalog("network,state"), "network") &&
               contains(suitecut::agent_tool_catalog("network,state"), "storage"),
           "Combined capability groups lost tools");
+    // Raw DevTools is a group of its own: not in debug, not in a session's default groups.
+    check(contains(suitecut::agent_tool_catalog("debug"), "evaluate") &&
+              !contains(suitecut::agent_tool_catalog("debug"), "devtools") &&
+              !contains(suitecut::agent_tool_catalog("core,debug,media"), "devtools") &&
+              !contains(suitecut::agent_tool_catalog("network,state,debug,media"), "devtools"),
+          "Raw DevTools is reachable without its own group");
+    check(contains(suitecut::agent_tool_catalog("devtools"), "devtools") &&
+              !contains(suitecut::agent_tool_catalog("devtools"), "evaluate"),
+          "The devtools group is not exactly the raw DevTools tool on top of core");
+    bool listed = false;
+    const auto profiles = suitecut::agent_tool_profiles();
+    for (const auto& profile : profiles.as_array())
+      listed = listed || profile.at("name") == Json("devtools");
+    check(listed, "The devtools group is not listed among the groups");
     const auto all = suitecut::agent_tool_catalog("all");
     const auto driver = suitecut::AgentDriver::tools();
     for (const auto& tool : driver.as_array())

@@ -28,7 +28,7 @@ const std::map<std::string, std::string> groups{
     {"download", "network"},   {"webmcp", "network"},
     {"state", "state"},        {"storage", "state"},
     {"credentials", "state"},  {"evaluate", "debug"},
-    {"devtools", "debug"},     {"console", "debug"},
+    {"devtools", "devtools"},  {"console", "debug"},
     {"initScript", "debug"},   {"submit", "debug"},
     {"result", "debug"},       {"cancel", "debug"},
     {"events", "debug"},       {"emulation", "debug"},
@@ -45,7 +45,15 @@ Json agent_tool_profiles() {
       Json{{"name", "state"},
            {"description", "Cookies, origin storage, saved state and credential vault"}},
       Json{{"name", "debug"},
-           {"description", "Evaluation, DevTools, console, emulation, traces and profiling"}},
+           {"description", "Evaluation, console, emulation, traces and profiling"}},
+      // On its own, and in no default: one tool that can do what every other group gates
+      // (read any cookie or response body, intercept requests) and can switch off the
+      // tracking the engine's own waits depend on.
+      Json{{"name", "devtools"},
+           {"description",
+            "Raw DevTools protocol commands: everything Chromium's inspector can do, including "
+            "what the network and state groups gate. For agents that debug a site, in a "
+            "session whose host trusts them with it"}},
       Json{{"name", "media"}, {"description", "Screenshots, PDF, recording and image comparison"}},
       Json{{"name", "all"},
            {"description", "Complete native driver plus the compact agent interface"}}};
@@ -57,7 +65,7 @@ Json agent_tool_catalog(const std::string& profiles) {
     const auto end = profiles.find(',', begin);
     const auto name = profiles.substr(begin, end == std::string::npos ? end : end - begin);
     if (name != "core" && name != "network" && name != "state" && name != "debug" &&
-        name != "media" && name != "all")
+        name != "devtools" && name != "media" && name != "all")
       throw std::invalid_argument("Unknown tool profile: " + name);
     selected.insert(name);
     if (end == std::string::npos) break;

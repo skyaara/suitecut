@@ -442,13 +442,13 @@ int main(int argc, char** argv) {
                                             : suitecut::agent_tool_catalog(profiles);
     const bool restricted = simple_only || !profiles.empty(), modern = !profiles.empty();
     // The engine keeps every response body readable through a second network agent, which costs
-    // every page load a few seconds of CPU over a session. Only the network and debug tools read
-    // bodies, so a host whose tools are fixed and leave those out (MCP, JSON lines with --tools,
+    // every page load a few seconds of CPU over a session. Only the network and devtools groups
+    // read bodies, so a host whose tools are fixed and leave those out (MCP, JSON lines with --tools,
     // --simple) goes without. A named session picks its tools per command, so it keeps them
     // unless told.
     const bool reads_network =
         (named || profiles.empty() || profiles.find("network") != std::string::npos ||
-         profiles.find("debug") != std::string::npos ||
+         profiles.find("devtools") != std::string::npos ||
          profiles.find("all") != std::string::npos) &&
         !simple_only;
     options.response_bodies = response_bodies < 0 ? reads_network : response_bodies == 1;

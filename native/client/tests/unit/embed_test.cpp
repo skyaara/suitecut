@@ -259,6 +259,33 @@ void session_flow() {
   check(sc_agent_catalog(agent.session, &catalog, &error) == SC_OK &&
             !Json::parse(text(catalog)).at("tools").as_array().empty(),
         "the agent reads its catalog");
+  // Raw DevTools is a group this service was not started with (no SC_SESSION_DEVTOOLS):
+  // the debug grant does not carry it, and a grant that names it adds nothing.
+  const auto has_tool = [&](sc_session* session, const std::string& name) {
+    sc_json* tools = nullptr;
+    if (sc_agent_catalog(session, &tools, &error) != SC_OK) return true;
+    bool found = false;
+    const auto listed = Json::parse(text(tools));  // text() frees it
+    for (const auto& tool : listed.at("tools").as_array())
+      found = found || tool.at("name") == Json(name);
+    return found;
+  };
+  check(has_tool(agent.session, "evaluate") && !has_tool(agent.session, "devtools"),
+        "a debug grant has evaluate and no raw DevTools");
+  const char* raw = "{\"method\":\"Browser.getVersion\"}";
+  check(sc_agent_call(agent.session, mine.page, "devtools", raw, std::strlen(raw), mine.generation,
+                      0, &reply, &error) != SC_OK,
+        "an agent's raw DevTools call is refused in a session started without the group");
+  {
+    char wide[65];
+    require(sc_session_grant(host, "core,devtools", 0, wide, sizeof wide, &error) == SC_OK,
+            std::string("a grant that names devtools: ") + error.message);
+    auto other = open(nullptr, "host", SC_ROLE_AGENT, wide);
+    require(other.status == SC_OK, std::string("its agent joins: ") + other.error.message);
+    check(!has_tool(other.session, "devtools"),
+          "a grant cannot add raw DevTools to a session started without it");
+    sc_session_close(other.session, 0, &error);
+  }
   check(sc_session_grant(agent.session, nullptr, 0, token, sizeof token, &error) == SC_REFUSED,
         "an agent cannot grant");
   require(sc_session_grant(host, nullptr, 0, token, sizeof token, &error) == SC_OK,
@@ -407,7 +434,7 @@ void session_flow() {
 
   // Host events and prompts (phase 3).
   {
-    check(open(nullptr, "host", SC_ROLE_HOST, nullptr, false, 4u).status == SC_INVALID_ARGUMENT,
+    check(open(nullptr, "host", SC_ROLE_HOST, nullptr, false, 8u).status == SC_INVALID_ARGUMENT,
           "an unknown session flag is refused");
     auto prompts = open(nullptr, "host", SC_ROLE_HOST, nullptr, false, SC_SESSION_PROMPTS);
     require(prompts.status == SC_OK,

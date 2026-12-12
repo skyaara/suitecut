@@ -88,6 +88,15 @@ typedef enum sc_session_role { SC_ROLE_HOST = 1, SC_ROLE_AGENT = 2 } sc_session_
  * page drops them, or the last such host leaves; then the engine's policy
  * answers them as it did before. */
 #define SC_SESSION_PROMPTS 2u
+/* With SC_SESSION_START: the service this call starts also has the devtools
+ * tool group, raw DevTools protocol commands. No session has it by default.
+ * One tool, `devtools`, that can do what the other groups gate (read any
+ * cookie, HttpOnly ones included, read response bodies, intercept requests)
+ * and can switch off the tracking the engine's waits rely on, so it is for
+ * agents that debug a site the host trusts them with. An agent still gets it
+ * only from a grant that names "devtools". Ignored when the service is
+ * already running: its groups were fixed when it started. */
+#define SC_SESSION_DEVTOOLS 4u
 typedef struct sc_session_options {
   size_t struct_size;
   uint32_t abi_version;

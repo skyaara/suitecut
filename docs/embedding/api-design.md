@@ -127,9 +127,11 @@ There are no modifier fields; modifiers are keys sent down and up in turn.
   ([agent_tools.cpp:54](../../native/client/src/agent/agent_tools.cpp)),
   it includes `observe`, `act`, `wait`, `navigate`, `read`, `frames`,
   `viewport`, `get`, `upload`, `history`, the debug group (`evaluate`,
-  `devtools`, `console`, …) and the media group (`recording`, `pdf`,
+  `console`, …) and the media group (`recording`, `pdf`,
   `image_compare`). It does not include the driver's `dialog` or
-  `screenshot`.
+  `screenshot`, nor `devtools` (raw DevTools commands), which is a group of
+  its own that a service has only when started with it (`--tools
+  …,devtools`; `SC_SESSION_DEVTOOLS` in `embed.h`).
 - A ref such as `e12` is rewritten to a driver target (`:198-212`).
 
 **Error codes.** All of them come from `shared_session.cpp` unless a path is
