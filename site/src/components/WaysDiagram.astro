@@ -1,0 +1,407 @@
+---
+// How each kind of program reaches the engine, drawn as three columns: what you write,
+// the piece of Suitecut it talks to, and the engine that runs Chromium. One way is lit at
+// a time; choosing a program on the left (or anything marked data-way elsewhere in the
+// same [data-ways] box) lights its path. The page's own script does the choosing.
+
+export interface Way {
+  /** Who is on the left, and a word on how. */
+  who: string
+  whoDetail: string
+  /** The label on the wire between them and Suitecut. */
+  wire: string
+  /** Which Suitecut piece it reaches: 0 native-control, 1 the client library, 2 the embed kit. */
+  via: 0 | 1 | 2
+}
+
+interface Props {
+  ways: readonly Way[]
+}
+
+const { ways } = Astro.props
+
+const rowY = (index: number) => 40 + index * 85
+const nodeH = 66
+const pieces = [
+  { label: 'suitecut-native-control', detail: 'MCP server and CLI' },
+  { label: 'SuiteCut::Client', detail: 'C++ library and C ABI' },
+  { label: 'embed kit', detail: 'signed, in your bundle' },
+]
+// Each piece spans the rows of the ways that use it.
+const pieceBox = pieces.map((piece, index) => {
+  const rows = ways.flatMap((way, at) => (way.via === index ? [at] : []))
+  const top = rowY(Math.min(...rows))
+  const bottom = rowY(Math.max(...rows)) + nodeH
+  return { ...piece, y: top, h: bottom - top, ways: rows }
+})
+const engine = { x: 820, y: 40, w: 360, h: rowY(ways.length - 1) + nodeH - 40 }
+---
+
+<figure class="wd">
+  <svg
+    viewBox={`0 0 1200 ${engine.y + engine.h + 10}`}
+    role="img"
+    aria-label="An AI agent and a shell reach suitecut-native-control; C++ and other languages link SuiteCut::Client; a Mac app copies in the embed kit. All three drive the Suitecut engine, which runs Chromium on CEF."
+  >
+    <text class="wd-col" x="135" y="18">You write</text>
+    <text class="wd-col" x="535" y="18">Suitecut</text>
+    <text class="wd-col" x="1000" y="18">The engine</text>
+
+    {/* Wires first, so the boxes sit on top of them. */}
+    {
+      ways.map((way, index) => {
+        const y = rowY(index) + nodeH / 2
+        return (
+          <g class="wd-wire" data-ways={String(index)}>
+            <path d={`M250 ${y}H410`} />
+            <path class="wd-pulse" d={`M250 ${y}H410`} pathLength="1" />
+            <rect class="wd-chip" x="286" y={y - 12} width="88" height="24" />
+            <text class="wd-chip-text" x="330" y={y + 0.5}>
+              {way.wire}
+            </text>
+          </g>
+        )
+      })
+    }
+    {
+      pieceBox.map((piece) => {
+        const y = piece.y + piece.h / 2
+        return (
+          <g class="wd-wire is-out" data-ways={piece.ways.join(' ')}>
+            <path d={`M660 ${y}H820`} />
+            <path class="wd-pulse" d={`M660 ${y}H820`} pathLength="1" />
+            <path class="wd-head" d={`M820 ${y}l-10 -6v12z`} />
+          </g>
+        )
+      })
+    }
+
+    {
+      ways.map((way, index) => {
+        const y = rowY(index)
+        return (
+          <g
+            class="wd-node wd-who"
+            data-ways={String(index)}
+            data-way={index}
+            role="button"
+            tabindex="0"
+            aria-label={`${way.who}: show how`}
+          >
+            <rect x="20" y={y} width="230" height={nodeH} />
+            <text class="wd-label" x="40" y={y + 28}>
+              {way.who}
+            </text>
+            <text class="wd-detail" x="40" y={y + 48}>
+              {way.whoDetail}
+            </text>
+          </g>
+        )
+      })
+    }
+
+    {
+      pieceBox.map((piece) => (
+        <g class="wd-node wd-piece" data-ways={piece.ways.join(' ')}>
+          <rect x="410" y={piece.y} width="250" height={piece.h} />
+          <text class="wd-label is-code" x="535" y={piece.y + piece.h / 2 - 6}>
+            {piece.label}
+          </text>
+          <text class="wd-detail" x="535" y={piece.y + piece.h / 2 + 16}>
+            {piece.detail}
+          </text>
+        </g>
+      ))
+    }
+
+    <g class="wd-engine">
+      <rect x={engine.x} y={engine.y} width={engine.w} height={engine.h}></rect>
+      <rect class="wd-engine-bar" x={engine.x} y={engine.y} width={engine.w} height="34"></rect>
+      <circle cx={engine.x + 18} cy={engine.y + 17} r="4"></circle>
+      <circle cx={engine.x + 32} cy={engine.y + 17} r="4"></circle>
+      <circle cx={engine.x + 46} cy={engine.y + 17} r="4"></circle>
+      <text class="wd-engine-name" x={engine.x + 24} y={engine.y + 76}>Suitecut engine</text>
+      <text class="wd-engine-detail" x={engine.x + 24} y={engine.y + 100}>
+        Chromium on CEF 156, sandboxed
+      </text>
+      {
+        [0, 1, 2].map((index) => (
+          <g class="wd-tab" style={`--n:${index}`}>
+            <rect
+              x={engine.x + 24}
+              y={engine.y + 128 + index * 68}
+              width={engine.w - 48}
+              height="54"
+            />
+            <rect
+              class="wd-tab-line"
+              x={engine.x + 40}
+              y={engine.y + 147 + index * 68}
+              width="120"
+              height="6"
+            />
+            <rect
+              class="wd-tab-line is-short"
+              x={engine.x + 40}
+              y={engine.y + 163 + index * 68}
+              width="70"
+              height="6"
+            />
+            <text class="wd-tab-text" x={engine.x + engine.w - 40} y={engine.y + 159 + index * 68}>
+              {['tab 1', 'tab 2', 'tab 3'][index]}
+            </text>
+          </g>
+        ))
+      }
+      {
+        ['frames', 'sound', 'recordings'].map((out, index) => (
+          <g class="wd-out">
+            <rect
+              x={engine.x + 24 + index * 108}
+              y={engine.y + engine.h - 52}
+              width="96"
+              height="30"
+            />
+            <text x={engine.x + 72 + index * 108} y={engine.y + engine.h - 36.5}>
+              {out}
+            </text>
+          </g>
+        ))
+      }
+    </g>
+  </svg>
+</figure>
+
+<style>
+  .wd {
+    margin: 0;
+    padding: clamp(1rem, 2.5vw, 2rem);
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: var(--font-sans);
+  }
+
+  .wd-col {
+    fill: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-anchor: middle;
+  }
+
+  /* Boxes */
+  .wd-node rect {
+    fill: var(--paper);
+    stroke: var(--rule-strong);
+    stroke-width: 1.4;
+    transition:
+      fill 300ms var(--ease-out),
+      stroke 300ms var(--ease-out);
+  }
+
+  .wd-who {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .wd-who:hover rect,
+  .wd-who:focus-visible rect {
+    stroke: var(--heading);
+  }
+
+  .wd-label {
+    fill: var(--heading);
+    font-size: 17px;
+    font-weight: 500;
+    transition: fill 300ms var(--ease-out);
+  }
+
+  .wd-detail {
+    fill: var(--muted);
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: fill 300ms var(--ease-out);
+  }
+
+  .wd-piece text {
+    text-anchor: middle;
+  }
+
+  .wd-label.is-code {
+    font-family: var(--code);
+    font-size: 15.5px;
+  }
+
+  /* The lit way: its boxes turn dark, its wires turn green and carry a pulse. */
+  .wd-node.is-on rect {
+    fill: var(--heading);
+    stroke: var(--heading);
+  }
+
+  .wd-node.is-on .wd-label {
+    fill: var(--on-ink);
+  }
+
+  .wd-node.is-on .wd-detail {
+    fill: color-mix(in srgb, var(--on-ink) 70%, transparent);
+  }
+
+  /* Wires */
+  .wd-wire path {
+    fill: none;
+    stroke: var(--rule-strong);
+    stroke-width: 1.6;
+    transition:
+      stroke 300ms var(--ease-out),
+      opacity 300ms var(--ease-out);
+  }
+
+  .wd-wire {
+    opacity: 0.45;
+    transition: opacity 300ms var(--ease-out);
+  }
+
+  .wd-wire.is-on {
+    opacity: 1;
+  }
+
+  .wd-wire.is-on path {
+    stroke: var(--heading);
+    stroke-width: 2.4;
+  }
+
+  .wd-wire .wd-head {
+    fill: var(--rule-strong);
+    stroke: none;
+  }
+
+  .wd-wire.is-on .wd-head {
+    fill: var(--heading);
+    stroke: none;
+  }
+
+  .wd-wire .wd-pulse {
+    stroke: var(--heading);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 0.12 1.12;
+    stroke-dashoffset: 0.12;
+    opacity: 0;
+  }
+
+  .wd-wire.is-on .wd-pulse {
+    opacity: 1;
+    animation: wd-travel 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  /* The pulse reaches Suitecut first, then the engine. */
+  .wd-wire.is-out.is-on .wd-pulse {
+    animation-delay: 0.5s;
+  }
+
+  @keyframes wd-travel {
+    to {
+      stroke-dashoffset: -1;
+    }
+  }
+
+  .wd-chip {
+    fill: var(--paper);
+    stroke: var(--rule);
+    stroke-width: 1.2;
+  }
+
+  .wd-wire.is-on .wd-chip {
+    stroke: var(--heading);
+  }
+
+  .wd-chip-text {
+    fill: var(--heading);
+    font-family: var(--code);
+    font-size: 12px;
+    font-weight: 500;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  /* The engine */
+  .wd-engine > rect:first-child {
+    fill: var(--paper);
+    stroke: var(--heading);
+    stroke-width: 1.6;
+  }
+
+  .wd-engine-bar {
+    fill: var(--heading);
+  }
+
+  .wd-engine circle {
+    fill: color-mix(in srgb, var(--on-ink) 45%, transparent);
+  }
+
+  .wd-engine-name {
+    fill: var(--heading);
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
+  .wd-engine-detail {
+    fill: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .wd-tab rect:first-child {
+    fill: var(--paper);
+    stroke: var(--rule-strong);
+    stroke-width: 1.2;
+  }
+
+  .wd-tab-line {
+    fill: var(--card-sunken);
+  }
+
+  .wd-tab-text {
+    fill: var(--muted);
+    font-family: var(--code);
+    font-size: 12px;
+    text-anchor: end;
+  }
+
+  .wd-out rect {
+    fill: var(--card-sunken);
+  }
+
+  .wd-out text {
+    fill: var(--heading);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  /* On a phone the drawing keeps a readable size and scrolls sideways. */
+  @media (max-width: 52rem) {
+    .wd {
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+    }
+
+    svg {
+      min-width: 760px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wd-wire.is-on .wd-pulse {
+      display: none;
+    }
+  }
+</style>

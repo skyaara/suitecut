@@ -1,0 +1,645 @@
+---
+// An agent at work, played as a loop: on the left the calls it makes over MCP and what
+// comes back, on the right the tab they act on. It looks at the page, searches, waits
+// for the results, and then a person takes the tab over and the agent's next call is
+// refused. The calls and replies follow the real formats in the agents guide.
+
+// A small highlighter for the two formats on show: tool calls, and the outline replies.
+const escape = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+// One pass over the plain text: the first rule that matches at a place wins, and the
+// text between matches is left as it is, so no rule ever sees another rule's markup.
+const paint = (text: string, rules: readonly [string, string][]) => {
+  const pattern = new RegExp(rules.map(([source]) => `(${source})`).join('|'), 'gmu')
+  let html = ''
+  let last = 0
+  for (const match of text.matchAll(pattern)) {
+    const kind = rules[match.slice(1).findIndex((group) => group !== undefined)]?.[1]
+    html += escape(text.slice(last, match.index))
+    html += `<span class="t-${kind}">${escape(match[0])}</span>`
+    last = match.index + match[0].length
+  }
+  return html + escape(text.slice(last))
+}
+const callRules: [string, string][] = [
+  ['"[^"]*"', 'str'],
+  ['^\\w+(?=\\()', 'fn'],
+  ['\\b\\w+(?=:)', 'key'],
+]
+const replyRules: [string, string][] = [
+  ['"[^"]*"', 'str'],
+  ['\\[ref=e\\d+\\]', 'ref'],
+  ['\\[level=\\d\\]', 'attr'],
+  ['(?<=- )(?:main|heading|searchbox|button|link)\\b', 'role'],
+  ['^(?:reset|refused)(?=:)', 'key'],
+]
+
+const calls: { call: string; reply: string; refused?: boolean }[] = [
+  {
+    call: 'observe()',
+    reply: `- main
+  - heading "Find a keyboard" [level=1]
+  - searchbox "Search" [ref=e12]
+  - button "Search" [ref=e13]`,
+  },
+  {
+    call: `act([{fill: "e12", value: "mechanical keyboard"},
+     {click: "e13"}])`,
+    reply: `reset: true
+- main
+  - heading "Results" [level=1]
+  - link "Keychron Q1" [ref=e31]
+  - link "NuPhy Air75" [ref=e32]`,
+  },
+  {
+    call: 'wait({text: "Results"})',
+    reply: 'ok',
+  },
+  {
+    call: 'act([{click: "e31"}])',
+    reply: 'refused: a person holds this tab',
+    refused: true,
+  },
+]
+---
+
+<div class="al" data-agent-loop data-stage="observe" aria-hidden="true">
+  <div class="al-calls">
+    <div class="al-head">
+      <span>Your agent</span>
+      <code>MCP</code>
+    </div>
+    <ol>
+      {
+        calls.map((item) => (
+          <li class:list={{ 'is-refused': item.refused }}>
+            <code class="al-call">
+              <span class="al-prompt">→</span>
+              <span class="al-text" set:html={paint(item.call, callRules)} />
+            </code>
+            <pre class="al-reply" set:html={paint(item.reply, replyRules)} />
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+
+  <div class="al-tab">
+    <div class="al-bar">
+      <span class="al-dots"><i></i><i></i><i></i></span>
+      <span class="al-url">shop.example/search</span>
+      <span class="al-rec"><i></i>Recording</span>
+    </div>
+    <div class="al-page">
+      <div class="al-search">
+        <b class="al-title">Find a keyboard</b>
+        <div class="al-form">
+          <span class="al-box">
+            <span class="al-placeholder">Search keyboards</span>
+            <span class="al-typed">mechanical keyboard</span>
+            <em class="al-ref">e12</em>
+          </span>
+          <span class="al-button">Search<em class="al-ref">e13</em></span>
+        </div>
+      </div>
+      <div class="al-results">
+        <b class="al-title">Results</b>
+        <span class="al-result">
+          <span class="al-link">Keychron Q1</span><span class="al-line"></span>
+        </span>
+        <span class="al-result">
+          <span class="al-link">NuPhy Air75</span><span class="al-line"></span>
+        </span>
+        <svg class="al-cursor" viewBox="0 0 16 20" width="16" height="20">
+          <path d="M1 1v15l4-4 3 7 3-1-3-7h6z"></path>
+        </svg>
+      </div>
+    </div>
+    <div class="al-control">
+      <span class="al-who al-who-agent"><i></i>The agent is in control</span>
+      <span class="al-who al-who-person"><i></i>You took over</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Each stage shows one more call and puts the tab in the state that call leaves it in.
+  // The loop only runs while it is on screen, and not at all with reduced motion, where
+  // every call and the final state of the tab are shown at once.
+  const stages = [
+    { name: 'idle', calls: 0, replies: 0, ms: 900 },
+    { name: 'observe', calls: 1, replies: 0, ms: 700 },
+    { name: 'observe', calls: 1, replies: 1, ms: 1900 },
+    { name: 'typing', calls: 2, replies: 1, ms: 1900 },
+    { name: 'results', calls: 2, replies: 2, ms: 1900 },
+    { name: 'wait', calls: 3, replies: 3, ms: 1700 },
+    { name: 'person', calls: 3, replies: 3, ms: 1300 },
+    { name: 'person', calls: 4, replies: 4, ms: 3200 },
+  ]
+
+  function play(root: HTMLElement) {
+    if (root.dataset.wired !== undefined) return
+    root.dataset.wired = ''
+    const items = [...root.querySelectorAll<HTMLElement>('.al-calls li')]
+    const set = (index: number) => {
+      const stage = stages[index]
+      if (!stage) return
+      root.dataset.stage = stage.name
+      items.forEach((item, at) => {
+        item.classList.toggle('is-called', at < stage.calls)
+        item.classList.toggle('is-answered', at < stage.replies)
+        item.classList.toggle('is-now', at === stage.calls - 1)
+      })
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      set(stages.length - 1)
+      return
+    }
+    let at = 0
+    let timer: number | undefined
+    const tick = () => {
+      set(at)
+      const ms = stages[at]?.ms ?? 1000
+      at = (at + 1) % stages.length
+      timer = window.setTimeout(tick, ms)
+    }
+    set(0)
+    new IntersectionObserver(
+      ([entry]) => {
+        window.clearTimeout(timer)
+        if (entry?.isIntersecting) {
+          at = 0
+          tick()
+        }
+      },
+      { threshold: 0.4 },
+    ).observe(root)
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll<HTMLElement>('[data-agent-loop]').forEach(play)
+  })
+</script>
+
+<style>
+  .al {
+    --al-step: 420ms;
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    border: 1px solid var(--heading);
+    background: var(--paper);
+    box-shadow: 0 30px 60px -40px rgb(0 0 0 / 0.45);
+  }
+
+  /* The agent's side: a dark console of calls and replies. */
+  /* The agent's console keeps its own dark colours in both themes. */
+  .al-calls {
+    --c-bg: #141413;
+    --c-text: #ecebe6;
+    --c-dim: #8b8a84;
+    --c-rule: #2c2c29;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-width: 0;
+    color: var(--c-text);
+    background: var(--c-bg);
+  }
+
+  .al-calls :global(.t-fn) {
+    color: #8fb8ff;
+  }
+
+  .al-calls :global(.t-key) {
+    color: #c7b3f5;
+  }
+
+  .al-calls :global(.t-str) {
+    color: #9fd8b0;
+  }
+
+  .al-calls :global(.t-ref) {
+    color: #f2d277;
+  }
+
+  .al-calls :global(.t-role) {
+    color: #b3c8f1;
+  }
+
+  .al-calls :global(.t-attr) {
+    color: var(--c-dim);
+  }
+
+  .al-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.85rem 1.1rem;
+    border-bottom: 1px solid var(--c-rule);
+    font-size: 13.5px;
+  }
+
+  .al-head code {
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--c-rule);
+    color: var(--c-dim);
+    font: 500 11.5px / 1.4 var(--code);
+  }
+
+  .al-calls ol {
+    display: grid;
+    align-content: start;
+    gap: 0.9rem;
+    min-height: 0;
+    margin: 0;
+    padding: 1.1rem;
+    list-style: none;
+    font: 500 12.5px / 1.6 var(--code);
+  }
+
+  .al-calls li {
+    margin: 0;
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity var(--al-step) var(--ease-out),
+      transform var(--al-step) var(--ease-out);
+  }
+
+  .al-calls li.is-called {
+    opacity: 1;
+    transform: none;
+  }
+
+  .al-call {
+    display: flex;
+    gap: 0.6rem;
+    color: var(--c-text);
+    font: inherit;
+    transition: opacity 300ms var(--ease-out);
+  }
+
+  .al-text {
+    white-space: pre-wrap;
+  }
+
+  .al-prompt {
+    color: var(--c-dim);
+  }
+
+  /* Every reply keeps its space from the start and only fades in, so the demo never
+     changes height while it plays. */
+  .al-reply {
+    margin: 0.35rem 0 0;
+    padding: 0 0 0 1.35rem;
+    color: var(--c-dim);
+    font: inherit;
+    white-space: pre-wrap;
+    opacity: 0;
+    transition: opacity 500ms var(--ease-out);
+  }
+
+  .is-answered .al-reply {
+    opacity: 1;
+  }
+
+  .al-calls li:not(.is-now) .al-call {
+    opacity: 0.75;
+  }
+
+  .is-refused .al-reply {
+    color: #ff8a7a;
+  }
+
+  /* The tab the agent works in. */
+  .al-tab {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-width: 0;
+    background: var(--card-sunken);
+  }
+
+  .al-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+    font-size: 12.5px;
+  }
+
+  .al-dots {
+    display: flex;
+    gap: 5px;
+  }
+
+  .al-dots i {
+    width: 8px;
+    height: 8px;
+    background: var(--line);
+    border-radius: 50%;
+  }
+
+  .al-url {
+    flex: 1;
+    min-width: 0;
+    padding: 0.25rem 0.6rem;
+    overflow: hidden;
+    background: var(--card-sunken);
+    color: var(--muted);
+    font-family: var(--code);
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .al-rec {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--heading);
+  }
+
+  .al-rec i {
+    width: 7px;
+    height: 7px;
+    background: var(--heading);
+    border-radius: 50%;
+  }
+
+  .al-page {
+    position: relative;
+    min-height: 19rem;
+    margin: 1.25rem;
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .al-search,
+  .al-results {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+    padding: 1.5rem;
+    transition:
+      opacity 400ms var(--ease-out),
+      transform 500ms var(--ease-out);
+  }
+
+  .al-title {
+    color: var(--heading);
+    font-size: 1.25rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    transition: background-color 300ms var(--ease-out);
+  }
+
+  .al-form {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .al-box,
+  .al-button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 2.5rem;
+    padding: 0 0.8rem;
+    border: 1px solid var(--rule-strong);
+    font-size: 14px;
+    transition:
+      outline-color 200ms var(--ease-out),
+      background-color 200ms var(--ease-out);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  .al-box {
+    flex: 1;
+    min-width: 0;
+    color: var(--muted);
+  }
+
+  .al-button {
+    color: var(--on-ink);
+    background: var(--heading);
+    border-color: var(--heading);
+  }
+
+  .al-placeholder,
+  .al-typed {
+    position: absolute;
+    left: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .al-typed {
+    color: var(--heading);
+    clip-path: inset(0 100% 0 0);
+  }
+
+  /* A ref the agent was given: a small tag on the control's corner. */
+  .al-ref {
+    position: absolute;
+    top: -0.65rem;
+    right: -0.4rem;
+    padding: 0 0.3rem;
+    color: var(--on-ink);
+    background: var(--heading);
+    border: 1px solid var(--paper);
+    font: 500 10.5px / 1.5 var(--code);
+    font-style: normal;
+    opacity: 0;
+    transform: scale(0.6);
+    transition:
+      opacity 300ms var(--ease-out),
+      transform 300ms var(--ease-out);
+  }
+
+  .al-button .al-ref {
+    color: var(--heading);
+    background: var(--paper);
+    border-color: var(--heading);
+  }
+
+  .al-results {
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+  }
+
+  .al-result {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--line);
+    transition: border-color 300ms var(--ease-out);
+  }
+
+  .al-link {
+    color: var(--heading);
+    font-size: 15px;
+    text-decoration: underline;
+    text-decoration-color: var(--rule-strong);
+    text-underline-offset: 3px;
+  }
+
+  .al-line {
+    width: 70%;
+    height: 0.45rem;
+    background: var(--card-sunken);
+  }
+
+  /* The person's pointer comes in from the bottom right and lands on the first result. */
+  .al-cursor {
+    position: absolute;
+    top: 88%;
+    left: 88%;
+    fill: var(--heading);
+    stroke: var(--paper);
+    stroke-width: 1.2;
+    opacity: 0;
+    transition:
+      opacity 300ms var(--ease-out),
+      top 900ms var(--ease-out),
+      left 900ms var(--ease-out);
+  }
+
+  .al-control {
+    position: relative;
+    height: 2.75rem;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+    font-size: 13.5px;
+  }
+
+  .al-who {
+    position: absolute;
+    inset: 0 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--heading);
+    transition:
+      opacity 300ms var(--ease-out),
+      transform 400ms var(--ease-out);
+  }
+
+  .al-who i {
+    width: 8px;
+    height: 8px;
+    background: var(--heading);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--heading) 15%, transparent);
+  }
+
+  .al-who-person i {
+    background: var(--paper);
+    box-shadow: inset 0 0 0 2px var(--heading);
+  }
+
+  .al-who-person {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  /* Stages */
+  [data-stage='observe'] .al-ref,
+  [data-stage='typing'] .al-ref {
+    opacity: 1;
+    transform: none;
+  }
+
+  [data-stage='typing'] .al-placeholder,
+  [data-stage='results'] .al-placeholder {
+    opacity: 0;
+  }
+
+  [data-stage='typing'] .al-box {
+    outline-color: var(--heading);
+  }
+
+  [data-stage='typing'] .al-typed {
+    animation: al-type 1000ms steps(19, end) forwards;
+  }
+
+  @keyframes al-type {
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  [data-stage='typing'] .al-button {
+    animation: al-press 260ms var(--ease-out) 1250ms;
+  }
+
+  @keyframes al-press {
+    50% {
+      outline-color: var(--heading);
+      transform: scale(0.96);
+    }
+  }
+
+  :is([data-stage='results'], [data-stage='wait'], [data-stage='person']) .al-search {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  :is([data-stage='results'], [data-stage='wait'], [data-stage='person']) .al-results {
+    opacity: 1;
+    transform: none;
+  }
+
+  [data-stage='wait'] .al-results .al-title {
+    background: color-mix(in srgb, var(--heading) 10%, transparent);
+  }
+
+  [data-stage='person'] .al-cursor {
+    top: 5.4rem;
+    left: 7.5rem;
+    opacity: 1;
+  }
+
+  [data-stage='person'] .al-result:first-of-type {
+    border-color: var(--heading);
+  }
+
+  [data-stage='person'] .al-who-agent {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  [data-stage='person'] .al-who-person {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (max-width: 52rem) {
+    .al {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .al-page {
+      min-height: 17rem;
+    }
+
+    .al-calls ol {
+      font-size: 11.5px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .al *,
+    .al *::before {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    [data-stage='person'] .al-typed {
+      clip-path: none;
+    }
+  }
+</style>

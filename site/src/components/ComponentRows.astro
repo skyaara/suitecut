@@ -10,29 +10,25 @@ interface Props {
 const { except } = Astro.props
 ---
 
-<ul class="dp-rows component-rows">
+<ul class="ui-rows component-rows">
   {
     components
       .filter((item) => item.slug !== except)
       .map((item) => (
         <li>
-          <a class="dp-link" href={sitePath(`/components/${item.slug}`)}>
+          <a class="ui-link" href={sitePath(`/components/${item.slug}`)}>
             {item.name}
           </a>
-          <span class="dp-detail">{item.line}</span>
+          <span class="ui-detail">{item.line}</span>
         </li>
       ))
   }
 </ul>
 
 <style>
-  .component-rows {
-    margin: var(--space-6) 0 var(--space-8);
-  }
-
   .component-rows a {
     color: var(--heading);
-    font-weight: 600;
+    font-weight: 500;
     overflow-wrap: anywhere;
   }
 </style>

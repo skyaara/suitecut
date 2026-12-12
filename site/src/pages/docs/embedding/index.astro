@@ -34,15 +34,15 @@ const control: Row[] = [
 
 <DocsLayout
   title="Embedding"
-  description="Embed the suitecut engine in a macOS app with the embed kit and suitecut/embed.h: sessions, shared tabs, GPU frames and an agent working beside a person."
+  description="Embed the Suitecut engine in a macOS app with the embed kit and suitecut/embed.h: sessions, shared tabs, GPU frames and an agent working beside a person."
   section="embedding"
 >
   <h1>Embedding</h1>
   <p>
-    The macOS embed kit puts the suitecut engine inside another app. The app opens a session, shows
-    the engine's tabs in its own views and can let an AI agent work in the same tabs. The kit is one
-    folder of signed files that the app copies into its own bundle; there is no separate browser to
-    install.
+    The macOS embed kit puts the Suitecut engine inside your own app, as a library you build in
+    rather than a browser you launch. The app opens a session, shows the engine's tabs in its own
+    views and can let an AI agent work in the same tabs. The kit is one folder of signed files that
+    the app copies into its own bundle; there is no separate browser to install.
   </p>
   <Explainer explained={diagrams.embed} />
 
@@ -77,36 +77,36 @@ const control: Row[] = [
     socket.
   </p>
   <CodeBlock code={snippets.embedCode} label="C" lang="cpp" />
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     <li>
       <code>sc_runtime_inspect</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Checks the code signature, then asks the service for its version and protocol range</span
       >
     </li>
     <li>
       <code>sc_session_open</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         ><code>SC_SESSION_START</code> starts the service; <code>SC_SESSION_PROMPTS</code> holds the owner's
         dialogs for the app to answer</span
       >
     </li>
     <li>
       <code>sc_session_grant</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Gives an agent chosen tool groups for a set lifetime; <code>sc_session_revoke</code> takes them
         back</span
       >
     </li>
     <li>
       <code>sc_tab_open</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Opens a tab; <code>sc_tab_take</code> and <code>sc_tab_release</code> change who holds it</span
       >
     </li>
     <li>
       <code>sc_view_attach</code>
-      <span class="dp-detail"
+      <span class="ui-detail"
         >Attaches a view to a tab; <code>sc_view_next_frame</code> returns its newest frame</span
       >
     </li>
@@ -123,18 +123,19 @@ const control: Row[] = [
 
   <h2 id="sharing">Sharing a tab with an agent</h2>
   <Explainer explained={diagrams.together} />
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     {
       control.map(([key, value]) => (
         <li>
           <code>{key}</code>
-          <span class="dp-detail">{value}</span>
+          <span class="ui-detail">{value}</span>
         </li>
       ))
     }
   </ul>
   <p>
-    An agent connects as the session's agent and gets the tool groups the app granted. The
+    An agent connects as the session's agent and gets the
+    <a href={sitePath('/docs/opt-ins#sessions')}>tool groups the app granted</a>. The
     <a href={sitePath('/docs/agents')}>agent tools</a> are the same <code>observe</code>,
     <code>act</code> and <code>wait</code> that <code>SimpleAgent</code> provides.
   </p>
@@ -149,5 +150,146 @@ const control: Row[] = [
     >, the C++ classes for the embed API, and joining an existing session from <code
       >suitecut-native-control</code
     >'s MCP server.
+  </p>
+
+  <h2 id="main">On main since 0.1.1</h2>
+  <p class="note is-unreleased">
+    Everything in this section is on the main branch and listed as unreleased in the changelog. It
+    is in the session protocol that <code>suitecut-session</code> speaks; <code
+      >suitecut/embed.h</code
+    > hasn't changed since 0.1.1, so a host that uses only the header can't ask for these yet. The
+    <a href={`${repo}/docs/embedding/api-design.md`}>API design</a> has every message.
+  </p>
+
+  <h3 id="views">Views get the frames their window needs</h3>
+  <p>
+    <code>view.attach</code> takes <code>scale</code>, the window's backing scale, so a 1x display
+    no longer gets 2x frames; <code>fps</code>, the display's rate, 120 by default and set for the
+    session with <code>--view-fps</code>; and <code>format</code>: <code>"nv12"</code> as before, or
+    <code>"bgra"</code>, the page's own pixels at the exact size, tagged with its colour space. A
+    still page sends no frames at any rate. On an M-series Mac with an animated 1280×800 page:
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>View</th>
+          <th>Frame rate</th>
+          <th>Engine latency, p50</th>
+          <th>Engine latency, p99</th>
+          <th>Engine CPU per frame</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>2560×1600 NV12, as in 0.1.1</td>
+          <td>60 fps</td>
+          <td>3.0 ms</td>
+          <td>4.6–5.1 ms</td>
+          <td>6.9 ms</td>
+        </tr>
+        <tr>
+          <td>1280×800 BGRA</td>
+          <td>120 fps</td>
+          <td>0.84–0.90 ms</td>
+          <td>1.4 ms</td>
+          <td>4.3–4.7 ms</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="remote-layer">Tabs through Core Animation layers</h3>
+  <p>
+    A host can show a tab through the page's own Core Animation layers instead of copied frames.
+    <code>tabs.open</code> with <code>sink: "remote-layer"</code> makes the tab a windowed page in an
+    engine window that is never on screen. <code>view.attach</code> with the same sink and the host view's
+    <code>screenRect</code> returns a <code>contextId</code> the host shows with a
+    <code>CALayerHost</code>, and the window server composites the page into the host's window.
+    <code>view.place</code> follows the view as it moves, resizes or changes screens, and
+    <code>view.visible</code> hides and shows it. The id stays the same through cross-site navigations,
+    GPU process crashes and hiding.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Median</th>
+          <th>Remote layer</th>
+          <th>BGRA view at 120 fps</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Click to visible</td>
+          <td class="accent">13 ms</td>
+          <td>25–35 ms</td>
+        </tr>
+        <tr>
+          <td>Key to visible</td>
+          <td class="accent">12 ms</td>
+          <td>20–23 ms</td>
+        </tr>
+        <tr>
+          <td>Animated page</td>
+          <td class="accent">144 fps, the display's rate</td>
+          <td>120 fps</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">
+    Apple M4 with a 144 Hz display, from the changelog. <code>CALayerHost</code> is private QuartzCore
+    API, VoiceOver doesn't reach such a page, and a recording or stream of one uses the DevTools screencast.
+  </p>
+
+  <h3 id="input">Input that doesn't wait</h3>
+  <p>
+    A host may send <code>input.pointer</code>, <code>input.wheel</code>, <code>input.key</code> and
+    <code>input.text</code> without an <code>id</code>: there is no reply, and a failure comes back
+    as an <code>input.failed</code> event. <code>input.batch</code> sends up to 1000 in order with one
+    reply. Pointer and wheel go through CEF's own input, so 1000 moves sent at once reached the page in
+    81–88 ms against 8.3 s before. <code>input.wheel</code> takes a trackpad's
+    <code>precise</code>, <code>phase</code> and <code>momentum</code>.
+  </p>
+
+  <h3 id="window">What a browser window needs</h3>
+  <ul class="ui-rows">
+    <li>
+      <code>view.zoom</code>
+      <span class="ui-detail">Chrome's zoom steps, or a factor</span>
+    </li>
+    <li>
+      <code>find.start</code>
+      <span class="ui-detail"
+        >Find in page, with <code>find.next</code>, <code>find.previous</code> and
+        <code>find.stop</code>; <code>view.find</code> events count the matches</span
+      >
+    </li>
+    <li>
+      <code>menus: true</code>
+      <span class="ui-detail"
+        >Context menus and <code>&lt;select&gt;</code> popups arrive as <code>view.menu</code> events
+        with their items; the host answers with <code>menu.answer</code></span
+      >
+    </li>
+    <li>
+      <code>profile</code>
+      <span class="ui-detail"
+        >A session's <code>hello</code> names a saved profile or <code>incognito</code>;
+        <code>cookies.import</code> lets the host bring cookies in</span
+      >
+    </li>
+  </ul>
+
+  <h3 id="hidden">Background tabs are hidden</h3>
+  <p>
+    A shared session hides the tabs nothing is using, as Chrome does with background tabs. A page
+    stays drawn while a viewer shows it, a command or wait runs on it, or a recording, stream or
+    frame subscription needs it, and for 30 seconds after. Hidden, it doesn't paint, its
+    <code>document.visibilityState</code> is <code>hidden</code> and its timers are throttled; any command
+    or viewer shows it again first. Eleven busy sites idle in <code>suitecut-session</code>
+    dropped from 340–550% CPU to about 30% on an M4. C++ embedders turn it on with
+    <code>LaunchOptions::hide_background_pages</code>.
   </p>
 </DocsLayout>

@@ -1,7 +1,7 @@
 // The hand-drawn diagrams on the home page, About and the docs, each with the
 // numbered explanation printed under it. Steps name the nodes they explain; the
 // first node of each step gets the step's number drawn on its corner.
-import { type Doodle } from '../lib/doodle.js'
+import { type Diagram } from '../lib/diagram.js'
 
 import { componentBySlug } from './components.js'
 
@@ -12,18 +12,16 @@ export interface Step {
 }
 
 export interface Explained {
-  readonly doodle: Doodle
+  readonly diagram: Diagram
   readonly steps: readonly Step[]
 }
 
 const engine: Explained = {
-  doodle: {
+  diagram: {
     width: 960,
     height: 470,
-    seed: 41,
-    flow: true,
     title:
-      'A C++ SDK, its C ABI, command-line and MCP sessions and the macOS embed kit all drive the suitecut engine. Out of it come recordings, live streams, views in your own app, and screenshots, PDFs and HAR files.',
+      'A C++ SDK, its C ABI, command-line and MCP sessions and the macOS embed kit all drive the Suitecut engine. Out of it come recordings, live streams, views in your own app, and screenshots, PDFs and HAR files.',
     nodes: [
       { id: 'cpp', x: 16, y: 34, w: 214, h: 80, label: 'C++ SDK', detail: 'SuiteCut::Client' },
       { id: 'abi', x: 16, y: 136, w: 214, h: 80, label: 'C ABI', detail: 'any language' },
@@ -43,10 +41,10 @@ const engine: Explained = {
         y: 112,
         w: 300,
         h: 236,
-        label: 'suitecut engine',
+        label: 'Suitecut engine',
         detail: 'Chromium, CEF 156\npaint + audio callbacks',
         shape: 'window',
-        fill: 'red',
+        fill: 'accent',
       },
       {
         id: 'recording',
@@ -56,7 +54,7 @@ const engine: Explained = {
         h: 80,
         label: 'recording',
         detail: 'at the rate you choose',
-        fill: 'yellow',
+        fill: 'ink',
       },
       {
         id: 'rtmp',
@@ -98,8 +96,8 @@ const engine: Explained = {
       { from: 'engine', to: 'artifacts' },
     ],
     texts: [
-      { x: 280, y: 454, text: 'one protocol in', muted: true, anchor: 'middle' },
-      { x: 680, y: 454, text: 'one clock out', muted: true, anchor: 'middle' },
+      { x: 280, y: 454, text: 'one protocol in', anchor: 'middle' },
+      { x: 680, y: 454, text: 'one clock out', anchor: 'middle' },
     ],
   },
   steps: [
@@ -127,11 +125,9 @@ const engine: Explained = {
 }
 
 const together: Explained = {
-  doodle: {
+  diagram: {
     width: 960,
     height: 390,
-    seed: 52,
-    flow: true,
     title:
       'A person in your app and an agent with a grant both reach the same session service, so they share tabs with the same page, cookies and storage, and each tab says who is in control.',
     nodes: [
@@ -143,7 +139,7 @@ const together: Explained = {
         h: 92,
         label: 'a person',
         detail: 'in your app',
-        fill: 'yellow',
+        fill: 'ink',
       },
       {
         id: 'agent',
@@ -164,7 +160,7 @@ const together: Explained = {
         label: 'session service',
         detail: 'one for both',
         shape: 'round',
-        fill: 'chrome',
+        fill: 'grey',
       },
       {
         id: 'tabs',
@@ -175,7 +171,7 @@ const together: Explained = {
         label: 'shared tabs',
         detail: 'same page, cookies\nand storage',
         shape: 'window',
-        fill: 'red',
+        fill: 'accent',
       },
     ],
     edges: [
@@ -204,11 +200,9 @@ const together: Explained = {
 }
 
 const recording: Explained = {
-  doodle: {
+  diagram: {
     width: 960,
     height: 380,
-    seed: 63,
-    flow: true,
     title:
       'A page in the engine gives frames and audio to the recorder, which resamples them onto one clock and encodes a file with FFmpeg, or with the hardware H.264 encoder on macOS.',
     nodes: [
@@ -221,7 +215,7 @@ const recording: Explained = {
         label: 'your page',
         detail: 'in the engine',
         shape: 'window',
-        fill: 'chrome',
+        fill: 'grey',
       },
       {
         id: 'frames',
@@ -254,7 +248,7 @@ const recording: Explained = {
         label: 'one clock',
         detail: 'newest real frame',
       },
-      { id: 'file', x: 818, y: 134, w: 126, h: 110, label: 'MP4 or\nWebM', fill: 'red' },
+      { id: 'file', x: 818, y: 134, w: 126, h: 110, label: 'MP4 or\nWebM', fill: 'accent' },
     ],
     edges: [
       { from: 'page', to: 'frames' },
@@ -289,11 +283,9 @@ const recording: Explained = {
 }
 
 const streaming: Explained = {
-  doodle: {
+  diagram: {
     width: 960,
     height: 380,
-    seed: 74,
-    flow: true,
     title:
       'A page in the engine gives frames and audio to an encoder, which publishes to an RTMP, RTMPS or TCP destination and reconnects if the connection drops.',
     nodes: [
@@ -306,7 +298,7 @@ const streaming: Explained = {
         label: 'your page',
         detail: 'in the engine',
         shape: 'window',
-        fill: 'chrome',
+        fill: 'grey',
       },
       {
         id: 'frames',
@@ -331,7 +323,7 @@ const streaming: Explained = {
         fill: 'blue',
       },
       { id: 'encoder', x: 586, y: 134, w: 176, h: 110, label: 'encoder', detail: 'fixed bitrate' },
-      { id: 'server', x: 818, y: 134, w: 126, h: 110, label: 'RTMP\nserver', fill: 'red' },
+      { id: 'server', x: 818, y: 134, w: 126, h: 110, label: 'RTMP\nserver', fill: 'accent' },
     ],
     edges: [
       { from: 'page', to: 'frames' },
@@ -342,7 +334,7 @@ const streaming: Explained = {
     ],
     texts: [
       { x: 881, y: 272, text: 'reconnects', size: 18, anchor: 'middle' },
-      { x: 881, y: 296, text: 'if it drops', muted: true, size: 18, anchor: 'middle' },
+      { x: 881, y: 296, text: 'if it drops', size: 18, anchor: 'middle' },
     ],
   },
   steps: [
@@ -370,10 +362,9 @@ const streaming: Explained = {
 }
 
 const simpleAgent: Explained = {
-  doodle: {
+  diagram: {
     width: 960,
-    height: 400,
-    seed: 85,
+    height: 424,
     title:
       'Your model uses three tools, observe, act and wait, against the page. Observe returns short refs; act and wait use them, all within one deadline.',
     nodes: [
@@ -385,7 +376,7 @@ const simpleAgent: Explained = {
         h: 108,
         label: 'your model',
         detail: 'decides what next',
-        fill: 'yellow',
+        fill: 'ink',
       },
       {
         id: 'observe',
@@ -427,7 +418,7 @@ const simpleAgent: Explained = {
         label: 'the page',
         detail: 'new refs replace\nthe old ones',
         shape: 'window',
-        fill: 'chrome',
+        fill: 'grey',
       },
     ],
     edges: [
@@ -438,9 +429,7 @@ const simpleAgent: Explained = {
       { from: 'act', to: 'page' },
       { from: 'wait', to: 'page' },
     ],
-    texts: [
-      { x: 425, y: 392, text: 'one deadline, 5 s by default', muted: true, anchor: 'middle' },
-    ],
+    texts: [{ x: 425, y: 408, text: 'one deadline, 5 s by default', anchor: 'middle' }],
   },
   steps: [
     {
@@ -467,7 +456,7 @@ const simpleAgent: Explained = {
 }
 
 const nativeClient: Explained = {
-  doodle: componentBySlug('native-sdk').doodle,
+  diagram: componentBySlug('native-sdk').diagram,
   steps: [
     {
       nodes: ['cpp', 'abi'],
@@ -487,13 +476,13 @@ const nativeClient: Explained = {
     {
       nodes: ['engine', 'chrome', 'firefox'],
       title: 'Three browsers',
-      text: 'The suitecut engine, an installed Chrome over a private CDP pipe, or Firefox over WebDriver BiDi.',
+      text: 'The Suitecut engine, an installed Chrome over a private CDP pipe, or Firefox over WebDriver BiDi.',
     },
   ],
 }
 
 const embed: Explained = {
-  doodle: componentBySlug('embed-kit').doodle,
+  diagram: componentBySlug('embed-kit').diagram,
   steps: [
     {
       nodes: ['app'],

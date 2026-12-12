@@ -1,9 +1,10 @@
 ---
-import ClockDoodle from '../../../components/ClockDoodle.astro'
+import ClockDiagram from '../../../components/ClockDiagram.astro'
 import CodeBlock from '../../../components/CodeBlock.astro'
 import Explainer from '../../../components/Explainer.astro'
 import { diagrams } from '../../../data/diagrams.js'
 import DocsLayout from '../../../layouts/DocsLayout.astro'
+import { windowCapture } from '../../../lib/benchmarks.js'
 import { sitePath } from '../../../lib/paths.js'
 
 const repo = 'https://github.com/skyaara/suitecut/blob/main'
@@ -15,7 +16,7 @@ const engineRows: Row[] = [
   ['Sound', 'CEF’s audio stream callback, 48 kHz stereo PCM with the time of its first sample'],
   [
     'Backpressure',
-    'Callbacks never wait on a pipe: one frame and 100 audio packets can be pending',
+    'Callbacks never wait on a pipe: one frame per page can be pending, replaced by a newer one; audio is queued whole',
   ],
   ['Not used', 'No screenshot loop, no browser extension and no open debugging port'],
 ]
@@ -29,21 +30,17 @@ const clockRows: Row[] = [
 
 const record = `{"id":3,"cmd":"record-start","path":"/abs/out.mp4","fps":60,"area":"page","width":0,"height":0,"audio":false,"ffmpegPath":"ffmpeg"}`
 
-const benchmark: readonly (readonly string[])[] = [
-  ['Chrome screencast, JPEG, 2x', '54–58', '32–40 ms', '11.7–12.7 s'],
-  ['Chrome screencast, PNG, 2x', '53', '41 ms', '12.7 s'],
-  ['Shared browser layer hook, 2x', '60', '18.5 ms', '1.7–2.3 s'],
-]
+const benchmark = windowCapture.map((row) => [row.capture, row.fps, row.gap, row.cpu])
 ---
 
 <DocsLayout
   title="How it works"
-  description="The moving parts of suitecut, from the paint callback to a recording, a live stream or an app's view."
+  description="The moving parts of Suitecut, from the paint callback to a recording, a live stream or an app's view."
   section="how-it-works"
 >
   <h1>How it works</h1>
   <p>
-    suitecut is a handful of native parts that hand each other frames and sound. This page follows a
+    Suitecut is a handful of native parts that hand each other frames and sound. This page follows a
     frame from the moment Chromium paints it to the moment it lands in a video, a live stream or an
     app's view.
   </p>
@@ -59,12 +56,12 @@ const benchmark: readonly (readonly string[])[] = [
     In the offscreen engine Chromium draws into memory instead of a window, and hands over each
     frame as it paints:
   </p>
-  <ul class="dp-rows">
+  <ul class="ui-rows">
     {
       engineRows.map(([key, value]) => (
         <li>
-          <span class="row-name">{key}</span>
-          <span class="dp-detail">{value}</span>
+          <span>{key}</span>
+          <span class="ui-detail">{value}</span>
         </li>
       ))
     }
@@ -77,13 +74,13 @@ const benchmark: readonly (readonly string[])[] = [
     repeats the last one. If several came, it keeps the newest and skips the others. Sound is cut at
     whole-sample boundaries for each tick, so even 29.97 fps never drifts.
   </p>
-  <ClockDoodle />
-  <ul class="dp-rows">
+  <ClockDiagram />
+  <ul class="ui-rows">
     {
       clockRows.map(([key, value]) => (
         <li>
-          <span class="row-name">{key}</span>
-          <span class="dp-detail">{value}</span>
+          <span>{key}</span>
+          <span class="ui-detail">{value}</span>
         </li>
       ))
     }
@@ -115,7 +112,7 @@ const benchmark: readonly (readonly string[])[] = [
     How it compares with the usual way to film Chrome, the DevTools screencast. On the same M4 Mac,
     the same 2x window and a page that redraws every frame for 5 seconds:
   </p>
-  <div class="table-wrap">
+  <div class="table-scroll">
     <table>
       <thead>
         <tr>
@@ -148,7 +145,7 @@ const benchmark: readonly (readonly string[])[] = [
   <h2 id="window-sound">Sound from a window</h2>
   <p>
     With <code>"audio": true</code>, CEF hands over the front tab's sound. CEF silences a page while
-    it captures it, so suitecut only asks for the sound while such a recording runs, and plays it
+    it captures it, so Suitecut only asks for the sound while such a recording runs, and plays it
     back to the speakers itself. The person using the window hears the page as usual.
   </p>
   <p>
@@ -166,7 +163,9 @@ const benchmark: readonly (readonly string[])[] = [
   <Explainer explained={diagrams.nativeClient} />
   <p>
     In the macOS embed kit, an app opens a session, shows tabs in its own views and lets an agent
-    work in the same tabs. Each tab is controlled by one side at a time.
+    work in the same tabs. Each tab is controlled by one side at a time. <a
+      href={sitePath('/docs/embedding')}>Embedding</a
+    > has the API.
   </p>
   <Explainer explained={diagrams.together} />
 
@@ -181,39 +180,3 @@ const benchmark: readonly (readonly string[])[] = [
     options.
   </p>
 </DocsLayout>
-
-<style>
-  .row-name {
-    color: var(--heading);
-    font-weight: 600;
-  }
-
-  .table-wrap {
-    overflow-x: auto;
-    margin: var(--space-6) 0;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 16px;
-    line-height: 24px;
-  }
-
-  th,
-  td {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-    white-space: nowrap;
-  }
-
-  th {
-    color: var(--heading);
-    font-weight: 600;
-  }
-
-  td:first-child {
-    white-space: normal;
-  }
-</style>

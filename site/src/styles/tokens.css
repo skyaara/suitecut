@@ -1,4 +1,4 @@
-/* Deli Paper — generated from tokens.json */
+/* Design tokens: colours, type, spacing and motion. */
 
 @font-face {
   font-family: 'Manrope Variable';
@@ -27,8 +27,6 @@
   --credit: #1e7a4c;
   --debit: #c4302b;
   --focus: #0a0a0a;
-  --deli-ink: #111111;
-  --deli-paper: #f7f7f7;
   --ledger-credit: #bae0c4;
   --ledger-debit: #f4c9c3;
   --ledger-credit-ink: #267046;
@@ -57,8 +55,6 @@
   --credit: #4cc38a;
   --debit: #ff7a6e;
   --focus: #f2f1ed;
-  --deli-ink: #111111;
-  --deli-paper: #f7f7f7;
   --ledger-credit: #bae0c4;
   --ledger-debit: #f4c9c3;
   --ledger-credit-ink: #267046;
@@ -78,11 +74,6 @@
   --space-16: 64px;
   --space-18: 72px;
   --space-30: 120px;
-  --radius-none: 0px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-phone: 12%;
-  --radius-pill: 999px;
   --card-width: 51.2rem;
   --measure: 32rem;
   --breakpoint: 720px;

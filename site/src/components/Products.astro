@@ -1,0 +1,427 @@
+---
+// What Suitecut ships, one card per product in a row that snaps from card to card:
+// what it is, who it is for, three facts and a real example, with a link to its page.
+// The buttons over the row jump to a card and follow it as the row scrolls. Each card
+// says which ways in it serves, so a drawing elsewhere on the page can follow along: the
+// box gets a `products:change` event with the card's index whenever the card changes.
+import { Code } from 'astro:components'
+
+import { components } from '../data/components.js'
+import { sitePath } from '../lib/paths.js'
+import Icon from './Icon.astro'
+
+interface Props {
+  /** For each card, in order: its slug, who it is for, the facts and example to show. */
+  picks: readonly { slug: string; who: string; facts: readonly string[]; example: string }[]
+}
+
+const { picks } = Astro.props
+const cards = picks.flatMap((pick) => {
+  const product = components.find((item) => item.slug === pick.slug)
+  if (!product) return []
+  const examples = [product.start, ...product.examples]
+  const example = examples.find((item) => item.title === pick.example) ?? product.start
+  const facts = pick.facts.flatMap((name) => product.facts.filter(([key]) => key === name))
+  return [{ ...pick, product, example, facts }]
+})
+---
+
+<div class="pr" data-products>
+  <div class="pr-nav">
+    {
+      cards.map((card, index) => (
+        <button type="button" data-go={index} aria-current={index === 0 ? 'true' : 'false'}>
+          <span class="pr-who">{card.who}</span>
+          <code>{card.product.name}</code>
+        </button>
+      ))
+    }
+    <div class="pr-arrows">
+      <button type="button" data-step="-1" aria-label="Previous product">
+        <Icon name="arrow" />
+      </button>
+      <button type="button" data-step="1" aria-label="Next product">
+        <Icon name="arrow" />
+      </button>
+    </div>
+  </div>
+
+  <div class="pr-track" data-track tabindex="0" aria-label="What Suitecut ships, one card each">
+    {
+      cards.map((card, index) => (
+        <article class="pr-card" data-card={index} aria-label={card.product.name}>
+          <div class="pr-text">
+            <h3>{card.product.name}</h3>
+            <p class="pr-line">{card.product.line}</p>
+            <dl>
+              {card.facts.map(([key, value]) => (
+                <div>
+                  <dt>{key}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <a href={sitePath(`/components/${card.product.slug}`)}>
+              All about {card.product.name} <Icon name="arrow" />
+            </a>
+          </div>
+          <div class="pr-code">
+            <p>{card.example.title}</p>
+            <Code
+              code={card.example.code}
+              lang={card.example.language === 'sh' ? 'bash' : card.example.language}
+              theme="one-light"
+            />
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  function wire(root: HTMLElement) {
+    if (root.dataset.wired !== undefined) return
+    root.dataset.wired = ''
+    const track = root.querySelector<HTMLElement>('[data-track]')
+    const cards = [...root.querySelectorAll<HTMLElement>('[data-card]')]
+    const nav = [...root.querySelectorAll<HTMLButtonElement>('[data-go]')]
+    if (!track || cards.length === 0) return
+    let current = 0
+    // While the row slides to a chosen card, the cards it passes on the way don't count.
+    let heading: number | undefined
+    const mark = (index: number) => {
+      if (heading !== undefined && index !== heading) return
+      heading = undefined
+      if (index === current) return
+      current = index
+      nav.forEach((button, at) => button.setAttribute('aria-current', String(at === index)))
+      root.dispatchEvent(new CustomEvent('products:change', { detail: index, bubbles: true }))
+    }
+    const go = (index: number) => {
+      const target = Math.max(0, Math.min(cards.length - 1, index))
+      const card = cards[target]
+      if (!card) return
+      heading = target === current ? undefined : target
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      track.scrollTo({ left: card.offsetLeft, behavior: still ? 'auto' : 'smooth' })
+    }
+    // A person scrolling the row themself takes over from any slide in progress.
+    for (const type of ['wheel', 'touchstart', 'pointerdown'] as const) {
+      track.addEventListener(type, () => (heading = undefined), { passive: true })
+    }
+    nav.forEach((button, index) => button.addEventListener('click', () => go(index)))
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-step]')) {
+      button.addEventListener('click', () => go((heading ?? current) + Number(button.dataset.step)))
+    }
+    track.addEventListener('keydown', (event) => {
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+      if (step === 0) return
+      event.preventDefault()
+      go((heading ?? current) + step)
+    })
+    // The card that fills most of the row is the current one.
+    const seen = new Map<Element, number>()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) seen.set(entry.target, entry.intersectionRatio)
+        let best = current
+        let most = 0
+        cards.forEach((card, index) => {
+          const ratio = seen.get(card) ?? 0
+          if (ratio > most) {
+            most = ratio
+            best = index
+          }
+        })
+        if (most > 0.5) mark(best)
+      },
+      { root: track, threshold: [0.25, 0.5, 0.75, 1] },
+    )
+    cards.forEach((card) => observer.observe(card))
+    // Other parts of the page can ask for a card.
+    root.addEventListener('products:go', (event) => {
+      if (event instanceof CustomEvent && typeof event.detail === 'number') go(event.detail)
+    })
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll<HTMLElement>('[data-products]').forEach(wire)
+  })
+</script>
+
+<style>
+  .pr {
+    position: relative;
+  }
+
+  /* The products, named in a row; the current one is underlined. */
+  .pr-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    background: var(--paper);
+  }
+
+  .pr-nav > button {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 0.2rem;
+    padding: 1rem 1.1rem 1.1rem;
+    border: 0;
+    border-left: 1px solid var(--line);
+    color: var(--muted);
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      color var(--duration-hover) var(--ease-hover),
+      background-color var(--duration-hover) var(--ease-hover);
+  }
+
+  .pr-nav > button:first-child {
+    border-left: 0;
+  }
+
+  .pr-nav > button::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: var(--heading);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 400ms var(--ease-out);
+  }
+
+  .pr-nav > button:hover {
+    background: var(--card-sunken);
+  }
+
+  .pr-nav > button[aria-current='true'] {
+    color: var(--heading);
+  }
+
+  .pr-nav > button[aria-current='true']::after {
+    transform: none;
+  }
+
+  .pr-who {
+    font-size: 14px;
+  }
+
+  .pr-nav code {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The row itself: one card at a time, with the next one peeking in. */
+  .pr-track {
+    position: relative;
+    display: grid;
+    grid-auto-columns: calc(100% - 3rem);
+    grid-auto-flow: column;
+    gap: 1rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    outline: none;
+  }
+
+  .pr-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pr-track:focus-visible .pr-card {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  .pr-card {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    scroll-snap-align: start;
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .pr-text {
+    display: grid;
+    align-content: start;
+    gap: 0.9rem;
+    padding: clamp(1.4rem, 3vw, 2.25rem);
+  }
+
+  .pr-text h3 {
+    margin: 0;
+    color: var(--heading);
+    font-size: clamp(1.35rem, 2vw, 1.75rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .pr-line {
+    margin: 0;
+    color: var(--text);
+    font-size: 16.5px;
+    line-height: 1.55;
+  }
+
+  .pr-text dl {
+    display: grid;
+    margin: 0.4rem 0 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .pr-text dl > div {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    gap: 1rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  .pr-text dt {
+    color: var(--muted);
+  }
+
+  .pr-text dd {
+    margin: 0;
+    color: var(--text);
+  }
+
+  .pr-text a {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+    color: var(--heading);
+    font-size: 15px;
+    text-decoration: none;
+  }
+
+  .pr-text a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .pr-text a :global(.icon) {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .pr-code {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-width: 0;
+    border-left: 1px solid var(--line);
+    background: var(--card-sunken);
+  }
+
+  .pr-code > p {
+    margin: 0;
+    padding: 0.75rem 1.1rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  .pr-code :global(pre) {
+    max-height: 26rem;
+    margin: 0;
+    padding: 1.1rem;
+    overflow-x: auto;
+    background: transparent !important;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  /* Previous and next, at the end of the row of names. */
+  .pr-arrows {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0 1rem;
+    border-left: 1px solid var(--line);
+  }
+
+  .pr-arrows button {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--rule-strong);
+    color: var(--heading);
+    background: var(--paper);
+    cursor: pointer;
+    transition: background-color var(--duration-hover) var(--ease-hover);
+  }
+
+  .pr-arrows button:hover {
+    background: var(--card-sunken);
+  }
+
+  .pr-arrows button:first-child :global(.icon) {
+    transform: rotate(180deg);
+  }
+
+  .pr-arrows :global(.icon) {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  @media (max-width: 62rem) {
+    .pr-card {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pr-code {
+      border-top: 1px solid var(--line);
+      border-left: 0;
+    }
+
+    .pr-nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pr-arrows {
+      display: none;
+    }
+
+    .pr-nav > button:nth-child(3) {
+      border-left: 0;
+    }
+
+    .pr-nav > button:nth-child(n + 3) {
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .pr-track {
+      grid-auto-columns: calc(100% - 1.5rem);
+    }
+
+    .pr-nav code {
+      display: none;
+    }
+
+    .pr-text dl > div {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.2rem;
+    }
+  }
+</style>
