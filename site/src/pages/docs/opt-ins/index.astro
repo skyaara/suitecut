@@ -126,8 +126,8 @@ const hosts: [string, string, string, string, string][] = [
   </p>
   <p class="note">
     This page describes 0.1.2. In 0.1.1 the <code>devtools</code>, <code>submit</code>,
-    <code>result</code> and <code>cancel</code> tools are in the <code>debug</code> group, and the engine
-    always sends events and keeps response bodies. New in 0.1.2 are
+    <code>result</code> and <code>cancel</code> tools were in the <code>debug</code> group, and the engine
+    always sent events and kept response bodies. New in 0.1.2 are
     <code>response_bodies</code>, <code>events</code>, <code>network_events</code>,
     <code>hold_dialogs</code> and <code>hide_background_pages</code> in
     <code>LaunchOptions</code>; <code>--response-bodies</code>, <code>--events</code>, their
@@ -314,8 +314,11 @@ const hosts: [string, string, string, string, string][] = [
     <li>
       <code>suitecut-session</code> only when it is started with the group. Connections in the host role
       then have it. An agent has it only from a grant that names
-      <code>devtools</code>, never by joining without a grant, and a grant can't add it to a service
-      started without it.
+      <code>devtools</code>: not by joining without a grant, and not from a grant of
+      <code>all</code>. A grant can't add it to a service started without it. A session started with <code
+        >all</code
+      > also has <code>command</code>, <code>batch</code> and
+      <code>bidi</code>, which send raw engine and BiDi commands; the same rule covers them.
     </li>
     <li>A C++ program always, because groups don't gate it.</li>
   </ul>
@@ -330,8 +333,8 @@ const hosts: [string, string, string, string, string][] = [
     The session's <code>--tools</code> is the most any connection can have, and defaults to
     <code>core,debug,media</code>. A host connection has all of it. An agent with a grant gets the
     groups the grant names that the session has; a grant that names none gives
-    <code>core</code>. An agent without a grant gets the session's groups except
-    <code>devtools</code>. The reply to an agent's <code>hello</code>, which
+    <code>core</code>. An agent without a grant gets the session's tools except the raw protocol
+    ones. The reply to an agent's <code>hello</code>, which
     <code>sc_session_describe</code> returns, lists what it got. A call to a tool the session has and
     the agent doesn't is refused with <code>forbidden</code>.
   </p>
@@ -349,8 +352,8 @@ const hosts: [string, string, string, string, string][] = [
       <code>--protocol-0 off</code>
       <span class="ui-detail"
         >Turns off protocol 0, which the service speaks by default for apps built before roles and
-        grants. A protocol 0 connection acts as a host with the session's tools except the
-        <code>devtools</code> group, which it never reaches, and
+        grants. A protocol 0 connection acts as a host with the session's tools except the raw
+        protocol ones, which it never reaches, and
         <code>--grants required</code> doesn't apply to it.</span
       >
     </li>

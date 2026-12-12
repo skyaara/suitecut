@@ -9,6 +9,7 @@ import {
   clientSetup,
   reproduceCapture,
 } from '../../lib/benchmarks.js'
+import { sitePath } from '../../lib/paths.js'
 
 const format = (value: number) =>
   value < 10 ? value.toFixed(2) : value.toFixed(2).replace(/\.00$/u, '')
@@ -24,6 +25,14 @@ const format = (value: number) =>
     Only the latest valid measurements on the CEF 156 engine are published. Each one names its
     commit, host and workload, and how to run it again. The recording numbers were measured on the
     engine's earlier CEF 156.0.7 pin.
+  </p>
+
+  <h2 id="eba">EBA: five tools on the same local tasks</h2>
+  <p>
+    <a href={sitePath('/benchmarks/eba')}>EBA</a> is a benchmark of its own, open to any tool: 36 control
+    tasks on a local site that grades them, what each tool's snapshot shows, what a session costs and
+    what an agent can read without being given it. Its page has the results for Suitecut, Playwright MCP,
+    Chrome DevTools MCP, agent-browser and browser-use.
   </p>
 
   <AgentBenchmarks />

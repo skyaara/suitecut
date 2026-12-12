@@ -125,7 +125,7 @@ suitecut-native-control --connect 9222 --mcp`
 
   <h2 id="build">Build and install</h2>
   <p>
-    You need CMake 3.20 or newer, a C++20 compiler, threads, OpenSSL and ZLIB. 0.1.1 is qualified on
+    You need CMake 3.20 or newer, a C++20 compiler, threads, OpenSSL and ZLIB. 0.1.2 is qualified on
     macOS ARM64; Linux builds from source but wasn't tested for it.
   </p>
   <CodeBlock label="Terminal" code={buildCommands} />
@@ -159,8 +159,9 @@ suitecut-native-control --connect 9222 --mcp`
   <p>
     <code>SimpleAgent</code> gives a model three tools: <code>observe</code>, <code>act</code> and
     <code>wait</code>. An observation gives every control a short ref, and <code>act</code> takes a ref.
-    In 0.1.1 each observation replaces the refs of the one before, so a stale ref is rejected;
-    <a href="#main">on main</a> a ref keeps naming the same element for as long as it is in the page.
+    A ref <a href="#stable-refs">keeps naming the same element</a> for as long as it is in the page. In
+    0.1.1 each observation replaced the refs of the one before, so a ref from an earlier observation was
+    rejected.
   </p>
   <Explainer explained={diagrams.simpleAgent} />
   <p>
@@ -176,8 +177,8 @@ suitecut-native-control --connect 9222 --mcp`
   </p>
   <CodeBlock label="Terminal" code={cliSession} />
   <p>
-    In 0.1.1 an action's reply is a new observation with new refs, so <code>--response none</code>
-    keeps the refs from the last observation valid. Use
+    An action's reply holds <a href="#changes">what changed on the page</a>, and
+    <code>--response none</code> skips it. In 0.1.1 the reply was a new observation with new refs. Use
     <code>help</code>, <code>tools</code> or <code>profiles</code> to explore without launching a browser.
     Files written with <code>--output</code> are created with mode 0600. Named sessions need POSIX.
   </p>
@@ -206,11 +207,8 @@ suitecut-native-control --connect 9222 --mcp`
     <code>--browser-arg</code> and <code>--headed</code> are also supported.
   </p>
 
-  <h2 id="main">On main since 0.1.1</h2>
-  <p class="note is-unreleased">
-    Everything in this section is on the main branch and listed as unreleased in the changelog. The
-    0.1.1 archives don't have it; build from source to use it.
-  </p>
+  <h2 id="main">New in 0.1.2</h2>
+  <p>The 0.1.1 archives have none of what this section describes.</p>
 
   <h3 id="outline">Observations are an outline</h3>
   <p>
@@ -317,8 +315,51 @@ suitecut-native-control --connect 9222 --mcp`
   </p>
   <CodeBlock code={recordingTool} label="Terminal" lang="bash" />
 
-  <h2 id="in-0-1-2">In 0.1.2</h2>
-  <p>These two are in 0.1.2 and not in the 0.1.1 archives.</p>
+  <h3 id="dialogs">Dialogs, drag, frames and opened tabs on the engine</h3>
+  <p>Four things an agent could not do on Suitecut's own engine in 0.1.1 work in 0.1.2:</p>
+  <ul class="ui-rows">
+    <li>
+      Dialogs
+      <span class="ui-detail"
+        >The command line and MCP start the engine holding every alert, confirm and prompt.
+        <code>observe</code> with <code>mode: "dialogs"</code> lists the ones waiting, and
+        <code>act</code> with <code>action: "dialog"</code> answers the oldest. One nobody answers is
+        dismissed after 30 seconds. A click whose handler opens a dialog fails with the code
+        <code>dialogOpen</code> and lists it.</span
+      >
+    </li>
+    <li>
+      Drag
+      <span class="ui-detail"
+        ><code>act</code> with <code>action: "drag"</code> drops one element on another, for HTML drag
+        and drop and for pointer-event drags.</span
+      >
+    </li>
+    <li>
+      Frames
+      <span class="ui-detail"
+        ><code>observe</code> with <code>mode: "frames"</code> returns the page's frame tree. A frame
+        of another site is no longer missing from snapshots after a cold load.</span
+      >
+    </li>
+    <li>
+      Opened tabs
+      <span class="ui-detail"
+        ><code>pages</code> with <code>action: "list"</code> includes a tab the page opened by itself,
+        so the agent can switch to it.</span
+      >
+    </li>
+  </ul>
+
+  <h3 id="url-schemes">Agents open only the URL schemes the host allows</h3>
+  <p>
+    <code>navigate</code> and <code>pages new</code> refuse a URL whose scheme the host did not allow.
+    The command line and MCP allow http, https, about and data; <code>--allow-schemes LIST</code> changes
+    that. In a shared session agents follow the session's
+    <code>--allow-schemes</code>, http and https by default. In 0.1.1 an agent could open a
+    <code>file:</code> URL and read the file. <a href={sitePath('/docs/opt-ins')}>Opt-ins</a> lists every
+    switch of this kind.
+  </p>
 
   <h3 id="raw-devtools">Raw protocol access is its own group</h3>
   <p>

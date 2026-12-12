@@ -81,7 +81,7 @@ const repo = 'https://github.com/skyaara/suitecut'
   <ul>
     <li>
       The current release is the <a href={sitePath('/docs#release')}>{release.name}</a>, for macOS
-      ARM64 and the line's second native-only release. Interfaces can still change before 1.0.
+      ARM64 and the line's third native-only release. Interfaces can still change before 1.0.
     </li>
     <li>
       Its SDK archives, embed kit and full runtime are a
@@ -89,15 +89,14 @@ const repo = 'https://github.com/skyaara/suitecut'
       published to a package registry.
     </li>
     <li>
-      Linux x64 builds from source but wasn't tested for {release.version}. Since the release, every
-      push builds and tests the client SDK on Linux x64 and macOS ARM64 and builds the engine in
+      Linux x64 builds from source but wasn't tested for {release.version}. Every push builds and
+      tests the client SDK on Linux x64 and macOS ARM64 and builds the engine in
       <a href={`${repo}/blob/main/docs/ci.md`}>GitHub Actions</a>. Windows runtime packaging isn't
       implemented yet.
     </li>
     <li>
-      Work since the release is on the main branch and listed as unreleased in the
-      <a href={`${repo}/blob/main/CHANGELOG.md`}>changelog</a>. The docs mark it where they describe
-      it.
+      The <a href={`${repo}/blob/main/CHANGELOG.md`}>changelog</a> lists what changed since 0.1.1. Each
+      docs page that describes a change has a section headed New in {release.version}.
     </li>
     <li>
       The earlier Node.js packages, including the npm package and the video renderer, were removed

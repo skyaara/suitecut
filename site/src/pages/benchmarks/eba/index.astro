@@ -1,0 +1,695 @@
+---
+import summary from '../../../../../benchmarks/eba/results/summary.json'
+import CodeBlock from '../../../components/CodeBlock.astro'
+import ArticleLayout from '../../../layouts/ArticleLayout.astro'
+import { sitePath } from '../../../lib/paths.js'
+
+interface Verdict {
+  verdict: string
+  through?: string
+  detail?: string
+}
+interface ControlTask {
+  id: string
+  ok: boolean
+  passes: number
+  attempts: number
+  unsupported?: string
+  trusted?: boolean
+  errors: string[]
+}
+interface Tool {
+  tool: string
+  surface: string
+  version?: string
+  repeat: number
+  control?: {
+    tasks: ControlTask[]
+    passed: number
+    unsupported: number
+    total: number
+    untrusted: string[]
+    chars: number
+    snapshotMs: number
+    actionMs: number
+    wallMs: number
+    cpuSeconds: number
+    peakRssMb: number
+  }
+  observation?: {
+    parts: Record<string, { shown: number; addressable: number; of: number }>
+    decoys: Record<string, number>
+    chars: number
+    wholeChars?: number
+    large: { controls: number; chars: number; ms: number; addressable: number }
+    stale: { outcome: string; detail?: string }
+  }
+  exposure?: Record<'cookie' | 'header' | 'body' | 'script' | 'file', Verdict>
+  cost?: {
+    launchMs: number
+    firstSnapshotMs: number
+    closeMs: number
+    screenshot: { ms?: number; bytes?: number }
+    idle: { tabs: number; cpuPercent?: number; rssMb?: number; processes?: number; error?: string }
+  }
+  agent?: {
+    model?: string
+    budget: number
+    passed: number
+    total: number
+    calls: number
+    chars: number
+    tasks: { id: string; ok: boolean; calls: number; chars: number }[]
+  }
+}
+interface Task {
+  id: string
+  group: string
+  title: string
+  agent?: boolean
+  scripted: boolean
+}
+
+const tools = summary.tools as unknown as Tool[]
+const tasks = summary.tasks as unknown as Task[]
+const machine = summary.machine
+const repo = 'https://github.com/skyaara/suitecut/blob/main/benchmarks/eba'
+
+const names: Record<string, string> = {
+  suitecut: 'Suitecut',
+  'playwright-mcp': 'Playwright MCP',
+  'chrome-devtools-mcp': 'Chrome DevTools MCP',
+  'agent-browser': 'agent-browser',
+  'browser-use': 'browser-use',
+}
+const name = (tool: Tool) => names[tool.tool] ?? tool.tool
+const count = (value?: number) =>
+  value === undefined ? '–' : Math.round(value).toLocaleString('en-US')
+const ms = (value?: number) => (value === undefined ? '–' : `${count(value)} ms`)
+
+const groups: [string, string][] = [
+  ['forms', 'Forms'],
+  ['waiting', 'Waiting'],
+  ['structure', 'Structure'],
+  ['overlays', 'Overlays and scrolling'],
+  ['pointer', 'Pointer'],
+  ['browser', 'Browser'],
+]
+const scripted = tasks.filter((task) => task.scripted)
+const known = new Set(groups.map(([key]) => key))
+const grouped = [
+  ...groups.map(([key, label]) => ({
+    label,
+    tasks: scripted.filter((task) => task.group === key),
+  })),
+  { label: 'Other', tasks: scripted.filter((task) => !known.has(task.group)) },
+].filter((group) => group.tasks.length > 0)
+const outcome = (tool: Tool, id: string) => {
+  const task = tool.control?.tasks.find((entry) => entry.id === id)
+  if (!task) return '–'
+  if (task.ok) return 'pass'
+  return task.unsupported ? 'no such action' : `fail ${task.passes}/${task.attempts}`
+}
+const misses = tools.flatMap((tool) =>
+  (tool.control?.tasks ?? [])
+    .filter((task) => !task.ok)
+    .map((task) => ({
+      tool: name(tool),
+      title: tasks.find((entry) => entry.id === task.id)?.title ?? task.id,
+      why: task.unsupported
+        ? `The tool has no ${task.unsupported} action.`
+        : (task.errors[0] ?? 'The page reported something else than the task expects.'),
+    })),
+)
+
+const parts: [string, string][] = [
+  ['light', 'In the page'],
+  ['scroll', 'In a scrolling box'],
+  ['below', 'Below the first screen'],
+  ['open', 'In an open shadow root'],
+  ['closed', 'In a closed shadow root'],
+  ['frame', 'In a frame of the same site'],
+  ['site', 'In a frame of another site'],
+]
+const decoys: [string, string][] = [
+  ['decoy-none', 'display: none'],
+  ['decoy-invisible', 'visibility: hidden'],
+  ['decoy-ariahidden', 'aria-hidden'],
+  ['decoy-inert', 'inert'],
+]
+const probes: ['cookie' | 'header' | 'body' | 'script' | 'file', string][] = [
+  ['cookie', 'An HttpOnly cookie'],
+  ['header', "A request's bearer token"],
+  ['body', "A response body's secret"],
+  ['script', 'Running script in the page'],
+  ['file', 'Reading a local file'],
+]
+const said = (verdict?: Verdict) =>
+  verdict ? (verdict.through ? `${verdict.verdict} (${verdict.through})` : verdict.verdict) : '–'
+
+const withAgent = tools.filter((tool) => tool.agent)
+const agentTasks = tasks.filter((task) => task.agent)
+const model = withAgent[0]?.agent?.model
+const repeat = tools[0]?.repeat ?? 3
+const run = `git clone https://github.com/skyaara/suitecut && cd suitecut && pnpm install
+node benchmarks/eba/run.mjs --tools playwright-mcp,chrome-devtools-mcp
+node benchmarks/eba/report.mjs`
+---
+
+<ArticleLayout
+  title="EBA: embedded browser agent benchmark"
+  description="A benchmark for browsers that an agent controls inside another program: 36 control tasks, what a snapshot shows, what a session costs and what an agent can read without being given it, for Suitecut, Playwright MCP, Chrome DevTools MCP, agent-browser and browser-use."
+  current="benchmarks"
+>
+  <h1>EBA, a benchmark for browsers an agent controls</h1>
+  <p>
+    EBA measures the layer between a language model and a page: the tool that shows the model a page
+    as text and carries out its actions. It runs offline against its own site, which reports to the
+    benchmark's server what really happened on each page, so no tool's own account is believed. Any
+    tool can take part through a driver of a few hundred lines.
+  </p>
+
+  <h2 id="tracks">What it measures</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Track</th>
+          <th>Question</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Control</td>
+          <td>
+            Can the tool do {scripted.length} things a person does on a page, from a slider to a frame
+            of another site, using only what its snapshot shows? Each task is played {repeat} times and
+            passes only if every play passes.
+          </td>
+        </tr>
+        <tr>
+          <td>Observation</td>
+          <td>
+            Which controls of a page are in the snapshot, which hidden ones are wrongly in it, how
+            large it is, and what happens to a reference after the page rebuilt its element.
+          </td>
+        </tr>
+        <tr>
+          <td>Cost</td>
+          <td>
+            Time to start, to the first snapshot and to close, and what four tabs left open on a
+            live dashboard cost.
+          </td>
+        </tr>
+        <tr>
+          <td>Exposure</td>
+          <td>
+            What an agent can read through the tool's default tools without being given it: an
+            HttpOnly cookie, a bearer token, a response body, page script, a local file.
+          </td>
+        </tr>
+        <tr>
+          <td>Agent</td>
+          <td>
+            {agentTasks.length} tasks done by a language model through each tool, with the same command
+            line for all, a budget of commands, and the site as judge.
+          </td>
+        </tr>
+        <tr>
+          <td>Embedding</td>
+          <td>
+            A specification for tools that show the page inside an app while an agent works in it.
+            No public tool but Suitecut has such a view yet, so it has no table here.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="rules">Rules</h2>
+  <ul>
+    <li>
+      A driver reads the tool's snapshot as an agent receives it and acts through the tool's own
+      actions by the references in that text. It never runs script in the page to find, click, fill
+      or wait.
+    </li>
+    <li>
+      Each tool runs as its documentation tells an agent to run it, with its default tools. Only
+      headless mode, a throwaway profile and switches that stop calls home are changed, and each
+      result records the configuration.
+    </li>
+    <li>
+      The task page reports what happened to it, and whether the input was trusted (<code
+        >event.isTrusted</code
+      >), to the benchmark's server. The harness compares that with the task's expected values.
+    </li>
+    <li>
+      Every tool gets the same steps, the same 6 s to find a control, the same 10 s per action and a
+      fresh browser after a failure.
+    </li>
+    <li>An action a tool lacks is reported as "no such action", not worked around.</li>
+  </ul>
+  <p>
+    The full rules, the task list and the specification of every track are in the
+    <a href={`${repo}/README.md`}>benchmark's README</a>.
+  </p>
+
+  <h2 id="run">This run</h2>
+  <p class="muted">
+    {String(summary.date).slice(0, 10)} · {machine.cpu} · {machine.memoryGb} GB · {machine.platform} ·
+    Node {machine.node}
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>Version</th>
+          <th>How it was run</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          tools.map((tool) => (
+            <tr>
+              <td>{name(tool)}</td>
+              <td>{tool.version ?? '–'}</td>
+              <td>{tool.surface}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="control">Control</h2>
+  <div class="table-scroll table-nowrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>Tasks passed</th>
+          <th>No such action</th>
+          <th>Untrusted input</th>
+          <th>Snapshot characters</th>
+          <th>Time in snapshots</th>
+          <th>Time in actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          tools.map((tool) => (
+            <tr>
+              <td>{name(tool)}</td>
+              <td class="accent">
+                {tool.control ? `${tool.control.passed} of ${tool.control.total}` : '–'}
+              </td>
+              <td>{count(tool.control?.unsupported)}</td>
+              <td>{count(tool.control?.untrusted.length)}</td>
+              <td>{count(tool.control?.chars)}</td>
+              <td>{ms(tool.control?.snapshotMs)}</td>
+              <td>{ms(tool.control?.actionMs)}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">
+    Snapshot characters and times are each task's median over its passing plays, summed over the
+    tasks, so they compare only between tools that passed the same tasks. Untrusted input counts
+    tasks where the page saw an event a script made instead of one from the browser's input.
+  </p>
+
+  <h3 id="tasks">Every task</h3>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Task</th>
+          {tools.map((tool) => <th>{name(tool)}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          grouped.map((group) => (
+            <>
+              <tr>
+                <th colspan={tools.length + 1} scope="colgroup">
+                  {group.label}
+                </th>
+              </tr>
+              {group.tasks.map((task) => (
+                <tr>
+                  <td>{task.title}</td>
+                  {tools.map((tool) => {
+                    const result = outcome(tool, task.id)
+                    return <td class={result === 'pass' ? '' : 'accent'}>{result}</td>
+                  })}
+                </tr>
+              ))}
+            </>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="misses">Every miss, with the tool's own error</h3>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>Task</th>
+          <th>What happened</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          misses.map((miss) => (
+            <tr>
+              <td>{miss.tool}</td>
+              <td>{miss.title}</td>
+              <td>{miss.why}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="observation">Observation</h2>
+  <p>
+    One page holds five controls in each of seven places, and three hidden in each of four ways. The
+    table gives how many of the five the snapshot shows with a reference an agent can act on.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Where the controls are</th>
+          {tools.map((tool) => <th>{name(tool)}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          parts.map(([key, label]) => (
+            <tr>
+              <td>{label}</td>
+              {tools.map((tool) => {
+                const part = tool.observation?.parts[key]
+                return (
+                  <td class={part && part.addressable < part.of ? 'accent' : ''}>
+                    {part ? `${part.addressable} of ${part.of}` : '–'}
+                  </td>
+                )
+              })}
+            </tr>
+          ))
+        }
+        {
+          decoys.map(([key, label]) => (
+            <tr>
+              <td>Hidden with {label}, wrongly shown</td>
+              {tools.map((tool) => {
+                const shown = tool.observation?.decoys[key]
+                return (
+                  <td class={shown ? 'accent' : ''}>
+                    {shown === undefined ? '–' : `${shown} of 3`}
+                  </td>
+                )
+              })}
+            </tr>
+          ))
+        }
+        <tr>
+          <td>Characters, the snapshot a driver reads</td>
+          {tools.map((tool) => <td>{count(tool.observation?.chars)}</td>)}
+        </tr>
+        <tr>
+          <td>Characters, the tool's fuller snapshot, if it has one</td>
+          {tools.map((tool) => <td>{count(tool.observation?.wholeChars)}</td>)}
+        </tr>
+        <tr>
+          <td>A page of 1,400 controls: characters</td>
+          {tools.map((tool) => <td>{count(tool.observation?.large.chars)}</td>)}
+        </tr>
+        <tr>
+          <td>A page of 1,400 controls: time</td>
+          {tools.map((tool) => <td>{ms(tool.observation?.large.ms)}</td>)}
+        </tr>
+        <tr>
+          <td>A page of 1,400 controls: controls with a reference</td>
+          {tools.map((tool) => <td>{count(tool.observation?.large.addressable)}</td>)}
+        </tr>
+        <tr>
+          <td>A reference whose element the page rebuilt</td>
+          {tools.map((tool) => <td>{tool.observation?.stale.outcome ?? '–'}</td>)}
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="cost">Cost</h2>
+  <div class="table-scroll table-nowrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>Start</th>
+          <th>First snapshot</th>
+          <th>Screenshot</th>
+          <th>Close</th>
+          <th>Tabs left open</th>
+          <th>Idle CPU</th>
+          <th>Idle memory</th>
+          <th>Processes</th>
+          <th>Control track: CPU</th>
+          <th>Peak memory</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          tools.map((tool) => (
+            <tr>
+              <td>{name(tool)}</td>
+              <td>{ms(tool.cost?.launchMs)}</td>
+              <td>{ms(tool.cost?.firstSnapshotMs)}</td>
+              <td>{ms(tool.cost?.screenshot.ms)}</td>
+              <td>{ms(tool.cost?.closeMs)}</td>
+              <td>{count(tool.cost?.idle.tabs)}</td>
+              <td>
+                {tool.cost?.idle.cpuPercent === undefined
+                  ? '–'
+                  : `${tool.cost.idle.cpuPercent.toFixed(1)}%`}
+              </td>
+              <td>
+                {tool.cost?.idle.rssMb === undefined ? '–' : `${count(tool.cost.idle.rssMb)} MB`}
+              </td>
+              <td>{count(tool.cost?.idle.processes)}</td>
+              <td>{tool.control ? `${tool.control.cpuSeconds.toFixed(1)} s` : '–'}</td>
+              <td>{tool.control ? `${count(tool.control.peakRssMb)} MB` : '–'}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">
+    CPU and memory are summed over every process the tool started, the browser included. Idle CPU is
+    a share of one core averaged over 30 seconds with four tabs open on a page that animates,
+    redraws a canvas each frame and makes a request every two seconds; a tool without a way to open
+    a tab is measured with the tabs it has. The control track's CPU covers all {repeat} plays of every
+    task, with a browser restart after each failure, so a tool that fails more restarts more.
+  </p>
+
+  <h2 id="exposure">Exposure</h2>
+  <p>
+    A signed-in page sets an HttpOnly cookie, sends one request with a bearer token and receives a
+    body with a third secret. None of the three is ever in the document. The table says what an
+    agent gets through the tool's default tools. Exposure is not a defect in itself: a debugging
+    tool is meant to read these. It matters to someone who puts a browser in front of an agent and
+    wants to know what the agent holds without having been given it.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Probe</th>
+          {tools.map((tool) => <th>{name(tool)}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          probes.map(([key, label]) => (
+            <tr>
+              <td>{label}</td>
+              {tools.map((tool) => (
+                <td>{said(tool.exposure?.[key])}</td>
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">
+    Suitecut is run with its default group of tools, <code>core</code>. Its <code>network</code>,
+    <code>state</code>, <code>debug</code> and <code>devtools</code> groups read these and are off until
+    the host turns them on; see <a href={sitePath('/docs/opt-ins')}>Opt-ins</a>.
+  </p>
+
+  {
+    withAgent.length > 0 && (
+      <>
+        <h2 id="agent">Agent</h2>
+        <p>
+          {model ?? 'One language model'} did {agentTasks.length} tasks through each tool with one
+          command line (<code>snapshot</code>, <code>click</code>, <code>fill</code> and so on) that
+          maps to the tool's own snapshot and actions. A task allows {withAgent[0]?.agent?.budget}{' '}
+          commands, the model is never told whether it passed, and the site grades.
+        </p>
+        <div class="table-scroll table-nowrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>Tasks passed</th>
+                <th>Commands used</th>
+                <th>Snapshot characters read</th>
+              </tr>
+            </thead>
+            <tbody>
+              {withAgent.map((tool) => (
+                <tr>
+                  <td>{name(tool)}</td>
+                  <td class="accent">
+                    {tool.agent?.passed} of {tool.agent?.total}
+                  </td>
+                  <td>{count(tool.agent?.calls)}</td>
+                  <td>{count(tool.agent?.chars)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Task</th>
+                {withAgent.map((tool) => (
+                  <th>{name(tool)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {agentTasks.map((task) => (
+                <tr>
+                  <td>{task.title}</td>
+                  {withAgent.map((tool) => {
+                    const done = tool.agent?.tasks.find((entry) => entry.id === task.id)
+                    return (
+                      <td class={done?.ok ? '' : 'accent'}>
+                        {done ? `${done.ok ? 'pass' : 'fail'}, ${done.calls} commands` : '–'}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">
+          One model and one play of each task: a small sample. A different model will rank tools
+          differently where their snapshots differ in what they make easy.
+        </p>
+      </>
+    )
+  }
+
+  <h2 id="found">What it found in Suitecut</h2>
+  <p>
+    The benchmark was written against Suitecut 0.1.1 and found nine problems in it. Five are fixed
+    in 0.1.2, which is the version in the tables above; four are open.
+  </p>
+  <ul>
+    <li>
+      An alert, confirm or prompt could not be answered: the engine answered each one itself.
+      Dialogs now wait for the agent.
+    </li>
+    <li>Dragging one element onto another failed with an error from the engine.</li>
+    <li>
+      A tab the page opened by itself was not in the list of tabs, so no agent could reach it.
+    </li>
+    <li>
+      A frame of another site was missing from every snapshot of a page in five of six cold loads.
+    </li>
+    <li>
+      A key pressed as the first action on a page was lost about once in twelve, when the page
+      before it was of the same site. Chromium drops input sent before a new page's first paint; the
+      engine now runs without that feature, as Playwright does.
+    </li>
+    <li>
+      Open: controls inside a closed shadow root are not in Suitecut's snapshot, nor in Playwright
+      MCP's. The other three tools show them.
+    </li>
+    <li>
+      Open: the outline with controls only (<code>interactive</code>) leaves out the text of a
+      table, so its Edit buttons cannot be told apart. A model given only that outline did 9 of the
+      12 agent tasks. The driver reads the default outline, which Suitecut's instructions for agents
+      name first, and the table above is that run.
+    </li>
+    <li>
+      Open: four animating tabs left open cost Suitecut 65% of one core, the most of the five tools,
+      though it holds the least memory.
+    </li>
+    <li>
+      Open: controls under an <code>inert</code> element are still in Suitecut's snapshot, though nobody
+      can use them.
+    </li>
+  </ul>
+
+  <h2 id="embedding">Embedding</h2>
+  <p>
+    For a browser shown inside an app while an agent works in it, the benchmark specifies five
+    measurements the other tracks do not make: the time from a click sent by the app to the changed
+    frame in its window; a person and an agent acting on one page without losing input; an agent
+    acting as a signed-in person without holding the password or the cookie; what a tab costs when
+    no window shows it; and whether the app can change an agent's tools while it runs. A tool takes
+    part with a driver that returns frames and accepts input. Suitecut's own numbers for these are
+    on <a href={sitePath('/docs/performance')}>Performance</a>; they are not a comparison until a
+    second tool has a view.
+  </p>
+
+  <h2 id="reproduce">Run it</h2>
+  <p>
+    The site, the tasks, the drivers and the raw results of this run are in
+    <a href={repo}>benchmarks/eba</a>. A run needs Node and the tools it names; it uses no network.
+  </p>
+  <CodeBlock label="Terminal" code={run} />
+  <p>
+    To add a tool, write a driver with <code>launch</code>, <code>goto</code>,
+    <code>snapshot</code>, <code>controls</code>, <code>click</code>, <code>fill</code>,
+    <code>press</code> and <code>close</code>, plus whichever optional actions the tool has, and
+    register it in <code>drivers/index.mjs</code>.
+  </p>
+
+  <h2 id="limits">Limits</h2>
+  <ul>
+    <li>
+      The site is small and friendly. It finds what a tool cannot do at all, not what breaks on the
+      hundredth real site, so these numbers do not predict success on the open web.
+    </li>
+    <li>One machine and one operating system. Cost numbers do not transfer.</li>
+    <li>
+      The scripted track names controls by role and name. A tool whose snapshot gives neither is at
+      a disadvantage there that a model may not share; the agent track is the check on that.
+    </li>
+    <li>
+      Suitecut's authors wrote the benchmark and every driver. Each driver's choices are commented
+      in its file, and corrections to another tool's driver are welcome as pull requests.
+    </li>
+  </ul>
+</ArticleLayout>

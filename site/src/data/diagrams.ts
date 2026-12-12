@@ -416,7 +416,7 @@ const simpleAgent: Explained = {
         w: 304,
         h: 220,
         label: 'the page',
-        detail: 'new refs replace\nthe old ones',
+        detail: 'a ref stays with\nits element',
         shape: 'window',
         fill: 'grey',
       },
@@ -435,7 +435,7 @@ const simpleAgent: Explained = {
     {
       nodes: ['observe'],
       title: 'observe',
-      text: 'Every control and its text by default, or fewer with optional limits that mark the result truncated, as short refs. Each look replaces the previous refs, so stale ones are rejected.',
+      text: 'Every control and its text by default, or fewer with optional limits that mark the result truncated, as short refs. A ref names the same element in every look until that element leaves the page.',
     },
     {
       nodes: ['act'],

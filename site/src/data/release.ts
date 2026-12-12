@@ -1,12 +1,12 @@
 /** The current release, as CHANGELOG.md describes it. Keep the two in step. */
 export const release = {
-  version: '0.1.1',
-  name: '0.1.1 alpha',
+  version: '0.1.2',
+  name: '0.1.2 alpha',
   platform: 'macOS ARM64 (Apple silicon)',
   /** The day the public archives went onto the GitHub pre-release. */
-  published: '2026-11-24',
+  published: '2026-12-12',
   /** The GitHub pre-release that carries the public archives and SHA256SUMS. */
-  url: 'https://github.com/skyaara/suitecut/releases/tag/native-v0.1.1',
+  url: 'https://github.com/skyaara/suitecut/releases/tag/native-v0.1.2',
 } as const
 
 export interface Archive {
@@ -47,7 +47,10 @@ export const archives: readonly Archive[] = [
   },
 ]
 
-/** Results of the 0.1.1 release recording checks on macOS ARM64. */
+/**
+ * Results of the recording checks on macOS ARM64, as measured for the 0.1.1 release. They are not
+ * 0.1.2 measurements: say "measured for the 0.1.1 release" wherever a page quotes them.
+ */
 export const recordingChecks = {
   mp4: '12 of 12 cases passed, up to 3840×2160 at 120 FPS with 120 distinct frames per second',
   webm: '12 of 12 cases passed, with audio opening within 30 ms; software VP9 kept 71 distinct frames per second at 3840×2160',
