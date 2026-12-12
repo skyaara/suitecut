@@ -78,6 +78,11 @@ void NativeTargetSessionDetached(const std::string& root) {
     // remains attached. Page.frameDetached(reason=remove) owns detachment.
     for (auto& [id, frame] : frame_states_)
       if (frame.session == child) frame.context = 0;
+    // What this session reported for frames another session owns is not replayed: it is gone.
+    for (auto it = displaced_contexts_.begin(); it != displaced_contexts_.end();) {
+      std::erase_if(it->second, [&](const auto& held) { return held.first == child; });
+      it = it->second.empty() ? displaced_contexts_.erase(it) : std::next(it);
+    }
     // The session this frame came back to may have reported its contexts before this one left.
     if (!owned_frame.empty()) RestoreDisplacedContexts(owned_frame);
     std::vector<int> canceled;

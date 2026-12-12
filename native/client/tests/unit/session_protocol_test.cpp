@@ -2164,6 +2164,78 @@ void grants_required() {
   check(ok(granted.hello()), "an agent with a grant is let in");
 }
 
+// Raw protocol tools (any DevTools, engine or BiDi command) go to hosts, and to an agent
+// only through a grant that names devtools. Protocol 0 has no grants and never has them.
+void raw_tools() {
+  Service service(binary, engine, "raw", {"--tools", "all"});
+  require(ok(service.start()), "start a service with every tool");
+  const std::string owner = "raw-owner";
+  Client host(service, Client::host(owner));
+  require(ok(host.hello()), "the host joins");
+  const auto names = [](Client& client) {
+    std::set<std::string> out;
+    const auto catalog = client.result("agent.catalog");
+    for (const auto& tool : catalog.at("tools").as_array()) out.insert(tool.at("name").as_string());
+    return out;
+  };
+  const auto raw = [](const std::set<std::string>& tools) {
+    for (const char* name : {"devtools", "submit", "result", "cancel", "command", "batch", "bidi"})
+      if (tools.contains(name)) return true;
+    return false;
+  };
+  const auto every = names(host);
+  check(every.contains("devtools") && every.contains("command") && every.contains("click"),
+        "a host has every tool of the session", [&] {
+          Json::array listed;
+          for (const auto& tool : every) listed.push_back(tool);
+          return Json(listed);
+        }());
+
+  Client plain(service, Client::agent(owner));
+  require(ok(plain.hello()), "an agent joins without a grant");
+  const auto ungranted = names(plain);
+  check(!raw(ungranted) && ungranted.contains("click") && ungranted.contains("navigate"),
+        "an agent without a grant has the session's tools except the raw ones");
+  const int page = page_of(plain.result("tabs.open"));
+  check(
+      code(plain.call("agent.call", Json{{"page", page},
+                                         {"tool", "devtools"},
+                                         {"arguments", Json{{"method", "Browser.getVersion"}}}})) ==
+          "forbidden",
+      "and a raw call from it is forbidden");
+
+  const auto grant = [&](Json::array tools) {
+    return host.result("session.grant", Json{{"tools", std::move(tools)}}).at("grant").as_string();
+  };
+  Client wide(service, Client::agent(owner, grant({Json("all")})));
+  require(ok(wide.hello()), "an agent joins with a grant of all");
+  const auto all = names(wide);
+  check(!raw(all) && all.contains("click") && all.contains("evaluate"),
+        "a grant of all gives every tool except the raw ones");
+  Client deep(service, Client::agent(owner, grant({Json("all"), Json("devtools")})));
+  require(ok(deep.hello()), "an agent joins with a grant naming devtools");
+  const auto named = names(deep);
+  check(named.contains("devtools") && named.contains("submit") && named.contains("command"),
+        "a grant that names devtools gives them");
+
+  Connection old(service.socket());
+  const auto listed = old.call(Json{{"owner", owner}, {"catalog", true}});
+  std::set<std::string> legacy;
+  const auto offered = ok(listed) ? listed.at("result").as_array() : Json::array{};
+  for (const auto& tool : offered) legacy.insert(tool.at("name").as_string());
+  check(!raw(legacy) && legacy.contains("click"), "protocol 0 lists no raw tool");
+  for (const char* tool : {"devtools", "submit", "command", "batch"})
+    check(code(old.call(Json{
+              {"owner", owner}, {"page", page}, {"request", Json{{"tool", tool}}}})) == "forbidden",
+          std::string("protocol 0 is refused ") + tool);
+  check(code(old.call(Json{
+            {"owner", owner},
+            {"page", page},
+            {"request", Json{{"tool", "navigate"},
+                             {"arguments", Json{{"url", "https://raw.test/"}}}}}})) != "forbidden",
+        "protocol 0 keeps the session's other tools");
+}
+
 void engine_exit() {
   Service service(binary, engine, "exiting");
   require(ok(service.start()), "start");
@@ -2252,6 +2324,8 @@ int main(int argc, char** argv) {
     close_and_protocol0_off();
     std::cerr << "-- grants_required\n";
     grants_required();
+    std::cerr << "-- raw_tools\n";
+    raw_tools();
     std::cerr << "-- code_off\n";
     code_off();
     std::cerr << "-- engine_exit\n";

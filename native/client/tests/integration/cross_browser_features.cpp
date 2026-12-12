@@ -892,7 +892,15 @@ int main(int argc, char** argv) {
         } catch (const std::exception& error) {
           refusal = error.what();
         }
-        check(refusal.find("file:") != std::string::npos,
+        // A digit after the colon is still a file URL to the browser, not a host and port.
+        std::string numbered;
+        try {
+          driver.call("navigate", Json{{"url", "file:0/../etc/hosts"}});
+        } catch (const std::exception& error) {
+          numbered = error.what();
+        }
+        check(refusal.find("file:") != std::string::npos &&
+                  numbered.find("file:") != std::string::npos,
               "navigate refuses a scheme the host did not allow", checks);
         refusal.clear();
         try {

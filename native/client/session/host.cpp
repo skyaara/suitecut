@@ -342,6 +342,8 @@ void Host::AgentCall(OwnerAgent& agent, int page, const std::string& tool, const
       }
     }
     if (recover) {
+      // The recovery opens the URL itself, past the driver that checks an agent's URLs.
+      if (recovery->first.contains("url")) (void)CheckedUrl(recovery->first.at("url"));
       if (auto recovered = RecoverEngine(page, recovery->first, recovery->second))
         out.result = std::move(*recovered);
       else

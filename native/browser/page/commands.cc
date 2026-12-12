@@ -530,7 +530,9 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     ConsoleCommand(id, message);
   } else if (command == "frames") {
     // The page's frames as a tree, in the shape of DevTools' Page.getFrameTree.
+    std::set<std::string> listed;
     std::function<Dict(const std::string&)> tree = [&](const std::string& frame_id) {
+      listed.insert(frame_id);
       auto info = CefDictionaryValue::Create();
       info->SetString("id", frame_id);
       const auto known = frame_states_.find(frame_id);
@@ -544,7 +546,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       node->SetDictionary("frame", info);
       auto children = CefListValue::Create();
       for (const auto& [child, state] : frame_states_)
-        if (state.parent == frame_id && child != frame_id)
+        if (state.parent == frame_id && !listed.contains(child))
           children->SetDictionary(children->GetSize(), tree(child));
       if (children->GetSize()) node->SetList("childFrames", children);
       return node;

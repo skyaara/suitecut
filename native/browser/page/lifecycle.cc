@@ -863,6 +863,7 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   operation_frames_.clear();
   operation_sessions_.clear();
   sessions_.clear();
+  displaced_contexts_.clear();
   native_target_parents_.clear();
   session_trees_.clear();
   utility_worlds_.clear();

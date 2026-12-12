@@ -64,7 +64,8 @@ std::string joined(const std::vector<std::string>& names) {
 
 // What a grant for `requested` gives in a session started with `session`: the groups the
 // session has, in the order asked. Core is in every session, and `all` asked of a session
-// without it gives the session's groups.
+// without it gives the session's groups, except devtools: raw protocol access is given
+// only by a grant that names it.
 std::string groups_within(const std::string& requested, const std::string& session) {
   const auto has = group_names(session);
   const bool every = std::ranges::find(has, "all") != has.end();
@@ -73,8 +74,24 @@ std::string groups_within(const std::string& requested, const std::string& sessi
     if (every || name == "core" || std::ranges::find(has, name) != has.end())
       out.push_back(name);
     else if (name == "all")
-      out.insert(out.end(), has.begin(), has.end());
+      for (const auto& group : has)
+        if (group != "devtools") out.push_back(group);
   return joined(out);
+}
+
+bool names_devtools(const std::string& groups) {
+  const auto names = group_names(groups);
+  return std::ranges::find(names, "devtools") != names.end();
+}
+
+// A set of tools without the ones that speak a raw protocol: any DevTools command
+// (`devtools`), any engine command (`submit` with `result` and `cancel`, `command`, and
+// `batch`, which runs commands), and any BiDi command. `all` holds them without naming
+// the devtools group, so they are taken out by name.
+std::set<std::string> without_raw(std::set<std::string> tools) {
+  for (const char* raw : {"devtools", "submit", "result", "cancel", "command", "batch", "bidi"})
+    tools.erase(raw);
+  return tools;
 }
 
 // What an agent that joins with no grant gets: the session's groups without raw protocol
@@ -529,7 +546,7 @@ Json Protocols::Protocol0(const Json& envelope) {
       if (!arguments.is_object()) throw Refused("invalid_request", "Tool arguments are an object");
       // Protocol 0 has no roles and no grants, so it stops short of the raw protocol group: a
       // session that has devtools gives it to protocol 1 hosts and to agents a host granted it.
-      const auto reach = host_.ToolsIn(groups_without_raw(host_.ToolGroups()));
+      const auto reach = without_raw(host_.Tools());
       if (!reach.contains(tool))
         throw Refused("forbidden", "Protocol 0 has no raw protocol tools; use protocol 1: " + tool);
       result = host_.Agent(owner, page, tool, arguments, Claim::after, std::nullopt, &reach).result;
@@ -549,7 +566,7 @@ Json Protocols::Protocol0(const Json& envelope) {
               : 20000;
       result = strip0(host_.Watch(owner, cursor, std::chrono::milliseconds(timeout)));
     } else if (envelope.contains("catalog"))
-      result = host_.Catalog(host_.Tools());
+      result = host_.Catalog(without_raw(host_.Tools()));
     else
       throw Refused("invalid_request", "Unknown shared session request");
     return Json{{"ok", true}, {"result", std::move(result)}};
@@ -712,9 +729,14 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
         // Hosts are the same user's apps; it is agents that need a host's grant.
         if (options_.grants_required)
           throw Refused("not_granted", "An agent in this session needs a grant from its host");
-        bound.groups = groups_without_raw(bound.groups);
       }
       bound.tools = host_.ToolsIn(bound.groups);
+      // An agent has raw protocol tools only from a grant that names devtools. One that
+      // joined without a grant has the session's other tools, and is told the groups so.
+      if (bound.role == Role::agent && !(bound.grant && names_devtools(bound.groups)))
+        bound.tools = without_raw(std::move(bound.tools));
+      if (bound.role == Role::agent && !bound.grant)
+        bound.groups = groups_without_raw(bound.groups);
       // Where the owner's tabs keep their data. A granted agent can't choose:
       // it uses the profile its owner's host chose.
       std::optional<Storage> storage;

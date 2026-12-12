@@ -24,13 +24,17 @@ class SuiteCutDialogControls {
   explicit SuiteCutDialogControls(Emit emit, bool held = false)
       : emit_(std::move(emit)), held_(held), subscribed_(held) {}
   void Subscribe(bool enabled) {
+    asked_ = enabled;
     subscribed_ = enabled || held_;
     if (!subscribed_) Clear(true);
   }
   bool Show(const std::string& type, const std::string& url, const std::string& message,
             const std::string& default_value, CefRefPtr<CefJSDialogCallback> callback, double now,
             Decision decision = {}) {
-    if (!subscribed_) return false;
+    // Leaving a page is not a question for whoever happens to list dialogs later: a held
+    // beforeunload would stop the very navigation that asked for it. Only a client that
+    // subscribed, and so answers as the dialog opens, gets it.
+    if (!subscribed_ || (type == "beforeunload" && !asked_)) return false;
     const auto id = std::to_string(++sequence_);
     auto event = CefDictionaryValue::Create();
     event->SetString("id", id);
@@ -145,6 +149,8 @@ class SuiteCutDialogControls {
   Emit emit_;
   const bool held_ = false;
   bool subscribed_ = false;
+  // A client subscribed by itself, as opposed to dialogs merely being held.
+  bool asked_ = false;
   uint64_t sequence_ = 0;
   std::map<std::string, Pending> pending_;
   std::deque<Dict> closing_;

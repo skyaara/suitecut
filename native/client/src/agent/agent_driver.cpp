@@ -210,11 +210,10 @@ void AgentDriver::set_media_tools(std::string ffmpeg, std::string ffprobe) {
 void AgentDriver::set_url_schemes(std::set<std::string> schemes) { schemes_ = std::move(schemes); }
 void AgentDriver::CheckUrl(const std::string& url) const {
   if (schemes_.empty()) return;
-  // host:port/path has a colon and no scheme; the browser reads it as a web address.
+  // Whatever stands before the first colon is the scheme, as the browser reads it:
+  // `file:0/../etc/hosts` is a file URL, and `localhost:8080` names no scheme a host allows.
   const auto colon = url.find_first_of(":/?#");
-  const bool named = colon != std::string::npos && url[colon] == ':' &&
-                     (colon + 1 == url.size() || url[colon + 1] < '0' || url[colon + 1] > '9');
-  if (!named) return;
+  if (colon == std::string::npos || url[colon] != ':') return;
   auto scheme = url.substr(0, colon);
   for (auto& letter : scheme)
     if (letter >= 'A' && letter <= 'Z') letter = static_cast<char>(letter - 'A' + 'a');
@@ -1208,7 +1207,7 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
     // driver's until it is listed: an explicit list asks the browser for the pages of the
     // default context and takes the ones it does not have. A shared session's host adopts
     // such pages itself, to the driver of the tab that opened them, and never asks here.
-    if (!attached_ && args.contains("action")) try {
+    if (!attached_ && action == "list" && args.contains("action")) try {
         const auto open = browser_.pages();
         for (const auto& entry : (open.is_array() ? open : open.at("pages")).as_array()) {
           const auto raw = entry.is_integer() ? entry.as_int() : entry.at("pageId").as_int();

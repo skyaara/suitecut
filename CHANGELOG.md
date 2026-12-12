@@ -32,10 +32,13 @@
   this one. `suitecut-native-control --tools devtools` and `--tools all`
   select it for the CLI and MCP, and the CLI keeps response bodies and events
   for it. A session started with `devtools` keeps response bodies too.
-- Session protocol 0 has no roles or grants, so it stops short of the
-  `devtools` group: a protocol 0 call to `devtools`, `submit`, `result` or
-  `cancel` is refused with `forbidden` in a session that has them. Protocol 1
-  hosts, and agents a host granted the group, reach them.
+- Session protocol 0 has no roles or grants, so it stops short of raw
+  protocol tools: a protocol 0 call to `devtools`, `submit`, `result` or
+  `cancel`, or to `command`, `batch` or `bidi` in a session started with
+  `all`, is refused with `forbidden`, and its `catalog` leaves them out. The
+  same holds for a protocol 1 agent that joined without a grant and for a
+  grant of `all`: only a grant that names `devtools` gives an agent these
+  tools. Protocol 1 hosts have every tool of the session.
 - A frame from another site could be missing from every snapshot of a page.
   When the frame moved to its own process, a late notice from the page's
   session (for a DOM world asked for just before the move) took the frame
@@ -52,7 +55,9 @@
   could navigate a tab to a `file:` URL and read the file. For
   `suitecut-native-control` the default is http, https, about and data, and
   `--allow-schemes LIST` changes it. `AgentDriver::set_url_schemes` is the
-  library call; a driver without one opens any URL, as before.
+  library call; a driver without one opens any URL, as before. A crashed
+  tab's recovery, which opens the URL of the `navigate` that recovers it,
+  checks the URL the same way.
 - An agent can answer a page's alert, confirm or prompt on the engine.
   `suitecut-native-control` now starts the engine holding dialogs
   (`LaunchOptions::hold_dialogs`), `observe` with `mode: "dialogs"` lists the
@@ -61,6 +66,8 @@
   dialog itself (confirm was false, prompt was null) and both calls failed
   with "Invalid native dialog command". `Page::dialogs` and
   `Page::handle_dialog` work the same way for a C++ host that sets the option.
+  A page's question before it is left (`beforeunload`) is not held: the
+  navigation that raised it goes on, as before.
 - Dragging one element onto another works on the engine: `act` with
   `action: "drag"` and `Locator::drag_to` failed with "Invalid native locator
   action".
