@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Identical public-API HTTP workflows for native CEF, Chromium and Firefox.
+#include "suitecut/agent_driver.hpp"
 #include "suitecut/browser.hpp"
 #include <arpa/inet.h>
 #include "posix_fixture.hpp"
@@ -726,6 +727,75 @@ int main(int argc, char** argv) {
       check(recovered, "HAR body collection remains usable after a native request failure", checks);
       return Json{{"fetchOutcome", failure},
                   {"entries", archive.at("log").at("entries").as_array().size()}};
+    });
+    scenario("storage state asked of a page, and through the state and storage tools", [&] {
+      // A page's storage state is its context's. The page names itself, not its context, and
+      // the agent's state and storage tools go the same way.
+      page.navigate(fixture.origin() + "/");
+      const std::string fill =
+          "localStorage.setItem('state-local','local λ');"
+          "document.cookie='state-proof=cookie-value; Path=/'";
+      const std::string empty =
+          "localStorage.clear();document.cookie='state-proof=; Max-Age=0; Path=/'";
+      const std::string read =
+          "({local:localStorage.getItem('state-local'),cookie:document.cookie})";
+      const auto holds = [&](const Json& state) {
+        bool cookie = false, local = false;
+        for (const auto& row : state.at("cookies").as_array())
+          cookie = cookie || (row.at("name") == Json("state-proof") &&
+                              row.at("value") == Json("cookie-value"));
+        for (const auto& origin : state.at("origins").as_array()) {
+          if (origin.at("origin") != Json(fixture.origin())) continue;
+          for (const auto& row : origin.at("localStorage").as_array())
+            local = local || (row.at("name") == Json("state-local") &&
+                              row.at("value") == Json("local λ"));
+        }
+        return cookie && local;
+      };
+      const auto restored = [&] {
+        const auto now = page.evaluate(read);
+        return now.at("local") == Json("local λ") &&
+               now.at("cookie").as_string().find("state-proof=cookie-value") != std::string::npos;
+      };
+      const auto cleared = [&] {
+        const auto now = page.evaluate(read);
+        return now.at("local").is_null() &&
+               now.at("cookie").as_string().find("state-proof") == std::string::npos;
+      };
+      page.evaluate(fill);
+      const auto asked = page.storage_state();
+      check(holds(asked), "a page's storage state holds its cookies and its origin's storage",
+            checks);
+      page.evaluate(empty);
+      check(cleared(), "the page's cookie and storage are gone before the restore", checks);
+      page.restore_storage_state(asked);
+      page.navigate(fixture.origin() + "/");
+      check(restored(), "a state restored through the page is the page's again", checks);
+
+      suitecut::AgentDriver driver(browser);
+      const auto tool = driver.call("state", Json{{"action", "get"}});
+      check(holds(tool), "the agent's state tool reads the same state", checks);
+      const auto family =
+          driver.call("storage", Json{{"fields", Json{{"action", "getState"}}}});
+      check(holds(family), "the agent's storage tool reads the same state", checks);
+      page.evaluate(empty);
+      driver.call("state", Json{{"action", "set"}, {"state", tool}});
+      page.navigate(fixture.origin() + "/");
+      check(restored(), "the state tool restores it", checks);
+      page.evaluate(empty);
+      driver.call("storage", Json{{"fields", Json{{"action", "setState"}, {"state", family}}}});
+      page.navigate(fixture.origin() + "/");
+      check(restored(), "the storage tool restores it", checks);
+      bool refused = false;
+      try {
+        driver.call("storage", Json{{"fields", Json{{"action", "wipe"}}}});
+      } catch (const std::exception&) {
+        refused = true;
+      }
+      check(refused, "an unknown storage action is refused", checks);
+      page.evaluate(empty);
+      return Json{{"cookies", asked.at("cookies").as_array().size()},
+                  {"origins", asked.at("origins").as_array().size()}};
     });
     report["serverReceipts"] = fixture.receipts();
     browser.close();

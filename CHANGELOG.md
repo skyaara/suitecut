@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `Page::storage_state` and `Page::restore_storage_state` work on the
+  engine. They name their page, and the engine accepted only a context id, so
+  they failed with "Native browser context is closed or unknown"; the agent's
+  `state` tool, which calls them, failed the same way, and its `storage` tool
+  failed with "Unknown native command". The engine now takes the page's
+  context, as the Chromium and Firefox backends do, and the `storage` tool
+  reads and restores the same state. `cpp.features-network` covers both.
 - The raw `devtools` tool is no longer in the `debug` group. It is a group of
   its own, `devtools`, that no session has by default. It was the one default
   tool that reached what the other groups gate: any cookie, HttpOnly ones

@@ -173,6 +173,13 @@ void Engine::Route(const std::string& line) {
     auto params = message->GetDictionary("params");
     params = params ? params->Copy(false) : CefDictionaryValue::Create();
     params->SetInt("internalOwner", id);
+    // A storage snapshot asked of a page (Page::storage_state, the agent's state and storage
+    // tools) names the page, as it does on the Chromium and Firefox backends: it means that
+    // page's context.
+    if ((action == "storageState" || action == "setStorageState") &&
+        !params->HasKey("contextId") && params->GetType("pageId") == VTYPE_INT)
+      if (const int context = contexts_->ContextId(params->GetInt("pageId")))
+        params->SetInt("contextId", context);
     // Without request events a context has no worker broker until something needs it
     // (runtime/lifecycle.cc). A context-wide setting (routes, headers, credentials, offline,
     // traces, HAR) must reach service and shared workers from their start, so any context

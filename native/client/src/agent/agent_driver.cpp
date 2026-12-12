@@ -1254,6 +1254,18 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
                 {"droppedEvents", transport_->stats().dropped_events}};
   }
   if (name == "recording") return RecordingCommand(page, args.at("fields"));
+  // The engine has no page command named storage: its snapshot is the page's context's, the
+  // one the state tool reads. The Chromium and Firefox backends answer both the same way.
+  if (name == "storage") {
+    const auto& fields = args.at("fields");
+    const auto action = fields.at("action").as_string();
+    if (action == "getState") return page.storage_state();
+    if (action == "setState") {
+      page.restore_storage_state(fields.at("state"));
+      return Json{};
+    }
+    throw std::invalid_argument("Storage action must be getState or setState");
+  }
   for (const auto& family : {"network", "dialog", "console", "initScript", "emulation", "storage",
                              "download", "tracing", "profiler"})
     if (name == family) return page.command(family, args.at("fields"));
