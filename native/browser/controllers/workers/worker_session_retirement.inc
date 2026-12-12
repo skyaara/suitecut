@@ -11,6 +11,8 @@ void NativeTargetSessionDetached(const std::string& root) {
     WorkerConsoleSessionRemoved(child);
     WorkerDetached(child);
     native_target_parents_.erase(child);
+    const auto owned = sessions_.find(child);
+    const auto owned_frame = owned == sessions_.end() ? std::string() : owned->second;
     sessions_.erase(child);
     pending_child_bootstraps_.erase(child);
     NativeTraceSessionDetached(child);
@@ -76,6 +78,8 @@ void NativeTargetSessionDetached(const std::string& root) {
     // remains attached. Page.frameDetached(reason=remove) owns detachment.
     for (auto& [id, frame] : frame_states_)
       if (frame.session == child) frame.context = 0;
+    // The session this frame came back to may have reported its contexts before this one left.
+    if (!owned_frame.empty()) RestoreDisplacedContexts(owned_frame);
     std::vector<int> canceled;
     for (const auto& [id, current] : operation_sessions_)
       if (current == child && !navigations_.contains(id) && !action_navigations_.contains(id) &&

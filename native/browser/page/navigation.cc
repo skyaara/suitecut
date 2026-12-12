@@ -204,7 +204,15 @@ auto Source::CheckBodies() -> void {
     params->SetString("requestId", document->second.request);
     DevTools(id, "Network.getResponseBody", params,
              [this, id](bool success, const std::string& json) {
-               Complete(id, success, success ? "" : "Native response body failed", json);
+               // With bodies off nothing buffers one and no private session can recover it;
+               // only what Chromium's memory cache still holds is read. A read that fails
+               // says why.
+               const bool off = !engine_.response_bodies() && !private_response_error_.empty();
+               Complete(id, success,
+                        success ? ""
+                        : off   ? private_response_error_
+                                : "Native response body failed",
+                        json);
              });
   }
 }

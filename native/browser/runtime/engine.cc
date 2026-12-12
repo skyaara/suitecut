@@ -199,10 +199,19 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       video_preparations_.erase(prepared);
       if (!context_video_->Configure(context, value, error)) return false;
     }
-    return !params->HasKey("recordHAR") ||
-           har_recording_->Configure(context, params->GetDictionary("recordHAR"), error);
+    if (params->HasKey("recordHAR") &&
+        !har_recording_->Configure(context, params->GetDictionary("recordHAR"), error))
+      return false;
+    // What the context starts with that reaches service and shared workers only through its
+    // worker broker (context/context_workers.cc): its first page brings the broker up
+    // (runtime/lifecycle.cc), so a worker never runs without it.
+    if (params->GetBool("offline") || headers->GetSize() || config->http_credentials ||
+        !config->http_credentials_all.empty() || params->HasKey("recordHAR"))
+      worker_setting_contexts_.insert(context);
+    return true;
   };
   hooks.context_removed = [this](int context) {
+    worker_setting_contexts_.erase(context);
     websocket_routes_->Closed(context);
     if (context_video_) context_video_->Removed(context);
     const auto failure = authentication_failures_.find(context);

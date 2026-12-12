@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <string>
@@ -17,10 +18,14 @@ class SuiteCutDialogControls {
   using Dict = CefRefPtr<CefDictionaryValue>;
   using Emit = std::function<void(Dict)>;
   using Decision = std::function<void(bool)>;
-  explicit SuiteCutDialogControls(Emit emit) : emit_(std::move(emit)) {}
+  // `held`: dialogs wait for an answer from the start (--suitecut-dialogs=hold) and keep
+  // waiting whether or not anyone subscribes, so a program that only asks what is open
+  // (List) can answer them.
+  explicit SuiteCutDialogControls(Emit emit, bool held = false)
+      : emit_(std::move(emit)), held_(held), subscribed_(held) {}
   void Subscribe(bool enabled) {
-    subscribed_ = enabled;
-    if (!enabled) Clear(true);
+    subscribed_ = enabled || held_;
+    if (!subscribed_) Clear(true);
   }
   bool Show(const std::string& type, const std::string& url, const std::string& message,
             const std::string& default_value, CefRefPtr<CefJSDialogCallback> callback, double now,
@@ -51,6 +56,33 @@ class SuiteCutDialogControls {
     if (decision) decision(accept);
     callback->Continue(accept, prompt);
     return true;
+  }
+  // The dialogs waiting for an answer, oldest first.
+  CefRefPtr<CefListValue> List() const {
+    std::vector<std::pair<uint64_t, Dict>> waiting;
+    for (const auto& [id, state] : pending_) waiting.emplace_back(std::stoull(id), state.info);
+    std::sort(waiting.begin(), waiting.end(),
+              [](const auto& a, const auto& b) { return a.first < b.first; });
+    auto list = CefListValue::Create();
+    for (const auto& [number, info] : waiting) {
+      (void)number;
+      list->SetDictionary(list->GetSize(), info->Copy(false));
+    }
+    return list;
+  }
+  // Answers the dialog that has waited longest. Without `prompt`, an accepted prompt gets the
+  // text the page offered, as it would from a person who presses OK.
+  bool AnswerOldest(bool accept, const std::string* prompt, std::string& error) {
+    const auto oldest = std::min_element(
+        pending_.begin(), pending_.end(),
+        [](const auto& a, const auto& b) { return std::stoull(a.first) < std::stoull(b.first); });
+    if (oldest == pending_.end()) {
+      error = "No dialog is open";
+      return false;
+    }
+    return Answer(oldest->first, accept,
+                  prompt ? *prompt : oldest->second.info->GetString("defaultValue").ToString(),
+                  error);
   }
   void Closed() {
     if (closing_.empty()) return;
@@ -111,6 +143,7 @@ class SuiteCutDialogControls {
     Decision decision;
   };
   Emit emit_;
+  const bool held_ = false;
   bool subscribed_ = false;
   uint64_t sequence_ = 0;
   std::map<std::string, Pending> pending_;

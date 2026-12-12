@@ -212,21 +212,19 @@ class NativeNetworkBodyPublication {
       if (entry.second.ready && now >= entry.second.deadline) stale.push_back(entry.first);
     for (const auto id : stale) Retire(id);
     ReleaseHead(now);
-    if (canceled_.empty()) {
-      Pump();
-      return;
-    }
-    const std::vector<std::pair<uint64_t, double>> canceled(canceled_.begin(), canceled_.end());
-    for (const auto& [id, deadline] : canceled) {
-      if (!canceled_.erase(id)) continue;
-      if (emit_(id, 0, 0, {}, true)) continue;
-      // A cancellation the host hasn't taken in 30 s is dropped, not fatal.
-      if (now >= deadline) {
-        if (degraded) degraded("Native network body cancellation delivery deadline exceeded");
-        continue;
+    if (!canceled_.empty()) {
+      const std::vector<std::pair<uint64_t, double>> canceled(canceled_.begin(), canceled_.end());
+      for (const auto& [id, deadline] : canceled) {
+        if (!canceled_.erase(id)) continue;
+        if (emit_(id, 0, 0, {}, true)) continue;
+        // A cancellation the host hasn't taken in 30 s is dropped, not fatal.
+        if (now >= deadline) {
+          if (degraded) degraded("Native network body cancellation delivery deadline exceeded");
+          continue;
+        }
+        canceled_.emplace(id, deadline);
+        break;
       }
-      canceled_.emplace(id, deadline);
-      break;
     }
     Pump();
   }

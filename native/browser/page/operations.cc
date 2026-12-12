@@ -148,10 +148,12 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   network_publication_operations_.erase(id);
   if (ok && !PublishReferenceFrameBatch(id)) return;
   AssertionDeadlineForget(id);
+  const bool bookkeeping = bookkeeping_operations_.erase(id) > 0;
   if (!operations_.Finish(id)) return;
-  // The page may hide once the grace after its last command ends. One still
-  // hidden ran a command that never showed it (a body receipt): it stays so.
-  if (!page_hidden_) KeepLive();
+  // The page may hide once the grace after its last command ends. A body
+  // receipt or a diagnostics read starts no grace: a site's beacons or a
+  // polling host would otherwise keep a shown page from ever hiding.
+  if (!bookkeeping && !page_hidden_) KeepLive();
   engine_.ForgetLocatorHandlerCommand(id);
   LocatorHandlerCancelRemoval(id);
   ScreenshotAssertionFinished(id);
@@ -279,13 +281,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
                 committed_navigation);
 }
 
-// While only network retention records (late ExtraInfo receipts, auth
-// correlations) remain, nothing waits on a precise tick: they expire on their
-// own up to 30 s later, and anything that arrives for them wakes the timer.
-// Polling them every 10 ms kept every loaded tab waking the UI thread 100
-// times a second for good on any page that makes a request now and then.
-constexpr int64_t kPassiveDeadlineIntervalMs = 1000;
-
 auto Source::WakeDeadlines() -> void {
   if (deadlines_ticking_) return;  // the tick's end decides
   // New work never waits behind a passive interval: replace that timer.
@@ -296,17 +291,16 @@ auto Source::ScheduleDeadlines(bool passive) -> void {
   deadline_timer_active_ = true;
   deadline_timer_passive_ = passive;
   const auto generation = ++deadline_timer_generation_;
-  CefPostDelayedTask(
-      TID_UI,
-      new Task(
-          [self = CefRefPtr<Source>(this), generation] {
-            // A timer that WakeDeadlines replaced retires without ticking.
-            if (generation == self->deadline_timer_generation_) self->Deadlines();
-          },
-          passive ? suitecut::AcceptedTaskWork::Kind::PassiveNetworkMonitor
-                  : suitecut::AcceptedTaskWork::Kind::Work,
-          LocatorHandlerMonitorOrigin()),
-      passive ? kPassiveDeadlineIntervalMs : 10);
+  CefPostDelayedTask(TID_UI,
+                     new Task(
+                         [self = CefRefPtr<Source>(this), generation] {
+                           // A timer that WakeDeadlines replaced retires without ticking.
+                           if (generation == self->deadline_timer_generation_) self->Deadlines();
+                         },
+                         passive ? suitecut::AcceptedTaskWork::Kind::PassiveNetworkMonitor
+                                 : suitecut::AcceptedTaskWork::Kind::Work,
+                         LocatorHandlerMonitorOrigin()),
+                     passive ? kPassiveDeadlineIntervalMs : kDeadlineIntervalMs);
 }
 
 auto Source::BindingCommandsNeedTick() const -> bool {
@@ -316,10 +310,9 @@ auto Source::BindingCommandsNeedTick() const -> bool {
 }
 
 auto Source::Deadlines() -> void {
-  // What a tick starts is in the holds its end reads. A component that wakes
-  // the timer from inside the tick (the debugger's and pristine dispatch's
-  // Tick end with a wake) would otherwise re-arm it after that end found
-  // nothing to do: a hidden idle page then ticked 100 times a second for good.
+  // What a tick starts is in the holds its end reads, so a wake from inside
+  // the tick (the debugger's and pristine dispatch's Tick end with one) posts
+  // no timer: the tick's end alone decides whether another is due.
   deadlines_ticking_ = true;
   if (dom_worlds_settling_ && Now() >= dom_worlds_deadline_) DomWorldsSettled(true);
   if (handle_disposals_) handle_disposals_->Tick(Now());

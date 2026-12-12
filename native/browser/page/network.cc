@@ -399,6 +399,10 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
             failed.push_back(id);
         for (const int id : failed)
           DownloadNavigationAbort(id, document->second.error, document->second.url);
+      } else {
+        // Chromium did report the end of a request that was ended without an event (its
+        // document replaced, its frame or target gone): what was assumed then no longer holds.
+        document->second.error.clear();
       }
     }
   }

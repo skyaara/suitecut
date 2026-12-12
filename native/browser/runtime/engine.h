@@ -44,7 +44,7 @@ class Engine {
   bool network_events() const { return network_events_; }
   // False under --suitecut-private-bodies=off: the host reads no response body, so none is
   // buffered for it.
-  bool response_bodies() const { return response_bodies_; }
+  bool response_bodies() const { return ResponseBodiesEnabled(); }
   void ContextConsole(int page, Dict info);
   std::shared_ptr<suitecut::AcceptedInspectorWork> AcceptedInspector() const noexcept;
   std::shared_ptr<suitecut::AcceptedReaderWork> AcceptedReader() const noexcept;
@@ -137,8 +137,9 @@ class Engine {
   bool i420_, closing_ = false, deadline_timer_active_ = false;
   const bool network_events_ =
       CefCommandLine::GetGlobalCommandLine()->GetSwitchValue("suitecut-network-events") != "off";
-  const bool response_bodies_ =
-      CefCommandLine::GetGlobalCommandLine()->GetSwitchValue("suitecut-private-bodies") != "off";
+  // Contexts created with a setting their workers get through the worker broker (offline,
+  // extra headers, credentials, a HAR recording), until they close.
+  std::set<int> worker_setting_contexts_;
   suitecut::NativeShutdownFence shutdown_fence_;
   std::map<int, CefRefPtr<Source>> sources_;
   std::map<int, CefRefPtr<Source>> locator_handler_leases_;

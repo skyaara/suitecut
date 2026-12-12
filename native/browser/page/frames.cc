@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "page/source.h"
 
-#include <fcntl.h>
-#include <unistd.h>
-
 namespace suitecut::browser {
 auto Source::FrameContextChanged(FrameState& frame) -> void {
   NativeHighlightsFrameChanged(frame.id);
@@ -232,30 +229,37 @@ auto Source::MaybeReady() -> void {
   header->SetDictionary("mainFrame", FrameJson(frame->second));
   SendPacket(header);
   FlushDownloadEvents();
-  if (page_id_ == 1) {
-    if (pipe(reader_wake_) == 0) {
-      for (const int fd : reader_wake_) fcntl(fd, F_SETFD, FD_CLOEXEC);
-    } else {
-      reader_wake_[0] = reader_wake_[1] = -1;
-    }
-    reader_ = std::thread([this] { ReadCommands(); });
-  }
+  if (page_id_ == 1) StartReader();
   EmitFrame();
 }
 
-auto Source::FrameDocument(FrameState& frame, const std::string& loader) -> bool {
-  if (loader == frame.loader) return false;
-  frame.loader = loader;
+auto Source::EndRequestWithoutEvent(const std::string& key, const char* reason) -> void {
+  const auto document = documents_.find(key);
+  if (document == documents_.end() || document->second.finished) return;
+  document->second.finished = true;
+  if (document->second.error.empty()) document->second.error = reason;
+}
+
+auto Source::FrameDocument(FrameState& frame, const std::string& loader) -> void {
+  if (loader == frame.loader) return;
+  const auto previous = std::exchange(frame.loader, loader);
   frame.milestones.clear();
-  // A request the previous document left unanswered ends with that document. Chromium
-  // reports no end for it, and it would otherwise keep this frame from ever being
-  // network-idle again.
+  // A request the previous document left unanswered ends with that document, and so does that
+  // document's own request if it was still arriving. Chromium is not relied on to report an
+  // end for either, and each would otherwise keep this frame from ever being network-idle
+  // again. A navigation that has not committed stays: the browser process reports its end.
+  bool ended = false;
   std::erase_if(active_requests_, [&](const auto& row) {
     const auto& request = row.second;
-    return request.frame == frame.id && !request.navigation && !request.loader.empty() &&
-           request.loader != loader;
+    if (request.frame != frame.id || request.loader.empty() || request.loader == loader ||
+        (request.navigation && request.loader != previous))
+      return false;
+    EndRequestWithoutEvent(row.first, "Document replaced");
+    ended = true;
+    return true;
   });
-  return true;
+  // A body read waiting on one of them fails now instead of at its timeout.
+  if (ended) CheckBodies();
 }
 
 auto Source::DetachFrame(const std::string& root) -> void {
@@ -280,8 +284,15 @@ auto Source::DetachFrame(const std::string& root) -> void {
   }
   if (network_)
     for (const auto& frame : detached) network_->FrameRemoved(frame);
-  std::erase_if(active_requests_,
-                [&](const auto& row) { return detached.contains(row.second.frame); });
+  for (const auto& frame : detached) displaced_contexts_.erase(frame);
+  // The requests of a detached frame end with it, with no event: a body read waiting on one
+  // fails now instead of at its timeout.
+  std::erase_if(active_requests_, [&](const auto& row) {
+    if (!detached.contains(row.second.frame)) return false;
+    EndRequestWithoutEvent(row.first, "Frame detached");
+    return true;
+  });
+  CheckBodies();
   std::vector<int> canceled;
   for (const auto& [id, frame] : operation_frames_)
     if (detached.contains(frame)) canceled.push_back(id);
@@ -361,7 +372,11 @@ auto Source::WantDomWorlds() -> void {
 }
 
 // Holds a command back while the page's first DOM worlds are being created.
-// Commands held together run in the order they arrived.
+// Commands held together run in the order they arrived. Only commands in the
+// operation registry are held: the ones Command answers before it (console
+// receipts, a viewer's frame subscription, layer view and surface output, a
+// locator handler's registration, action and predicate continuations, cancel)
+// run on arrival, ahead of any that are held.
 auto Source::DeferForDomWorlds(int id, std::function<void()> run) -> bool {
   if (!dom_worlds_settling_) return false;
   const auto operation = operations_.Get(id);
@@ -384,7 +399,7 @@ auto Source::DeferForDomWorlds(int id, std::function<void()> run) -> bool {
 // The last answer can arrive in the middle of other work (a frame detaching, a
 // refused dispatch, a deadline tick), so the held commands run from a task of
 // their own. The page keeps holding until then: a command that arrives first
-// still queues behind them.
+// and would be held still queues behind them.
 auto Source::DomWorldsSettled(bool expired) -> void {
   if (!dom_worlds_settling_ || dom_worlds_release_posted_) return;
   if (!expired && !utility_worlds_.empty()) return;

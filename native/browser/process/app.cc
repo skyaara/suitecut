@@ -25,14 +25,22 @@ auto App::OnBeforeCommandLineProcessing(const CefString&, CefRefPtr<CefCommandLi
   if (command->GetSwitchValue("suitecut-persistent-profile") != "1")
     command->AppendSwitch("use-mock-keychain");
 #endif
-  // No Chrome components: on-device models, Widevine, safe-browsing and
-  // subresource-filter lists, certificate revocation lists, about 85 MB per
-  // profile, downloaded again on every launch of a disposable one (40% of the
-  // CPU of a short session) and checked on a timer for as long as the engine
-  // runs. Without them DRM video (Widevine) does not play, and a revoked
-  // certificate is not caught: Chromium checks revocation only through its
-  // CRLSet component. The standalone browser a person uses keeps them
-  // (process/standalone.cc).
+  // No Chrome components, in a disposable profile and in a persistent one
+  // (--suitecut-persistent-profile=1) alike. The switch registers none of
+  // them, so none is downloaded, updated or fetched on demand: on-device
+  // models, Widevine, safe-browsing and subresource-filter lists, certificate
+  // revocation lists, hyphenation dictionaries and the rest of Chrome's list,
+  // about 85 MB per profile, downloaded again on every launch of a disposable
+  // one (40% of the CPU of a short session) and checked on a timer for as long
+  // as the engine runs. What the engine gives up with them:
+  // - DRM video (Widevine) does not play.
+  // - A revoked certificate is not caught: Chromium checks revocation only
+  //   through its CRLSet component.
+  // - Whatever a component would deliver on demand or keep current is absent
+  //   or stays as this Chromium build shipped it: hyphenation dictionaries
+  //   (on Linux `hyphens: auto` breaks no words), the subresource filter's
+  //   rules (it blocks nothing) and the other lists a component refreshes.
+  // The standalone browser a person uses keeps them (process/standalone.cc).
   command->AppendSwitch("disable-component-update");
   // CEF has no channel, which Chromium treats as a developer build: it samples
   // the call stacks of the browser, GPU and network processes for metrics this

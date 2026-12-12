@@ -1374,20 +1374,18 @@ class SuiteCutContextWorkers::Client : public CefClient,
     if ((timer_ && !timer_passive_) || closing_page_) return;
     ScheduleTick(false);
   }
-  // 10 ms while work is pending. While only network retention records (late
-  // ExtraInfo receipts, auth correlations) remain, they expire on their own
-  // within 30 s, so a long interval replaces the 10 ms poll that otherwise
-  // never stops on a page whose service worker makes a request now and then.
+  // Posts the one deadline timer: the short interval while work is pending, the passive one
+  // while only network retention records wait to expire (protocol/values.h).
   void ScheduleTick(bool passive) {
     timer_ = true;
     timer_passive_ = passive;
     const auto generation = ++timer_generation_;
-    CefPostDelayedTask(TID_UI,
-                       new Task([self = CefRefPtr<Client>(this), generation] {
+    CefPostDelayedTask(TID_UI, new Task([self = CefRefPtr<Client>(this), generation] {
                          // A timer that WakeDeadlines replaced retires without ticking.
                          if (generation == self->timer_generation_) self->Tick();
                        }),
-                       passive ? 1000 : 10);
+                       passive ? suitecut::browser::kPassiveDeadlineIntervalMs
+                               : suitecut::browser::kDeadlineIntervalMs);
   }
   void Tick() {
     timer_ = false;

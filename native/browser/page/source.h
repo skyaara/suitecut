@@ -38,6 +38,8 @@ class Source : public CefClient,
  public:
   Source(Writer& writer, Engine& engine, int page, int width, int height, double scale, bool i420);
   friend class Engine;
+  // The thread that reads commands from stdin, and the pipe StopReader wakes it through.
+  void StartReader();
   void StopReader();
   void SendPacket(Dict header, std::vector<uint8_t> data = {});
   void Error(const char* message);
@@ -279,6 +281,8 @@ class Source : public CefClient,
     double network_activity = 0;
   };
   void FrameContextChanged(FrameState& frame);
+  void FrameContextCreated(Dict data, const std::string& session);
+  void RestoreDisplacedContexts(const std::string& frame);
   struct Navigation {
     std::string frame, url, wait, loader, previous_loader, api;
     int timeout = 30000;
@@ -303,7 +307,8 @@ class Source : public CefClient,
     double started;
     // The document that made the request; empty when DevTools names none.
     std::string loader;
-    // A frame's own document request, which the browser process always ends.
+    // A frame's own document request. The browser process ends one that never commits; one
+    // whose document committed ends with that document (FrameDocument).
     bool navigation = false;
   };
   struct BodyWait {
@@ -333,12 +338,15 @@ class Source : public CefClient,
   bool PopupDocumentCommitted() const;
   void DetachFrame(const std::string& root);
   // A frame now shows the document `loader`: its load milestones start over and the requests
-  // its previous document left unanswered are forgotten. False when it already showed it.
-  bool FrameDocument(FrameState& frame, const std::string& loader);
+  // its previous document left unanswered end. Nothing changes when it already showed it.
+  void FrameDocument(FrameState& frame, const std::string& loader);
+  // Ends a request that Chromium will report no end for: it stops counting as network
+  // activity (the caller drops its active row) and a body read of it fails with `reason`.
+  void EndRequestWithoutEvent(const std::string& key, const char* reason);
   void InvalidateFrameHandles(const std::string& frame);
   std::string FrameId(Dict message);
   void EnsureUtilityWorld(const std::string& id);
-  // A frame's DOM world costs its renderer about a megabyte, so a page has
+  // A frame's DOM world costs its renderer about 0.4 MB, so a page has
   // none until a command that can use one arrives (page/frames.cc).
   void WantDomWorlds();
   bool DeferForDomWorlds(int id, std::function<void()> run);
@@ -599,6 +607,9 @@ class Source : public CefClient,
   bool page_hidden_ = false, liveness_check_pending_ = false;
   double live_until_ = 0;
   std::map<std::string, uint64_t> command_counts_;  // per command.action, for diagnostics
+  // Body receipts and diagnostics reads in progress: the host's bookkeeping, which neither
+  // shows a hidden page nor restarts a shown one's grace.
+  std::set<int> bookkeeping_operations_;
   bool deadlines_ticking_ = false;  // inside Deadlines(): wakes wait for its end
 
  public:
@@ -607,7 +618,9 @@ class Source : public CefClient,
   void CheckLiveness();
 
  private:
-  bool NeedsLive();
+  // Whether something holds the page shown. `own_operations` is how many commands in progress
+  // belong to the caller and do not count (a diagnostics read asking about the rest).
+  bool NeedsLive(size_t own_operations = 0);
   bool NeedsAudio();
   void ScheduleLivenessCheck(double wait_ms);
   void SetPageHidden(bool hidden);
@@ -644,6 +657,9 @@ class Source : public CefClient,
   std::map<int, std::string> operation_frames_;
   std::map<int, std::string> operation_sessions_;
   std::map<std::string, std::string> sessions_;
+  // Contexts another session reported for a frame while a child session owned it, by frame:
+  // the reporting session and its Runtime.executionContextCreated (page/events.cc).
+  std::map<std::string, std::vector<std::pair<std::string, Dict>>> displaced_contexts_;
   std::map<std::string, std::string> native_target_parents_;
   std::map<int, std::string> session_trees_;
   int next_devtools_ = 0;

@@ -183,11 +183,13 @@ void Engine::Route(const std::string& line) {
     // Without request events a context has no worker broker until something needs it
     // (runtime/lifecycle.cc). A context-wide setting (routes, headers, credentials, offline,
     // traces, HAR) must reach service and shared workers from their start, so any context
-    // command but page lifetime, downloads and video brings the broker up before it applies.
+    // command but page lifetime, the list of pages, downloads and video brings the broker up
+    // before it applies. A cookie or storage-state read is not exempt: the broker is the
+    // context's cookie channel, so that read starts it anyway.
     if (!network_events_ && params->GetType("contextId") == VTYPE_INT && action != "newPage" &&
-        action != "closePage" && action != "close" && action != "screenshotInput" &&
-        action != "workerNetworkBody" && action != "video" && action != "download" &&
-        contexts_->RequestContextForContext(params->GetInt("contextId")))
+        action != "closePage" && action != "close" && action != "pages" &&
+        action != "screenshotInput" && action != "workerNetworkBody" && action != "video" &&
+        action != "download" && contexts_->RequestContextForContext(params->GetInt("contextId")))
       workers_->Ensure(params->GetInt("contextId"));
     if (action == "websocket") {
       const int context = params->GetInt("contextId");

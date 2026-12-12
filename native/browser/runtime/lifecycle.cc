@@ -154,9 +154,11 @@ bool Engine::PageCreated(int page, CefRefPtr<CefBrowser> browser) {
   // startup is asynchronous and follows actual OSR paint, never a fake frame.
   contexts_->PageCreated(page, browser);
   // Each context's worker broker is a hidden browser with its own renderer. A host that reads
-  // request events gets service and shared worker traffic from the first page on; one that
-  // reads none gets the broker when something needs it (runtime/commands.cc).
-  if (network_events_) workers_->Ensure(context);
+  // request events gets service and shared worker traffic from the first page on. One that
+  // reads none gets the broker when something needs it: with the first page of a context
+  // created with a setting its workers must have from their start, or with the first context
+  // command that can need it (runtime/commands.cc).
+  if (network_events_ || worker_setting_contexts_.contains(context)) workers_->Ensure(context);
   if (video) browser->GetHost()->Invalidate(PET_VIEW);
   return true;
 }

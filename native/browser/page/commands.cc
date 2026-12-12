@@ -1,6 +1,91 @@
 // SPDX-License-Identifier: MIT
 #include "page/source.h"
 namespace suitecut::browser {
+namespace {
+// What a person's own browsing sends reads no frame's DOM world: a navigation, a raw protocol
+// call, a viewer attaching, sizing its view and taking menus, dialogs and prompts, and the
+// person's mouse and keys (the input command goes by coordinates and key names). The host's
+// bookkeeping reads none either. Any other command may.
+bool ReadsNoDomWorld(const std::string& command) {
+  static const std::set<std::string_view> commands{
+      "navigate",      "navigateFrame",  "reload",
+      "historyBack",   "historyForward", "devtools",
+      "diagnostics",   "networkBody",    "frameSubscription",
+      "surfaceOutput", "layerView",      "cancel",
+      "viewport",      "host",           "dialog",
+      "bringToFront",  "input",          "frames",
+  };
+  return commands.contains(command);
+}
+
+// Every command a page answers. Diagnostics count commands by name, and a name the page does
+// not know is not counted, so a host cannot grow that table with names of its own.
+bool KnownCommand(const std::string& command) {
+  static const std::set<std::string_view> commands{
+      "acknowledgeConsole",
+      "artifact",
+      "bindings",
+      "bringToFront",
+      "cancel",
+      "claimConsoleArguments",
+      "clock",
+      "console",
+      "continueAction",
+      "continueEventPredicate",
+      "continueURLPredicate",
+      "coverage",
+      "debugger",
+      "devtools",
+      "diagnostics",
+      "dialog",
+      "download",
+      "emulation",
+      "evaluate",
+      "form",
+      "frameSubscription",
+      "frames",
+      "gc",
+      "handle",
+      "har",
+      "highlight",
+      "historyBack",
+      "historyForward",
+      "host",
+      "input",
+      "layerView",
+      "locator",
+      "locatorHandlerRegister",
+      "locatorHandlerRemove",
+      "navigate",
+      "navigateFrame",
+      "network",
+      "networkBody",
+      "normalizeLocator",
+      "pickLocator",
+      "queryEvaluate",
+      "recording",
+      "recoverPage",
+      "reload",
+      "responseBody",
+      "snapshotReferences",
+      "streaming",
+      "suggestLocator",
+      "surfaceOutput",
+      "urlPredicate",
+      "viewport",
+      "waitEvent",
+      "waitEventPredicate",
+      "waitFrameNavigation",
+      "waitLoadState",
+      "waitNavigation",
+      "waitTimeout",
+      "websocket",
+      "worker",
+  };
+  return commands.contains(command);
+}
+}  // namespace
+
 auto Source::Command(const std::string& line) -> void {
   if (!browser_ || closing_page_) {
     auto parsed = CefParseJSON(line, JSON_PARSER_RFC);
@@ -26,17 +111,13 @@ auto Source::Command(const std::string& line) -> void {
   // ending is a command too, so the grace after it decides whether to hide.
   // A body receipt and a diagnostics read are the host's bookkeeping, not
   // work on the page: a site's beacons would otherwise keep it shown.
-  if (command != "networkBody" && command != "diagnostics") KeepLive();
-  // What a person's own browsing sends (a navigation, a raw protocol call, a
-  // viewer attaching) reads no frame's DOM world. Anything else may.
-  if (!dom_worlds_ && command != "navigate" && command != "navigateFrame" && command != "reload" &&
-      command != "historyBack" && command != "historyForward" && command != "devtools" &&
-      command != "diagnostics" && command != "networkBody" && command != "frameSubscription" &&
-      command != "surfaceOutput" && command != "layerView" && command != "cancel")
-    WantDomWorlds();
+  const bool bookkeeping = command == "networkBody" || command == "diagnostics";
+  if (!bookkeeping) KeepLive();
+  if (!dom_worlds_ && !ReadsNoDomWorld(command)) WantDomWorlds();
   // Most commands show the page and restart its grace (page/visibility.cc); diagnostics
   // count them so a page that never hides says what keeps reaching it.
-  ++command_counts_[failed_action.empty() ? command : command + "." + failed_action];
+  if (KnownCommand(command))
+    ++command_counts_[failed_action.empty() ? command : command + "." + failed_action];
   const bool failed_owner_control =
       (command == "debugger" && failed_action == "close") || command == "diagnostics" ||
       command == "recoverPage" || command == "frameSubscription" || command == "surfaceOutput" ||
@@ -214,6 +295,8 @@ auto Source::Command(const std::string& line) -> void {
     return;
   }
   WakeDeadlines();
+  // The end of a bookkeeping command starts no grace either (Complete).
+  if (bookkeeping) bookkeeping_operations_.insert(id);
   if (!engine_.TrackLocatorHandlerCommand(id, page_id_, operation->generation)) {
     Complete(id, false, "Duplicate native locator handler command ID");
     return;
@@ -445,11 +528,52 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     RecordingCommand(id, operation->generation, message);
   } else if (command == "console") {
     ConsoleCommand(id, message);
+  } else if (command == "frames") {
+    // The page's frames as a tree, in the shape of DevTools' Page.getFrameTree.
+    std::function<Dict(const std::string&)> tree = [&](const std::string& frame_id) {
+      auto info = CefDictionaryValue::Create();
+      info->SetString("id", frame_id);
+      const auto known = frame_states_.find(frame_id);
+      if (known != frame_states_.end()) {
+        if (!known->second.parent.empty()) info->SetString("parentId", known->second.parent);
+        suitecut::InboundSetString(info, "name", known->second.name);
+        info->SetString("url", known->second.url);
+        info->SetString("securityOrigin", known->second.origin);
+      }
+      auto node = CefDictionaryValue::Create();
+      node->SetDictionary("frame", info);
+      auto children = CefListValue::Create();
+      for (const auto& [child, state] : frame_states_)
+        if (state.parent == frame_id && child != frame_id)
+          children->SetDictionary(children->GetSize(), tree(child));
+      if (children->GetSize()) node->SetList("childFrames", children);
+      return node;
+    };
+    auto response = CefDictionaryValue::Create();
+    response->SetDictionary("frameTree", tree(main_frame_id_));
+    Complete(id, true, "", Json(response));
   } else if (command == "dialog") {
     const auto action = message->GetString("action").ToString();
     if (action == "subscribe" && message->GetType("enabled") == VTYPE_BOOL) {
       dialogs_->Subscribe(message->GetBool("enabled"));
       Complete(id, true);
+      return;
+    }
+    if (action == "list") {
+      auto response = CefDictionaryValue::Create();
+      response->SetList("dialogs", dialogs_->List());
+      Complete(id, true, "", Json(response));
+      return;
+    }
+    // The oldest waiting dialog, for a program that asks what is open instead of
+    // subscribing: it has no dialog id to name.
+    if (action == "handle" && message->GetType("accept") == VTYPE_BOOL &&
+        (!message->HasKey("promptText") || message->GetType("promptText") == VTYPE_STRING)) {
+      std::string error;
+      const auto text = message->GetString("promptText").ToString();
+      const bool ok = dialogs_->AnswerOldest(
+          message->GetBool("accept"), message->HasKey("promptText") ? &text : nullptr, error);
+      Complete(id, ok, error);
       return;
     }
     if (action != "answer" || message->GetType("dialogId") != VTYPE_STRING ||
@@ -1021,7 +1145,11 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       response->SetString("privateBodyUnavailable", private_response_error_);
     auto liveness = CefDictionaryValue::Create();
     liveness->SetBool("hidden", page_hidden_);
-    liveness->SetInt("operations", static_cast<int>(operations_.Size()));
+    // Without this diagnostics command itself, as otherOperations below.
+    liveness->SetInt("operations", static_cast<int>(operations_.Size()) - 1);
+    // Whether anything but this command holds the page shown: the grace, another command, a
+    // viewer, a frame subscriber, a recording, a stream or a trace taking screenshots.
+    liveness->SetBool("needsLive", NeedsLive(1));
     liveness->SetDouble("graceLeftMs", std::max(0.0, live_until_ - Now()));
     liveness->SetBool("frameTransport", frame_transport_enabled_);
 #if defined(__APPLE__)
@@ -1029,7 +1157,8 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
 #endif
     liveness->SetBool("layerShown", layer_shown_);
     auto counts = CefDictionaryValue::Create();
-    for (const auto& [name, count] : command_counts_) counts->SetDouble(name, static_cast<double>(count));
+    for (const auto& [name, count] : command_counts_)
+      counts->SetDouble(name, static_cast<double>(count));
     liveness->SetDictionary("commands", counts);
     response->SetDictionary("liveness", liveness);
     response->SetInt("pendingImageStreamCommands",
@@ -1350,9 +1479,8 @@ auto Source::ReadCommands() -> void {
   SuiteCutCommandFramer framer;
   static char buffer[1 << 16];
   while (!stopped_) {
-    // Waits for input or StopReader's wake, with no timeout: polling for
-    // stopped_ every 100 ms woke an idle engine ten times a second. Without a
-    // wake pipe it still looks every 100 ms.
+    // Sleeps until input arrives or StopReader writes the wake pipe. Without
+    // a wake pipe it looks at stopped_ every 100 ms instead.
     const bool wakeable = reader_wake_[0] >= 0;
     pollfd fds[2]{{STDIN_FILENO, POLLIN, 0}, {reader_wake_[0], POLLIN, 0}};
     if (poll(fds, wakeable ? 2 : 1, wakeable ? -1 : 100) <= 0 || !fds[0].revents) continue;

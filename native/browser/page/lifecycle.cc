@@ -26,6 +26,15 @@ Source::Source(Writer& writer, Engine& engine, int page, int width, int height, 
   settings_bootstrap_ = initial_empty_document_;
 }
 
+auto Source::StartReader() -> void {
+  if (pipe(reader_wake_) == 0) {
+    for (const int fd : reader_wake_) fcntl(fd, F_SETFD, FD_CLOEXEC);
+  } else {
+    reader_wake_[0] = reader_wake_[1] = -1;
+  }
+  reader_ = std::thread([this] { ReadCommands(); });
+}
+
 auto Source::StopReader() -> void {
   {
     std::lock_guard<std::mutex> lock(command_mutex_);
@@ -375,19 +384,27 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
     return;
   }
   CredentialPrepare();
-  dialogs_ = std::make_unique<SuiteCutDialogControls>([this](Dict event) {
-    const auto json = Json(event);
-    const auto sequence = ++event_sequence_;
-    const auto name = event->GetString("state") == "closed" ? "dialogclosed" : "dialog";
-    JournalEvent(sequence, name, json);
-    auto header = Header("dialog");
-    header->SetDouble("sequence", static_cast<double>(sequence));
-    SendPacket(header, std::vector<uint8_t>(json.begin(), json.end()));
-    std::vector<int> waiters;
-    for (const auto& [id, event] : event_waiters_)
-      if (event == name) waiters.push_back(id);
-    for (const int id : waiters) Complete(id, true, "", json);
-  });
+  // --suitecut-dialogs=hold: a dialog waits for the dialog command's answer whether or not a
+  // client subscribes, for a program that asks what is open instead of listening.
+  static const bool hold_dialogs = [] {
+    const auto line = CefCommandLine::GetGlobalCommandLine();
+    return line && line->GetSwitchValue("suitecut-dialogs") == "hold";
+  }();
+  dialogs_ = std::make_unique<SuiteCutDialogControls>(
+      [this](Dict event) {
+        const auto json = Json(event);
+        const auto sequence = ++event_sequence_;
+        const auto name = event->GetString("state") == "closed" ? "dialogclosed" : "dialog";
+        JournalEvent(sequence, name, json);
+        auto header = Header("dialog");
+        header->SetDouble("sequence", static_cast<double>(sequence));
+        SendPacket(header, std::vector<uint8_t>(json.begin(), json.end()));
+        std::vector<int> waiters;
+        for (const auto& [id, event] : event_waiters_)
+          if (event == name) waiters.push_back(id);
+        for (const int id : waiters) Complete(id, true, "", json);
+      },
+      hold_dialogs);
   PersonPromptsCreate();
   sockets_ = std::make_unique<suitecut::NativeWebSocketControls>(
       [this](Dict info, const std::vector<uint8_t>& bytes) {
@@ -784,6 +801,7 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
       Complete(id, false, close_error);
   }
   if (!screenshot_assertion_retirement_.Size()) operations_.Clear();
+  bookkeeping_operations_.clear();
   auto binding_calls = std::move(binding_calls_);
   binding_calls_.clear();
   for (auto& [id, call] : binding_calls) call.callback(false, close_error);

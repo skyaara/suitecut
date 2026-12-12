@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 #include "context/context_worker_cursor.h"
+#include "protocol/values.h"
 #include "include/cef_api_hash.h"
 #include "include/cef_parser.h"
 #include "include/cef_task.h"

@@ -37,10 +37,10 @@ void Source::KeepLive(double ms) {
   ScheduleLivenessCheck(live_until_ - Now() + 10);
 }
 
-bool Source::NeedsLive() {
+bool Source::NeedsLive(size_t own_operations) {
   if (layer_shown_) return true;
   const auto recordings = engine_.recordings();
-  if (Now() < live_until_ || operations_.Size() || frame_transport_enabled_ ||
+  if (Now() < live_until_ || operations_.Size() > own_operations || frame_transport_enabled_ ||
       recordings->HasRecording(page_id_) || recordings->NeedsFrame(page_id_) ||
       recordings->NeedsFrame(page_id_, true))
     return true;
