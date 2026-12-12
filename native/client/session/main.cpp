@@ -59,7 +59,8 @@ int main(int argc, char** argv) {
     suitecut::session::HostOptions host;
     host.launch.backend = suitecut::BrowserBackend::cef;
     // Tabs draw at 1 until a view shows one, then at the view's scale (view_scale, 2 unless
-    // --scale says otherwise); agents' screenshots are in CSS pixels either way.
+    // --scale says otherwise). A screenshot is at the tab's scale at that moment: CSS pixels
+    // for a tab nobody watches, the view's scale while one shows it.
     host.launch.scale = 1;
     host.launch.host_events = true;  // loading, titles, cursors and IME for hosts' windows
     // A shared session holds many people's and agents' tabs, few of them on
@@ -152,12 +153,14 @@ int main(int argc, char** argv) {
       return usage();
     // Fails here, before a worker starts, if a group is unknown.
     (void)suitecut::agent_tool_catalog(host.tools);
-    // Response bodies are kept for reading only where an agent has the network group (or all).
-    // Without it the engine keeps none (--suitecut-private-bodies=off: no second network agent
-    // per page and no DevTools response buffers), about 370 MB of the network service's and the
-    // renderers' memory on eight busy sites. A raw DevTools call asking for a body
-    // (Network.getResponseBody) then gets one only from Chromium's memory cache.
-    if (host.tools.find("network") == std::string::npos && host.tools.find("all") == std::string::npos)
+    // Response bodies are kept for reading only where an agent can read them: with the
+    // network group, or with devtools (Network.getResponseBody), or all. Without those the
+    // engine keeps none (--suitecut-private-bodies=off: no second network agent per page and no
+    // DevTools response buffers), about 370 MB of the network service's and the renderers'
+    // memory on eight busy sites.
+    if (host.tools.find("network") == std::string::npos &&
+        host.tools.find("devtools") == std::string::npos &&
+        host.tools.find("all") == std::string::npos)
       host.launch.response_bodies = false;
     service.session = session.name;
     service.idle_ms = session.idle_ms;

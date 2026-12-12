@@ -108,7 +108,8 @@ struct HostOptions {
   // The recording tool's FFmpeg and ffprobe when a call names none; empty
   // keeps the driver's defaults.
   std::string ffmpeg, ffprobe;
-  std::set<std::string> schemes{"http", "https"};  // what tabs.open and tabs.navigate accept
+  // What tabs.open, tabs.navigate and an agent's navigate tool accept.
+  std::set<std::string> schemes{"http", "https"};
   // A tab's frame rate while a view shows it, unless the view asks for its
   // own: a ProMotion display's 120. Pages only paint when they change, so a
   // still page costs nothing at any rate.

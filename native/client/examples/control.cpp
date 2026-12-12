@@ -249,6 +249,9 @@ int main(int argc, char** argv) {
   bool code_mode = false;
   bool positional_only = false;
   std::string profiles, response = "changes", output;
+  // What the navigate tool opens: the web, blank pages and inline documents. Local files are
+  // readable through the address bar only when the host adds `file`.
+  std::set<std::string> schemes{"http", "https", "about", "data"};
   bool text_output = false;
   int response_bodies = -1;  // -1: decided by the tools the host selected
   int events = -1;           // likewise
@@ -318,7 +321,26 @@ int main(int argc, char** argv) {
         response_bodies = 0;
       else if (argument == "--response-bodies")
         response_bodies = 1;
-      else if (argument == "--no-events")
+      else if (argument == "--allow-schemes") {
+        schemes.clear();
+        const auto list = value();
+        for (std::size_t begin = 0; begin <= list.size();) {
+          const auto end = list.find(',', begin);
+          const auto scheme =
+              list.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+          if (scheme.empty() ||
+              scheme.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789+.-") !=
+                  std::string::npos)
+            throw std::invalid_argument(
+                "--allow-schemes lists lower-case URL schemes, comma-separated");
+          schemes.insert(scheme);
+          if (end == std::string::npos) break;
+          begin = end + 1;
+        }
+      } else if (argument == "--version") {
+        std::cout << "suitecut-native-control " << SUITECUT_VERSION << '\n';
+        return 0;
+      } else if (argument == "--no-events")
         events = 0;
       else if (argument == "--events")
         events = 1;
@@ -332,8 +354,10 @@ int main(int argc, char** argv) {
         simple_only = true;
       else if (argument == "--code")
         code_mode = true;
-      else if (argument == "--tools")
+      else if (argument == "--tools") {
         profiles = value();
+        if (profiles.empty()) throw std::invalid_argument("--tools names at least one group");
+      }
       else if (argument == "--session")
         session.name = value();
       else if (argument == "--session-dir")
@@ -384,6 +408,8 @@ int main(int argc, char** argv) {
                      "  --connect PORT|ws://127.0.0.1:PORT/devtools/browser/ID attaches to "
                      "caller-owned Chrome\n"
                      "  --profile PATH --browser-arg ARG --headed --fps N\n"
+                     "  --allow-schemes LIST (URL schemes the navigate tool opens; default "
+                     "http,https,about,data)\n"
                      "  --response-bodies|--no-response-bodies (off when the tools cannot read "
                      "them)\n  --events|--no-events (request and response events and the event "
                      "queue; off when no tool reads them)\n  --tls-ca PEM --tls-cert PEM "
@@ -452,10 +478,15 @@ int main(int argc, char** argv) {
          profiles.find("all") != std::string::npos) &&
         !simple_only;
     options.response_bodies = response_bodies < 0 ? reads_network : response_bodies == 1;
-    // The same hosts have no tool that takes an event off the queue (`events` is a debug tool)
-    // or waits for a request, so the engine sends them none: queued unread, a session's events
-    // would grow without end.
-    options.events = events < 0 ? reads_network : events == 1;
+    // Events wait in a queue until something takes them: the `events` tool (debug group), a
+    // route or an event wait (network, devtools). A host whose fixed tools have none of those
+    // gets no events from the engine: queued unread, a session's events would grow without end.
+    const bool reads_events =
+        reads_network || (!simple_only && profiles.find("debug") != std::string::npos);
+    options.events = events < 0 ? reads_events : events == 1;
+    // An agent answers a page's alert, confirm or prompt with the dialog action; the engine
+    // holds each one for it rather than answering by itself.
+    options.hold_dialogs = true;
     if (!options.cdp_endpoint.empty() && options.backend == suitecut::BrowserBackend::cef)
       throw std::invalid_argument("--connect requires the chromium or firefox backend");
     std::shared_ptr<suitecut::CredentialVault> vault;
@@ -501,6 +532,7 @@ int main(int argc, char** argv) {
       auto runner = std::make_unique<suitecut::CodeRunner>(browser);
       if (vault) driver->set_credential_vault(vault);
       driver->set_media_tools(ffmpeg, ffprobe);
+      driver->set_url_schemes(schemes);
       if (listener >= 0) {
         suitecut::control::serve_session(
             session, listener, ready,

@@ -58,6 +58,11 @@ struct LaunchOptions {
   std::size_t max_pending = 0;
   std::size_t max_event_bytes = 0;
   std::size_t max_payload_bytes = 0;
+  // SuiteCut engine only: an alert, confirm or prompt waits for Page::handle_dialog (the
+  // engine dismisses it after 30 s) and Page::dialogs lists the ones waiting. Off by default:
+  // the engine then answers each at once, as a browser with dialogs suppressed does (confirm
+  // is false, prompt is null). The Chromium and Firefox backends always hold them.
+  bool hold_dialogs = false;
   // SuiteCut engine only: also send "host" packets (loading state, title,
   // cursor, IME composition range) for a window that shows its pages. Off by
   // default, so a client that does not read them never receives them.

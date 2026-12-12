@@ -129,9 +129,9 @@ There are no modifier fields; modifiers are keys sent down and up in turn.
   `viewport`, `get`, `upload`, `history`, the debug group (`evaluate`,
   `console`, …) and the media group (`recording`, `pdf`,
   `image_compare`). It does not include the driver's `dialog` or
-  `screenshot`, nor `devtools` (raw DevTools commands), which is a group of
-  its own that a service has only when started with it (`--tools
-  …,devtools`; `SC_SESSION_DEVTOOLS` in `embed.h`).
+  `screenshot`, nor `devtools`, `submit`, `result` and `cancel` (raw protocol
+  access), which are a group of their own that a service has only when
+  started with it (`--tools …,devtools`; `SC_SESSION_DEVTOOLS` in `embed.h`).
 - A ref such as `e12` is rewritten to a driver target (`:198-212`).
 
 **Error codes.** All of them come from `shared_session.cpp` unless a path is
@@ -273,8 +273,8 @@ given:
   (`capture.cc:97-107`).
 
 **Scale.** The frame size is the CSS viewport times the page's scale: the
-session's launch scale (`--scale`, default 2) until a view sets its own (see
-"Per-view scale, rate and format" below).
+view's own, or the session's `--scale` (default 2), while a view shows the
+tab, and 1 otherwise (see "Per-view scale, rate and format" below).
 
 **Who checks whom.**
 
@@ -293,7 +293,7 @@ A view asks for the frames its window needs. `hello` lists `view.scale`,
 
 | Request | Param | Meaning |
 | ------- | ----- | ------- |
-| `view.attach` | `scale?` | Device pixels per CSS pixel, 0.25 to 8: the window's backing scale. Left out, the page keeps its scale (the launch `--scale` until a view or resize set one). The page's first frame to the view is at this scale. |
+| `view.attach` | `scale?` | Device pixels per CSS pixel, 0.25 to 8: the window's backing scale. Left out, the session's `--scale` (2 by default). A tab nobody watches draws at 1 and returns to 1 when its view detaches. The page's first frame to the view is at this scale. |
 | `view.attach` | `fps?` | The page's frame rate while the view shows it, 1 to 240 (a whole number): the display's refresh rate, 120 on ProMotion. Left out, the session's `--view-fps` (default 120). The page returns to the engine's rate (60) when the view detaches. |
 | `view.attach` | `format?` | `"nv12"` (the default, as before) or `"bgra"`. |
 | `view.resize` | `scale?` | A new scale with the new size, when the window moves to a display of another scale. Left out, the page keeps its scale. |

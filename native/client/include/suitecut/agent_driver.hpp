@@ -31,6 +31,9 @@ class AgentDriver {
   // such as the pair a runtime bundles. An empty path keeps the default,
   // /usr/bin/ffmpeg or /usr/bin/ffprobe.
   void set_media_tools(std::string ffmpeg, std::string ffprobe);
+  // The URL schemes the navigate tool and `pages new` open. Empty (the default) opens any; a
+  // host whose agents must not read local files through the address bar leaves `file` out.
+  void set_url_schemes(std::set<std::string> schemes);
   Json call(const std::string& tool, const Json& arguments = Json::object{});
   // Serialized, page-scoped calls only. Caps the native operation and nested
   // wait/batch budget; never changes the caller's persistent page timeout.
@@ -46,6 +49,8 @@ class AgentDriver {
 
  private:
   void DropIncognitoPage(int id);
+  void CheckUrl(const std::string& url) const;
+  std::set<std::string> schemes_;
   Json RecordingCommand(const Page& page, const Json& fields);
   std::shared_ptr<CredentialVault> vault_;
   bool layer_page_ = false;  // set only for open_layer_page's call

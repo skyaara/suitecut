@@ -206,10 +206,9 @@ Json Locator::drag_to(const Locator& target, Json options) const {
   if (transport_ != target.transport_ || page_ != target.page_)
     throw std::invalid_argument("Native drag locators must belong to the same page");
   options["action"] = "dragTo";
-  Json target_fields{{"query", target.query_}, {"framePath", target.frame_path_}};
-  if (!target.frame_.empty()) target_fields["frame"] = target.frame_;
-  options["target"] = std::move(target_fields);
-  return command("locator", std::move(options));
+  // The target goes as a locator of its own: the engine names it by its selector too.
+  options["target"] = target.target(Json::object{});
+  return command("form", std::move(options));
 }
 void Locator::fill(const std::string& value) const {
   command("locator", Json{{"action", "fill"}, {"value", value}});

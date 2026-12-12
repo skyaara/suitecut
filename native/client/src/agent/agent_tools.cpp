@@ -29,8 +29,8 @@ const std::map<std::string, std::string> groups{
     {"state", "state"},        {"storage", "state"},
     {"credentials", "state"},  {"evaluate", "debug"},
     {"devtools", "devtools"},  {"console", "debug"},
-    {"initScript", "debug"},   {"submit", "debug"},
-    {"result", "debug"},       {"cancel", "debug"},
+    {"initScript", "debug"},   {"submit", "devtools"},
+    {"result", "devtools"},    {"cancel", "devtools"},
     {"events", "debug"},       {"emulation", "debug"},
     {"tracing", "debug"},      {"profiler", "debug"},
     {"recording", "media"},    {"pdf", "media"},
@@ -45,15 +45,20 @@ Json agent_tool_profiles() {
       Json{{"name", "state"},
            {"description", "Cookies, origin storage, saved state and credential vault"}},
       Json{{"name", "debug"},
-           {"description", "Evaluation, console, emulation, traces and profiling"}},
-      // On its own, and in no default: one tool that can do what every other group gates
-      // (read any cookie or response body, intercept requests) and can switch off the
-      // tracking the engine's own waits depend on.
+           {"description",
+            "Evaluation, console, init scripts, the event queue, emulation, traces and "
+            "profiling"}},
+      // On its own, and in no default: tools that can do what every other group gates (read
+      // any cookie or response body, intercept requests) and can switch off the tracking the
+      // engine's own waits depend on. `devtools` sends a DevTools protocol command; `submit`
+      // sends an engine command of any family, raw DevTools among them, and `result` and
+      // `cancel` follow it up.
       Json{{"name", "devtools"},
            {"description",
-            "Raw DevTools protocol commands: everything Chromium's inspector can do, including "
-            "what the network and state groups gate. For agents that debug a site, in a "
-            "session whose host trusts them with it"}},
+            "Raw DevTools protocol commands and raw engine commands (submit, result, cancel): "
+            "everything Chromium's inspector can do, including what the network and state "
+            "groups gate. For agents that debug a site, in a session whose host trusts them "
+            "with it"}},
       Json{{"name", "media"}, {"description", "Screenshots, PDF, recording and image comparison"}},
       Json{{"name", "all"},
            {"description", "Complete native driver plus the compact agent interface"}}};

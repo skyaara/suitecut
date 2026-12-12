@@ -782,7 +782,11 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       if (args.contains("promptText")) fields["fields"]["promptText"] = args.at("promptText");
     } else
       throw std::invalid_argument("Unsupported UI action: " + op);
-    const auto action_deadline = observation ? reserve_observation(deadline) : deadline;
+    // Without an observation to leave time for, a little of the deadline is still kept
+    // back: a failed action asks whether a dialog is what stopped it.
+    const auto action_deadline =
+        observation ? reserve_observation(deadline)
+                    : deadline - std::min(Timeout{100}, Timeout{remaining(deadline).count() / 10});
     remaining(action_deadline);
     if (prepare_only) {
       out["ok"] = true;
@@ -884,6 +888,22 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       out["delivered"] = Json{};
     }
     out["error"] = failure(dispatched ? "actionFailed" : "invalidAction", error.what());
+    // A page that opened a dialog inside the action's own handler stays stopped until the
+    // dialog is answered, so the action cannot report and an observation cannot be read.
+    // Where the host has agents answer dialogs, say that this is what happened.
+    if (dispatched && text(args, "action") != "dialog") try {
+        auto open = invoke("dialog", Json{{"fields", Json{{"action", "list"}}}}, deadline);
+        if (open.contains("dialogs") && !open.at("dialogs").as_array().empty()) {
+          out["error"]["code"] = "dialogOpen";
+          out["error"]["message"] = "A dialog opened during the action and waits for an answer";
+          out["error"]["recovery"] =
+              "Answer it with the dialog action, then observe. The action itself was delivered.";
+          out["dialogs"] = std::move(open.at("dialogs"));
+          return out;
+        }
+      } catch (const std::exception&) {
+        // A backend without a dialog list reports the action's own failure.
+      }
   }
   if (observation && !prepare_only) fresh(out, deadline);
   return out;

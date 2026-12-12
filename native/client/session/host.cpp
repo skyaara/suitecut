@@ -230,6 +230,8 @@ Host::OwnerAgent& Host::AgentOf(const std::string& owner) {
     slot->driver->set_profile_contexts(
         [this](const std::string& profile) -> const Context& { return SavedContext(profile); });
     slot->driver->set_media_tools(options_.ffmpeg, options_.ffprobe);
+    // The navigate tool opens what tabs.open does.
+    slot->driver->set_url_schemes(options_.schemes);
     slot->simple = std::make_unique<SimpleAgent>(*slot->driver);
     slot->code = std::make_unique<CodeRunner>(*browser_);
   }
@@ -703,8 +705,19 @@ AttachedView Host::Attach(const std::string& owner, int page, const std::string&
   // The scale first, so the first frame the viewer gets is already at it.
   const double scale = Rescale(
       page, Json{{"command", "viewport"}, {"scale", view.scale.value_or(options_.view_scale)}});
-  Engine(page,
-         Json{{"command", "surfaceOutput"}, {"port", port}, {"format", view.format}, {"fps", fps}});
+  try {
+    Engine(page, Json{{"command", "surfaceOutput"},
+                      {"port", port},
+                      {"format", view.format},
+                      {"fps", fps}});
+  } catch (...) {
+    // No view came of it: the tab goes back to the scale of one nobody watches.
+    if (scale != options_.launch.scale) try {
+        Rescale(page, Json{{"command", "viewport"}, {"scale", options_.launch.scale}});
+      } catch (const std::exception&) {
+      }
+    throw;
+  }
   // Menus as events, or back to none (a view that replaces one that took them).
   if (host_events_) try {
       Engine(page, Json{{"command", "host"}, {"action", "menus"}, {"enabled", view.menus}});

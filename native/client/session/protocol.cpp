@@ -44,6 +44,51 @@ double number_in(const Json& object, const char* key, double low, double high) {
   return value;
 }
 
+// The names in a comma-separated list of tool groups.
+std::vector<std::string> group_names(const std::string& groups) {
+  std::vector<std::string> out;
+  for (std::size_t begin = 0; begin <= groups.size();) {
+    const auto end = groups.find(',', begin);
+    out.push_back(groups.substr(begin, end == std::string::npos ? std::string::npos : end - begin));
+    if (end == std::string::npos) break;
+    begin = end + 1;
+  }
+  return out;
+}
+
+std::string joined(const std::vector<std::string>& names) {
+  std::string out;
+  for (const auto& name : names) out += (out.empty() ? "" : ",") + name;
+  return out.empty() ? "core" : out;
+}
+
+// What a grant for `requested` gives in a session started with `session`: the groups the
+// session has, in the order asked. Core is in every session, and `all` asked of a session
+// without it gives the session's groups.
+std::string groups_within(const std::string& requested, const std::string& session) {
+  const auto has = group_names(session);
+  const bool every = std::ranges::find(has, "all") != has.end();
+  std::vector<std::string> out;
+  for (const auto& name : group_names(requested))
+    if (every || name == "core" || std::ranges::find(has, name) != has.end())
+      out.push_back(name);
+    else if (name == "all")
+      out.insert(out.end(), has.begin(), has.end());
+  return joined(out);
+}
+
+// What an agent that joins with no grant gets: the session's groups without raw protocol
+// access, which only a grant naming devtools gives. `all` holds it, so it is spelled out.
+std::string groups_without_raw(const std::string& session) {
+  std::vector<std::string> out;
+  for (const auto& name : group_names(session))
+    if (name == "all")
+      out.insert(out.end(), {"core", "network", "state", "debug", "media"});
+    else if (name != "devtools")
+      out.push_back(name);
+  return joined(out);
+}
+
 std::string text_in(const Json& object, const char* key, const std::string& fallback = "") {
   return object.contains(key) && object.at(key).is_string() ? object.at(key).as_string() : fallback;
 }
@@ -482,7 +527,12 @@ Json Protocols::Protocol0(const Json& envelope) {
       const Json arguments =
           request.contains("arguments") ? request.at("arguments") : Json(Json::object{});
       if (!arguments.is_object()) throw Refused("invalid_request", "Tool arguments are an object");
-      result = host_.Agent(owner, page, tool, arguments, Claim::after, std::nullopt).result;
+      // Protocol 0 has no roles and no grants, so it stops short of the raw protocol group: a
+      // session that has devtools gives it to protocol 1 hosts and to agents a host granted it.
+      const auto reach = host_.ToolsIn(groups_without_raw(host_.ToolGroups()));
+      if (!reach.contains(tool))
+        throw Refused("forbidden", "Protocol 0 has no raw protocol tools; use protocol 1: " + tool);
+      result = host_.Agent(owner, page, tool, arguments, Claim::after, std::nullopt, &reach).result;
     } else if (envelope.contains("tabs"))
       result = strip0(Tabs0(owner, envelope.at("tabs")));
     else if (envelope.contains("view"))
@@ -658,9 +708,11 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
         bound.role = Role::agent;
         bound.groups = grant->groups;
         bound.grant = token;
-      } else if (options_.grants_required && bound.role == Role::agent) {
+      } else if (bound.role == Role::agent) {
         // Hosts are the same user's apps; it is agents that need a host's grant.
-        throw Refused("not_granted", "An agent in this session needs a grant from its host");
+        if (options_.grants_required)
+          throw Refused("not_granted", "An agent in this session needs a grant from its host");
+        bound.groups = groups_without_raw(bound.groups);
       }
       bound.tools = host_.ToolsIn(bound.groups);
       // Where the owner's tabs keep their data. A granted agent can't choose:
@@ -721,13 +773,7 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       // A tab's `loadError` field, from an engine that reports failed loads.
       if (host_.LoadErrors()) capabilities.push_back("loadError");
       Json::array groups;
-      for (std::size_t begin = 0; begin <= bound.groups.size();) {
-        const auto end = bound.groups.find(',', begin);
-        groups.push_back(
-            bound.groups.substr(begin, end == std::string::npos ? std::string::npos : end - begin));
-        if (end == std::string::npos) break;
-        begin = end + 1;
-      }
+      for (const auto& name : group_names(bound.groups)) groups.push_back(name);
       Json engine = Json::object{};
       if (const auto pid = host_.EnginePid()) engine["pid"] = *pid;
       result =
@@ -791,6 +837,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
         } catch (const std::exception& error) {
           throw Refused("invalid_request", error.what());
         }
+        // The reply's `tools` is what the agent will have, not what was asked.
+        grant.groups = groups_within(grant.groups, host_.ToolGroups());
       } else {
         grant.groups = "core";
       }

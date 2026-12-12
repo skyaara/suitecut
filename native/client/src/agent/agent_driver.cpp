@@ -207,6 +207,23 @@ void AgentDriver::set_media_tools(std::string ffmpeg, std::string ffprobe) {
   ffmpeg_ = std::move(ffmpeg);
   ffprobe_ = std::move(ffprobe);
 }
+void AgentDriver::set_url_schemes(std::set<std::string> schemes) { schemes_ = std::move(schemes); }
+void AgentDriver::CheckUrl(const std::string& url) const {
+  if (schemes_.empty()) return;
+  // host:port/path has a colon and no scheme; the browser reads it as a web address.
+  const auto colon = url.find_first_of(":/?#");
+  const bool named = colon != std::string::npos && url[colon] == ':' &&
+                     (colon + 1 == url.size() || url[colon + 1] < '0' || url[colon + 1] > '9');
+  if (!named) return;
+  auto scheme = url.substr(0, colon);
+  for (auto& letter : scheme)
+    if (letter >= 'A' && letter <= 'Z') letter = static_cast<char>(letter - 'A' + 'a');
+  if (schemes_.contains(scheme)) return;
+  std::string allowed;
+  for (const auto& name : schemes_) allowed += (allowed.empty() ? "" : ", ") + name;
+  throw std::invalid_argument("This host's agents open " + allowed + " URLs; " + scheme +
+                              ": is not among them");
+}
 Json AgentDriver::RecordingCommand(const Page& page, const Json& fields) {
   const auto action = fields.at("action").as_string();
   const auto ready = browser_.ready();
@@ -779,8 +796,10 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
       page.locator(text(credential, "passwordSelector", "input[type=password]")).press("Enter");
     return Json{{"submitted", true}, {"name", entry}};
   }
-  if (name == "navigate")
+  if (name == "navigate") {
+    CheckUrl(args.at("url").as_string());
     return page.navigate(args.at("url").as_string(), text(args, "waitUntil", "load"));
+  }
   if (name == "snapshot") {
     const auto boxes = args.contains("boxes") && args.at("boxes").as_bool();
     const auto depth = static_cast<int>(std::clamp(integer(args, "depth", -1), std::int64_t{-1},
@@ -1093,6 +1112,7 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
   if (name == "pages") {
     const auto action = text(args, "action", "list");
     if (action == "new") {
+      if (args.contains("url")) CheckUrl(args.at("url").as_string());
       // Where the page keeps its cookies and storage: the default profile,
       // a saved one by name, or incognito. The engine checks the name.
       const bool incognito = args.contains("incognito") && args.at("incognito").as_bool();
@@ -1184,6 +1204,20 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
       }
     } else if (action != "list")
       throw std::invalid_argument("Unknown pages action");
+    // A page the browser opened by itself (a link or script that opens a tab) is not the
+    // driver's until it is listed: an explicit list asks the browser for the pages of the
+    // default context and takes the ones it does not have. A shared session's host adopts
+    // such pages itself, to the driver of the tab that opened them, and never asks here.
+    if (!attached_ && args.contains("action")) try {
+        const auto open = browser_.pages();
+        for (const auto& entry : (open.is_array() ? open : open.at("pages")).as_array()) {
+          const auto raw = entry.is_integer() ? entry.as_int() : entry.at("pageId").as_int();
+          const int id = static_cast<int>(raw);
+          if (id > 1 && !pages_.contains(id)) pages_.emplace(id, browser_.page(id));
+        }
+      } catch (const std::exception&) {
+        // A backend that cannot list pages keeps the ones the driver made.
+      }
     Json::array listed;
     for (const auto& [id, unused] : pages_) {
       (void)unused;
@@ -1258,16 +1292,12 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
   // one the state tool reads. The Chromium and Firefox backends answer both the same way.
   if (name == "storage") {
     const auto& fields = args.at("fields");
-    const auto action = fields.at("action").as_string();
-    if (action == "getState") return page.storage_state();
-    if (action == "setState") {
-      page.restore_storage_state(fields.at("state"));
-      return Json{};
-    }
-    throw std::invalid_argument("Storage action must be getState or setState");
+    if (fields.at("action").as_string() == "getState") return page.storage_state();
+    page.restore_storage_state(fields.at("state"));
+    return Json::object{};
   }
-  for (const auto& family : {"network", "dialog", "console", "initScript", "emulation", "storage",
-                             "download", "tracing", "profiler"})
+  for (const auto& family :
+       {"network", "dialog", "console", "initScript", "emulation", "download", "tracing", "profiler"})
     if (name == family) return page.command(family, args.at("fields"));
   throw std::invalid_argument("Unknown native agent tool: " + name);
 }

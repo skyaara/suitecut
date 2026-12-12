@@ -224,20 +224,29 @@ tools are rejected.
 
 | Group | Tools | In `suitecut-session` by default |
 |---|---|---|
-| `core` | `observe`, `act`, `wait`, `profiles`, `navigate`, `read`, `pages`, `frames`, `viewport`, `get`, `upload`, `history` | yes |
-| `debug` | `evaluate`, `console`, `initScript`, `emulation`, `tracing`, `profiler`, `submit`, `result`, `cancel`, `events` | yes |
+| `core` | `observe`, `act`, `wait`, `profiles`, `navigate`, `read`, `pages`, `frames`, `viewport`, `get`, `upload`, `history` | yes, without `pages` and `profiles` |
+| `debug` | `evaluate`, `console`, `initScript`, `emulation`, `tracing`, `profiler`, `events` | yes, without `events` |
 | `media` | `recording`, `pdf`, `image_compare` | yes |
 | `network` | `network` (routes, request records, response bodies), `download`, `webmcp` | no |
 | `state` | `state`, `storage`, `credentials` (cookies, origin storage, the credential vault) | no |
-| `devtools` | `devtools`: any DevTools protocol method | no |
+| `devtools` | `devtools` (any DevTools protocol method), `submit`, `result`, `cancel` (an engine command of any family) | no |
 
-`devtools` is a group of its own because it is the one tool that reaches what
-the others gate. It can read every cookie, HttpOnly ones included, read
-response bodies and intercept requests without `network` or `state`, and it
-can switch off the tracking the engine's own waits depend on (`Network.disable`
+A shared session's host manages tabs and profiles itself, so its agents have
+no `pages`, `profiles` or `events` tool; with `--code on` (the default) they
+have `code`.
+
+`devtools` is a group of its own because its tools reach what the others
+gate. They can read every cookie, HttpOnly ones included, read response
+bodies and intercept requests without `network` or `state`, and they can
+switch off the tracking the engine's own waits depend on (`Network.disable`
 on a page stops its network-idle waits, extra headers and offline). Add it for
 an agent that debugs a site, and only where the host trusts the agent with
-all of that.
+all of that. In a shared session an agent has it only from a grant that names
+it; an agent that joins without a grant gets the session's other groups.
+
+The `navigate` tool opens http, https, about and data URLs.
+`--allow-schemes http,https,file` (a comma-separated list) changes that, for
+example to let an agent load local files.
 
 Groups control the advertised tool surface; they are not a security sandbox:
 capabilities such as navigation, uploads, or browser debugging still need a
@@ -710,12 +719,13 @@ for the complete driver catalogue. `--connect 9222` attaches instead of launchin
 `--browser-arg` values, and `--headed` are also supported. `--fps N` sets the
 SuiteCut engine's frame rate (60 by default). The engine keeps every response
 body readable after the fact through a second network agent; a host whose tools
-are fixed and leave out the `network` and `debug` groups (MCP, JSON lines with
-`--tools`, `--simple`) starts it without, which saves a few CPU-seconds over a
-session of page loads, and `--response-bodies` or `--no-response-bodies` says
-so explicitly. The same hosts cannot take an event off the queue or wait for a
-request, so the engine sends them no request or response events and the client
-holds none; `--events` or `--no-events` says so explicitly. Without events the
+are fixed and leave out the `network` and `devtools` groups (MCP, JSON lines
+with `--tools`, `--simple`) starts it without, which saves a few CPU-seconds
+over a session of page loads, and `--response-bodies` or `--no-response-bodies`
+says so explicitly. A host whose tools also leave out `debug` cannot take an
+event off the queue or wait for a request, so the engine sends it no request or
+response events and the client holds none; `--events` or `--no-events` says so
+explicitly. Without events the
 client drops whatever a poll would have returned, a route's paused request and a
 dialog included, so a host that routes requests keeps them on. A named session
 picks its tools per command and keeps both. Closing stdin retires
