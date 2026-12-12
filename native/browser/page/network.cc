@@ -354,7 +354,8 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
   const auto key = session + "\n" + request;
   if (method == "Network.requestWillBeSent") {
     const auto frame = data->GetString("frameId").ToString();
-    active_requests_[key] = {frame, Now()};
+    const auto loader = data->GetString("loaderId").ToString();
+    active_requests_[key] = {frame, Now(), loader, request == loader};
     NetworkActivity(frame);
     // A navigation answers with its document's response; any other record is kept for a body
     // read by request id, which a host that is sent no request events cannot ask for.

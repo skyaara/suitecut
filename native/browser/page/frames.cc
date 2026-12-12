@@ -94,10 +94,7 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
   if (info->GetType("securityOrigin") == VTYPE_STRING)
     frame.origin = info->GetString("securityOrigin").ToString();
   const auto loader = info->GetString("loaderId").ToString();
-  if (!loader.empty() && loader != frame.loader) {
-    frame.loader = loader;
-    frame.milestones.clear();
-  }
+  if (!loader.empty()) FrameDocument(frame, loader);
   if (std::strcmp(event, "framenavigated") == 0) {
     FrameContextChanged(frame);
     if (!restored) {
@@ -246,6 +243,21 @@ auto Source::MaybeReady() -> void {
   EmitFrame();
 }
 
+auto Source::FrameDocument(FrameState& frame, const std::string& loader) -> bool {
+  if (loader == frame.loader) return false;
+  frame.loader = loader;
+  frame.milestones.clear();
+  // A request the previous document left unanswered ends with that document. Chromium
+  // reports no end for it, and it would otherwise keep this frame from ever being
+  // network-idle again.
+  std::erase_if(active_requests_, [&](const auto& row) {
+    const auto& request = row.second;
+    return request.frame == frame.id && !request.navigation && !request.loader.empty() &&
+           request.loader != loader;
+  });
+  return true;
+}
+
 auto Source::DetachFrame(const std::string& root) -> void {
   std::set<std::string> detached{root};
   for (size_t pass = 0; pass < frame_states_.size(); ++pass) {
@@ -268,6 +280,8 @@ auto Source::DetachFrame(const std::string& root) -> void {
   }
   if (network_)
     for (const auto& frame : detached) network_->FrameRemoved(frame);
+  std::erase_if(active_requests_,
+                [&](const auto& row) { return detached.contains(row.second.frame); });
   std::vector<int> canceled;
   for (const auto& [id, frame] : operation_frames_)
     if (detached.contains(frame)) canceled.push_back(id);

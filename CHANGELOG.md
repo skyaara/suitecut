@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A page can go network-idle again after one of its documents was replaced
+  while a request was still unanswered. Chromium reports no end for such a
+  request, and the engine kept counting it as active on that frame, so every
+  later `networkidle` wait on the page ran into its timeout. It happened on
+  any navigation away from a page with a request in flight, in the same
+  site, to another site, or after a navigation that failed. The engine now
+  forgets a document's unanswered requests when its frame shows a new
+  document or is detached. A new CEF suite case, `cpp.tracking-contract`,
+  checks it along with the rest of what a host can rely on from console and
+  request tracking: the console record per frame, navigation answers,
+  network-idle waits, request events, headers, offline, credentials, routes
+  and a HAR started late, in frames of the page's site and of another site,
+  with request events on and off.
 - A host can show a shared session's tab through the page's own Core
   Animation layers instead of copied frames (macOS). `tabs.open` with
   `sink: "remote-layer"` makes the tab a windowed page in an engine window

@@ -301,6 +301,10 @@ class Source : public CefClient,
   struct ActiveRequest {
     std::string frame;
     double started;
+    // The document that made the request; empty when DevTools names none.
+    std::string loader;
+    // A frame's own document request, which the browser process always ends.
+    bool navigation = false;
   };
   struct BodyWait {
     std::string key, frame, loader;
@@ -328,6 +332,9 @@ class Source : public CefClient,
   void MaybeReady();
   bool PopupDocumentCommitted() const;
   void DetachFrame(const std::string& root);
+  // A frame now shows the document `loader`: its load milestones start over and the requests
+  // its previous document left unanswered are forgotten. False when it already showed it.
+  bool FrameDocument(FrameState& frame, const std::string& loader);
   void InvalidateFrameHandles(const std::string& frame);
   std::string FrameId(Dict message);
   void EnsureUtilityWorld(const std::string& id);

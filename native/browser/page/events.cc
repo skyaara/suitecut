@@ -108,10 +108,7 @@ auto Source::ToolEvent(const std::string& method, Dict data, const std::string& 
     const auto frame = frame_states_.find(id);
     if (frame != frame_states_.end()) {
       const auto loader = data->GetString("loaderId").ToString();
-      if (data->GetString("name") == "init" && loader != frame->second.loader) {
-        frame->second.loader = loader;
-        frame->second.milestones.clear();
-      }
+      if (data->GetString("name") == "init") FrameDocument(frame->second, loader);
       if (loader == frame->second.loader)
         frame->second.milestones.insert(data->GetString("name").ToString());
       if (ready_ && session.empty() && id == main_frame_id_ && loader == frame->second.loader) {
