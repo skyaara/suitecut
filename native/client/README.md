@@ -76,7 +76,9 @@ text inside it (a row or list item). Text already said by the control, heading
 or container around it is not repeated, text broken up by inline markup is one
 line, and a lone separator is dropped. Field values are never printed and
 nothing inside a password field is read. `interactive:true` leaves out images
-and text, except the text of a table row or list item that holds a control,
+and text, except around controls with one role and name (an "Edit" in every
+row, an "Add to cart" on every card), which keep the text of their own row,
+list item or card,
 `urls:true` adds each link's target, `query` keeps the lines whose
 role, name, text or placeholder contains it (ASCII case-insensitive) with the
 containers around them, and `scope` reads one CSS subtree. `maxControls` and

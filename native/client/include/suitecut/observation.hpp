@@ -31,8 +31,9 @@ struct ObservationOptions {
 Json compact_observation(const Json& forest, ObservationOptions options = {});
 
 struct OutlineOptions {
-  // Controls, headings and their containers only: no images, and no page text but that of a table
-  // row or list item holding a control, which tells that control from the next row's.
+  // Controls, headings and their containers only: no images, and no page text except where two or
+  // more controls have one role and name. Each of those keeps the text of the smallest part of the
+  // page around it that has any and holds no other of them: its row, its list item, its card.
   bool interactive = false;
   // Each link's target as [url=...].
   bool urls = false;

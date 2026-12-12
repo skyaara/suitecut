@@ -536,7 +536,7 @@ int main() {
                 controls.find("- link \"Code\" [ref=e8] [url=\"/target\"]") != std::string::npos,
             "Interactive outline kept text or lost a heading, control or link target");
       // Controls only keeps the text that tells one row's button from the next row's, and drops
-      // the text of rows and list items with no control in them.
+      // the text around a control that no other control reads like.
       const auto edit = [](const char* ref) {
         return Json{{"role", "cell"},
                     {"children", Json::array{Json{{"role", "button"},
@@ -581,9 +581,7 @@ int main() {
           "    - text \"Grace\"\n"
           "    - text \"grace@example.com\"\n"
           "    - button \"Edit\" [ref=e2]\n"
-          "- listitem\n"
-          "  - text \"Buy milk\"\n"
-          "  - button \"Delete\" [ref=e3]";
+          "- button \"Delete\" [ref=e3]";
       if (row_lines != expected_rows)
         throw std::runtime_error("Interactive outline of rows differs:\n" + row_lines);
       lean.query = "grace";
@@ -593,6 +591,39 @@ int main() {
       lean.query = "only words";
       check(outline_observation(people, lean).at("outline") == Json(""),
             "Interactive outline query matched text the outline leaves out");
+      lean.query.clear();
+      // The same holds without a table or a list: cards built from plain elements. Text that sits
+      // around several controls reading the same tells none apart and goes, like "Shop" here.
+      const auto card = [](const char* name, const char* ref) {
+        return Json{
+            {"role", "generic"},
+            {"children",
+             Json::array{Json{{"role", "generic"}, {"children", Json::array{name}}}, "In stock",
+                         Json{{"role", "generic"},
+                              {"children",
+                               Json::array{Json{
+                                   {"role", "button"}, {"name", "Add to cart"}, {"ref", ref}}}}}}}};
+      };
+      const Json::array shop{
+          Json{{"role", "main"},
+               {"children", Json::array{"Shop", card("Kettle", "e4"), card("Toaster", "e5"),
+                                        Json{{"role", "button"}, {"name", "Next"}, {"ref", "e6"}},
+                                        Json{{"role", "button"}, {"name", "Next"}, {"ref", "e7"}},
+                                        Json{{"role", "link"}, {"name", "Help"}, {"ref", "e8"}}}}}};
+      const auto cards = outline_observation(shop, lean).at("outline").as_string();
+      const std::string expected_cards =
+          "- main\n"
+          "  - text \"Kettle\"\n"
+          "  - text \"In stock\"\n"
+          "  - button \"Add to cart\" [ref=e4]\n"
+          "  - text \"Toaster\"\n"
+          "  - text \"In stock\"\n"
+          "  - button \"Add to cart\" [ref=e5]\n"
+          "  - button \"Next\" [ref=e6]\n"
+          "  - button \"Next\" [ref=e7]\n"
+          "  - link \"Help\" [ref=e8]";
+      if (cards != expected_cards)
+        throw std::runtime_error("Interactive outline of cards differs:\n" + cards);
       suitecut::OutlineOptions find;
       find.query = "CODE";
       check(outline_observation(page, find).at("outline") ==

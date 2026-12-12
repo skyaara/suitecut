@@ -857,6 +857,7 @@ suitecut_check(locator-highlights CEF CXX20 ASSERTS SOURCES locators/locator_hig
 
 # Actual frame-content homographies and the shared selected/fixed geometry path.
 suitecut_check(element-bounds-geometry CXX20 ASSERTS STRICT SOURCES dom/element_bounds_geometry_test.cc)
+suitecut_check(closed-shadow-roots CXX20 ASSERTS STRICT SOURCES dom/closed_shadow_roots_test.cc)
 suitecut_check(element-bounds-controller CEF CXX20 ASSERTS SOURCES dom/element_bounds_controller_test.cc)
 
 # Actual selected-node adoption, native predicate polling and retained receipts.

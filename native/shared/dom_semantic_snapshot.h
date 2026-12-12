@@ -4,7 +4,8 @@
 // alter Chromium's independent raw Accessibility.getFullAXTree capture.
 inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query,options={}){
   if(!(scope instanceof Element))throw new Error('Native semantic snapshot requires an element');
-  const tools=query([],scope,{accessibilityTools:true,snapshot:true,nativeControls:options.nativeControls});let work=0;const fileControls=[],referenceNodes=new WeakMap(),passwordControls=new Set();
+  const closedRoots=options.closedRoots;
+  const tools=query([],scope,{accessibilityTools:true,snapshot:true,nativeControls:options.nativeControls},undefined,closedRoots);let work=0;const fileControls=[],referenceNodes=new WeakMap(),passwordControls=new Set();
   if(options.captureReferences!==undefined&&typeof options.captureReferences!=='boolean')throw new Error('Invalid native semantic reference capture option');
   // Counts work only; cycles are caught where they can occur.
   const tick=()=>{++work;};
@@ -12,12 +13,12 @@ inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query
   const style=e=>{tick();let value=styles.get(e);if(!value){value=getComputedStyle(e);styles.set(e,value);}return value;};
   const role=e=>{tick();let value=roles.get(e);if(value===undefined){value=['iframe','frame'].includes(e.localName)?'iframe':tools.role(e);roles.set(e,value);}return value;};
   const parent=e=>e.assignedSlot||e.parentElement||(e.parentNode?.nodeType===11&&e.parentNode.host)||null;
-  // A closed shadow root is one the engine found and kept in this world; see the semantic controller.
-  const closedRoots=globalThis.__suitecutClosedRoots?.roots,shadow=e=>e.shadowRoot||closedRoots?.get(e)||null;
+  // `options.closedRoots` is the engine's map from a host to its closed shadow root, when it passes one.
+  const shadow=e=>e.shadowRoot||closedRoots?.get(e)||null;
   // Whether an element or an ancestor hides it, cached per element: the walk
   // visits parents first, so each answer costs one style read.
   const hiddenChain=new WeakMap();
-  const selfHidden=p=>{const s=style(p);if(s.display==='none'||s.visibility==='hidden'||s.visibility==='collapse'||p.getAttribute('aria-hidden')==='true'||p.inert===true)return true;const up=parent(p);return up?.localName==='details'&&!up.open&&p!==up.querySelector('summary');};
+  const selfHidden=p=>{const s=style(p);if(s.display==='none'||s.visibility==='hidden'||s.visibility==='collapse'||p.getAttribute('aria-hidden')==='true')return true;const up=parent(p);return up?.localName==='details'&&!up.open&&p!==up.querySelector('summary');};
   const chainHidden=e=>{const path=[];let p=e,known=false;while(p&&!hiddenChain.has(p)){tick();path.push(p);p=parent(p);}if(p)known=hiddenChain.get(p);for(let i=path.length-1;i>=0;--i){known=known||selfHidden(path[i]);hiddenChain.set(path[i],known);}return known;};
   const hidden=e=>tools.hidden(e)||chainHidden(e);
   // AI snapshots write same-origin absolute links as their path, which the page URL resolves.
@@ -45,7 +46,9 @@ inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query
   const stack=[{element:scope,entered:false,next:0,result:[],depth:0}],active=new Set(),emitted=new Set();let forest=[];
   while(stack.length){tick();const frame=stack.at(-1),e=frame.element;
     if(!frame.entered){if(active.has(e))throw new Error('Native semantic snapshot ownership cycle');if(emitted.has(e)){stack.pop();continue;}emitted.add(e);active.add(e);frame.entered=true;
-      if(e.nodeType===3){text(frame.result,e.nodeValue||'',e);frame.children=[];}else if(e.nodeType!==1||['script','style','noscript'].includes(e.localName)||hidden(e)){frame.excluded=true;frame.children=[];}else{if(options.collectNativeControls&&e instanceof HTMLInputElement&&e.type==='file')fileControls.push(e);frame.role=role(e);frame.children=children(e);text(frame.result,pseudo(e,'::before'),e);}
+      if(e.nodeType===3){text(frame.result,e.nodeValue||'',e);frame.children=[];}else if(e.nodeType!==1||['script','style','noscript'].includes(e.localName)){frame.excluded=true;frame.children=[];}
+      // What is inert is left out, text and all, but the walk goes on through it: a modal dialog inside is still in use.
+      else if(hidden(e)){frame.excluded=true;frame.children=tools.inert(e)&&!tools.hiddenApart(e)&&!chainHidden(e)?children(e).filter(child=>child.nodeType===1):[];}else{if(options.collectNativeControls&&e instanceof HTMLInputElement&&e.type==='file')fileControls.push(e);frame.role=role(e);frame.children=children(e);text(frame.result,pseudo(e,'::before'),e);}
     }
     if(frame.next<frame.children.length){const child=frame.children[frame.next++];stack.push({element:child,entered:false,next:0,result:[],depth:frame.depth+1});continue;}
     let result=frame.result;
@@ -79,13 +82,13 @@ inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query
         if(ai&&(e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement||e instanceof HTMLSelectElement)){
           if(e instanceof HTMLInputElement)node.inputType=e.type;
           node.readOnly=!!e.readOnly||e.getAttribute('aria-readonly')==='true';
-          node.editable=query([],e,{elementStateOnly:true}).editable===true;
+          node.editable=query([],e,{elementStateOnly:true},undefined,closedRoots).editable===true;
         }
         // A rich-text editor is a field too: its text is a draft, not a caption.
         // Only its top element, which is where the snapshot emits it.
         else if(ai&&e.isContentEditable&&!up?.isContentEditable){
           node.readOnly=e.getAttribute('aria-readonly')==='true';
-          node.editable=query([],e,{elementStateOnly:true}).editable===true;
+          node.editable=query([],e,{elementStateOnly:true},undefined,closedRoots).editable===true;
         }
         if(Object.keys(states).length)node.states=states;
         const properties={};if(r==='link'&&e.hasAttribute('href'))properties.url=options.captureReferences===true?sameOriginPath(e.getAttribute('href')):e.getAttribute('href');

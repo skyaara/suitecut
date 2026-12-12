@@ -4,7 +4,7 @@
 // Authored DOM query logic. C++ supplies the query, execution world, operation
 // identity, retry scheduling and deadline; no external browser driver is used.
 inline constexpr char kSuiteCutDomQuery[] =
-    R"JS(function(steps,start=document,options={},nativeQueryIntrinsics){
+    R"JS(function(steps,start=document,options={},nativeQueryIntrinsics,closedRoots){
   // This optional object exists only in Source-authored strict main-dispatch
   // callbacks. It is captured before author code, never accepted from selector
   // IPC, exposed on globalThis, or passed to a registered engine callback.
@@ -42,9 +42,11 @@ inline constexpr char kSuiteCutDomQuery[] =
   const tick=()=>{};
   const validating=options.validateOnly===true,validationElement=validating?document.createElement('div'):null;
   const parent=e=>{tick();return e.parentElement||((e.parentNode?.nodeType===11&&e.parentNode.host)||null);};
-  // An element's shadow root, open or a closed one the engine found and kept in this world.
-  const closedRoots=globalThis.__suitecutClosedRoots?.roots,shadowOf=e=>e.shadowRoot||closedRoots?.get(e)||null;
-  const children=(root,light=false)=>{tick();return [...(root.children||[]),...(!light&&root.shadowRoot?root.shadowRoot.children:[])];};
+  // An element's shadow root: an open one, or a closed one from `closedRoots`, the engine's map
+  // from a host to its closed root. Only the engine passes that map, and only in its own world;
+  // it is an argument, never a global or an option, so a page cannot supply one.
+  const shadowOf=e=>e.shadowRoot||closedRoots?.get(e)||null;
+  const children=(root,light=false)=>{tick();const shadow=light?null:shadowOf(root);return [...(root.children||[]),...(shadow?shadow.children:[])];};
   const enumerate=(root,light=false)=>{
     const out=[],stack=children(root,light).reverse();
     while(stack.length){tick();const e=stack.pop();out.push(e);const nested=children(e,light);for(let i=nested.length-1;i>=0;i--)stack.push(nested[i]);}
@@ -239,7 +241,7 @@ inline constexpr char kSuiteCutDomQuery[] =
       if(nativeNodeType(entry)!==1&&nativeNodeType(entry)!==11){save(entry,'',[],true);continue;}
       if(nativeNodeType(entry)===1&&selectorTextSkipped(entry)){save(entry,'',[],true);continue;}
       if(entry.localName==='input'&&['button','submit','reset'].includes(entry.type)){save(entry,entry.value,[entry.value]);continue;}
-      const nodes=[...entry.childNodes,...(!light&&entry.shadowRoot?[entry.shadowRoot]:[])];
+      const nodes=[...entry.childNodes,...(!light&&shadowOf(entry)?[shadowOf(entry)]:[])];
       if(!finished){stack.push([entry,true]);for(let index=nodes.length-1;index>=0;index--)stack.push([nodes[index],false]);continue;}
       let full='',chunk='';const chunks=[];
       for(const child of nodes){const value=memo.get(child)?.full||'';full+=value;if(nativeNodeType(child)===3)chunk+=value;else if(nativeNodeType(child)!==8){if(chunk)chunks.push(chunk);chunk='';}}
@@ -294,7 +296,14 @@ inline constexpr char kSuiteCutDomQuery[] =
     if(!index){index=new Map();if(typeof root.querySelectorAll==='function')for(const label of root.querySelectorAll('label')){const control=label.control;if(!control)continue;let list=index.get(control);if(!list)index.set(control,list=[]);list.push(label);}labelIndex.set(root,index);}
     return index.get(node)||[];};
   const hiddenStyle=node=>{if(!hiddenStyles)return getComputedStyle(node);let style=hiddenStyles.get(node);if(!style){const actual=getComputedStyle(node);style={display:actual.display,visibility:actual.visibility};hiddenStyles.set(node,style);}return style;};
-  const hidden=node=>{if(!hiddenResults)return hiddenUncached(node);let value=hiddenResults.get(node);if(value===undefined){value=hiddenUncached(node);hiddenResults.set(node,value);}return value;};
+  // The inert attribute takes an element and all inside it out of use and out of the accessibility
+  // tree. A modal dialog inside stays in use, unless the attribute is on the dialog itself.
+  const inertResults=hiddenResults&&new Map();
+  const inertUncached=node=>{for(let e=node;e;e=e.assignedSlot||parent(e)){if(e.inert===true)return true;if(e.localName==='dialog'&&e.matches(':modal'))return false;}return false;};
+  const inert=node=>{if(!inertResults)return inertUncached(node);let value=inertResults.get(node);if(value===undefined){value=inertUncached(node);inertResults.set(node,value);}return value;};
+  // Hidden for ARIA: by inert, or by what hiddenApart looks at (style, aria-hidden, a closed details).
+  const hidden=node=>inert(node)||hiddenApart(node);
+  const hiddenApart=node=>{if(!hiddenResults)return hiddenUncached(node);let value=hiddenResults.get(node);if(value===undefined){value=hiddenUncached(node);hiddenResults.set(node,value);}return value;};
   const hiddenUncached=node=>{
     if(node.localName!=='option'){const ownStyle=hiddenStyle(node);if(ownStyle.visibility==='hidden'||ownStyle.visibility==='collapse')return true;
       // As in Playwright, content-visibility:hidden (hidden=until-found, collapsed sections) hides an element for ARIA.
@@ -641,7 +650,7 @@ inline constexpr char kSuiteCutDomQuery[] =
     const box=visible(start,true);return {visible:!!box,box,enabled,editable:editable?enabled&&!readonly:undefined};
   }
   if(options.visibilityOnly)return {visible:visible(start)};
-  if(options.accessibilityTools)return {role,name,state,hidden,normalize,byId,pseudo};
+  if(options.accessibilityTools)return {role,name,state,hidden,hiddenApart,inert,normalize,byId,pseudo};
   if(options.metadata){if(!(start instanceof Element))throw new Error('Native accessibility metadata requires an element');const invalid=start.getAttribute('aria-invalid'),ids=nativeRegexSplit((start.getAttribute('aria-errormessage')||'').trim(),/\s+/).filter(Boolean);return {role:role(start),name:name(start),description:description(start),errorMessage:((invalid&&invalid!=='false')||start.validity?.valid===false)?normalize(ids.map(id=>byId(start,id)).filter(Boolean).map(node=>name(node,{referenced:true})).join(' ')):''};}
   return run(steps,start);
 })JS";

@@ -171,24 +171,31 @@ class Fixture {
           "box.style.cssText='display:inline-block;width:8px;height:8px';"
           "document.body.append(box)}</script>";
     } else if (path.starts_with("/roots")) {
-      // Controls in closed shadow roots, which no script can reach, and one under inert. The
-      // empty boxes make the engine read the whole tree once before it looks at each host.
+      // Controls in closed shadow roots, which no script can reach: on custom elements, nested,
+      // on a plain element that also shows its own children, and attached later to a box whose
+      // size does not change. Controls under inert, and a modal dialog under it that a person can
+      // still use. The page also plants a global under the engine's old name for its roots.
       type = "text/html; charset=utf-8";
       body = R"HTML(<!doctype html><meta charset=utf-8><title>roots</title>
 <script>for(let i=0;i<60;i++)document.write('<span style="display:inline-block;width:8px;height:8px"></span>')</script>
 <closed-box></closed-box>
 <div id=spacer style="height:40px"></div>
-<div id=late></div>
+<div id=late style="width:200px;height:40px"></div>
 <fancy-card><span>Slotted words</span></fancy-card>
-<div inert><button>Inert decoy</button><p>Inert words</p></div>
+<div id=plain><span>Plain words</span></div>
+<div inert><button>Inert decoy</button><p>Inert words</p>
+<dialog id=modal><button onclick="if(event.isTrusted){document.title='modal clicked';modal.close()}">Modal ok</button></dialog></div>
 <button onclick="attachLate()">Attach late</button>
+<button onclick="modal.showModal()">Open modal</button>
 <script>
 const closed=(name,html,ready)=>customElements.define(name,class extends HTMLElement{connectedCallback(){const root=this.attachShadow({mode:'closed'});root.innerHTML=html;if(ready)ready(root);}});
 closed('inner-box','<button>Inner go</button>',root=>root.querySelector('button').onclick=e=>{if(e.isTrusted)document.title='inner clicked'});
 closed('closed-box','<button>Closed save</button><input aria-label="Closed name"><inner-box></inner-box>',root=>{
   root.querySelector('button').onclick=e=>{if(e.isTrusted)document.title='closed clicked'};
   root.querySelector('input').oninput=e=>{document.title='typed '+e.target.value};});
-closed('fancy-card','<button>Card action</button><slot></slot>');
+closed('fancy-card','<button id=card>Card action</button><slot></slot>',root=>root.querySelector('button').onclick=e=>{if(e.isTrusted)document.title='card clicked'});
+document.querySelector('#plain').attachShadow({mode:'closed'}).innerHTML='<button>Plain action</button><slot></slot>';
+window.__suitecutClosedRoots={roots:1};
 window.attachLate=()=>{const root=document.querySelector('#late').attachShadow({mode:'closed'});root.innerHTML='<button>Late button</button>';};
 </script>)HTML";
     } else if (path.starts_with("/download")) {
@@ -963,9 +970,36 @@ int main(int argc, char** argv) {
           check(!ref(outline, "button \"Card action\"").empty() &&
                     outline.find("Slotted words") != std::string::npos,
                 "a closed root's controls and the children it slots are both there", checks);
+          check(!ref(outline, "button \"Plain action\"").empty() &&
+                    outline.find("Plain words") != std::string::npos,
+                "also on a plain element that shows its own children", checks);
           check(outline.find("Inert") == std::string::npos &&
+                    outline.find("Modal ok") == std::string::npos &&
                     !ref(outline, "button \"Attach late\"").empty(),
                 "what sits under inert is left out", checks);
+          const auto part =
+              simple.call("observe", Json{{"format", "outline"}, {"scope", "closed-box"}})
+                  .at("outline")
+                  .as_string();
+          check(!ref(part, "button \"Closed save\"").empty() &&
+                    !ref(part, "button \"Inner go\"").empty() &&
+                    part.find("Card action") == std::string::npos,
+                "an observation of one part of the page has that part's closed roots", checks);
+          const auto card = Json{{"kind", "role"}, {"value", "button"}, {"name", "Card action"}};
+          check(
+              driver.call("get", Json{{"kind", "count"}, {"target", card}}) == Json(1) &&
+                  driver.call("get", Json{{"kind", "count"}, {"target", css("#card")}}) == Json(1),
+              "role and CSS locators find a control in a closed shadow root", checks);
+          driver.call("click", Json{{"target", card}});
+          check(until([&] {
+                  return driver.call("get", Json{{"kind", "title"}}) == Json("card clicked");
+                }),
+                "and it takes a click through a locator", checks);
+          check(driver.call("get", Json{{"kind", "count"},
+                                        {"target", Json{{"kind", "role"},
+                                                        {"value", "button"},
+                                                        {"name", "Inert decoy"}}}}) == Json(0),
+                "a role locator leaves out what sits under inert", checks);
           simple.call("act",
                       Json{{"action", "click"}, {"ref", ref(outline, "button \"Closed save\"")}});
           check(until([&] {
@@ -987,8 +1021,22 @@ int main(int argc, char** argv) {
                 "a button two closed roots down takes a click", checks);
           simple.call("act",
                       Json{{"action", "click"}, {"ref", ref(read(), "button \"Attach late\"")}});
-          check(until([&] { return !ref(read(), "button \"Late button\"").empty(); }),
-                "a closed root attached after the first observation is found", checks);
+          check(!ref(read(), "button \"Late button\"").empty(),
+                "a closed root attached later to a box of the same size is in the next observation",
+                checks);
+          simple.call("act",
+                      Json{{"action", "click"}, {"ref", ref(read(), "button \"Open modal\"")}});
+          outline = read();
+          check(!ref(outline, "button \"Modal ok\"").empty() &&
+                    outline.find("Inert decoy") == std::string::npos,
+                "a modal dialog under inert is in the observation, the rest under inert is not",
+                checks);
+          simple.call("act",
+                      Json{{"action", "click"}, {"ref", ref(outline, "button \"Modal ok\"")}});
+          check(until([&] {
+                  return driver.call("get", Json{{"kind", "title"}}) == Json("modal clicked");
+                }),
+                "and its button takes a click", checks);
           driver.call("navigate", Json{{"url", fixture.origin() + "/boxes"}});
           const auto boxes = read();
           check(boxes == "- button \"Only button\" [ref=" + ref(boxes, "button \"Only button\"") +

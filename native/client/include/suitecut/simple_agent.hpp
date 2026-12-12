@@ -24,8 +24,8 @@ namespace suitecut {
 // Full (default) returns {ok,snapshot,controls,url,title}. Outline returns
 // {ok,outline,controlCount,truncated,url,title,revision}: the page as indented text in
 // reading order for a model, one line per control, heading, landmark and text (see
-// outline_observation); interactive leaves out text except in a table row or list item that
-// holds a control, urls adds link targets and query keeps matching lines with their containers.
+// outline_observation); interactive leaves out text except around controls that read the same,
+// urls adds link targets and query keeps matching lines with their containers.
 // With delta:true (response:changes on act and wait) the reply is format:"changes": only the lines
 // that are new ("+ ") or gone ("- ") since the outline last read in the same form, each under the
 // unchanged lines it sits inside, with added/removed counts; when most of the page changed it is

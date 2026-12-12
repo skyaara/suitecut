@@ -8,6 +8,7 @@
 #include "app/layer_window.h"
 #include "media/audio_monitor.h"
 #endif
+#include "dom/closed_shadow_roots.h"
 #include "input/person_prompts.h"
 #include "network/network_request_rows.h"
 #include "page/window_mode.h"

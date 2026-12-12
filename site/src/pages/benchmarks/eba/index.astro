@@ -642,9 +642,9 @@ node benchmarks/eba/report.mjs`
       Fixed after 0.1.2: the outline with controls only (<code>interactive</code>) left out the text
       of a table, so its Edit buttons could not be told apart. A model given only that outline did 9
       of the 12 agent tasks. The driver reads the default outline, which Suitecut's instructions for
-      agents name first, and the table above is that run. The controls-only outline now keeps the
-      text of a table row or list item that holds a control; the agent tasks have not been played
-      again with it.
+      agents name first, and the table above is that run. The controls-only outline now keeps text
+      around controls that read the same, such as an Edit button in every row: the text of each
+      one's own row, list item or card. The agent tasks have not been played again with it.
     </li>
     <li>
       Open: four animating tabs left open cost Suitecut 65% of one core, the most of the five tools,

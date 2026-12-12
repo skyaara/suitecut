@@ -201,7 +201,9 @@ auto Source::QueryNodesInWorld(int id, Dict message, bool to_utility,
                       Complete(id, false, error);
                   }
                 },
-                main, utility, group, kSuiteCutDomQuery, QueryOptionsExpression(),
+                main, utility, group, kSuiteCutDomQuery,
+                // The query's fourth argument is for main-world dispatch only.
+                QueryOptionsExpression() + ",undefined," + suitecut::ClosedShadowRootsExpression(),
                 remote->GetList("value"),
                 [this](const std::string& name) {
                   const auto found = engine_.selectors().entries().find(name);
@@ -349,7 +351,11 @@ auto Source::QueryExpression(Dict message, const std::string& native_query_intri
   return "(" + std::string(kSuiteCutDomQuery) + ")(" +
          CefWriteJSON(query, JSON_WRITER_DEFAULT).ToString() + ",document," +
          QueryOptionsExpression() +
-         (native_query_intrinsics.empty() ? std::string() : "," + native_query_intrinsics) + ")";
+         // The closed roots the engine holds in the world this runs in; the page's own world
+         // has none under that name (see dom/closed_shadow_roots.h).
+         (native_query_intrinsics.empty() ? ",undefined," + suitecut::ClosedShadowRootsExpression()
+                                          : "," + native_query_intrinsics) +
+         ")";
 }
 
 auto Source::EvaluateFixedNode(int id, Dict config, const std::string& expression,

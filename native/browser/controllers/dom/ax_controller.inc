@@ -72,8 +72,11 @@ void AXRequest(const std::shared_ptr<AXCapture>& work, const std::string& method
           const auto cause = exception ? exception->GetString("description").ToString()
                              : result  ? result->GetString("message").ToString()
                                        : "";
+          // A node that went away between two commands: the capture starts over.
           if ((method == "DOM.describeNode" &&
                cause.find("Could not find node") != std::string::npos) ||
+              (method == "DOM.resolveNode" &&
+               cause.find("No node with given id") != std::string::npos) ||
               cause.find("session was detached") != std::string::npos) {
             RetryContext(work->owner);
             return;

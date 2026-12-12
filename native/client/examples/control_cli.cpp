@@ -57,7 +57,7 @@ std::string cli_help() {
          "Advanced: --tools GROUP call TOOL JSON_ARGUMENTS\n"
          "A snapshot is an outline: the page as indented text in reading order, one line per\n"
          "control, heading, landmark and text. A control's line ends in [ref=eN]; pass eN.\n"
-         "--interactive leaves out text, except in rows and list items that hold a control;\n"
+         "--interactive leaves out text, except around controls that read the same;\n"
          "--find keeps matching lines and their containers.\n"
          "Output: one JSON line; --text prints the outline after it as plain text.\n"
          "After an action the reply holds what changed in the outline: + new lines, - gone\n"

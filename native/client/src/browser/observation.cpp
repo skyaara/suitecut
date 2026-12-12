@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -535,8 +536,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     bool matched = false;  // Its own line contains the query.
     bool prose = false;    // A line of page text, which the text that follows it joins.
     bool keep = true;
-    // For text kept in a controls-only outline: the row or list item it tells apart.
-    std::size_t row = kNone;
+    std::size_t node = kNone;  // The page node it was made from, an index into `up`.
     std::size_t lines = 0;  // Kept lines directly inside it.
   };
   struct Frame {
@@ -547,8 +547,11 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     bool pointer = false;
     bool draft = false;
     bool block = false;  // Leaving it ends a passage of text.
-    std::size_t row = kNone;  // The row or list item around the nodes.
+    std::size_t node = kNone;  // The page node the nodes sit in, an index into `up`.
   };
+  // Each page node's parent node, in the order the walk meets them: a parent comes before its
+  // children. The outline's own tree leaves out the nodes that print nothing; this one does not.
+  std::vector<std::size_t> up;
   std::vector<Item> items;
   // Names are compared by address further down the walk, so they must not move.
   std::deque<std::string> names;
@@ -565,18 +568,20 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     for (const auto part : parts) (all += lowered(part)) += ' ';
     return all.find(wanted) != std::string::npos;
   };
-  const auto add = [&](Kind kind, std::string line, std::size_t parent, bool matched) {
+  const auto add = [&](Kind kind, std::string line, std::size_t parent, bool matched,
+                       std::size_t node) {
     items.push_back({kind, std::move(line), parent});
     items.back().matched = matched;
+    items.back().node = node;
     last_control = nullptr;
     return items.size() - 1;
   };
   // Whether text met next continues the passage printed last: nothing but inline markup
   // (emphasis, code) has come between them.
   bool joinable = false;
-  const auto say = [&](std::string_view value, const Frame& frame) {
-    // Controls only: text stays where it tells one row's controls from the next row's.
-    if (options.interactive && frame.row == kNone) return;
+  // Controls only: the text is still collected, and kept further down only where it tells apart
+  // controls that read the same.
+  const auto say = [&](std::string_view value, const Frame& frame, std::size_t node) {
     auto content = squeezed(value);
     if (content.empty()) return;
     const bool joins =
@@ -599,9 +604,8 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     }
     std::string line = "text ";
     quote(line, content);
-    add(Kind::text, std::move(line), frame.item, matched);
+    add(Kind::text, std::move(line), frame.item, matched, node);
     items.back().prose = true;
-    if (options.interactive) items.back().row = frame.row;
     joinable = true;
   };
   while (!frames.empty()) {
@@ -615,14 +619,16 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     const auto frame = top;
     const auto& node = top.nodes->at(top.index++);
     if (node.is_string()) {
-      say(node.as_string(), frame);
+      say(node.as_string(), frame, frame.node);
       continue;
     }
     if (!node.is_object() || on(node, "hidden")) continue;
+    const auto self = up.size();
+    up.push_back(frame.node);
     const auto role = text(node, "role");
     if (role == "text") {
       const auto content = text(node, "text");
-      say(content.empty() ? text(node, "name") : content, frame);
+      say(content.empty() ? text(node, "name") : content, frame, self);
       continue;
     }
     // Anything but inline markup starts a new passage, and ends one when it closes.
@@ -643,7 +649,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
                 frame.pointer || pointer(node),
                 frame.draft || holds_draft(node),
                 block,
-                frame.row};
+                self};
     if (!text(node, "ref").empty() && (hidden || listed(node, frame.pointer))) {
       // A nameless control is known by the text it carries, whole or not at all, and never by what
       // a person typed into it.
@@ -656,8 +662,9 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
       }
       (line += " [ref=") += std::string(text(node, "ref")) + "]";
       append_states(line, node, role, hidden, options, name);
-      inner.item = add(Kind::control, std::move(line), frame.item,
-                       has({role, name, hidden ? std::string_view{} : text(node, "placeholder")}));
+      inner.item =
+          add(Kind::control, std::move(line), frame.item,
+              has({role, name, hidden ? std::string_view{} : text(node, "placeholder")}), self);
       names.push_back(std::move(name));
       last_control = &names.back();
       if (!names.back().empty()) inner.said = &names.back();
@@ -667,7 +674,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
       quote(line, name);
       if (const auto level = state(node, "level"); level && level->is_number())
         (line += " [level=") += level->dump() + "]";
-      inner.item = add(Kind::text, std::move(line), frame.item, has({role, name}));
+      inner.item = add(Kind::text, std::move(line), frame.item, has({role, name}), self);
       names.push_back(std::move(name));
       inner.said = &names.back();
     } else if (one_of(role, {"img", "image"})) {
@@ -675,11 +682,11 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
           !(frame.said && frame.said->find(name) != std::string::npos)) {
         std::string line = "img ";
         quote(line, name);
-        add(Kind::text, std::move(line), frame.item, has({name}));
+        add(Kind::text, std::move(line), frame.item, has({name}), self);
       }
       continue;
     } else if (!own.empty()) {
-      say(own, frame);
+      say(own, frame, self);
     } else if (container(role)) {
       std::string line(role);
       const bool named = !name.empty() && !named_by_content(role) &&
@@ -690,31 +697,64 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
       }
       if (const auto now = state(node, "valuenow"); now && now->is_number())
         (line += " [value=") += now->dump() + "]";
-      inner.item = add(Kind::container, std::move(line), frame.item, named && has({role, name}));
+      inner.item =
+          add(Kind::container, std::move(line), frame.item, named && has({role, name}), self);
       items.back().wrapper = !named && !landmark(role);
       items.back().alone = named || landmark(role);
       items.back().empty = named && standalone(role);
-      if (named_by_content(role)) inner.row = inner.item;
       if (named) {
         names.push_back(std::move(name));
         inner.said = &names.back();
       }
     } else if (!parent && !name.empty()) {
       // Markup that carries its text as a name with nothing inside, such as a labelled icon.
-      say(name, frame);
+      say(name, frame, self);
     }
     if (parent) frames.push_back(inner);
   }
 
-  // Controls only: a row's text goes when the row holds no control for it to tell apart. Children
-  // follow their container, so one backward pass finds the rows that hold one.
+  // Controls only: page text goes, except where two or more controls read the same (the same role
+  // and name: an "Edit" button in every row, an "Add to cart" on every card). Each of those keeps
+  // the text of the smallest part of the page around it that has any, provided that part holds no
+  // other control reading the same: the row, the list item, the card. Text that would sit around
+  // several of them tells none of them apart and goes.
   if (options.interactive) {
-    std::vector<bool> holds(items.size(), false);
-    for (auto at = items.size(); at-- > 0;)
-      if ((items[at].kind == Kind::control || holds[at]) && items[at].parent != kNone)
-        holds[items[at].parent] = true;
+    std::vector<bool> worded_part(up.size(), false), needed(up.size(), false);
+    for (const auto& item : items)
+      if (item.prose)
+        for (auto at = item.node; at != kNone && !worded_part[at]; at = up[at])
+          worded_part[at] = true;
+    std::unordered_map<std::string_view, std::vector<std::size_t>> alike;
+    for (std::size_t at = 0; at < items.size(); ++at)
+      if (items[at].kind == Kind::control) {
+        const std::string_view line = items[at].line;
+        alike[line.substr(0, line.find(" [ref="))].push_back(at);
+      }
+    // How many of the group being looked at each page node holds, and which group that count is of.
+    std::vector<std::size_t> held(up.size(), 0), of(up.size(), kNone);
+    std::size_t group = 0;
+    for (const auto& [line, members] : alike) {
+      if (members.size() < 2) continue;
+      ++group;
+      for (const auto member : members)
+        for (auto at = items[member].node; at != kNone; at = up[at]) {
+          if (of[at] != group) {
+            of[at] = group;
+            held[at] = 0;
+          }
+          ++held[at];
+        }
+      for (const auto member : members) {
+        auto part = up[items[member].node];
+        while (part != kNone && !worded_part[part]) part = up[part];
+        if (part != kNone && held[part] == 1) needed[part] = true;
+      }
+    }
+    // A parent comes before its children, so one forward pass spreads each part over what it holds.
+    for (std::size_t at = 0; at < up.size(); ++at)
+      if (!needed[at] && up[at] != kNone) needed[at] = needed[up[at]];
     for (auto& item : items)
-      if (item.row != kNone && !holds[item.row]) item.keep = false;
+      if (item.prose) item.keep = item.node != kNone && needed[item.node];
   }
   // A query keeps the lines that match and the items around each of them; the wrappers among those
   // are then judged like any others.
