@@ -2,11 +2,13 @@
 
 ## 0.1.2 alpha (native) — 2026-12-12
 
-For macOS arm64, with the two SDK archives, the embed kit, the runtime and
-their `SHA256SUMS`. It adds shared sessions that an app and its agents use
-together, with views, roles and grants; agent observations as an outline
-with refs that stay good; code mode; saved profiles; and the fixes that the
-EBA benchmark led to. The [release record](docs/releases/0.1.2-alpha.md)
+Published as the GitHub pre-release
+[`native-v0.1.2`](https://github.com/skyaara/suitecut/releases/tag/native-v0.1.2)
+for macOS arm64, with the two SDK archives, the embed kit, the runtime and
+their `SHA256SUMS`. Built and checked from commit `bf9850fb`. It adds
+shared sessions that an app and its agents use together, with views, roles
+and grants; agent observations as an outline with refs that stay good; code
+mode; saved profiles; and the fixes that the EBA benchmark led to. The [release record](docs/releases/0.1.2-alpha.md)
 names the commit, the archives and the checks. Not notarized: Gatekeeper
 blocks a downloaded copy of the runtime's or the embed kit's app until it is.
 
@@ -31,8 +33,8 @@ Known issues:
   ignored.
 - Four animating tabs left open cost about two thirds of one core in the EBA
   cost track, more than the other four tools measured.
-- The recording checks of 0.1.1 were not run again; see that release's
-  record for the software VP9 rate at 3840×2160.
+- Software VP9 (`.webm`) kept 79 distinct FPS at 3840×2160 when asked for
+  120; `.mp4` kept 120.
 - The runtime's engine is the official CEF build, so pages cannot play
   H.264, AAC or HEVC.
 

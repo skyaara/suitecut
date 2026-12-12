@@ -582,7 +582,7 @@ export const components: readonly Component[] = [
       ['Control', 'Per tab: unclaimed, agent or person, with a generation counter'],
       ['Agents', 'Grants that name tool groups and can expire or be revoked'],
       ['Signing', 'Developer ID, hardened runtime, JIT only for the GPU and renderer helpers'],
-      ['Size', '333 MB, mostly the CEF framework'],
+      ['Size', '334 MB, mostly the CEF framework'],
       ['0.1.2 archive', 'suitecut-embed-kit-0.1.2-macos-arm64, for macOS 14 or newer'],
     ],
     limits: [

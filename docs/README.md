@@ -22,6 +22,11 @@ for apps. Component READMEs live next to their code:
 | [Continuous integration and releases](ci.md)               | The GitHub Actions workflows: what each checks, builds and publishes           |
 | [0.1.0 alpha release record](releases/0.1.0-alpha.md)      | The archives, their hashes and sources, and what was checked                   |
 | [0.1.1 alpha release record](releases/0.1.1-alpha.md)      | The macOS arm64 fix release: archives, hashes, sources and checks              |
+| [0.1.2 alpha release record](releases/0.1.2-alpha.md)      | The third macOS arm64 alpha: archives, hashes, sources and checks              |
+
+EBA, the benchmark for browsers an agent controls, is specified in
+[`benchmarks/eba/README.md`](../benchmarks/eba/README.md), with the results of
+its published run beside it.
 
 The competitor benchmark (suitecut against agent-browser and browser-use) has
 its own [README](../benchmarks/README.md).

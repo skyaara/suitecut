@@ -176,10 +176,7 @@ const streamingActions: Row[] = [
   </p>
 
   <h2 id="known-issues">Known issues</h2>
-  <p>
-    The recording checks below were measured for the 0.1.1 release on macOS ARM64. They were not run
-    again for 0.1.2.
-  </p>
+  <p>The recording checks below were measured for the 0.1.2 release on macOS ARM64.</p>
   <ul class="ui-rows">
     <li>
       <code>.mp4</code>
@@ -202,8 +199,9 @@ const streamingActions: Row[] = [
   </p>
   <p>
     Recording throughput depends on the encoder and on machine load. Asked for 120 FPS, software VP9
-    kept 120 distinct frames per second up to 2560×1440 and 71 at 3840×2160 in the 0.1.1 release
-    run, while hardware H.264 kept 120 up to 3840×2160. In one 0.1.0 run a 2560×1440
+    kept 120 distinct frames per second up to 2560×1440 and 79 at 3840×2160 in the 0.1.2 release run
+    (71 in the 0.1.1 run), while hardware H.264 kept 120 up to 3840×2160. In one 0.1.0 run a
+    2560×1440
     <code>.webm</code> recording failed under load with
     <code>Native encoder video pipe failed</code>, and passed when run alone.
   </p>

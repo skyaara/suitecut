@@ -47,11 +47,8 @@ export const archives: readonly Archive[] = [
   },
 ]
 
-/**
- * Results of the recording checks on macOS ARM64, as measured for the 0.1.1 release. They are not
- * 0.1.2 measurements: say "measured for the 0.1.1 release" wherever a page quotes them.
- */
+/** Results of the recording checks on macOS ARM64, as measured for this release. */
 export const recordingChecks = {
   mp4: '12 of 12 cases passed, up to 3840×2160 at 120 FPS with 120 distinct frames per second',
-  webm: '12 of 12 cases passed, with audio opening within 30 ms; software VP9 kept 71 distinct frames per second at 3840×2160',
+  webm: '12 of 12 cases passed, with audio opening within 30 ms; software VP9 kept 79 distinct frames per second at 3840×2160',
 } as const
