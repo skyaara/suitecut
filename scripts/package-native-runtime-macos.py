@@ -137,6 +137,14 @@ def bundle_dependencies(stage, origins, identity, system=()):
             elif dependency.startswith('@loader_path/'):
                 name = dependency.removeprefix('@loader_path/')
                 source = (original.parent / name).resolve(strict=True)
+            elif dependency.startswith('@executable_path/') and app_root is not None:
+                # The engine's executables name the CEF framework by its place
+                # in their own app. That reference is already relocatable; it
+                # only has to point at a file of the same app.
+                inside = (binary.parent / dependency.removeprefix('@executable_path/')).resolve()
+                if not inside.is_file() or not inside.is_relative_to(app_root):
+                    raise ValueError(f'Unresolved runtime dependency: {binary}: {dependency}')
+                continue
             elif dependency.startswith('@'):
                 raise ValueError(f'Unresolved runtime dependency: {binary}: {dependency}')
             else:
@@ -174,8 +182,10 @@ def bundle_dependencies(stage, origins, identity, system=()):
         for dependency in dependencies(binary):
             if dependency.startswith('/') and not dependency.startswith(('/usr/lib/', '/System/Library/')):
                 raise ValueError(f'External runtime dependency remains: {binary}: {dependency}')
-            if dependency.startswith('@loader_path/'):
-                resolved = (binary.parent / dependency.removeprefix('@loader_path/')).resolve(strict=True)
+            for prefix in ('@loader_path/', '@executable_path/'):
+                if not dependency.startswith(prefix):
+                    continue
+                resolved = (binary.parent / dependency.removeprefix(prefix)).resolve(strict=True)
                 if not resolved.is_relative_to(stage):
                     raise ValueError(f'Runtime dependency escapes bundle: {binary}: {dependency}')
                 app_roots = [p for p in binary.parents if p.suffix == '.app' and p.is_relative_to(stage)]

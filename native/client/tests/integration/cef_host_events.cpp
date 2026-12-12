@@ -672,11 +672,15 @@ int host_events_main(int argc, char** argv) {
       at.action = SC_POINTER_UP;
       sc_view_pointer(view, &at, &error);
     };
-    // A file chooser, from the person's click on a file input.
+    // A file chooser, from the person's click on a file input. The click waits for this
+    // tab's own load: the popup's finished load is still among the events since the last
+    // mark, and a click sent at the commit can arrive before the page has a layout.
+    events->mark();
     if (sc_tab_navigate(session, page, pages.Url("/files").c_str(), &tab, &error) != SC_OK)
       throw std::runtime_error(std::string("navigate to files: ") + error.message);
     events->wait([&](sc_event_kind kind, const Json& event) {
-      return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("loading") == Json(false);
+      return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("page") == Json(page) &&
+             event.at("loading") == Json(false);
     });
     events->mark();
     click(170, 40);

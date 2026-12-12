@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -57,7 +58,9 @@ def main():
     run('ffprobe-version',[install/'bin/ffprobe','-version'])
     checks.append('bundled media tools launch without Homebrew on PATH')
     sessions=Path(tempfile.mkdtemp(prefix='sc-mac-proof-',dir='/private/tmp'))
-    base=[install/'bin/suitecut','--session-dir',sessions,'--session','proof','--timeout-ms','30000']
+    # The fixture is a local file, which an agent's tools open only when the host allows it.
+    base=[install/'bin/suitecut','--session-dir',sessions,'--session','proof','--timeout-ms','30000',
+          '--allow-schemes','http,https,about,data,file']
     fixture=output/'control.html'
     fixture.write_text('''<!doctype html><title>Relocated runtime proof</title>
 <label>Name<input aria-label="Name"></label><button onclick="document.querySelector('output').textContent=document.querySelector('input').value">Save</button><output></output>''')
@@ -66,9 +69,14 @@ def main():
         assert reply['ok'],reply
         return reply['result']
     try:
-        initial=cli('cli-open','open',fixture.as_uri())['observation']
-        control=next(c['ref'] for c in initial['controls'] if c.get('name')=='Name')
-        button=next(c['ref'] for c in initial['controls'] if c.get('name')=='Save')
+        # The observation is an outline: one line per control, such as `- button "Save" [ref=e3]`.
+        outline=cli('cli-open','open',fixture.as_uri())['observation']['outline']
+        def ref(role,name):
+            line=re.search(rf'^\s*- {role} "{name}".*\[ref=(\w+)\]',outline,re.MULTILINE)
+            assert line,outline
+            return line.group(1)
+        control=ref('textbox','Name')
+        button=ref('button','Save')
         cli('cli-fill','--response','none','fill',control,'Relocated λ 😀')
         assert cli('cli-value','get','value',control)=='Relocated λ 😀'
         cli('cli-click','--response','none','click',button)
