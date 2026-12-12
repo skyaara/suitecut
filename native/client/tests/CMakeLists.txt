@@ -119,8 +119,10 @@ if(NOT WIN32 AND TARGET suitecut-shared-session)
   target_link_libraries(session_protocol_test PRIVATE SuiteCut::Client)
   target_compile_options(session_protocol_test PRIVATE -UNDEBUG)
   if(APPLE)
-    # Its views check receives the fake engine's IOSurface frames.
-    target_link_libraries(session_protocol_test PRIVATE "-framework IOSurface")
+    # Its views check receives the fake engine's IOSurface frames and releases them. A static
+    # client library brings CoreFoundation with it; a shared one does not.
+    target_link_libraries(session_protocol_test PRIVATE "-framework IOSurface"
+      "-framework CoreFoundation")
   endif()
   add_dependencies(session_protocol_test session_fake_engine suitecut-session)
   add_test(NAME session_protocol_test COMMAND session_protocol_test
