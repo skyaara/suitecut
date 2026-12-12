@@ -57,14 +57,16 @@ auto App::OnBeforeCommandLineProcessing(const CefString&, CefRefPtr<CefCommandLi
   // iCloud Keychain anyway, and Chromium falls back to a local iCloud check.
   disabled_features.emplace_back("WebAuthnICloudKeychainUseDeviceConfiguredForPasskeys");
 #endif
-#if defined(__linux__)
-  if (command->GetSwitchValue("suitecut-headless") == "1") {
-    // Chromium paint holding keeps a new primary page's input router inactive
-    // until it produces visually different content. A transparent/empty OSR
-    // document must accept real input without an on-demand screenshot redraw.
-    disabled_features.emplace_back("PaintHolding");
-  }
-#endif
+  // Chromium paint holding keeps showing the last page after a navigation
+  // within one site until the new page paints, and drops every input event
+  // sent to the new page until then. An agent's first key press or click on
+  // a page it just opened comes inside that window: about one key press in
+  // twelve was lost on macOS. Playwright and Puppeteer switch the feature
+  // off for the same reason. The cost is what Chrome did before it had the
+  // feature: a new page of the same site can show blank for a moment before
+  // its first paint. On Linux a transparent or empty offscreen document also
+  // needs this to accept input without a screenshot redraw.
+  disabled_features.emplace_back("PaintHolding");
   auto disabled = command->GetSwitchValue("disable-features").ToString();
   for (const auto& feature : disabled_features) {
     bool present = false;

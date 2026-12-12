@@ -73,6 +73,15 @@
   action".
 - `pages` with `action: "list"` includes a tab the page opened by itself (a
   link with a target, `window.open`), so an agent can switch to it.
+- A key press or click sent as the first thing on a page that was just
+  opened is no longer lost. Chromium's paint holding keeps showing the last
+  page after a navigation within one site until the new page paints, and
+  drops input sent to the new page until then: about one key press in twelve
+  on macOS, where the benchmark's keyboard-shortcut task found it. The engine
+  now runs without paint holding on every platform, as it already did on
+  headless Linux and as Playwright and Puppeteer do. A new page of the same
+  site can show blank for a moment before its first paint.
+  `cpp.features-network` presses a key right after 40 such navigations.
 - The agent's `frames` tool, and `observe` with `mode: "frames"`, work on the
   engine: they failed with "Unknown native command". The answer is the
   page's frame tree in the shape of DevTools' `Page.getFrameTree`.

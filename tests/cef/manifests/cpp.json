@@ -75,7 +75,7 @@
         },
         {
           "path": "checks",
-          "minItems": 95
+          "minItems": 96
         },
         {
           "path": "scenarios",

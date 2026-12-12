@@ -154,6 +154,13 @@ class Fixture {
 <style>body{font:16px sans-serif;margin:24px}a{display:block;padding:12px;width:260px}</style>
 <a id=download href="/download">Download actual bytes</a><a id=slow href="/slow-download">Download slow bytes</a>
 <script>window.downloadClickedTrusted=false;for(const a of document.querySelectorAll('a'))a.onclick=e=>window.downloadClickedTrusted=e.isTrusted;</script>)HTML";
+    } else if (path.starts_with("/keys")) {
+      // A page whose only way to show that a key arrived is its title.
+      type = "text/html; charset=utf-8";
+      body =
+          "<!doctype html><meta charset=utf-8><title>waiting</title><h1>Keys</h1>"
+          "<script>addEventListener('keydown',e=>{if(e.key==='k')document.title='pressed'})"
+          "</script>";
     } else if (path.starts_with("/download")) {
       body = download_body;
       type = "application/octet-stream";
@@ -884,6 +891,23 @@ int main(int argc, char** argv) {
               }),
               "the agent can switch to it and read it", checks);
         out["openedPage"] = opened;
+
+        // A key pressed as the first thing on a page, right after a navigation from another
+        // page of the same site, reaches the page: Chromium's paint holding dropped input
+        // sent before the new page's first paint, about one press in twelve.
+        int lost = 0;
+        for (int round = 0; round < 40; ++round) {
+          driver.call("navigate",
+                      Json{{"url", fixture.origin() + "/?before=" + std::to_string(round)}});
+          driver.call("navigate",
+                      Json{{"url", fixture.origin() + "/keys?" + std::to_string(round)}});
+          driver.call("press", Json{{"key", "k"}});
+          if (!until(
+                  [&] { return driver.call("get", Json{{"kind", "title"}}) == Json("pressed"); }))
+            ++lost;
+        }
+        out["keysLost"] = lost;
+        check(lost == 0, "a key pressed right after a navigation is never lost", checks);
 
         driver.set_url_schemes({"http", "https", "about", "data"});
         std::string refusal;
