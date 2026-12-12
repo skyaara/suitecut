@@ -13,8 +13,9 @@
 // the session service uses). A third engine also hides background pages and
 // checks the record of a page nothing drove for longer than the grace.
 //
-// Each page of the site has a frame of its own site and a frame of another
-// site (a separate renderer process), and frames are also added after load.
+// The site's /main page has a frame of its own site and a frame of another
+// site (a separate renderer process); /many has only frames of the other site
+// and /plain has none. Frames are also added after load.
 //
 // - Console: what a page and the browser wrote before the host first asked is
 //   all there, per frame, in order; a message is there by the next command;
@@ -42,19 +43,25 @@
 //
 // usage: suitecut-native-cef_tracking_contract ENGINE OUT_DIR
 // Writes OUT_DIR/results.json. CONTRACT_KEEP_GOING=1 records every failed
-// check instead of stopping at the first (for writing the case, not for CI).
+// check instead of stopping at the first (for writing the case, not for CI);
+// unset, empty or 0 leaves it off.
+#include "hidden_pages_support.hpp"
 #include "tracking_contract_support.hpp"
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <optional>
 using namespace tracking_contract;
 
 namespace {
 Report report;
 void check(bool condition, const std::string& what, const Json& detail = nullptr) {
   report.check(condition, what, detail);
+}
+// For a detail that costs the engine a command: it is asked for only when the
+// check has failed, so never between the step under test and its condition.
+void check(bool condition, const std::string& what, const std::function<Json()>& detail) {
+  report.check(condition, what, condition ? Json(nullptr) : detail());
 }
 double ms_since(Clock::time_point start) {
   return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
@@ -102,6 +109,16 @@ std::string frame_of(const suitecut::Page& page, const std::string& who) {
   return message.at("arguments").as_array().at(0).at("frame").as_string();
 }
 double sequence(const Json& message) { return message.at("sequence").as_double(); }
+// A response header by name, whatever case the engine reports it in; empty when absent.
+std::string header_of(const Json& headers, const std::string& name) {
+  const auto lower = [](std::string text) {
+    for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return text;
+  };
+  for (const auto& [key, value] : headers.as_object())
+    if (lower(key) == lower(name)) return value.as_string();
+  return {};
+}
 
 // ---- routes ----------------------------------------------------------------
 // The next paused request of `page` whose URL contains `part`, taken off the
@@ -141,14 +158,8 @@ void drain(suitecut::Browser& browser) {
 std::set<int> page_ids(const suitecut::Browser& browser) {
   std::set<int> out;
   const auto pages = browser.pages();
-  for (const auto& page : (pages.is_array() ? pages : pages.at("pages")).as_array()) {
-    if (page.is_integer())
-      out.insert(static_cast<int>(page.as_int()));
-    else if (page.contains("pageId"))
-      out.insert(static_cast<int>(page.at("pageId").as_int()));
-    else if (page.contains("id"))
-      out.insert(static_cast<int>(page.at("id").as_int()));
-  }
+  for (const auto& page : pages.as_array())
+    out.insert(static_cast<int>(page.at("pageId").as_int()));
   return out;
 }
 int closed_port() {
@@ -157,10 +168,11 @@ int closed_port() {
   address.sin_family = AF_INET;
   address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   socklen_t size = sizeof address;
-  if (fd < 0 || ::bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof address) ||
-      ::getsockname(fd, reinterpret_cast<sockaddr*>(&address), &size))
-    throw std::runtime_error("Cannot reserve a closed port");
-  ::close(fd);
+  const bool reserved = fd >= 0 &&
+                        !::bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof address) &&
+                        !::getsockname(fd, reinterpret_cast<sockaddr*>(&address), &size);
+  if (fd >= 0) ::close(fd);
+  if (!reserved) throw std::runtime_error("Cannot reserve a closed port");
   return ntohs(address.sin_port);
 }
 suitecut::Browser launch(const std::string& engine, bool events, bool hide) {
@@ -201,7 +213,8 @@ Frames frames_of(const suitecut::Page& page, const std::string& who) {
   });
   check(!out.main.empty() && !out.same.empty() && !out.cross.empty() && out.main != out.same &&
             out.main != out.cross && out.same != out.cross,
-        "each of the page's three documents has its own frame identity: " + who, texts(page));
+        "each of the page's three documents has its own frame identity: " + who,
+        [&] { return texts(page); });
   return out;
 }
 
@@ -224,7 +237,20 @@ void console_contract(suitecut::Browser& browser, const Site& site) {
     check(!failed_load(page, std::string("/missing/") + who + "-load.png").is_null(),
           std::string("the browser's own failed-resource entry is recorded: ") + who, record);
   }
-  check(console(page).size() == 9, "nothing else is in the record of a page left alone", record);
+  // The six messages the documents wrote, once each. Whatever else is there is the browser's
+  // entry for one of the three missing images; how many it writes for one is its own business.
+  int page_written = 0, unexpected = 0;
+  for (const auto& message : console(page)) {
+    const auto& text = message.at("text").as_string();
+    const auto& url = message.at("location").at("url").as_string();
+    if (text.ends_with(":load-log") || text.ends_with(":load-warn"))
+      ++page_written;
+    else if (!contains(text, "Failed to load resource") || !contains(url, "/missing/c") ||
+             !url.ends_with("-load.png"))
+      ++unexpected;
+  }
+  check(page_written == 6 && unexpected == 0, "nothing else is in the record of a page left alone",
+        record);
   const auto frames = frames_of(page, "c");
   check(contains(written(page, "c-cross:load-log").at("location").at("url").as_string(),
                  site.b() + "/child"),
@@ -233,13 +259,13 @@ void console_contract(suitecut::Browser& browser, const Site& site) {
   // A message is in the record by the time the command that caused it returns.
   page.evaluate("console.log('c:now'),1");
   check(!written(page, "c:now").is_null(), "a page's message is there by the next command",
-        texts(page));
+        [&] { return texts(page); });
   page.frame(frames.cross).evaluate("console.log('c-cross:now'),1");
-  check(!written(page, "c-cross:now").is_null(),
-        "and so is one from a frame of another site", texts(page));
+  check(!written(page, "c-cross:now").is_null(), "and so is one from a frame of another site",
+        [&] { return texts(page); });
   page.frame(frames.same).evaluate("console.log('c-same:now'),1");
   check(!written(page, "c-same:now").is_null(), "and one from a frame of its own site",
-        texts(page));
+        [&] { return texts(page); });
 
   // Browser-written entries keep arriving from every frame.
   check(page.evaluate("act('again')") == Json("api:again?who=c") &&
@@ -252,7 +278,7 @@ void console_contract(suitecut::Browser& browser, const Site& site) {
                   return !failed_load(page, std::string("/missing/") + who + "-again.png")
                               .is_null();
                 }),
-          std::string("a later failed resource is recorded: ") + who, texts(page));
+          std::string("a later failed resource is recorded: ") + who, [&] { return texts(page); });
 
   // Uncaught errors.
   page.evaluate("setTimeout(()=>{throw new Error('c-uncaught')},0),1");
@@ -264,36 +290,37 @@ void console_contract(suitecut::Browser& browser, const Site& site) {
     return nullptr;
   };
   check(until(3000ms, [&] { return !error_of("c-uncaught").is_null(); }),
-        "an uncaught error in the page is recorded", page.page_errors());
+        "an uncaught error in the page is recorded", [&] { return page.page_errors(); });
   check(until(3000ms, [&] { return !error_of("c-cross-uncaught").is_null(); }),
-        "an uncaught error in a frame of another site is recorded", page.page_errors());
+        "an uncaught error in a frame of another site is recorded",
+        [&] { return page.page_errors(); });
   check(error_of("c-uncaught").at("frame").at("id") == Json(frames.main) &&
             error_of("c-cross-uncaught").at("frame").at("id") == Json(frames.cross),
-        "each error names its frame", page.page_errors());
+        "each error names its frame", [&] { return page.page_errors(); });
 
   // A worker.
   check(page.evaluate("new Promise(done=>{const w=new Worker('/worker.js');"
                       "w.onmessage=e=>done(e.data)})") == Json("api:worker"),
         "a worker starts and fetches");
   check(until(3000ms, [&] { return !written(page, "worker:load-log").is_null(); }),
-        "a worker's message is recorded", texts(page));
+        "a worker's message is recorded", [&] { return texts(page); });
 
   // A frame added after load.
   const auto late = add_frame(page, site.b() + "/child?who=c-late", "c-late");
   check(!late.empty() && late != frames.cross, "a frame added later has its own identity",
-        texts(page));
+        [&] { return texts(page); });
   check(!written(page, "c-late:load-warn").is_null() &&
             until(3000ms, [&] { return !failed_load(page, "/missing/c-late-load.png").is_null(); }),
-        "its load messages and failed resource are recorded", texts(page));
+        "its load messages and failed resource are recorded", [&] { return texts(page); });
   page.frame(late).evaluate("console.log('c-late:now'),1");
   check(!written(page, "c-late:now").is_null(), "and a message from it is there at once",
-        texts(page));
+        [&] { return texts(page); });
 
   // A second page and a popup keep their own records.
   auto other = open(browser, site.a() + "/plain?who=d");
   check(!written(other, "d:load-log").is_null() && written(other, "c:load-log").is_null() &&
             written(page, "d:load-log").is_null(),
-        "two pages keep separate records", texts(other));
+        "two pages keep separate records", [&] { return texts(other); });
   const auto before = page_ids(browser);
   page.evaluate("window.open('/plain?who=c-pop'),1");
   int popup_id = 0;
@@ -322,26 +349,33 @@ void console_contract(suitecut::Browser& browser, const Site& site) {
             popup.evaluate("act('pop')") == Json("api:pop?who=c-pop"),
         "a popup loads and runs script");
   check(!written(popup, "c-pop:pop-log").is_null() &&
-            until(3000ms,
-                  [&] { return !failed_load(popup, "/missing/c-pop-pop.png").is_null(); }),
-        "a popup's messages and failed resources are in its own record", texts(popup));
+            until(3000ms, [&] { return !failed_load(popup, "/missing/c-pop-pop.png").is_null(); }),
+        "a popup's messages and failed resources are in its own record",
+        [&] { return texts(popup); });
   check(written(page, "c-pop:pop-log").is_null() &&
             failed_load(page, "/missing/c-pop-pop.png").is_null(),
-        "and not in its opener's", texts(page));
+        "and not in its opener's", [&] { return texts(page); });
 
   // The record outlives a navigation and can be cleared.
   page.navigate(site.a() + "/plain?who=e");
-  check(!written(page, "c:load-log").is_null() && !written(page, "e:load-log").is_null(),
-        "the record keeps earlier documents' messages across a navigation", texts(page));
+  // The browser writes its entry for the new document's missing image a moment after the
+  // load. It is waited for here, so that it cannot land after the clear below.
+  const bool settled =
+      until(3000ms, [&] { return !failed_load(page, "/missing/e-load.png").is_null(); });
+  check(settled && !written(page, "c:load-log").is_null() && !written(page, "e:load-log").is_null(),
+        "the record keeps earlier documents' messages across a navigation and takes the new "
+        "document's",
+        [&] { return texts(page); });
   page.clear_console();
-  check(console(page).empty(), "clearing empties the record", texts(page));
+  check(console(page).empty(), "clearing empties the record", [&] { return texts(page); });
   check(!error_of("c-uncaught").is_null() && !error_of("c-cross-uncaught").is_null(),
-        "and keeps the uncaught errors, which are a separate record", page.page_errors());
+        "and keeps the uncaught errors, which are a separate record",
+        [&] { return page.page_errors(); });
   page.evaluate("console.log('e:after-clear'),1");
   check(console(page).size() == 1 && !written(page, "e:after-clear").is_null(),
-        "and recording goes on after it", texts(page));
+        "and recording goes on after it", [&] { return texts(page); });
   check(!written(other, "d:load-log").is_null(), "clearing one page leaves another's record",
-        texts(other));
+        [&] { return texts(other); });
 }
 
 // What the engine says it is still waiting on, for a failed check's detail.
@@ -360,7 +394,7 @@ void navigation_contract(suitecut::Browser& browser, const Site& site) {
   page.set_timeout(15s);
   const auto ok = page.navigate(site.a() + "/plain?who=n");
   check(ok.at("status").as_int() == 200 && ok.at("url") == Json(site.a() + "/plain?who=n") &&
-            ok.at("headers").at("Content-Type") == Json("text/html; charset=utf-8"),
+            header_of(ok.at("headers"), "Content-Type") == "text/html; charset=utf-8",
         "a navigation answers with its document's status, URL and headers", ok);
   const auto gone = page.navigate(site.a() + "/status/404");
   check(gone.at("status").as_int() == 404 && page.title() == "gone",
@@ -415,8 +449,8 @@ void idle_contract(suitecut::Browser& browser, const Site& site) {
   const auto slow = [&](const std::string& name, const std::string& key,
                         const std::function<void(const std::string&)>& run) {
     const auto path = "/slow?ms=1500&from=" + key;
-    run("fetch('" + path + "').then(r=>r.text()),1");
     const auto start = Clock::now();
+    run("fetch('" + path + "').then(r=>r.text()),1");
     const auto error = failure([&] { page.wait_for_load_state("networkidle"); });
     const auto took = ms_since(start);
     check(error.empty() && site.exact(path) == 1 && took >= 1200,
@@ -435,7 +469,8 @@ void idle_contract(suitecut::Browser& browser, const Site& site) {
 
   // A request still unanswered when its document is replaced belongs to the
   // old document: the new one's network-idle must not wait for it.
-  open(browser, site.a() + "/plain?who=i-keeps-the-process");
+  // This page stays open throughout, so the site's renderer process outlives each old document.
+  const auto keeper = open(browser, site.a() + "/plain?who=i-keeps-the-process");
   const auto replaced = [&](const std::string& name, const std::string& key,
                             const std::string& next) {
     auto old = open(browser, site.a() + "/plain?who=i-old-" + key);
@@ -444,10 +479,12 @@ void idle_contract(suitecut::Browser& browser, const Site& site) {
           "a slow request is under way before a navigation " + name);
     const auto start = Clock::now();
     const auto error = failure([&] { old.navigate(next, "networkidle"); });
-    check(error.empty() && ms_since(start) < 5000,
-          "a navigation " + name + " goes network-idle without waiting for the old document's "
-          "unanswered request",
-          Json{{"error", error}, {"ms", ms_since(start)}, {"engine", state(old)}});
+    const auto took = ms_since(start);
+    check(error.empty() && took < 5000,
+          "a navigation " + name +
+              " goes network-idle without waiting for the old document's "
+              "unanswered request",
+          [&] { return Json{{"error", error}, {"ms", took}, {"engine", state(old)}}; });
   };
   replaced("to another site", "cross", site.b() + "/plain?who=i-new-cross");
   replaced("within the site", "same", site.a() + "/plain?who=i-new-same");
@@ -461,10 +498,12 @@ void idle_contract(suitecut::Browser& browser, const Site& site) {
     const auto start = Clock::now();
     const auto error =
         failure([&] { old.navigate(site.a() + "/plain?who=i-after-failed", "networkidle"); });
-    check(contains(refused, "ERR_CONNECTION_REFUSED") && error.empty() && ms_since(start) < 5000,
-          "and after a navigation that failed, the next one goes network-idle the same way",
-          Json{{"refused", refused}, {"error", error}, {"ms", ms_since(start)},
-               {"engine", state(old)}});
+    const auto took = ms_since(start);
+    check(contains(refused, "ERR_CONNECTION_REFUSED") && error.empty() && took < 5000,
+          "and after a navigation that failed, the next one goes network-idle the same way", [&] {
+            return Json{
+                {"refused", refused}, {"error", error}, {"ms", took}, {"engine", state(old)}};
+          });
   }
 }
 
@@ -596,9 +635,20 @@ void settings_contract(suitecut::Browser& browser, const Site& site) {
   const auto framed_requests = site.seen("/auth?who=k-frame");
   check(!framed.empty() && !framed_requests.empty() &&
             framed_requests.back().authorization == "Basic dXNlcjpwYXNz",
-        "and a protected document in a frame of another site", texts(signed_in));
-  check(signed_in.evaluate("fetch('/auth?who=k-fetch').then(r=>r.status)") == Json(200),
-        "and a protected request from script");
+        "and a protected document in a frame of another site", [&] { return texts(signed_in); });
+  // A request from script, in a context that has only loaded an open page: nothing it has
+  // cached can answer ahead of the challenge, so the site's first receipt has no credentials.
+  auto fresh = browser.new_context();
+  fresh.set_http_credentials(Json{{"username", "user"}, {"password", "pass"}});
+  auto script = fresh.new_page();
+  script.set_timeout(15s);
+  script.navigate(site.a() + "/plain?who=k3");
+  const auto fetched = script.evaluate("fetch('/auth?who=k-fetch').then(r=>r.status)");
+  const auto fetches = site.seen("/auth?who=k-fetch");
+  check(fetched == Json(200) && !fetches.empty() && fetches.front().authorization.empty() &&
+            fetches.back().authorization == "Basic dXNlcjpwYXNz",
+        "and a protected request from script, which the site challenged first",
+        Json{{"status", fetched}, {"requests", fetches.size()}});
 }
 
 // ---- routes ----------------------------------------------------------------
@@ -655,14 +705,15 @@ void routes_contract(suitecut::Browser& browser, const Site& site) {
   answer(page, event, "abort", Json{{"errorReason", "Failed"}});
   check(page.frame(late).evaluate("window.r_late") == Json("failed"), "and its abort lands");
 
+  // Nobody answers a route here, so a request that paused would never get its body.
   check(page.evaluate("fetch('/api/free').then(r=>r.text())") == Json("api:free") &&
-            paused(browser, page, "/api/free", 500ms).is_null(),
+            site.count("/api/free") == 1,
         "a request the route does not match never pauses");
   page.command("network", Json{{"action", "removeRoute"}, {"registrationId", "contract"}});
   drain(browser);
   check(page.frame(frames.cross).evaluate("fetch('/api/routed?tag=removed').then(r=>r.text())") ==
                 Json("api:routed?tag=removed") &&
-            paused(browser, page, "tag=removed", 500ms).is_null(),
+            site.count("/api/routed?tag=removed") == 1,
         "after the route is removed its requests go straight through");
 }
 
@@ -670,7 +721,8 @@ void routes_contract(suitecut::Browser& browser, const Site& site) {
 void har_contract(suitecut::Browser& browser, const Site& site) {
   auto page = open(browser, site.a() + "/main?who=h");
   const auto frames = frames_of(page, "h");
-  std::this_thread::sleep_for(1000ms);
+  // Every frame's load request has been answered before the recording starts.
+  page.wait_for_load_state("networkidle");
   page.start_har(Json{{"content", "embed"}});
   page.evaluate("act('har')");
   page.frame(frames.same).evaluate("act('har')");
@@ -725,7 +777,8 @@ void many_contract(suitecut::Browser& browser, const Site& site) {
                   return !written(page, who + ":load-warn").is_null() &&
                          !failed_load(page, "/missing/" + who + "-load.png").is_null();
                 }),
-          "every one of twelve other-site frames has its load record: " + who, texts(page));
+          "every one of twelve other-site frames has its load record: " + who,
+          [&] { return texts(page); });
     const auto frame = frame_of(page, who);
     identities.insert(frame);
     check(page.frame(frame).evaluate("act('each')") == Json("api:each?who=" + who) &&
@@ -734,19 +787,29 @@ void many_contract(suitecut::Browser& browser, const Site& site) {
   }
   check(identities.size() == 12 && !identities.contains(""),
         "twelve frames have twelve identities");
-  check(site.count("/api/each?who=m-") == 12, "and the server heard from each of them once");
+  bool once_each = true;
+  for (int i = 0; i < 12; ++i)
+    once_each = once_each && site.exact("/api/each?who=m-" + std::to_string(i)) == 1;
+  check(once_each, "and the server heard from each of them once");
 }
 
 // ---- a page left alone until it hides --------------------------------------
 void hidden_contract(suitecut::Browser& browser, const Site& site) {
   auto page = open(browser, site.a() + "/main?who=z&tick=1");
-  // The engine hides a page 30 s after its last command; give it 36.
-  std::this_thread::sleep_for(36s);
+  // Long enough after the page's last command for the engine to have hidden it.
+  const auto left_alone = hidden_pages::kHidden;
+  std::this_thread::sleep_for(left_alone);
   const auto before = Clock::now();
   const auto record = texts(page);  // this command shows the page again
-  const auto seen = page.evaluate("JSON.stringify(vis)");
-  check(seen == Json("[\"hidden\",\"visible\"]"),
-        "the page hid while nothing drove it, and the first command showed it", seen);
+  // The show is posted to the page: its visibility event can land after the command's answer.
+  Json seen;
+  const bool shown = until(2000ms, [&] {
+    seen = page.evaluate("JSON.stringify(vis)");
+    return seen == Json("[\"hidden\",\"visible\"]");
+  });
+  check(shown, "the page hid while nothing drove it, and the first command showed it", seen);
+  // Timers of a hidden page run at most once a second, so a 2 s timer keeps its rate.
+  const int ticks = static_cast<int>(left_alone / 2s);
   for (const auto* who : {"z", "z-same", "z-cross"}) {
     check(!written(page, std::string(who) + ":load-log").is_null() &&
               !failed_load(page, std::string("/missing/") + who + "-load.png").is_null(),
@@ -757,20 +820,19 @@ void hidden_contract(suitecut::Browser& browser, const Site& site) {
     int received = 0;
     for (const auto& receipt : site.seen(std::string("/api/tick?who=") + who + "&"))
       if (receipt.arrived <= before) ++received;
-    // Timers of a hidden page run at most once a second, so a 2 s timer
-    // keeps its rate: about 18 ticks in 36 s.
-    check(logged >= 12 && received >= 12,
+    // Two thirds of them is enough to say the timer was not throttled further.
+    check(logged >= ticks * 2 / 3 && received >= ticks * 2 / 3,
           std::string("messages and requests it made while hidden were recorded and sent: ") + who,
-          Json{{"logged", logged}, {"received", received}});
+          Json{{"logged", logged}, {"received", received}, {"ticks", ticks}});
     check(logged >= received - 1 && logged <= received + 1,
-          std::string("every tick the server saw is in the record: ") + who,
+          std::string("the record and the server agree on its ticks, to within one: ") + who,
           Json{{"logged", logged}, {"received", received}});
   }
   const auto frames = frames_of(page, "z");
   page.frame(frames.cross).evaluate("console.log('z-cross:back'),1");
   check(!written(page, "z-cross:back").is_null(),
         "a message from a frame of another site is there at once after the page comes back",
-        texts(page));
+        [&] { return texts(page); });
   page.command("network", Json{{"action", "setExtraHTTPHeaders"},
                                {"headers", Json{{"X-Contract", "woke"}}}});
   check(page.frame(frames.cross)
@@ -800,8 +862,8 @@ int main(int argc, char** argv) {
   }
   const std::string engine = argv[1];
   const std::filesystem::path out(argv[2]);
-  std::filesystem::create_directories(out);
-  report.keep_going = std::getenv("CONTRACT_KEEP_GOING") != nullptr;
+  const char* keep_going = std::getenv("CONTRACT_KEEP_GOING");
+  report.keep_going = keep_going && *keep_going && std::string(keep_going) != "0";
   // With keep_going a part that cannot go on is recorded and the next runs.
   const auto guarded = [](const std::function<void()>& run) {
     try {
@@ -814,6 +876,7 @@ int main(int argc, char** argv) {
     }
   };
   try {
+    std::filesystem::create_directories(out);
     // The session service's configuration first, then an embedder's default.
     for (const bool events : {false, true}) {
       Site site;
@@ -824,7 +887,7 @@ int main(int argc, char** argv) {
         guarded([&] { part(browser, site); });
       guarded([&] { events_contract(browser, site, events); });
       browser.close();
-      report.check(site.errors() == 0, "the site answered every request without an error");
+      report.check(site.errors() == 0, "no request made the site's handler throw");
     }
     report.scope = "[hidden background pages] ";
     {
@@ -832,7 +895,7 @@ int main(int argc, char** argv) {
       auto browser = launch(engine, false, true);
       guarded([&] { hidden_contract(browser, site); });
       browser.close();
-      report.check(site.errors() == 0, "the site answered every request without an error");
+      report.check(site.errors() == 0, "no request made the site's handler throw");
     }
     report.scope.clear();
     report.json["ok"] = report.failed == 0;

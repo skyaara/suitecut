@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- EBA, a benchmark for browsers that agents control inside another program,
+  is in [`benchmarks/eba`](benchmarks/eba/README.md): 36 scripted control
+  tasks, what a snapshot shows of a page, what a session costs, what an agent
+  can read without being given it, and 12 tasks a language model does through
+  each tool. It runs offline against its own site, grades from what the page
+  reports to the server, and has drivers for Suitecut, Playwright MCP, Chrome
+  DevTools MCP, agent-browser and browser-use. `benchmarks/eba/results` holds
+  the run published on the site.
 - `Page::storage_state` and `Page::restore_storage_state` work on the
   engine. They name their page, and the engine accepted only a context id, so
   they failed with "Native browser context is closed or unknown"; the agent's
@@ -9,18 +17,74 @@
   failed with "Unknown native command". The engine now takes the page's
   context, as the Chromium and Firefox backends do, and the `storage` tool
   reads and restores the same state. `cpp.features-network` covers both.
-- The raw `devtools` tool is no longer in the `debug` group. It is a group of
-  its own, `devtools`, that no session has by default. It was the one default
-  tool that reached what the other groups gate: any cookie, HttpOnly ones
-  included, any response body, request interception, and switching off the
-  tracking the engine's waits rely on. `debug` keeps `evaluate`, `console`,
-  `initScript`, `emulation`, `tracing` and `profiler`. To give agents raw
-  DevTools, start the service with it (`suitecut-session --tools
+- Raw protocol access is no longer in the `debug` group. The `devtools` tool
+  (any DevTools protocol command) and `submit`, `result` and `cancel` (an
+  engine command of any family, raw DevTools among them) are a group of their
+  own, `devtools`, that no session has by default. They were the default tools
+  that reached what the other groups gate: any cookie, HttpOnly ones included,
+  any response body, request interception, and switching off the tracking the
+  engine's waits rely on. `debug` keeps `evaluate`, `console`, `initScript`,
+  `events`, `emulation`, `tracing` and `profiler`. To give agents raw access,
+  start the service with it (`suitecut-session --tools
   core,debug,media,devtools`, or `SC_SESSION_DEVTOOLS` in
-  `sc_session_options.flags`) and name `devtools` in the agent's grant;
-  `suitecut-native-control --tools devtools` and `--tools all` select it for
-  the CLI and MCP. A host that reads response bodies through the raw tool
-  now asks for `devtools` instead of `debug`.
+  `sc_session_options.flags`) and name `devtools` in the agent's grant: an
+  agent that joins without a grant gets the session's other groups and never
+  this one. `suitecut-native-control --tools devtools` and `--tools all`
+  select it for the CLI and MCP, and the CLI keeps response bodies and events
+  for it. A session started with `devtools` keeps response bodies too.
+- Session protocol 0 has no roles or grants, so it stops short of the
+  `devtools` group: a protocol 0 call to `devtools`, `submit`, `result` or
+  `cancel` is refused with `forbidden` in a session that has them. Protocol 1
+  hosts, and agents a host granted the group, reach them.
+- A frame from another site could be missing from every snapshot of a page.
+  When the frame moved to its own process, a late notice from the page's
+  session (for a DOM world asked for just before the move) took the frame
+  back, and the page's swap notice then cleared its context for as long as
+  the document lived. On a cold first load of a page with one such frame this
+  happened in 5 of 6 loads, and in 1 of 24 warm ones. The engine now keeps a
+  frame with the session of its own process while that process is attached.
+- A grant gives the groups it names that the session has, and the agent's
+  `hello` lists them. A grant naming a group the session was started without
+  was accepted and listed that group, though the agent never had its tools.
+- The agent's `navigate` tool and `pages new` open only the URL schemes the
+  host allows. In a shared session they follow `--allow-schemes`, as
+  `tabs.open` does (http and https unless the host says otherwise); an agent
+  could navigate a tab to a `file:` URL and read the file. For
+  `suitecut-native-control` the default is http, https, about and data, and
+  `--allow-schemes LIST` changes it. `AgentDriver::set_url_schemes` is the
+  library call; a driver without one opens any URL, as before.
+- An agent can answer a page's alert, confirm or prompt on the engine.
+  `suitecut-native-control` now starts the engine holding dialogs
+  (`LaunchOptions::hold_dialogs`), `observe` with `mode: "dialogs"` lists the
+  ones waiting and `act` with `action: "dialog"` answers the oldest; a dialog
+  nobody answers is dismissed after 30 s. The engine used to answer every
+  dialog itself (confirm was false, prompt was null) and both calls failed
+  with "Invalid native dialog command". `Page::dialogs` and
+  `Page::handle_dialog` work the same way for a C++ host that sets the option.
+- Dragging one element onto another works on the engine: `act` with
+  `action: "drag"` and `Locator::drag_to` failed with "Invalid native locator
+  action".
+- `pages` with `action: "list"` includes a tab the page opened by itself (a
+  link with a target, `window.open`), so an agent can switch to it.
+- The agent's `frames` tool, and `observe` with `mode: "frames"`, work on the
+  engine: they failed with "Unknown native command". The answer is the
+  page's frame tree in the shape of DevTools' `Page.getFrameTree`.
+- An action stopped by a dialog says so. A page that opens a dialog inside
+  the handler of a click stays stopped until the dialog is answered, so the
+  click cannot report before its deadline. Where dialogs wait for the agent,
+  `act` then fails with the code `dialogOpen` and lists the dialog, instead
+  of a timeout and an observation that cannot be read.
+- `suitecut-native-control --tools debug` gets events again, which its
+  `events` tool reads; they were off for every tool set without `network`.
+  An empty `--tools` value is refused instead of selecting every tool, and
+  `--version` prints the version.
+- A shared session draws a tab at scale 1 until a view shows it, then at the
+  view's scale (`--scale`, 2 by default, or the view's own), and back to 1
+  when the view detaches. A screenshot is at the tab's scale at that moment.
+  The session keeps response bodies only when started with `network`,
+  `devtools` or `all`, asks the engine for no request events
+  (`LaunchOptions::network_events`), and closes the engine's unused first
+  page when it starts.
 - A page can go network-idle again after one of its documents was replaced
   while a request was still unanswered. Chromium reports no end for such a
   request, and the engine kept counting it as active on that frame, so every
@@ -168,15 +232,15 @@
   `--suitecut-private-bodies=off` (`LaunchOptions::response_bodies`), and the
   control program starts without it when its tools are fixed and cannot read
   bodies (MCP, JSON lines with `--tools`, `--simple`, unless they select
-  `network`, `debug` or `all`); `--response-bodies` and `--no-response-bodies`
+  `network`, `devtools` or `all`); `--response-bodies` and `--no-response-bodies`
   say so explicitly. Over the benchmark's pages and tasks this takes about 2
   to 3.5 s off the browser's main thread. `--fps N` sets the engine's frame
   rate.
 - Agent sessions no longer grow with every request. The engine sent the
   client eight events for each request and kept each one, and the client
   queued them until a host polled; a host whose tools cannot poll (MCP, JSON
-  lines with `--tools`, `--simple`, unless they select `network`, `debug` or
-  `all`) never did. The engine now takes `--suitecut-network-events=off`
+  lines with `--tools`, `--simple`, unless they select `network`, `debug`,
+  `devtools` or `all`) never did. The engine now takes `--suitecut-network-events=off`
   (`LaunchOptions::events`), and the control program starts those hosts with
   it: the engine neither sends nor keeps request and response events, the
   client holds none, and a wait for a request fails saying why; `--events`

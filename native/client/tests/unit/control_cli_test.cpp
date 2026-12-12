@@ -4,6 +4,8 @@
 #include "suitecut/agent_driver.hpp"
 #include <iostream>
 #include <stdexcept>
+#include <string>
+#include <vector>
 using suitecut::Json;
 namespace {
 void check(bool value, const char* why) {
@@ -33,15 +35,24 @@ int main() {
     check(contains(suitecut::agent_tool_catalog("network,state"), "network") &&
               contains(suitecut::agent_tool_catalog("network,state"), "storage"),
           "Combined capability groups lost tools");
-    // Raw DevTools is a group of its own: not in debug, not in a session's default groups.
-    check(contains(suitecut::agent_tool_catalog("debug"), "evaluate") &&
-              !contains(suitecut::agent_tool_catalog("debug"), "devtools") &&
-              !contains(suitecut::agent_tool_catalog("core,debug,media"), "devtools") &&
-              !contains(suitecut::agent_tool_catalog("network,state,debug,media"), "devtools"),
-          "Raw DevTools is reachable without its own group");
-    check(contains(suitecut::agent_tool_catalog("devtools"), "devtools") &&
-              !contains(suitecut::agent_tool_catalog("devtools"), "evaluate"),
-          "The devtools group is not exactly the raw DevTools tool on top of core");
+    // Raw protocol access is a group of its own: `devtools`, and `submit`, `result` and `cancel`,
+    // which forward any engine command family. No other group carries any of them;
+    // core,debug,media is what a session has unless its host adds groups.
+    const std::vector<std::string> raw{"devtools", "submit", "result", "cancel"};
+    check(contains(suitecut::agent_tool_catalog("debug"), "evaluate"),
+          "The debug group lost evaluate");
+    for (const auto* groups :
+         {"debug", "core,debug", "core,debug,media", "network,state,debug,media"}) {
+      const auto without = suitecut::agent_tool_catalog(groups);
+      for (const auto& name : raw)
+        check(!contains(without, name), "Raw protocol access is reachable without its own group");
+    }
+    const auto with_raw = suitecut::agent_tool_catalog("core,devtools");
+    for (const auto& name : raw)
+      check(contains(with_raw, name), "The devtools group lost a raw protocol tool");
+    check(with_raw.as_array().size() == core.as_array().size() + raw.size() &&
+              suitecut::agent_tool_catalog("devtools") == with_raw,
+          "The devtools group is not exactly the raw protocol tools on top of core");
     bool listed = false;
     const auto profiles = suitecut::agent_tool_profiles();
     for (const auto& profile : profiles.as_array())

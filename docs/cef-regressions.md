@@ -1,7 +1,7 @@
 # CEF real-browser regression suite
 
 This suite runs the actual embedded CEF executable through suitecut's C++ SDK.
-Its cases are the nine C++ workflows listed in `tests/cef/manifests/cpp.json`;
+Its cases are the C++ workflows listed in `tests/cef/manifests/cpp.json`;
 a standard-library Python supervisor schedules them, enforces deadlines and
 checks their evidence. The workflows own their local fixtures and fresh browser
 profiles. They do not use public websites, external accounts, CAPTCHA solvers,
@@ -51,7 +51,7 @@ python3 tests/cef \
   --workers 2 --seed 23
 ```
 
-The `client-cef-binaries` target builds the same nine binaries. `--engine` and
+The `client-cef-binaries` target builds every case's binary. `--engine` and
 `--client-build` are required for every run, and a selected case whose binary
 is missing fails before anything starts.
 

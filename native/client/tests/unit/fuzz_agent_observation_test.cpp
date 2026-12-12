@@ -2,10 +2,13 @@
 // Seeded projection/diff properties; no browser, network or task grader.
 #include "suitecut/observation.hpp"
 #include "suitecut/agent_tools.hpp"
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <random>
+#include <set>
 #include <stdexcept>
+#include <string>
 #include <vector>
 using suitecut::Json;
 int main() {
@@ -77,9 +80,24 @@ int main() {
       if ((observation.at("truncated").as_bool()) && !diff.at("removalsSuppressed").as_bool())
         throw std::runtime_error("Incomplete projection inferred removals");
     }
-    for (const auto* profile : {"core", "network,state", "debug", "devtools", "media", "all"})
-      if (suitecut::agent_tool_catalog(profile).as_array().empty())
-        throw std::runtime_error("Empty capability catalogue");
+    // Every group adds tools to core's, and raw DevTools comes only with its own group.
+    const auto names = [](const char* profile) {
+      std::set<std::string> out;
+      const auto catalog = suitecut::agent_tool_catalog(profile);
+      for (const auto& tool : catalog.as_array()) out.insert(tool.at("name").as_string());
+      return out;
+    };
+    const auto core = names("core");
+    for (const auto* profile : {"network,state", "debug", "devtools", "media", "all"}) {
+      const auto with = names(profile);
+      if (with.size() <= core.size() ||
+          !std::includes(with.begin(), with.end(), core.begin(), core.end()))
+        throw std::runtime_error(std::string("A capability group adds nothing to core: ") +
+                                 profile);
+    }
+    if (core.contains("devtools") || names("debug").contains("devtools") ||
+        !names("devtools").contains("devtools"))
+      throw std::runtime_error("Raw DevTools is not in the devtools group alone");
     std::cout << "{\"iterations\":" << iterations
               << ",\"seed\":\"4147454e545549\",\"nodesGenerated\":" << projected
               << ",\"ok\":true}\n";

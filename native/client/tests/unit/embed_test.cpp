@@ -46,6 +46,17 @@ Json tabs(sc_session* session) {
           std::string("list tabs: ") + error.message);
   return Json::parse(text(listed)).at("tabs");
 }
+// Whether this connection's catalogue lists the tool.
+bool has_tool(sc_session* session, const std::string& name) {
+  sc_json* tools = nullptr;
+  sc_error error;
+  require(sc_agent_catalog(session, &tools, &error) == SC_OK,
+          std::string("read the catalog: ") + error.message);
+  const auto listed = Json::parse(text(tools));  // text() frees it
+  for (const auto& tool : listed.at("tools").as_array())
+    if (tool.at("name") == Json(name)) return true;
+  return false;
+}
 std::vector<Json> commands(const fs::path& profile) {
   std::vector<Json> out;
   std::ifstream in(profile / "commands.log");
@@ -261,30 +272,36 @@ void session_flow() {
         "the agent reads its catalog");
   // Raw DevTools is a group this service was not started with (no SC_SESSION_DEVTOOLS):
   // the debug grant does not carry it, and a grant that names it adds nothing.
-  const auto has_tool = [&](sc_session* session, const std::string& name) {
-    sc_json* tools = nullptr;
-    if (sc_agent_catalog(session, &tools, &error) != SC_OK) return true;
+  const auto has_raw = [](sc_session* session) {
     bool found = false;
-    const auto listed = Json::parse(text(tools));  // text() frees it
-    for (const auto& tool : listed.at("tools").as_array())
-      found = found || tool.at("name") == Json(name);
+    for (const auto* name : {"devtools", "submit", "result", "cancel"})
+      found = has_tool(session, name) || found;
     return found;
   };
-  check(has_tool(agent.session, "evaluate") && !has_tool(agent.session, "devtools"),
-        "a debug grant has evaluate and no raw DevTools");
+  check(has_tool(agent.session, "evaluate") && !has_raw(agent.session),
+        "a debug grant has evaluate and none of the raw protocol tools");
   const char* raw = "{\"method\":\"Browser.getVersion\"}";
   check(sc_agent_call(agent.session, mine.page, "devtools", raw, std::strlen(raw), mine.generation,
-                      0, &reply, &error) != SC_OK,
-        "an agent's raw DevTools call is refused in a session started without the group");
+                      0, &reply, &error) == SC_REFUSED &&
+            refusal(error) == "unknown_tool",
+        "an agent's raw DevTools call is refused in a session started without the group: "
+        "unknown_tool");
+  // `submit` forwards any engine command family, the devtools one included.
+  const char* via = "{\"family\":\"devtools\",\"fields\":{\"method\":\"Browser.getVersion\"}}";
+  check(sc_agent_call(agent.session, mine.page, "submit", via, std::strlen(via), mine.generation, 0,
+                      &reply, &error) == SC_REFUSED &&
+            refusal(error) == "unknown_tool",
+        "a debug grant cannot reach raw DevTools through submit: unknown_tool");
   {
     char wide[65];
     require(sc_session_grant(host, "core,devtools", 0, wide, sizeof wide, &error) == SC_OK,
             std::string("a grant that names devtools: ") + error.message);
-    auto other = open(nullptr, "host", SC_ROLE_AGENT, wide);
-    require(other.status == SC_OK, std::string("its agent joins: ") + other.error.message);
-    check(!has_tool(other.session, "devtools"),
+    auto named = open(nullptr, "host", SC_ROLE_AGENT, wide);
+    require(named.status == SC_OK, std::string("its agent joins: ") + named.error.message);
+    check(!has_raw(named.session),
           "a grant cannot add raw DevTools to a session started without it");
-    sc_session_close(other.session, 0, &error);
+    sc_session_close(named.session, 0, &error);
+    sc_session_destroy(named.session);
   }
   check(sc_session_grant(agent.session, nullptr, 0, token, sizeof token, &error) == SC_REFUSED,
         "an agent cannot grant");
@@ -434,8 +451,9 @@ void session_flow() {
 
   // Host events and prompts (phase 3).
   {
-    check(open(nullptr, "host", SC_ROLE_HOST, nullptr, false, 8u).status == SC_INVALID_ARGUMENT,
-          "an unknown session flag is refused");
+    check(
+        open(nullptr, "host", SC_ROLE_HOST, nullptr, false, 1u << 31).status == SC_INVALID_ARGUMENT,
+        "an unknown session flag is refused");
     auto prompts = open(nullptr, "host", SC_ROLE_HOST, nullptr, false, SC_SESSION_PROMPTS);
     require(prompts.status == SC_OK,
             std::string("a host that answers prompts joins: ") + prompts.error.message);
@@ -643,6 +661,91 @@ void session_flow() {
   sc_session_destroy(host);
 }
 
+// A session started with the devtools group: its host has raw DevTools, and an
+// agent has it only from a grant that names it.
+void devtools_session() {
+  const auto dir = make_runtime("devtools-runtime", service_binary);
+  const auto run = root / "devtools-run", profile = root / "devtools-profile";
+  fs::create_directory(run);
+  fs::permissions(run, fs::perms::owner_all);
+  fs::create_directory(profile);
+  sc_runtime_options options;
+  sc_runtime_options_init(&options);
+  const auto path = dir.string();
+  options.path = path.c_str();
+  sc_runtime_info info;
+  sc_runtime_info_init(&info);
+  sc_error error;
+  require(sc_runtime_inspect(&options, &info, &error) == SC_OK, "inspect");
+  const auto run_text = run.string(), profile_text = profile.string();
+  const auto join = [&](sc_session_role role, const char* grant, uint32_t flags) {
+    sc_session_options session_options;
+    sc_session_options_init(&session_options);
+    session_options.runtime = &info;
+    session_options.name = "raw";
+    session_options.directory = run_text.c_str();
+    session_options.profile = profile_text.c_str();
+    session_options.owner = "host";
+    session_options.role = role;
+    session_options.grant = grant;
+    session_options.client_name = "embed_test";
+    session_options.timeout_ms = 10000;
+    session_options.flags = flags;
+    sc_session* session = nullptr;
+    require(sc_session_open(&session_options, &session, &error) == SC_OK,
+            std::string("open: ") + error.message);
+    return session;
+  };
+  sc_session* host = join(SC_ROLE_HOST, nullptr, SC_SESSION_START | SC_SESSION_DEVTOOLS);
+  const auto granted = [&](const char* groups) {
+    char token[65];
+    require(sc_session_grant(host, groups, 0, token, sizeof token, &error) == SC_OK,
+            std::string("grant ") + groups + ": " + error.message);
+    return join(SC_ROLE_AGENT, token, 0);
+  };
+  sc_session* trusted = granted("core,devtools");
+  sc_session* debugging = granted("core,debug");
+  sc_session* ungranted = join(SC_ROLE_AGENT, nullptr, 0);
+  check(has_tool(host, "devtools") && has_tool(host, "evaluate"),
+        "the host of a session started with devtools has raw DevTools");
+  check(has_tool(trusted, "devtools") && !has_tool(trusted, "evaluate"),
+        "an agent whose grant names devtools has it");
+  check(has_tool(debugging, "evaluate") && !has_tool(debugging, "devtools") &&
+            !has_tool(debugging, "submit"),
+        "an agent with a debug grant has not");
+  check(has_tool(ungranted, "evaluate") && !has_tool(ungranted, "devtools") &&
+            !has_tool(ungranted, "submit"),
+        "an agent that joins without a grant has the session's groups except devtools");
+
+  // The catalogue is what the session enforces.
+  sc_tab tab;
+  sc_tab_init(&tab);
+  require(sc_tab_open(trusted, nullptr, 0, &tab, &error) == SC_OK,
+          std::string("the agent opens a tab: ") + error.message);
+  const char* raw =
+      "{\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"document.title\"}}";
+  sc_json* reply = nullptr;
+  check(sc_agent_call(trusted, tab.page, "devtools", raw, std::strlen(raw), 0, 0, &reply, &error) ==
+            SC_OK,
+        std::string("a grant that names devtools reaches raw DevTools: ") + error.message);
+  if (reply) sc_json_destroy(reply);
+  for (sc_session* without : {debugging, ungranted}) {
+    check(sc_agent_call(without, tab.page, "devtools", raw, std::strlen(raw), 0, 0, &reply,
+                        &error) == SC_REFUSED &&
+              refusal(error) == "forbidden",
+          without == debugging ? "a debug grant's raw DevTools call is refused: forbidden"
+                               : "an ungranted agent's raw DevTools call is refused: forbidden");
+    if (reply) sc_json_destroy(reply);
+  }
+  for (sc_session* agent : {trusted, debugging, ungranted}) {
+    sc_session_close(agent, 0, &error);
+    sc_session_destroy(agent);
+  }
+  check(sc_session_close(host, 1, &error) == SC_OK,
+        std::string("the host shuts the session down: ") + error.message);
+  sc_session_destroy(host);
+}
+
 void engine_exit() {
   const auto dir = make_runtime("exit-runtime", service_binary);
   const auto run = root / "exit-run", profile = root / "exit-profile";
@@ -714,6 +817,8 @@ int main(int argc, char** argv) {
     runtime();
     std::cerr << "-- session_flow\n";
     session_flow();
+    std::cerr << "-- devtools_session\n";
+    devtools_session();
     std::cerr << "-- engine_exit\n";
     engine_exit();
   } catch (const std::exception& error) {
@@ -721,7 +826,8 @@ int main(int argc, char** argv) {
     ++failures;
   }
   // Stop anything a failed check left running before removing its directory.
-  for (const auto& [name, dir] : {std::pair{"embed", "run"}, std::pair{"exits", "exit-run"}})
+  for (const auto& [name, dir] : {std::pair{"embed", "run"}, std::pair{"raw", "devtools-run"},
+                                  std::pair{"exits", "exit-run"}})
     if (fs::exists(root / dir / (std::string(name) + ".sock")))
       run({service_binary, "--session", name, "--session-dir", (root / dir).string(), "close"});
   fs::remove_all(root);

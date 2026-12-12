@@ -2,17 +2,19 @@
 // Shared by the tracking-contract case (cef_tracking_contract.cpp): a loopback
 // site that keeps a receipt of every request it answers, so a check can ask
 // the server what the browser really sent instead of trusting the engine's own
-// account of it. The same listener is reached as two sites, 127.0.0.1 and
+// account of it. The same server is reached as two sites, 127.0.0.1 and
 // localhost, so a frame of one inside a page of the other is a real
 // cross-site, out-of-process frame.
 #pragma once
 #include "posix_fixture.hpp"
 #include "suitecut/browser.hpp"
 #include <arpa/inet.h>
+#include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cctype>
 #include <functional>
@@ -33,28 +35,24 @@ using namespace std::chrono_literals;
 // What the server saw of one request.
 struct Receipt {
   std::string method, path, host, contract, authorization;
-  Clock::time_point arrived, answered;
+  Clock::time_point arrived;
 };
 
 class Site {
  public:
   Site() {
-    listener_ = suitecut_test::socket();
-    if (listener_ < 0) throw std::runtime_error("Cannot create the site's listener");
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (::bind(listener_, reinterpret_cast<sockaddr*>(&address), sizeof address) ||
-        ::listen(listener_, 64)) {
+    // localhost is ::1 as well as 127.0.0.1, so the site listens on both with one port and
+    // nothing else can answer for it. A port someone else holds on ::1 is given up for
+    // another; a host without IPv6 has the first listener only.
+    for (int attempt = 0;; ++attempt) {
+      listen4();
+      bool taken = false;
+      listener6_ = listen6(port_, taken);
+      if (!taken) break;
       ::close(listener_);
-      throw std::runtime_error("Cannot bind the loopback site");
+      listener_ = -1;
+      if (attempt == 8) throw std::runtime_error("Cannot find a port free on both loopbacks");
     }
-    socklen_t size = sizeof address;
-    if (::getsockname(listener_, reinterpret_cast<sockaddr*>(&address), &size)) {
-      ::close(listener_);
-      throw std::runtime_error("Cannot read the site's port");
-    }
-    port_ = ntohs(address.sin_port);
     try {
       for (int i = 0; i < 12; ++i) workers_.emplace_back([this] { serve(); });
     } catch (...) {
@@ -66,8 +64,6 @@ class Site {
   // The page's own site and the other one.
   std::string a() const { return "http://127.0.0.1:" + std::to_string(port_); }
   std::string b() const { return "http://localhost:" + std::to_string(port_); }
-  // A port nothing listens on, for a refused connection.
-  int port() const { return port_; }
 
   // Every receipt whose path starts with `prefix`, oldest first.
   std::vector<Receipt> seen(const std::string& prefix) const {
@@ -89,19 +85,68 @@ class Site {
     std::lock_guard lock(mutex_);
     return static_cast<int>(std::count(arrivals_.begin(), arrivals_.end(), path));
   }
+  // Requests whose handling threw: ones the site could not parse.
   int errors() const { return errors_.load(); }
 
  private:
+  // Listens on 127.0.0.1, on a port the system picks.
+  void listen4() {
+    listener_ = suitecut_test::socket();
+    if (listener_ < 0) throw std::runtime_error("Cannot create the site's listener");
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t size = sizeof address;
+    if (::bind(listener_, reinterpret_cast<sockaddr*>(&address), sizeof address) ||
+        ::listen(listener_, 64) ||
+        ::getsockname(listener_, reinterpret_cast<sockaddr*>(&address), &size)) {
+      ::close(listener_);
+      listener_ = -1;
+      throw std::runtime_error("Cannot bind the loopback site");
+    }
+    port_ = ntohs(address.sin_port);
+  }
+  // A listener on [::1]:port, or -1: `taken` when someone else has the port there,
+  // otherwise because this host has no IPv6 loopback.
+  static int listen6(int port, bool& taken) {
+    const int fd = suitecut_test::protect_socket(::socket(AF_INET6, SOCK_STREAM, 0), true);
+    if (fd < 0) return -1;
+    int only = 1;
+    ::setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &only, sizeof only);
+    sockaddr_in6 address{};
+    address.sin6_family = AF_INET6;
+    address.sin6_addr = in6addr_loopback;
+    address.sin6_port = htons(static_cast<in_port_t>(port));
+    if (::bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof address) || ::listen(fd, 64)) {
+      taken = errno == EADDRINUSE;
+      ::close(fd);
+      return -1;
+    }
+    return fd;
+  }
+  // The next connection on either listener; -1 when none came within 100 ms.
+  int accept_any() const {
+    pollfd ready[2] = {{listener_, POLLIN, 0}, {listener6_, POLLIN, 0}};
+    if (::poll(ready, listener6_ < 0 ? 1 : 2, 100) <= 0) return -1;
+    for (const auto& listener : ready) {
+      if (!(listener.revents & POLLIN)) continue;
+      const int fd = suitecut_test::protect_socket(::accept(listener.fd, nullptr, nullptr));
+      if (fd >= 0) return fd;
+    }
+    return -1;
+  }
   void close() {
     if (stopping_.exchange(true)) return;
-    ::shutdown(listener_, SHUT_RDWR);
+    for (const int listener : {listener_, listener6_})
+      if (listener >= 0) ::shutdown(listener, SHUT_RDWR);
     {
       std::lock_guard lock(mutex_);
       for (int client : clients_) ::shutdown(client, SHUT_RDWR);
     }
     for (auto& worker : workers_)
       if (worker.joinable()) worker.join();
-    if (listener_ >= 0) ::close(listener_);
+    for (const int listener : {listener_, listener6_})
+      if (listener >= 0) ::close(listener);
   }
   bool send_all(int fd, const std::string& data) {
     std::size_t at = 0;
@@ -205,10 +250,7 @@ class Site {
     const auto other = receipt.host.starts_with("localhost") ? a() : b();
 
     std::string body, type = "text/plain; charset=utf-8", extra, status = "200 OK";
-    if (receipt.method == "OPTIONS") {
-      status = "204 No Content";
-      extra = "Access-Control-Allow-Headers: *\r\nAccess-Control-Allow-Methods: *\r\n";
-    } else if (path.starts_with("/main")) {
+    if (path.starts_with("/main")) {
       // A page with one frame of its own site and one of the other site.
       type = "text/html; charset=utf-8";
       const auto who = query(path, "who").empty() ? std::string("main") : query(path, "who");
@@ -221,7 +263,8 @@ class Site {
       type = "text/html; charset=utf-8";
       const auto who = query(path, "who");
       std::string frames;
-      for (int i = 0; i < std::stoi(query(path, "n")); ++i)
+      const int count = std::stoi(query(path, "n"));
+      for (int i = 0; i < count; ++i)
         frames += "<iframe src=\"" + other + "/child?who=" + who + "-" + std::to_string(i) +
                   "\"></iframe>";
       body = document(who, frames);
@@ -266,10 +309,6 @@ class Site {
       type = "text/javascript";
       body = "console.log('worker:load-log');"
              "fetch('/api/worker').then(r=>r.text()).then(t=>postMessage(t));";
-    } else if (path.starts_with("/cached.js")) {
-      type = "text/javascript";
-      extra = "Cache-Control: max-age=3600\r\n";
-      body = "window.cached=(window.cached||0)+1;";
     } else if (path.starts_with("/download")) {
       type = "application/octet-stream";
       extra = "Content-Disposition: attachment; filename=contract.bin\r\n";
@@ -282,26 +321,26 @@ class Site {
       status = "404 Not Found";
       body = "missing";
     }
-    if (extra.find("Cache-Control") == std::string::npos) extra += "Cache-Control: no-store\r\n";
     // Recorded before the answer leaves, so a page that has its answer finds the receipt.
     record(receipt);
-    send_all(fd, "HTTP/1.1 " + status + "\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n"
-                     "Content-Type: " + type + "\r\n" + extra + "Content-Length: " +
-                     std::to_string(body.size()) + "\r\n\r\n" + body);
+    std::string head = "HTTP/1.1 " + status + "\r\nConnection: close\r\n";
+    head += "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n" + extra;
+    head += "Content-Type: " + type + "\r\nContent-Length: " + std::to_string(body.size());
+    send_all(fd, head + "\r\n\r\n" + body);
   }
-  void record(Receipt& receipt) {
-    receipt.answered = Clock::now();
+  void record(const Receipt& receipt) {
     std::lock_guard lock(mutex_);
     receipts_.push_back(receipt);
   }
   void serve() {
     while (!stopping_) {
-      const int fd = suitecut_test::accept(listener_);
+      const int fd = accept_any();
       if (fd < 0) {
         if (stopping_) return;
         continue;
       }
-      timeval timeout{20, 0};
+      // Short, so a connection that sends nothing does not hold one of the twelve workers.
+      timeval timeout{2, 0};
       ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
       ::setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout);
       {
@@ -320,7 +359,7 @@ class Site {
       ::close(fd);
     }
   }
-  int listener_ = -1, port_ = 0;
+  int listener_ = -1, listener6_ = -1, port_ = 0;
   mutable std::mutex mutex_;
   std::set<int> clients_;
   std::vector<Receipt> receipts_;

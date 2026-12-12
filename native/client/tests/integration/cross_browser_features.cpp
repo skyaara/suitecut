@@ -792,10 +792,122 @@ int main(int argc, char** argv) {
       } catch (const std::exception&) {
         refused = true;
       }
-      check(refused, "an unknown storage action is refused", checks);
+      check(refused, "an action outside the storage tool's schema is refused", checks);
       page.evaluate(empty);
       return Json{{"cookies", asked.at("cookies").as_array().size()},
                   {"origins", asked.at("origins").as_array().size()}};
+    });
+    scenario("an agent's drag, dialogs, opened tabs and URL schemes", [&] {
+      // What suitecut-native-control gives an agent: a browser that holds dialogs for its
+      // answer, and a navigate tool that opens only the schemes its host allows.
+      auto held = options;
+      held.hold_dialogs = true;
+      auto second = suitecut::Browser::launch(held);
+      const std::string board =
+          "data:text/html,<title>Board</title>"
+          "<div id=card draggable=true style='width:120px;height:40px;background:%23ccc'>Card</div>"
+          "<div id=done style='margin-top:40px;width:200px;height:120px;border:1px "
+          "solid'>Done</div>"
+          "<button id=ask>Ask</button><button id=rename>Name</button>"
+          "<a id=open target=_blank href='" +
+          fixture.origin() +
+          "/'>Open</a>"
+          "<script>"
+          "card.ondragstart=e=>e.dataTransfer.setData('text/plain','card');"
+          "done.ondragover=e=>e.preventDefault();"
+          "done.ondrop=e=>{e.preventDefault();window.dropped=e.dataTransfer.getData('text/plain')};"
+          "ask.onclick=()=>setTimeout(()=>{window.answer=confirm('Sure?')},0);"
+          "rename.onclick=()=>setTimeout(()=>{window.named=prompt('Name?','none')},0);"
+          "</script>";
+      const auto css = [](const char* selector) {
+        return Json{{"kind", "css"}, {"value", selector}};
+      };
+      const auto until = [](const std::function<bool()>& done) {
+        for (int round = 0; round < 300; ++round) {
+          if (done()) return true;
+          std::this_thread::sleep_for(10ms);
+        }
+        return false;
+      };
+      Json out = Json::object{};
+      {
+        suitecut::AgentDriver driver(second);
+        const auto shown = second.main_page();
+        driver.call("navigate", Json{{"url", board}});
+
+        driver.call("drag", Json{{"source", css("#card")}, {"target", css("#done")}});
+        check(until([&] { return shown.evaluate("window.dropped") == Json("card"); }),
+              "the drag tool drops one element on another", checks);
+
+        const auto waiting = [&] {
+          return driver.call("dialog", Json{{"fields", Json{{"action", "list"}}}}).at("dialogs");
+        };
+        driver.call("click", Json{{"target", css("#ask")}});
+        const bool listed = until([&] { return !waiting().as_array().empty(); });
+        check(listed && waiting().as_array().front().at("type") == Json("confirm") &&
+                  waiting().as_array().front().at("message") == Json("Sure?"),
+              "a confirm waits for the agent and is listed", checks);
+        driver.call("dialog", Json{{"fields", Json{{"action", "handle"}, {"accept", true}}}});
+        check(until([&] { return shown.evaluate("window.answer") == Json(true); }),
+              "accepting it answers the page's confirm with true", checks);
+        driver.call("click", Json{{"target", css("#rename")}});
+        check(until([&] { return !waiting().as_array().empty(); }), "a prompt waits for the agent",
+              checks);
+        driver.call(
+            "dialog",
+            Json{{"fields", Json{{"action", "handle"}, {"accept", true}, {"promptText", "Ada"}}}});
+        check(until([&] { return shown.evaluate("window.named") == Json("Ada"); }),
+              "a prompt gets the text the agent gave", checks);
+
+        const auto frames = driver.call("frames", Json::object{});
+        check(
+            frames.at("frameTree").at("frame").at("url").as_string().starts_with("data:text/html"),
+            "the frames tool gives the page's frame tree", checks);
+
+        driver.call("click", Json{{"target", css("#open")}});
+        const auto listing = [&] { return driver.call("pages", Json{{"action", "list"}}); };
+        check(until([&] { return listing().at("pages").as_array().size() == 2; }),
+              "a tab the page opened is in the agent's list", checks);
+        int opened = 0;
+        const auto listed_pages = listing();
+        for (const auto& entry : listed_pages.at("pages").as_array())
+          opened = std::max(opened, static_cast<int>(entry.at("pageId").as_int()));
+        driver.call("pages", Json{{"action", "switch"}, {"pageId", opened}});
+        // The tab's first document may still be arriving: a read then fails and is asked again.
+        check(until([&] {
+                try {
+                  return driver.call("get", Json{{"kind", "title"}}) ==
+                         Json("Common native features");
+                } catch (const std::exception&) {
+                  return false;
+                }
+              }),
+              "the agent can switch to it and read it", checks);
+        out["openedPage"] = opened;
+
+        driver.set_url_schemes({"http", "https", "about", "data"});
+        std::string refusal;
+        try {
+          driver.call("navigate", Json{{"url", "file:///etc/hosts"}});
+        } catch (const std::exception& error) {
+          refusal = error.what();
+        }
+        check(refusal.find("file:") != std::string::npos,
+              "navigate refuses a scheme the host did not allow", checks);
+        refusal.clear();
+        try {
+          driver.call("pages", Json{{"action", "new"}, {"url", "FILE:///etc/hosts"}});
+        } catch (const std::exception& error) {
+          refusal = error.what();
+        }
+        check(refusal.find("file:") != std::string::npos,
+              "a new page refuses it too, whatever the case", checks);
+        driver.call("navigate", Json{{"url", fixture.origin() + "/"}});
+        check(driver.call("get", Json{{"kind", "title"}}) == Json("Common native features"),
+              "and opens an allowed one", checks);
+      }
+      second.close();
+      return out;
     });
     report["serverReceipts"] = fixture.receipts();
     browser.close();

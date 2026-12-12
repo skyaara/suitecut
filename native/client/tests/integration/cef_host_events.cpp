@@ -939,10 +939,16 @@ int host_events_main(int argc, char** argv) {
       sc_tab_release(session, which, &released, &error);
       const auto arguments = Json{{"method", "Page.crash"}}.dump();
       sc_json* reply = nullptr;
-      // The renderer dies under the call, so it may fail.
-      if (sc_agent_call(session, which, "devtools", arguments.data(), arguments.size(), 0, 0, &reply,
-                        &error) == SC_OK)
-        sc_json_destroy(reply);
+      // The renderer dies under the call, so the call may fail. What must hold is that the
+      // session let it through, which it does only for a session started with devtools.
+      const auto status = sc_agent_call(session, which, "devtools", arguments.data(),
+                                        arguments.size(), 0, 0, &reply, &error);
+      if (status == SC_OK) sc_json_destroy(reply);
+      char code[64] = {};
+      if (status == SC_REFUSED) sc_error_refusal(&error, code, sizeof code);
+      if (code == std::string("unknown_tool") || code == std::string("forbidden"))
+        throw std::runtime_error(std::string("Page.crash did not reach the engine: ") +
+                                 error.message);
     };
     const auto crash_renderer = [&] { crash_page(page); };
     // Waits for the listed tab to match.
