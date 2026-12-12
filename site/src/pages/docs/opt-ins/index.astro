@@ -5,91 +5,149 @@ import { sitePath } from '../../../lib/paths.js'
 
 const repo = 'https://github.com/skyaara/suitecut/blob/main'
 
-const cliGroups = `# MCP with the network tools as well as core
-suitecut-native-control --browser /absolute/browser --mcp --tools core,network
-
-# List the tools a selection has, without launching a browser
+const cliGroups = `# List the tools of a selection. No browser is launched.
 suitecut-native-control --tools network,state tools
 
-# Raw DevTools, for an agent that debugs a site
-suitecut-native-control --browser /absolute/browser --mcp --tools core,debug,devtools`
+# An MCP server on the Suitecut engine with core and the network group.
+suitecut-native-control --backend cef --browser /path/to/suitecut-browser --mcp --tools core,network
 
-const sessionGroups = `suitecut-session --session work --browser /absolute/suitecut-browser \\
-  --profile /absolute/profile --tools core,debug,media,network \\
+# The same with raw protocol access, for an agent that debugs a site.
+suitecut-native-control --backend cef --browser /path/to/suitecut-browser --mcp \\
+  --tools core,debug,devtools
+
+# Let the navigate tool open local files as well.
+suitecut-native-control --backend cef --browser /path/to/suitecut-browser --mcp \\
+  --allow-schemes http,https,about,data,file`
+
+const sessionGroups = `suitecut-session --session work --browser /path/to/suitecut-browser \\
+  --profile /path/to/profile --tools core,debug,media,devtools \\
   --grants required start`
 
-const embedGroups = `sc_session_options options;
+const embedGroups = `#include <suitecut/embed.h>
+
+sc_error error;
+sc_runtime_options runtime_options;
+sc_runtime_options_init(&runtime_options);
+runtime_options.path = "/path/to/embed-kit";
+sc_runtime_info runtime;
+sc_runtime_info_init(&runtime);
+if (sc_runtime_inspect(&runtime_options, &runtime, &error) != SC_OK) return 1;
+
+sc_session_options options;
 sc_session_options_init(&options);
-/* ... name, directory, profile, runtime ... */
+options.runtime = &runtime;
+options.name = "work";
+options.directory = "/absolute/private/run";
+options.profile = "/absolute/private/profile";
+options.owner = "app";
+/* SC_SESSION_DEVTOOLS counts only when this call starts the service. */
 options.flags = SC_SESSION_START | SC_SESSION_PROMPTS | SC_SESSION_DEVTOOLS;
-sc_session_open(&options, &session, &error);
+sc_session *session = NULL;
+if (sc_session_open(&options, &session, &error) != SC_OK) return 1;
 
-/* An agent gets only the groups its grant names; NULL grants "core". */
+/* The agent gets the groups this grant names that the session has. NULL grants "core". */
 char token[65];
-sc_session_grant(session, "core,debug", 0, token, sizeof token, &error);`
+if (sc_session_grant(session, "core,debug,devtools", 0, token, sizeof token, &error) != SC_OK)
+  return 1;`
 
-const launch = `suitecut::LaunchOptions options;
-options.executable = "/absolute/suitecut-browser";
-options.network_events = false;        // no request or response events, none kept
-options.response_bodies = false;       // no second network agent, no bodies kept
+const launch = `#include <suitecut/browser.hpp>
+
+suitecut::LaunchOptions options;
+options.executable = "/path/to/suitecut-browser";
+options.network_events = false;        // no request or response events sent, none kept
+options.response_bodies = false;       // no response bodies kept; body reads fail
 options.hide_background_pages = true;  // pages nothing needs stop painting
-options.host_events = true;            // loading, titles, cursors for a window`
+options.host_events = true;            // loading, titles, cursors for a window
+options.hold_dialogs = true;           // alert, confirm and prompt wait for an answer
+auto browser = suitecut::Browser::launch(options);
+browser.close();`
 
-const cliEvents = `suitecut-native-control --browser /absolute/browser --mcp --tools core --events --response-bodies
-suitecut-native-control --session demo --no-events --no-response-bodies open https://example.com`
+const cliEvents = `# debug turns events on for its events tool. An agent that never calls it turns them
+# off, or they wait in the queue for as long as the browser runs.
+suitecut-native-control --backend cef --browser /path/to/suitecut-browser --mcp \\
+  --tools core,debug --no-events
+
+# A named session keeps events and bodies unless the command that starts it says otherwise.
+# A session that is already running ignores these flags.
+suitecut-native-control --session demo --backend cef --browser /path/to/suitecut-browser \\
+  --no-events --no-response-bodies open https://example.com
+suitecut-native-control --session demo snapshot
+suitecut-native-control --session demo close`
 
 const groups: [string, string, string, string][] = [
   [
     'core',
     'observe, act, wait, profiles, navigate, read, pages, frames, viewport, get, upload, history',
     'yes',
-    'yes',
+    'yes, without pages and profiles',
   ],
   [
     'debug',
-    'evaluate, console, initScript, emulation, tracing, profiler, events, submit, result, cancel',
+    'evaluate, console, initScript, events, emulation, tracing, profiler',
     'no',
-    'yes',
+    'yes, without events',
   ],
   ['media', 'recording, pdf, image_compare', 'no', 'yes'],
   ['network', 'network, download, webmcp', 'no', 'no'],
   ['state', 'state, storage, credentials', 'no', 'no'],
-  ['devtools', 'devtools', 'no', 'no'],
+  ['devtools', 'devtools, submit, result, cancel', 'no', 'no'],
 ]
 
-const hosts: [string, string, string, string][] = [
-  ['C++ and C SDK (LaunchOptions)', 'on', 'on', 'off'],
-  ['suitecut-session', 'off', 'only with network or all', 'on'],
-  ['MCP, --simple, JSON lines with --tools', 'only with network, devtools or all', 'same', 'off'],
-  ['Named CLI sessions, JSON lines without --tools', 'on', 'on', 'off'],
+const hosts: [string, string, string, string, string][] = [
+  ['A C++ program, with the defaults of LaunchOptions', 'on', 'on', 'on', 'off'],
+  ['suitecut-session', 'on', 'off', 'with network, devtools or all', 'on'],
+  [
+    'suitecut-native-control: MCP, code mode, JSON lines with --tools',
+    'with network, debug, devtools or all',
+    'with network, debug, devtools or all',
+    'with network, devtools or all',
+    'off',
+  ],
+  ['suitecut-native-control --simple', 'off', 'off', 'off', 'off'],
+  ['suitecut-native-control: named sessions, JSON lines without --tools', 'on', 'on', 'on', 'off'],
 ]
 ---
 
 <DocsLayout
   title="Opt-ins"
-  description="Everything in Suitecut that is off until a host asks for it: tool groups, raw DevTools, request events and their headers, response bodies, grants and host options, with what each one exposes."
+  description="Everything in Suitecut that is off until a host asks for it: tool groups, raw protocol access, request events and their headers, response bodies, grants and host options, with what each one exposes."
   section="opt-ins"
 >
   <h1>Opt-ins</h1>
   <p>
-    An agent starts with the tools that read and drive a page, and nothing that reads cookies,
-    request headers or response bodies. A host adds the rest by name. This page lists every one of
-    those switches, where it is set, and what turning it on lets an agent or a host see.
+    A host is the program that embeds or starts the browser: your own program, <code
+      >suitecut-native-control</code
+    >, or an app that opens a shared session. An agent has the tools its host gives it. <code
+      >core</code
+    >, the group every selection includes, reads and drives pages. It has no tool that runs script
+    in a page, reads cookies, request headers or response bodies, or sends a protocol command. A
+    host adds the rest by name. This page lists each of those switches, where it is set, and what
+    turning it on lets an agent or the host see.
   </p>
-  <p class="note is-unreleased">
-    The <code>devtools</code> group, <code>SC_SESSION_DEVTOOLS</code> and
-    <code>LaunchOptions::network_events</code> are unreleased, as are the switches for
-    <a href="#events">request events</a>, <a href="#bodies">response bodies</a> and
-    <a href="#host">hidden background pages</a>. The 0.1.1 archives don't have them: there the raw
-    <code>devtools</code> tool is in the <code>debug</code> group, and events and bodies are always on.
-    Build from source to use them.
+  <p class="note">
+    This page describes 0.1.2. In 0.1.1 the <code>devtools</code>, <code>submit</code>,
+    <code>result</code> and <code>cancel</code> tools are in the <code>debug</code> group, and the engine
+    always sends events and keeps response bodies. New in 0.1.2 are
+    <code>response_bodies</code>, <code>events</code>, <code>network_events</code>,
+    <code>hold_dialogs</code> and <code>hide_background_pages</code> in
+    <code>LaunchOptions</code>; <code>--response-bodies</code>, <code>--events</code>, their
+    <code>--no-</code> forms and <code>--allow-schemes</code> on
+    <code>suitecut-native-control</code>; <code>--code</code> on <code>suitecut-session</code>; and <code
+      >SC_SESSION_DEVTOOLS</code
+    >.
   </p>
 
   <h2 id="tool-groups">Tool groups</h2>
   <p>
-    Every agent tool belongs to one group. An agent sees, and can call, only the tools of the groups
-    its host chose; a call to any other tool is refused. Every group includes
-    <code>core</code>, and <code>all</code> is every tool of the driver.
+    A group is a named set of agent tools. <code>suitecut-native-control</code> and
+    <code>suitecut-session</code> publish only the tools of the groups their host chose and refuse a call
+    to any other. Any selection includes <code>core</code>, and <code>all</code> is every tool. Groups
+    are the same on the Suitecut engine, Chrome and Firefox.
+  </p>
+  <p>
+    Groups are what the command line, MCP and the session service advertise and accept. A C++
+    program that calls <code>AgentDriver</code> (the class that implements the tools),
+    <code>Page::devtools</code> or the transport itself isn't gated by them.
   </p>
   <div class="table-scroll">
     <table>
@@ -97,7 +155,7 @@ const hosts: [string, string, string, string][] = [
         <tr>
           <th>Group</th>
           <th>Tools</th>
-          <th>CLI and MCP</th>
+          <th>Commands, MCP</th>
           <th>suitecut-session</th>
         </tr>
       </thead>
@@ -117,85 +175,165 @@ const hosts: [string, string, string, string][] = [
       </tbody>
     </table>
   </div>
-  <p>The last two columns say whether a host has the group without asking for it.</p>
+  <p>
+    The last two columns say whether the group is there when the host names none: in
+    <code>suitecut-native-control</code>'s named commands, MCP and code mode, and in a session
+    started without <code>--tools</code>. A session keeps <code>pages</code>,
+    <code>profiles</code> and <code>events</code> to itself, because the service manages the tabs and
+    reads the engine's events; with <code>--code on</code>, the default, its agents also have
+    <code>code</code>.
+  </p>
+  <p>
+    JSON lines is the exception. It is <code>suitecut-native-control</code> without
+    <code>--mcp</code> or a command, reading one JSON tool call per line on standard input. Without <code
+      >--tools</code
+    > or <code>--code</code> it publishes every tool of the driver,
+    <code>devtools</code> included, as it did before groups existed.
+  </p>
+  <p>
+    Some tools are in no group and come only with <code>all</code>, or with JSON lines without
+    <code>--tools</code>: <code>command</code>, which sends an engine command of any family and so
+    reaches what <code>submit</code> does; <code>bidi</code>, which calls a Firefox WebDriver BiDi
+    method; and the driver's one-action tools such as <code>click</code>,
+    <code>fill</code>, <code>snapshot</code>, <code>screenshot</code> and <code>dialog</code>, whose
+    work <code>act</code> and <code>observe</code> do.
+  </p>
   <ul class="ui-rows">
     <li>
       <code>debug</code>
       <span class="ui-detail"
-        >Has <code>evaluate</code>, which runs JavaScript in the page. It reads what the page's own
-        scripts can: the DOM, <code>document.cookie</code> without HttpOnly cookies, local storage, and
-        anything the page can fetch from its own origin.</span
+        ><code>evaluate</code> runs JavaScript in the page. It reads what the page's own scripts can:
+        the DOM, <code>document.cookie</code> without HttpOnly cookies, local storage, and anything the
+        page can fetch from its own origin. <code>events</code> returns the host's queued events as they
+        are, request headers included where
+        <a href="#events">request events</a> are on. On Chrome, <code>initScript</code> adds a script
+        that runs in every page of the browser context before the page's own, and
+        <code>tracing</code> and <code>profiler</code> write a trace or a CPU profile to a new file at
+        an absolute path the agent names. The Suitecut engine has none of those three.</span
+      >
+    </li>
+    <li>
+      <code>media</code>
+      <span class="ui-detail"
+        ><code>recording</code> writes a video to an absolute path the agent names and takes
+        <code>ffmpegPath</code>, the program the browser runs as its encoder. The agent names the
+        program, not its arguments. The engine takes any absolute path, or a name it finds on <code
+          >PATH</code
+        >; Chrome requires an absolute path to an executable file.
+        <code>image_compare</code> reads PNG files at paths the agent names and can write a diff image
+        to a new file.</span
       >
     </li>
     <li>
       <code>network</code>
       <span class="ui-detail"
-        >Reads each request's record with its headers, reads response bodies, and sets routes that
-        pause, change, answer or abort requests.</span
+        >On the Suitecut engine the <code>network</code> tool records a HAR with
+        <code>harStart</code>, <code>harStop</code> and <code>exportHar</code>. A HAR holds each
+        request's URL, headers, cookies and posted data, and each response's headers and, by
+        default, its body. The tool's other actions (<code>route</code>, <code>unroute</code>, <code
+          >routes</code
+        >,
+        <code>requests</code>, <code>responses</code>, <code>body</code>, <code>headers</code>,
+        <code>credentials</code>, <code>offline</code>) work on Chrome and Firefox; the engine
+        refuses them. <code>download</code> sets the download directory and lists, cancels and saves the
+        page's downloads to paths the agent names. <code>webmcp</code> lists and calls the tools a page
+        publishes.</span
       >
     </li>
     <li>
       <code>state</code>
       <span class="ui-detail"
-        >Reads and writes cookies, HttpOnly ones included, and origin storage, and uses the
-        credential vault. Vault replies hold names and status, never a saved secret.</span
+        ><code>state</code> and <code>storage</code> read and restore the browser context's cookies, HttpOnly
+        ones included, and the current origin's local and session storage.
+        <code>credentials</code> uses the vault a host attached: it saves a login the agent supplies,
+        lists and removes entries, and replies with names and status, never a saved secret.</span
       >
     </li>
     <li>
       <code>devtools</code>
       <span class="ui-detail"
-        >One tool that sends any DevTools protocol method. It reaches everything above without the
-        other groups. See <a href="#devtools">raw DevTools</a>.</span
+        >Sends any DevTools protocol method and any engine command. It reaches everything above
+        without the other groups. See <a href="#devtools">raw protocol access</a>.</span
       >
     </li>
   </ul>
   <p>
-    Groups decide what an agent is offered and what it may call. They aren't a sandbox: navigation,
-    uploads and page scripts still need a host that trusts the agent with the profile it is given.
+    Groups decide what an agent is offered and what it may call. They aren't a sandbox:
+    <code>navigate</code> goes to any site, <code>upload</code> gives a page any local file the agent
+    names, and what a page says is untrusted. Give an agent only a profile you would trust it with.
+  </p>
+  <p>
+    <code>navigate</code>, and <code>pages</code> when it opens a tab, open only allowed URL schemes.
+    <code>suitecut-native-control</code> allows <code>http</code>, <code>https</code>,
+    <code>about</code> and <code>data</code>; <code>--allow-schemes</code> replaces the list, so name
+    <code>file</code> to let an agent open local files. A C++ program's
+    <code>AgentDriver</code> opens any scheme until it calls
+    <code>AgentDriver::set_url_schemes</code>. The check is on the URL the agent passes, not on
+    where a page goes afterwards.
   </p>
   <CodeBlock label="Terminal" lang="bash" code={cliGroups} />
   <p>
-    Named command-line sessions choose groups per command, and MCP keeps one choice for the
+    A named command-line session chooses groups per command, and MCP keeps one choice for the
     connection. <code>--simple</code> gives exactly <code>observe</code>, <code>act</code> and
-    <code>wait</code>. JSON lines without <code>--tools</code> keep the full driver, as they always have.
-    With <code>--code</code> the agent gets one tool that runs scripts, and the scripts can call only
-    the tools of the chosen groups.
+    <code>wait</code>, and can't be combined with <code>--tools</code>. With <code>--code</code>
+    the agent gets one tool that runs scripts, and the scripts can call only the tools of the chosen groups.
+    An empty <code>--tools</code> value is refused.
   </p>
 
-  <h2 id="devtools">Raw DevTools</h2>
+  <h2 id="devtools">Raw protocol access</h2>
   <p>
     The <code>devtools</code> tool passes a method and its parameters to Chromium's DevTools protocol
-    on the page. It is useful to an agent that debugs a site: heap snapshots, CSS and layout inspection,
-    coverage, and domains the other tools don't wrap. It is also the one tool that goes around every other
-    group:
+    on the page. <code>submit</code> sends an engine command of any family, raw DevTools among them, and
+    <code>result</code> and <code>cancel</code> follow it up. They are useful to an agent that debugs
+    a site: heap snapshots, CSS and layout inspection, coverage, and domains the other tools don't wrap.
+    They also go around every other group:
   </p>
   <ul>
     <li>
-      <code>Network.getAllCookies</code> returns every cookie of the profile, HttpOnly ones included,
-      without <code>state</code>.
+      <code>Network.getCookies</code> returns the page's cookies, HttpOnly ones included, and
+      <code>Network.getAllCookies</code> those of its browser context, without <code>state</code>.
     </li>
     <li>
-      <code>Network.getResponseBody</code> and <code>Fetch.enable</code> read and intercept traffic without
+      <code>Network.getResponseBody</code> reads a response body wherever
+      <a href="#bodies">bodies are kept</a>, and <code>Fetch.enable</code> intercepts requests, without
       <code>network</code>.
     </li>
     <li>
-      <code>Network.disable</code> on a page turns off the tracking the engine's own waits use. Network-idle
-      waits, extra headers and offline mode stop working on that page, and the engine doesn't refuse the
-      call.
+      <code>Network.disable</code> isn't refused. The engine's network-idle waits, extra headers and offline
+      mode on a page rely on that page's Network domain, so an agent that turns it off can break them
+      for that page.
     </li>
   </ul>
-  <p>
-    So it is a group of its own that no host has by default. <code>--tools all</code> still includes it.
-    In a shared session it needs two steps: the service is started with the group, and the agent's grant
-    names it. A grant can't add it to a service started without it.
-  </p>
+  <p>So the four tools are a group of their own. These hosts have it:</p>
+  <ul>
+    <li>
+      <code>suitecut-native-control</code> with <code>--tools devtools</code> or
+      <code>--tools all</code>, and JSON lines without <code>--tools</code>. Named commands, MCP and
+      code mode don't have it unless <code>--tools</code> names it.
+    </li>
+    <li>
+      <code>suitecut-session</code> only when it is started with the group. Connections in the host role
+      then have it. An agent has it only from a grant that names
+      <code>devtools</code>, never by joining without a grant, and a grant can't add it to a service
+      started without it.
+    </li>
+    <li>A C++ program always, because groups don't gate it.</li>
+  </ul>
 
   <h2 id="sessions">Shared sessions and grants</h2>
   <p>
-    <code>suitecut-session</code> holds tabs that people and agents share. Its
-    <code>--tools</code> is the most any agent of that session can have, and defaults to
-    <code>core,debug,media</code>. Each agent then gets the groups of its grant, which default to
-    <code>core</code>.
+    <code>suitecut-session</code> holds tabs that people and agents share. In a session, host is also
+    a role: a host connection is the user's own app, and an agent connects beside it, with a grant from
+    a host or without one.
+  </p>
+  <p>
+    The session's <code>--tools</code> is the most any connection can have, and defaults to
+    <code>core,debug,media</code>. A host connection has all of it. An agent with a grant gets the
+    groups the grant names that the session has; a grant that names none gives
+    <code>core</code>. An agent without a grant gets the session's groups except
+    <code>devtools</code>. The reply to an agent's <code>hello</code>, which
+    <code>sc_session_describe</code> returns, lists what it got. A call to a tool the session has and
+    the agent doesn't is refused with <code>forbidden</code>.
   </p>
   <CodeBlock label="Terminal" lang="bash" code={sessionGroups} />
   <CodeBlock label="C" lang="cpp" code={embedGroups} />
@@ -208,10 +346,19 @@ const hosts: [string, string, string, string][] = [
       >
     </li>
     <li>
+      <code>--protocol-0 off</code>
+      <span class="ui-detail"
+        >Turns off protocol 0, which the service speaks by default for apps built before roles and
+        grants. A protocol 0 connection acts as a host with the session's tools except the
+        <code>devtools</code> group, which it never reaches, and
+        <code>--grants required</code> doesn't apply to it.</span
+      >
+    </li>
+    <li>
       <code>--allow-schemes</code>
       <span class="ui-detail"
-        >The URL schemes a tab may be opened with or a person may navigate to. The default is
-        <code>http,https</code>.</span
+        >The URL schemes a tab may be opened with, a person may navigate to and an agent's
+        <code>navigate</code> tool opens. The default is <code>http,https</code>.</span
       >
     </li>
     <li>
@@ -221,9 +368,14 @@ const hosts: [string, string, string, string][] = [
     <li>
       <code>SC_SESSION_PROMPTS</code>
       <span class="ui-detail"
-        >The app answers JavaScript dialogs, file choosers, permission requests, HTTP logins and
-        client certificates on its owner's tabs. Without it the engine answers them itself: alerts
-        accepted, confirms and prompts dismissed.</span
+        >This connection answers the JavaScript dialogs on its owner's tabs: a host any of them, an
+        agent only on a tab it holds. A dialog nobody answers in 30 s is dismissed. While no
+        connection of the owner sets the flag, the engine answers each dialog at once: alerts and
+        beforeunload accepted, confirms and prompts dismissed. A host connection that sets it is
+        also asked what only a person can answer: file choosers, permission requests, HTTP logins,
+        client certificates, and where to save a download on a tab the agent doesn't hold. Those
+        wait with no deadline until they are answered, the page drops them or the last such host
+        leaves; then the engine's own policy answers.</span
       >
     </li>
     <li>
@@ -235,6 +387,21 @@ const hosts: [string, string, string, string][] = [
     </li>
   </ul>
   <p>
+    <code>devtools</code> is the only group <code>embed.h</code> can add. It has no way to ask for <code
+      >network</code
+    > or <code>state</code>, <code>--grants required</code>,
+    <code>--allow-schemes</code>, <code>--code off</code> or <code>--protocol-0 off</code>. An app
+    that needs one of those starts <code>suitecut-session</code> itself with the same
+    <code>--session</code> and <code>--session-dir</code>, then calls
+    <code>sc_session_open</code> without <code>SC_SESSION_START</code>.
+  </p>
+  <p>
+    No agent tool and no session message grants a site permission, such as geolocation or the
+    camera, ahead of time. A host that set <code>SC_SESSION_PROMPTS</code> is asked each time, and its
+    answer covers that one request. A C++ program calls
+    <code>Context::grant_permissions</code>.
+  </p>
+  <p>
     Whatever its groups, an agent's call on a tab a person holds is refused with
     <code>human_in_control</code>. The <a href={sitePath('/docs/embedding#sharing')}
       >embedding guide</a
@@ -243,9 +410,9 @@ const hosts: [string, string, string, string][] = [
 
   <h2 id="events">Request events and their headers</h2>
   <p>
-    The engine can send the host an event for every request and response of every page, and keep
-    each one so a later call can wait for it or read it by its id. An event carries what DevTools
-    reports, unredacted:
+    The Suitecut engine can send its host an event for every request and response of every page, and
+    keep each one so a later call can wait for it or read it by its request id. An event carries
+    what DevTools reports, unredacted:
   </p>
   <ul>
     <li>the URL, method and posted body, so a submitted password is in it</li>
@@ -256,30 +423,46 @@ const hosts: [string, string, string, string][] = [
   </ul>
   <p>
     Events go only to the program that launched the engine, over the private pipe between them. The
-    engine opens no debugging port, and a session's socket is readable by its user alone. What the
-    host does with them is the host's: an agent reads them through the <code>network</code> tool, so leave
-    that group out for an agent that shouldn't see credentials in flight.
+    engine opens no debugging port by default; a host that passes it arguments of its own (<code
+      >--browser-arg</code
+    >, <code>LaunchOptions::arguments</code>) can change that. A session's socket is in a directory
+    only its user can open, and a peer running as another user is dropped.
   </p>
   <p>
-    The engine keeps every event for the page's lifetime, so with events on the browser process
-    grows with a page's traffic. A host that reads none of them should turn them off.
+    What the host does with events is the host's. Three groups put request headers in front of an
+    agent: <code>debug</code>, whose <code>events</code> tool returns queued events as they are; <code
+      >network</code
+    >, whose HAR holds every request's headers and cookies; and
+    <code>devtools</code>. Leave all three out for an agent that shouldn't see credentials in
+    flight. In a session agents have no <code>events</code> tool and the engine sends no request events,
+    so there <code>debug</code> carries none.
+  </p>
+  <p>
+    The engine keeps every request event for the page's lifetime, so with them on the browser
+    process grows with a page's traffic: eight busy news and shopping sites cost about 400 MB once
+    loaded and 18 MB more each minute idle. On the host's side every event waits in the client's
+    queue until something takes it. In <code>suitecut-native-control</code> only the
+    <code>events</code> tool does, and <code>max_event_bytes</code>, the one bound on that queue, is
+    zero until a host sets it. A host that reads no events should turn them off.
   </p>
   <div class="table-scroll">
     <table>
       <thead>
         <tr>
           <th>Host</th>
-          <th>Request events</th>
-          <th>Response bodies</th>
-          <th>Hidden background pages</th>
+          <th><code>events</code></th>
+          <th><code>network_events</code></th>
+          <th><code>response_bodies</code></th>
+          <th><code>hide_background_pages</code></th>
         </tr>
       </thead>
       <tbody>
         {
-          hosts.map(([host, events, bodies, hidden]) => (
+          hosts.map(([host, events, requests, bodies, hidden]) => (
             <tr>
               <td>{host}</td>
               <td>{events}</td>
+              <td>{requests}</td>
               <td>{bodies}</td>
               <td>{hidden}</td>
             </tr>
@@ -288,54 +471,82 @@ const hosts: [string, string, string, string][] = [
       </tbody>
     </table>
   </div>
+  <p>
+    The table says what each host launches the engine with when it is told nothing. A cell that
+    names groups is on when the host's tools include one of them. All four are options of the
+    Suitecut engine: Chrome and Firefox ignore them, and <code>suitecut-native-control</code>
+    drives the engine only with <code>--backend cef</code>. They apply when the engine is launched.
+    Only a C++ program sets <code>LaunchOptions</code>; the C SDK's
+    <code>sc_launch_options</code> has none of these fields, so a C program gets the C++ defaults.
+  </p>
   <CodeBlock label="C++" lang="cpp" code={launch} />
   <CodeBlock label="Terminal" lang="bash" code={cliEvents} />
   <ul class="ui-rows">
     <li>
       <code>events</code>
       <span class="ui-detail"
-        >False drops everything the host would poll, not only request events: paused routes, dialogs
-        and binding calls arrive as events too. For a host that never polls.</span
+        >The whole event queue. False drops every event as it arrives, and the engine neither sends
+        request and response events nor keeps them, so a wait for a request fails saying so. A
+        route's paused request, a dialog, a binding call and a request body's bytes are events too:
+        a host that sets a route never hears that it paused. For a host that never polls.</span
       >
     </li>
     <li>
       <code>network_events</code>
       <span class="ui-detail"
-        >False stops request and response events alone, and the engine keeps none. Routes, dialogs
-        and popups still arrive. A wait for a request then fails saying so.</span
+        >Request and response events alone. False stops them, and the engine keeps none: a wait for
+        a request or a read by request id fails saying so. Paused routes, dialogs and popups still
+        arrive. <code>suitecut-session</code> always sets it false and has no flag for it.</span
+      >
+    </li>
+    <li>
+      <code>--events</code>, <code>--no-events</code>
+      <span class="ui-detail"
+        >Set <code>events</code>, the whole queue, for <code>suitecut-native-control</code>. No flag
+        sets <code>network_events</code> by itself.</span
       >
     </li>
   </ul>
   <p>
-    Turning events off doesn't change how pages load. Network-idle waits, extra headers, offline
-    mode, HTTP credentials and routes work the same either way, and a test of 311 checks on the real
-    engine holds that in place.
+    With <code>network_events</code> false pages load and behave the same. Network-idle waits, extra headers,
+    offline mode, HTTP credentials, routes and HAR recording pass the same checks on the real engine with
+    request events on and off; the <code>cpp.tracking-contract</code>
+    test holds that in place. With <code>events</code> false the engine runs as it does with
+    <code>network_events</code> false, and the client also discards everything a poll would have returned,
+    so keep it on for a host that sets routes.
   </p>
 
   <h2 id="bodies">Response bodies</h2>
   <p>
-    To read a response's body after the fact, the engine attaches a second network agent to each
-    page and keeps the bodies. <code>response_bodies</code> false does neither: each response is handled
-    once, and a body read that needs the kept copy fails saying so. A session without the
-    <code>network</code> group runs this way, which saved about 370 MB over eight busy sites.
+    To read a response's body after the fact, the engine opens a second DevTools network session on
+    each page and has Chromium keep every body the page loads.
+    <code>response_bodies</code> false does neither: each response is handled once, and a body read fails
+    saying so. On eight busy sites the kept bodies took about 370 MB of the network service's and the
+    renderers' memory.
   </p>
   <p>
-    A recorded HAR holds bodies only when asked for them, with <code>content</code> set to
-    <code>embed</code>. Cookie and storage snapshots from the <code>state</code> tools are plain JSON;
-    nothing encrypts them unless the host does.
+    <code>--response-bodies</code> and <code>--no-response-bodies</code> set it for
+    <code>suitecut-native-control</code>. <code>suitecut-session</code> has no flag for it: the session's
+    tool list is the only way to keep bodies, with <code>network</code>,
+    <code>devtools</code> or <code>all</code>.
+  </p>
+  <p>
+    A HAR recording holds response bodies unless it is started with <code>content</code> set to
+    <code>omit</code>; <code>embed</code> is the default. Cookie and storage snapshots from the
+    <code>state</code> tools are plain JSON; nothing encrypts them unless the host does.
   </p>
 
   <h2 id="headers">Headers and credentials a host sets</h2>
   <ul class="ui-rows">
     <li>
-      <code>set_extra_http_headers</code>
+      <code>Context::set_extra_http_headers</code>
       <span class="ui-detail"
         >Sent with every request of the context's pages, including requests from frames of other
         sites. Don't put a secret meant for one site there.</span
       >
     </li>
     <li>
-      <code>set_http_credentials</code>
+      <code>Context::set_http_credentials</code>
       <span class="ui-detail"
         >Answers HTTP authentication challenges in every frame of the context. The resulting
         <code>Authorization</code> header appears in request events.</span
@@ -344,21 +555,28 @@ const hosts: [string, string, string, string][] = [
     <li>
       <code>--connect-header</code>
       <span class="ui-detail"
-        >Sent when attaching to a remote browser, on discovery and the WebSocket upgrade. Never
-        logged. TLS always verifies the peer; <code>--tls-ca</code>, <code>--tls-cert</code> and
-        <code>--tls-key</code> supply a CA and a client certificate.</span
+        >Sent when <code>--connect</code> attaches to a running Chrome or Firefox, on discovery and the
+        WebSocket upgrade. Never logged. TLS always verifies the peer;
+        <code>--tls-ca</code>, <code>--tls-cert</code> and <code>--tls-key</code> supply a CA and a client
+        certificate.</span
       >
     </li>
     <li>
       <code>--credential-vault</code>
       <span class="ui-detail"
-        >With <code>--credential-password-env</code>, attaches an encrypted vault. The variable is
-        read and removed before the browser starts. Logins check the saved origin before filling.</span
+        >With <code>--credential-password-env</code>, attaches an encrypted vault to
+        <code>suitecut-native-control</code> for the <code>credentials</code> tool. The variable is read
+        and removed before the browser starts. A login checks the saved origin before filling, and runs
+        on Chrome and Firefox; the engine refuses it.</span
       >
     </li>
   </ul>
 
   <h2 id="host">Host options</h2>
+  <p>
+    The first three are fields of <code>LaunchOptions</code> for the Suitecut engine, with no flag in
+    <code>suitecut-native-control</code>.
+  </p>
   <ul class="ui-rows">
     <li>
       <code>hide_background_pages</code>
@@ -376,22 +594,41 @@ const hosts: [string, string, string, string][] = [
       >
     </li>
     <li>
+      <code>hold_dialogs</code>
+      <span class="ui-detail"
+        >An alert, confirm or prompt waits for an answer, and one nobody answers is dismissed after
+        30 s. Off in the SDK: the engine answers at once, confirm false and prompt null.
+        <code>suitecut-native-control</code> turns it on, so <code>observe</code> with mode
+        <code>dialogs</code> lists the dialogs waiting and <code>act</code> with action
+        <code>dialog</code> answers the oldest. Chrome and Firefox always hold dialogs. In a shared session
+        <code>SC_SESSION_PROMPTS</code> decides instead.</span
+      >
+    </li>
+    <li>
       <code>--headed</code>
-      <span class="ui-detail">The browser opens a window. Headless by default.</span>
+      <span class="ui-detail"
+        >The browser opens a window. Headless by default. A flag of
+        <code>suitecut-native-control</code> and <code>suitecut-native-record</code>.</span
+      >
     </li>
     <li>
       <code>--audio</code>
       <span class="ui-detail"
-        >A recording includes page audio. See <a href={sitePath('/docs/recording')}
-          >recording and streaming</a
-        >.</span
+        >A flag of <code>suitecut-native-record</code>: the recording includes page audio. See
+        <a href={sitePath('/docs/recording')}>recording and streaming</a>.</span
       >
     </li>
   </ul>
   <p>
     Suitecut adds no size limits of its own. <code>max_pending</code>,
     <code>max_event_bytes</code> and <code>max_payload_bytes</code> in <code>LaunchOptions</code>
-    are zero, meaning none, until a host sets them. The
-    <a href={`${repo}/native/client/README.md`}>client README</a> has every option.
+    are zero, meaning none, until a host sets them.
+  </p>
+  <p>
+    <a href={`${repo}/native/client/include/suitecut/transport.hpp`}><code>transport.hpp</code></a>
+    declares every field of <code>LaunchOptions</code>, and
+    <a href={`${repo}/native/client/include/suitecut/embed.h`}><code>embed.h</code></a> the session flags.
+    <code>suitecut-native-control --help</code> prints its flags, and
+    <code>suitecut-session</code> run without arguments prints its own.
   </p>
 </DocsLayout>

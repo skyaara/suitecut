@@ -194,8 +194,8 @@ suitecut-native-control --connect 9222 --mcp`
   <p>
     The default <code>core</code> group has the three agent tools, <code>profiles</code> and eight navigation,
     reading, tab, frame, viewport, upload and history tools. Add <code>network</code>,
-    <code>state</code>, <code>debug</code> or <code>media</code>, or use <code>all</code> for the full
-    53-tool driver. Groups limit what's advertised; they aren't a sandbox.
+    <code>state</code>, <code>debug</code>, <code>media</code> or <code>devtools</code>, or use
+    <code>all</code> for the full 53-tool driver. Groups limit what's advertised; they aren't a sandbox.
     <a href={sitePath('/docs/opt-ins')}>Opt-ins</a> lists each group's tools and what it lets an agent
     read.
   </p>
@@ -317,22 +317,36 @@ suitecut-native-control --connect 9222 --mcp`
   </p>
   <CodeBlock code={recordingTool} label="Terminal" lang="bash" />
 
-  <h3 id="raw-devtools">Raw DevTools is its own group</h3>
+  <h2 id="in-0-1-2">In 0.1.2</h2>
+  <p>These two are in 0.1.2 and not in the 0.1.1 archives.</p>
+
+  <h3 id="raw-devtools">Raw protocol access is its own group</h3>
   <p>
-    The <code>devtools</code> tool, which sends any DevTools protocol method, has left the
-    <code>debug</code> group for a group of its own, <code>devtools</code>, that no host has by
-    default. It could read HttpOnly cookies and response bodies without the <code>state</code> and
-    <code>network</code> groups. <code>--tools devtools</code> or <code>--tools all</code> selects it;
-    <a href={sitePath('/docs/opt-ins#devtools')}>opt-ins</a> has the rest.
+    The <code>devtools</code> tool, which sends any DevTools protocol method, and
+    <code>submit</code>, <code>result</code> and <code>cancel</code>, which send an engine command
+    of any family, have left the <code>debug</code> group for a group of their own, <code
+      >devtools</code
+    >. They read HttpOnly cookies and response bodies and intercept requests without the
+    <code>state</code> and <code>network</code> groups. <code>--tools devtools</code> or
+    <code>--tools all</code> selects the group, and JSON lines without <code>--tools</code> still publishes
+    the whole driver. Named commands, MCP, code mode and shared sessions don't have it unless asked, and
+    a C++ program that calls <code>Page::devtools</code> isn't gated by groups.
+    <a href={sitePath('/docs/opt-ins#devtools')}>Opt-ins</a> has the rest.
   </p>
 
   <h3 id="lighter-sessions">Lighter agent sessions</h3>
   <p>
-    A host whose tools are fixed and leave out <code>network</code>, <code>devtools</code> and
-    <code>all</code> starts the engine without the network agent that captures response bodies and without
-    request and response events, which saved about 2 to 3.5 seconds of browser main-thread time over the
-    benchmark's pages and tasks. Named sessions keep both.
-    <code>--response-bodies</code>, <code>--events</code> and their <code>--no-</code> forms choose, and
+    A host whose tools are fixed (MCP, code mode, JSON lines with <code>--tools</code>,
+    <code>--simple</code>) starts the Suitecut engine with less. Without <code>network</code>,
+    <code>devtools</code> or <code>all</code> the engine keeps no response bodies, so there is no second
+    network session on each page. Without those and without <code>debug</code>, which has the
+    <code>events</code> tool, it sends no events either. Going without both saved about 2 to 3.5 seconds
+    of browser main-thread time over the benchmark's pages and tasks. A named session picks its tools
+    per command and keeps both. <code>--response-bodies</code>, <code>--events</code> and their <code
+      >--no-</code
+    > forms choose when the engine is launched; <code>--no-events</code> drops the whole event queue,
+    paused routes included.
+    <a href={sitePath('/docs/opt-ins#events')}>Opt-ins</a> has what each one costs.
     <code>--fps</code> sets the engine's frame rate. <code>observe</code> also reads again when the engine
     refuses a read on a loading document, and gives an unresponsive child frame two seconds of a snapshot
     at most.
