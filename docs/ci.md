@@ -1,14 +1,27 @@
 # Continuous integration and releases
 
-Three GitHub Actions workflows live in `.github/workflows/`.
+Four GitHub Actions workflows live in `.github/workflows/`.
 
-| Workflow      | Runs on                                              | What it does                                                                                                                                 |
-| ------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`      | every push to `main` or `native`, every pull request | Site and tooling checks; the client SDK in Release on Linux x64 and macOS arm64 and with ASan/UBSan on Linux; the CEF engine, its native checks and one real-browser regression case on both |
-| `release.yml` | a pushed `native-v*` tag, or by hand                 | Builds, signs, notarizes, verifies and packages every archive; a tag also creates a **draft** pre-release                                    |
-| `site.yml`    | a push to `main` that changes the site               | Builds the site and deploys it to the Cloudflare Pages project `suitecut`                                                                    |
+| Workflow       | Runs on                                              | What it does                                                                                                                                                                                                                              |
+| -------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`       | every push to `main` or `native`, every pull request | Site and tooling checks; the client SDK in Release and with ASan/UBSan on Linux x64, and in Release on macOS arm64; the CEF engine, its native checks and one real-browser regression case on both. Pull requests run the Linux jobs only |
+| `ci-retry.yml` | a CI run that ends failed or cancelled               | Re-runs it when every failed job was cancelled for lack of a runner, at most three times                                                                                                                                                  |
+| `release.yml`  | a pushed `native-v*` tag, or by hand                 | Builds, signs, notarizes, verifies and packages every archive; a tag also creates a **draft** pre-release                                                                                                                                 |
+| `site.yml`     | a push to `main` that changes the site               | Builds the site and deploys it to the Cloudflare Pages project `suitecut`                                                                                                                                                                 |
 
 Runners are GitHub's `ubuntu-24.04` (x64) and `macos-26` (arm64).
+
+Hosted macOS runners are scarce: a macOS job can wait, then be cancelled with "The
+job was not acquired by Runner". So pull requests run only the Linux jobs, and the
+macOS jobs run on pushes to `main` and `native` and on hand runs (Actions > CI >
+Run workflow, which also checks a branch on macOS before merging). A macOS-only
+break therefore shows up on `main` after the merge.
+
+`ci-retry.yml` re-runs the failed jobs of a CI run when each of them was cancelled
+for lack of a runner. It waits 10, 20 and then 30 minutes before the three re-runs
+it allows, and leaves alone a run with a real failure, one cancelled by a newer push
+and one that is no longer its branch's latest. `timeout-minutes` cannot help here: it
+counts only once a job has a runner.
 
 ## CI
 
