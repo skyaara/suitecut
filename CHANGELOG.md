@@ -23,6 +23,18 @@ Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
   on every card: each keeps the text of the smallest part of the page around
   it that has any and holds no other of them. Other text is still left out.
 
+Security and packaging:
+
+- On macOS, a session's default directory is now `suitecut-control` in the
+  per-user temporary directory instead of `/tmp/suitecut-control-<uid>`, which
+  another account could create first and so block every session. A name too
+  long for that path still uses `/tmp`. Clients built before this change look
+  only in `/tmp`; pass the same `--session-dir` to both to mix versions.
+- The embed SDK connects only to a session socket owned by this user whose
+  peer runs as this user; the socket path itself must not be a symlink.
+- The release workflow builds from freshly fetched, hash-checked SDKs and
+  unlocks the signing keychain only for packaging.
+
 ## 0.1.2 alpha (native) — 2026-12-12
 
 Published as the GitHub pre-release

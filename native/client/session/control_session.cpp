@@ -132,11 +132,15 @@ std::string directory(const SessionOptions& options) {
 #if defined(__APPLE__)
     // macOS has no XDG_RUNTIME_DIR. Its per-user temporary directory is private
     // to this user, so another account cannot claim the name first, as it
-    // could in /tmp.
+    // could in /tmp. That path is long, so a name whose socket would not fit in
+    // sun_path keeps the /tmp fallback below.
     char temporary[PATH_MAX];
     const size_t length = ::confstr(_CS_DARWIN_USER_TEMP_DIR, temporary, sizeof temporary);
-    if (path.empty() && length > 1 && length <= sizeof temporary)
-      path = (std::filesystem::path(temporary) / "suitecut-control").string();
+    if (path.empty() && length > 1 && length <= sizeof temporary) {
+      const auto candidate = (std::filesystem::path(temporary) / "suitecut-control").string();
+      if (candidate.size() + 1 + name.size() + std::strlen(".sock") < sizeof(sockaddr_un::sun_path))
+        path = candidate;
+    }
 #endif
     if (path.empty()) path = "/tmp/suitecut-control-" + std::to_string(::getuid());
   }

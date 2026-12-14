@@ -210,7 +210,7 @@ without creating a thread per request. IPC uses a private Unix socket, 4-byte
 length-prefixed messages, peer checks, and deadlines; dispatched input is never
 automatically replayed on timeout or disconnect. The default session directory
 is `$XDG_RUNTIME_DIR/suitecut-control`, on macOS `suitecut-control` in the per-user
-temporary directory, and otherwise `/tmp/suitecut-control-UID`; override it
+temporary directory when the socket path fits, and otherwise `/tmp/suitecut-control-UID`; override it
 with a short absolute `--session-dir` owned by the user with mode 0700. Small
 startup lock files remain after close to prevent lock-file replacement races.
 Named sessions and exclusive CLI artifacts currently require POSIX.

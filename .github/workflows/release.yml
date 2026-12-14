@@ -74,6 +74,12 @@ jobs:
       WANT_NOTARY: ${{ github.ref_type == 'tag' || inputs.notarize == true }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      # Fail a tag at once when it cannot be signed, not after the builds.
+      - name: Check the signing secrets
+        if: github.ref_type == 'tag' && env.HAS_CERTIFICATE != 'true'
+        run: |
+          echo "::error::A tagged release needs the MACOS_CERTIFICATE_P12 secret"
+          exit 1
       - name: Install build tools
         run: brew list ninja >/dev/null 2>&1 || brew install ninja
 

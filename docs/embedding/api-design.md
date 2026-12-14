@@ -31,11 +31,14 @@ There is no version field; this document calls it protocol 0.
 
 - The socket is `<dir>/<name>.sock`. `<dir>` is `--session-dir`, else
   `$XDG_RUNTIME_DIR/suitecut-control`, else on macOS `suitecut-control` in the
-  per-user temporary directory (`getconf DARWIN_USER_TEMP_DIR`), else
+  per-user temporary directory (`getconf DARWIN_USER_TEMP_DIR`) when the
+  socket path fits there, else
   `/tmp/suitecut-control-<uid>`.
 - The directory must be a real directory owned by the user with no group or
   other permission bits. The socket is made 0600.
 - A client checks the socket's type, owner and mode before connecting.
+  The embed SDK also requires the peer to run as the same user, and the
+  socket path itself must not be a symlink.
 - Startup is serialised by `flock` on `<dir>/<name>.lock`.
 
 **Starting and stopping.**
