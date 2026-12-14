@@ -91,7 +91,9 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
                      error) ||
           !pending || !pending->IsBool()) {
         auto failure = CefProcessMessage::Create("suitecutInitialEmptyFailure");
-        failure->GetArgumentList()->SetString(0, "Actual initial document identity is unavailable");
+        failure->GetArgumentList()->SetString(0,
+                                              "Actual initial document identity is unavailable" +
+                                                  (error.empty() ? std::string() : ": " + error));
         frame->SendProcessMessage(PID_BROWSER, failure);
         return;
       }

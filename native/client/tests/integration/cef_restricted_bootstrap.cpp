@@ -173,11 +173,13 @@ int main(int argc, char** argv) {
       throw std::runtime_error("Root did not remain responsive");
     // Page script, top-level or in a cross-origin frame, cannot read the
     // engine's private init scheme, while init scripts (which may hold host
-    // secrets) and credential readiness keep working through it.
+    // secrets) and WebAuthn credential readiness keep working through it:
+    // installed credentials make every document run the keyed
+    // credentials-ready request too.
     report["stage"] = "probe";
     {
       auto context = browser.new_context();
-      context.set_http_credentials(Json{{"username", "user"}, {"password", "pass"}});
+      report["credentialsInstall"] = context.command("credentialsInstall");
       const std::string canary = "suitecut-init-leak-canary";
       context.add_init_script("globalThis.probeSeed='seeded';void '" + canary + "'");
       auto probe_page = context.new_page();

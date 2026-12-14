@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
-#include <random>
 #include <string>
 #include <string_view>
+#include <unistd.h>
+#if defined(__APPLE__)
+#include <sys/random.h>
+#endif
 #include "include/cef_browser.h"
 #include "include/cef_request_context.h"
 #include "include/cef_resource_handler.h"
@@ -29,13 +34,17 @@ inline void RegisterSuiteCutInitScheme(CefRawPtr<CefSchemeRegistrar> registrar) 
 // needs no CORS preflight, and no page API (Resource Timing, Performance
 // observers) exposes request bodies, as it would a URL query.
 inline constexpr size_t kSuiteCutInitKeyBytes = 32;
+// From the OS CSPRNG. Without one there is no safe key, so the engine stops.
 inline std::string SuiteCutInitNewKey() {
   static constexpr char digits[] = "0123456789abcdef";
-  std::random_device random;
+  unsigned char bytes[kSuiteCutInitKeyBytes];
+  if (getentropy(bytes, sizeof(bytes))) {
+    std::fputs("suitecut: getentropy failed; cannot create an init scheme key\n", stderr);
+    std::abort();
+  }
   std::string key;
   key.reserve(kSuiteCutInitKeyBytes * 2);
-  for (size_t index = 0; index < kSuiteCutInitKeyBytes; ++index) {
-    const auto byte = static_cast<unsigned>(random()) & 0xff;
+  for (const auto byte : bytes) {
     key.push_back(digits[byte >> 4]);
     key.push_back(digits[byte & 0xf]);
   }
