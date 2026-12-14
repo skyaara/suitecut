@@ -21,7 +21,7 @@
         },
         {
           "path": "cases",
-          "minItems": 3
+          "minItems": 4
         },
         {
           "path": "cases",

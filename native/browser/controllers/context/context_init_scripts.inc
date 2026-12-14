@@ -65,8 +65,12 @@ SuiteCutContextControls::Dict SuiteCutContextControls::InitScriptSnapshot(int co
 }
 SuiteCutContextControls::Dict SuiteCutContextControls::BrowserExtraInfo(int page_id) const {
   auto extra = CefDictionaryValue::Create();
-  const auto snapshot = InitScriptSnapshot(ContextId(page_id));
+  const int context_id = ContextId(page_id);
+  const auto snapshot = InitScriptSnapshot(context_id);
   if (snapshot) extra->SetDictionary("suitecutInitScripts", snapshot);
+  // Only the renderer reads extra_info; page script never sees it.
+  const auto key = init_snapshot_store_->Key(context_id);
+  if (snapshot && !key.empty()) extra->SetString("suitecutInitKey", key);
   return extra;
 }
 bool SuiteCutContextControls::InitScriptFrameCreated(int page_id, CefRefPtr<CefFrame> frame) {
