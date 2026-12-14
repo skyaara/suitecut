@@ -747,6 +747,13 @@ Json AgentDriver::ConfinePaths(const std::string& name, const Json& args) const 
       out["diffPath"] = root.check(out.at("diffPath").as_string(), FileUse::create);
   } else if (name == "download" || name == "recording" || name == "tracing" || name == "profiler") {
     out["fields"] = root.check_command(name, out.at("fields"));
+    // Our engine checks a download's save again where it writes, with no
+    // symbolic link and no file replaced, so the check above is not the only guard.
+    const auto action = out.at("fields").at("action").as_string();
+    const auto ready = browser_.ready();
+    if (name == "download" && (action == "saveAs" || action == "setDirectory") &&
+        (!ready.contains("backend") || ready.at("backend") == Json("cef")))
+      out["fields"]["root"] = root.path();
   }
   // The raw tools (devtools, submit, command, bidi) are not checked: see FilesRoot.
   return out;

@@ -451,6 +451,13 @@ void DownloadControls::Handle(int owner, Dict params, double deadline, Reply rep
       return;
     }
     wait.path = params->GetString("path");
+    if (params->HasKey("root")) {
+      if (params->GetType("root") != VTYPE_STRING) {
+        wait.reply(false, nullptr, "Native download saveAs root must be a path");
+        return;
+      }
+      wait.root = params->GetString("root");
+    }
   }
   waits_.emplace(owner, std::move(wait));
   if (action == "cancel") {
@@ -531,8 +538,10 @@ void DownloadControls::StartCopy(Wait wait, std::shared_ptr<Record> record) {
   const auto weak = weak_from_this();
   const auto now = hooks_.now;
   const auto path = wait.path;
-  copy->thread = std::thread([copy, weak, now, path] {
-    copy->result = CopyDownloadFile(copy->files->path(), path, copy->canceled, copy->deadline, now);
+  const auto root = wait.root;
+  copy->thread = std::thread([copy, weak, now, path, root] {
+    copy->result =
+        CopyDownloadFile(copy->files->path(), path, copy->canceled, copy->deadline, now, root);
     CefPostTask(TID_UI, new DownloadTask([weak, owner = copy->owner] {
                   if (const auto self = weak.lock()) self->CopyFinished(owner);
                 }));

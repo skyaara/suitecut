@@ -6,6 +6,7 @@
 #include "bundled_tools.hpp"
 #include "control_cli.hpp"
 #include "control_session.hpp"
+#include <filesystem>
 #include <iostream>
 #include <cstdlib>
 #include <algorithm>
@@ -545,14 +546,19 @@ int main(int argc, char** argv) {
       }
       OPENSSL_cleanse(password.data(), password.size());
     }
-    // An MCP client is an agent, whatever a page it reads tells it: its files
-    // stay in one private directory unless the host names another or says off.
-    // JSON lines and named sessions are a host's, checked only with --files-root.
+    // An MCP client and the command line are an agent's, whatever a page it
+    // reads tells it: their files stay in one private directory unless the host
+    // names another or says off. A named session's root is set when it starts.
+    // JSON lines are a host's, checked only with --files-root.
+    const bool files_root_given = !files_root.empty();
     if (files_root.empty() && mcp) {
       auto where = session;
       where.name = "mcp";
       files_root = suitecut::control::session_directory(where) + "/mcp.files";
     }
+    if (files_root.empty() && named)
+      files_root = suitecut::control::session_directory(session) + "/" + session.name + ".files";
+    const std::string files_root_asked = files_root;
     if (files_root == "off") files_root.clear();
     auto worker = [&](int listener, int ready) {
       // Made and checked before the browser starts: a bad one fails at once.
@@ -570,10 +576,25 @@ int main(int argc, char** argv) {
         suitecut::control::serve_session(
             session, listener, ready,
             [&](const Json& envelope) {
+              // A later command cannot move or lift the root the session started with.
+              if (envelope.contains("filesRoot")) {
+                const auto asked = envelope.at("filesRoot").as_string();
+                const bool same =
+                    asked == "off"
+                        ? !root
+                        : root && std::filesystem::weakly_canonical(asked).string() == root->path();
+                if (!same)
+                  throw std::invalid_argument(
+                      "This session keeps its files in " + (root ? root->path() : "no root") +
+                      "; --files-root takes effect when the session starts (close, then open)");
+              }
               const auto selected =
                   suitecut::agent_tool_catalog(envelope.at("profiles").as_string());
-              return handle(*driver, *simple, runner.get(), envelope.at("request"), false, selected,
-                            true, true, Surface::both);
+              auto reply = handle(*driver, *simple, runner.get(), envelope.at("request"), false,
+                                  selected, true, true, Surface::both);
+              // The command line writes --output itself, so it needs the root too.
+              if (root && reply.is_object()) reply["files"] = root->path();
+              return reply;
             },
             [&] {
               runner.reset();
@@ -626,10 +647,17 @@ int main(int argc, char** argv) {
         request["arguments"]["timeoutMs"] = std::max(1000, session.timeout_ms - 5000);
       if ((tool == "act" || tool == "wait" || tool == "observe") && session.timeout_ms != 35000)
         request["arguments"]["timeoutMs"] = std::min(session.timeout_ms, 30000);
-      auto reply = suitecut::control::session_request(
-          session, Json{{"request", request}, {"profiles", profiles}}, words[0] == "open", worker);
+      Json envelope{{"request", request}, {"profiles", profiles}};
+      if (files_root_given) envelope["filesRoot"] = files_root_asked;
+      auto reply =
+          suitecut::control::session_request(session, envelope, words[0] == "open", worker);
+      std::string reply_root;
+      if (reply.is_object() && reply.contains("files")) {
+        reply_root = reply.at("files").as_string();
+        reply.as_object().erase("files");
+      }
       if (!output.empty() || words[0] == "screenshot")
-        reply = suitecut::control::save_output(reply, output);
+        reply = suitecut::control::save_output(reply, output, reply_root);
       // --text prints the outline after the reply's one JSON line, as it is.
       std::string outline;
       const bool outlined = text_output && reply.is_object() && reply.contains("result") &&

@@ -1105,6 +1105,11 @@ reports it as its `pathRefused` error before any action is sent. A host (role
 `host`, and every protocol 0 connection) names files anywhere, as before. An
 agent's `hello` reply adds `"files":"/resolved/root"`. The root is left in
 place when the session closes, for the host to collect what its agents saved.
+The engine checks an agent's download save as well: `saveAs` and
+`setDirectory` carry the root, and the engine writes only below it, through
+no symbolic link, makes no directory and replaces no file. MCP clients
+(`mcp.files`) and named command-line sessions (`NAME.files`, `--output`
+included) are held to a root of their own the same way.
 
 The raw tools are not held to the root: `devtools`, `submit`, `result`,
 `cancel`, and `command`, `bidi` and a batch's `command` action (only in `all`).

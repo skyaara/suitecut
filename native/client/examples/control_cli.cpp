@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "control_cli.hpp"
+#include "suitecut/agent.hpp"
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -63,6 +64,9 @@ std::string cli_help() {
          "After an action the reply holds what changed in the outline: + new lines, - gone\n"
          "lines, and the unmarked lines they sit inside. snapshot --delta gives the same.\n"
          "  --response changes|outline|compact|delta|full|none; --output FILE saves exclusively.\n"
+         "Files: every file a command names (an upload, a download, --output) must be in the\n"
+         "  session's files root, NAME.files in the session directory; a relative path is taken\n"
+         "  there. open --files-root DIR|off sets it when the session starts.\n"
          "Sessions: --idle-ms MS (default600000), --timeout-ms MS, --session-dir DIR.\n"
          "Recording (--tools media): --ffmpeg FILE, --ffprobe FILE; default beside this program.\n"
          "An idle owned session closes automatically. close retires its browser.\n"
@@ -218,7 +222,7 @@ Json cli_request(const std::vector<std::string>& words, Json observation,
   if ((tool == "act" || tool == "wait") && !args.contains("response")) args["response"] = response;
   return Json{{"tool", tool}, {"arguments", std::move(args)}};
 }
-Json save_output(const Json& reply, const std::string& requested) {
+Json save_output(const Json& reply, const std::string& requested, const std::string& files_root) {
   if (!reply.contains("ok") || !reply.at("ok").as_bool()) return reply;
   const auto& result = reply.at("result");
   if (result.is_object() && result.contains("ok") && !result.at("ok").as_bool()) return reply;
@@ -244,11 +248,19 @@ Json save_output(const Json& reply, const std::string& requested) {
     bytes += '\n';
   }
 #ifndef _WIN32
-  if (path.empty())
-    path = "/tmp/suitecut-capture-" + std::to_string(::getuid()) + "-" +
-           std::to_string(::getpid()) + "-" +
-           std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".png";
-  path = std::filesystem::absolute(path).lexically_normal().string();
+  const auto stamp = std::to_string(::getpid()) + "-" +
+                     std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+  if (!files_root.empty()) {
+    // Relative paths are taken in the root; outside it, .., a link or an
+    // existing file are refused, as for the session's own tools.
+    path =
+        suitecut::FilesRoot(files_root)
+            .check(path.empty() ? "screenshot-" + stamp + ".png" : path, suitecut::FileUse::create);
+  } else {
+    if (path.empty())
+      path = "/tmp/suitecut-capture-" + std::to_string(::getuid()) + "-" + stamp + ".png";
+    path = std::filesystem::absolute(path).lexically_normal().string();
+  }
   const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
   if (fd < 0) throw std::runtime_error("Cannot exclusively create output file");
   std::size_t offset = 0;

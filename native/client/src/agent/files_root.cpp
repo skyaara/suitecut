@@ -109,7 +109,7 @@ Json FilesRoot::check_command(const std::string& family, const Json& fields) con
     out[key] = check(out.at(key).as_string(), use);
   };
   if (family == "download") {
-    if (action == "setDirectory") place("path", FileUse::directory);
+    if (action == "setDirectory" || action == "configure") place("path", FileUse::directory);
     if (action == "saveAs") place("path", FileUse::create);
   } else if (family == "recording") {
     // The programs a recording runs are the host's (set_media_tools).

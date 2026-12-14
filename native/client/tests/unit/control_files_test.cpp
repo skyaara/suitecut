@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-// suitecut-native-control's files root. An MCP client is an agent, whatever a
-// page it reads tells it, so the files its calls name stay in one directory:
-// mcp.files in the private session directory unless --files-root names another
-// or says off. It runs the control program as an MCP server against the session
-// fake engine; nothing here is a browser.
+// suitecut-native-control's files root. An MCP client and the command line are
+// an agent's, whatever a page it reads tells it, so the files their calls name
+// stay in one directory: mcp.files, or NAME.files for a named session, in the
+// private session directory unless --files-root names another or says off. It
+// runs the control program as an MCP server and as named-session commands
+// against the session fake engine; nothing here is a browser.
 //
 // usage: control_files_test CONTROL FAKE_ENGINE
 #include <filesystem>
@@ -167,6 +168,109 @@ void off(const std::string& scratch) {
             sent.front().at("files").at(0).at("path") == Json(outside),
         "--files-root off takes paths as given", replies[1]);
 }
+std::vector<Json> logged(const std::string& profile, const char* name) {
+  std::vector<Json> out;
+  std::ifstream in(profile + "/commands.log");
+  std::string line;
+  while (std::getline(in, line))
+    if (!line.empty()) {
+      auto command = Json::parse(line);
+      if (command.at("command") == Json(name)) out.push_back(std::move(command));
+    }
+  return out;
+}
+
+// The command line: a named session, one invocation per command.
+void command_line(const std::string& scratch) {
+  char made[] = "/tmp/sc-cli-XXXXXX";
+  require(::mkdtemp(made) != nullptr, "session directory");
+  const std::string directory = made;
+  const auto profile = scratch + "/cli-profile";
+  std::filesystem::create_directories(profile);
+  const auto cli = [&](const std::vector<std::string>& words) {
+    std::string command = shell_quoted(control) + " --session-dir " + shell_quoted(directory) +
+                          " --session files --tools core,network";
+    for (const auto& word : words) command += " " + shell_quoted(word);
+    const auto [status, text] = run({"/bin/sh", "-c", command + " 2>&1"});
+    const auto line = text.substr(0, text.find('\n'));
+    try {
+      return std::pair{status, Json::parse(line)};
+    } catch (...) {
+      return std::pair{status, Json{{"output", text}}};
+    }
+  };
+  const auto failed = [](const std::pair<int, Json>& reply, const std::string& why) {
+    return reply.first != 0 && reply.second.dump().find(why) != std::string::npos;
+  };
+  // open starts the session and observes, which the fake engine cannot do;
+  // status says whether it started.
+  const auto running = [&] {
+    const auto status = cli({"status"});
+    return status.first == 0 && status.second.at("result").at("running") == Json(true);
+  };
+  cli({"--backend", "cef", "--browser", engine, "--profile", profile, "open"});
+  check(running(), "a named session opens on the fake engine");
+  const auto root = std::filesystem::canonical(directory).string() + "/files.files";
+  check(std::filesystem::is_directory(root),
+        "its files root is NAME.files in the private session directory");
+  std::ofstream(root + "/inside.txt") << "in";
+  const auto upload = [](const std::string& path) {
+    return Json{{"target", Json{{"kind", "css"}, {"value", "input"}}},
+                {"files", Json::array{Json(path)}}}
+        .dump();
+  };
+  check(failed(cli({"call", "upload", upload("/etc/hosts")}), "files root"),
+        "an upload outside the root is refused");
+  check(failed(cli({"call", "upload", upload("../x")}), "may not use .."),
+        "an upload that climbs out is refused");
+  const auto inside = cli({"call", "upload", upload("inside.txt")});
+  const auto forms_sent = logged(profile, "form");
+  check(inside.first == 0 && forms_sent.size() == 1 &&
+            forms_sent.front().at("files").at(0).at("path") == Json(root + "/inside.txt"),
+        "a file in the root uploads by its resolved path", inside.second);
+  const auto save = [](const std::string& path) {
+    return Json{{"fields", Json{{"action", "saveAs"}, {"downloadId", "d"}, {"path", path}}}}.dump();
+  };
+  check(failed(cli({"call", "download", save(scratch + "/escaped.bin")}), "files root") &&
+            !std::filesystem::exists(scratch + "/escaped.bin"),
+        "a download saved outside the root is refused");
+  cli({"call", "download", save("saved.bin")});
+  const auto saves = logged(profile, "download");
+  check(saves.size() == 1 && saves.front().at("path") == Json(root + "/saved.bin") &&
+            saves.front().at("root") == Json(root),
+        "a download saved in the root reaches the engine with the root, for the engine to check",
+        Json(Json::array(saves.begin(), saves.end())));
+  check(failed(cli({"screenshot", "--output", scratch + "/shot.png"}), "files root") &&
+            !std::filesystem::exists(scratch + "/shot.png"),
+        "--output outside the root is refused");
+  const auto shot = cli({"screenshot", "--output", "shot.png"});
+  check(shot.first == 0 && shot.second.at("result").at("path") == Json(root + "/shot.png") &&
+            std::filesystem::is_regular_file(root + "/shot.png") && !shot.second.contains("files"),
+        "--output in the root is written there", shot.second);
+  check(failed(cli({"screenshot", "--output", "shot.png"}), "Already exists"),
+        "--output never replaces a file");
+  const auto plain = cli({"screenshot"});
+  check(plain.first == 0 &&
+            plain.second.at("result").at("path").as_string().starts_with(root + "/screenshot-"),
+        "a screenshot with no --output goes in the root", plain.second);
+  check(failed(cli({"--files-root", "off", "snapshot"}), "takes effect when the session starts"),
+        "a later command cannot lift the root");
+  check(cli({"--files-root", root, "screenshot", "--output", "again.png"}).first == 0 &&
+            std::filesystem::is_regular_file(root + "/again.png"),
+        "naming the session's own root again is accepted");
+  cli({"close"});
+
+  // A host that trusts its agent opens with --files-root off.
+  cli({"--backend", "cef", "--browser", engine, "--profile", profile, "--files-root", "off",
+       "open"});
+  check(running(), "a session opens with --files-root off");
+  const auto outside = scratch + "/outside-cli.png";
+  const auto anywhere = cli({"screenshot", "--output", outside});
+  check(anywhere.first == 0 && std::filesystem::is_regular_file(outside),
+        "with --files-root off, --output goes where it is asked", anywhere.second);
+  cli({"close"});
+  std::filesystem::remove_all(directory);
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -186,6 +290,8 @@ int main(int argc, char** argv) {
     default_root(scratch);
     std::cerr << "-- off\n";
     off(scratch);
+    std::cerr << "-- command_line\n";
+    command_line(scratch);
   } catch (const std::exception& error) {
     std::cerr << "ERROR: " << error.what() << " (after: " << last_check << ")\n";
     std::filesystem::remove_all(scratch);

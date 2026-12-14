@@ -68,6 +68,51 @@ int main() {
   for (const auto& entry :
        std::filesystem::directory_iterator(std::filesystem::path(destination).parent_path()))
     assert(!entry.path().filename().string().starts_with(".suitecut-download-save-"));
+  {
+    // An agent's save: kept to its files root, never through a link, never over a file.
+    char made[] = "/tmp/suitecut-download-root-XXXXXX";
+    assert(mkdtemp(made));
+    const std::string files_root = std::filesystem::canonical(made).string();
+    const auto save = [&](const std::string& to, const std::string& in) {
+      return CopyDownloadFile(files->path(), to, canceled, 0, [] { return 0.; }, in);
+    };
+    const auto refused = [&](const std::string& to, const char* why) {
+      const auto result = save(to, files_root);
+      return !result.ok && result.error.find(why) != std::string::npos;
+    };
+    result = save(files_root + "/saved.bin", files_root);
+    assert(result.ok && result.bytes == 4);
+    {
+      std::ifstream file(files_root + "/saved.bin", std::ios::binary);
+      const std::string actual((std::istreambuf_iterator<char>(file)), {});
+      assert(actual == bytes);
+    }
+    assert(refused(files_root + "/saved.bin", "Already exists"));
+    assert(refused(files_root + "/missing/x.bin", "No such directory in the files root"));
+    assert(!std::filesystem::exists(files_root + "/missing"));
+    assert(refused(directory + "/outside.bin", "Not in the files root"));
+    assert(refused(files_root + "/../outside.bin", "may not use .."));
+    assert(!::symlink(directory.c_str(), (files_root + "/link").c_str()));
+    assert(refused(files_root + "/link/through.bin", "symbolic link"));
+    assert(!std::filesystem::exists(directory + "/through.bin"));
+    assert(!::symlink((directory + "/target.bin").c_str(), (files_root + "/dangling").c_str()));
+    assert(refused(files_root + "/dangling", "Already exists"));
+    assert(!std::filesystem::exists(directory + "/target.bin"));
+    assert(!save("/x.bin", "/").ok);
+    std::filesystem::create_directory(files_root + "/sub");
+    assert(save(files_root + "/sub/nested.bin", files_root).ok);
+    std::string error;
+    {
+      DownloadDescriptor opened(OpenDirectoryInRoot(files_root, files_root, error));
+      assert(opened.get() >= 0);
+    }
+    assert(OpenDirectoryInRoot(files_root, files_root + "/link", error) < 0);
+    assert(OpenDirectoryInRoot(files_root, "/tmp", error) < 0);
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(
+             files_root, std::filesystem::directory_options::none))
+      assert(!entry.path().filename().string().starts_with(".suitecut-download-save-"));
+    std::filesystem::remove_all(files_root);
+  }
   // Accounting only: no per-file or total cap.
   auto quota = std::make_shared<DownloadQuota>();
   {

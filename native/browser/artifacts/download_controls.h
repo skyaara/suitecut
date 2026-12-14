@@ -73,15 +73,21 @@ class DownloadControls : public std::enable_shared_from_this<DownloadControls> {
     }
     return result;
   }
+  // With a root (an agent's call) the directory must already be in it, reached
+  // without a symbolic link; a host's directory is made if it is missing.
   bool SDKSetDirectory(int context, const std::string& path, std::string& canonical,
-                       std::string& error) {
+                       std::string& error, const std::string& root = {}) {
     if (context <= 0 || closing_contexts_.contains(context) || clearing_ || path.empty() ||
         path.find('\0') != std::string::npos || !std::filesystem::path(path).is_absolute()) {
       error = "Native download directory requires an open context and absolute path";
       return false;
     }
+    if (!root.empty()) {
+      DownloadDescriptor opened(OpenDirectoryInRoot(root, path, error));
+      if (opened.get() < 0) return false;
+    }
     try {
-      std::filesystem::create_directories(path);
+      if (root.empty()) std::filesystem::create_directories(path);
       canonical = std::filesystem::canonical(path).string();
       if (!std::filesystem::is_directory(canonical)) {
         error = "Native download destination is not a directory";
@@ -121,7 +127,8 @@ class DownloadControls : public std::enable_shared_from_this<DownloadControls> {
   };
   struct Wait {
     int owner = 0;
-    std::string id, action, path;
+    // root: the files root an agent's saveAs must stay in; empty for a host.
+    std::string id, action, path, root;
     double deadline = 0;
     Reply reply;
     NativeWorkContinuation origin;
