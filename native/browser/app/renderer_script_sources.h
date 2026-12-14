@@ -6,12 +6,17 @@ struct NativeRendererScriptSource {
   const char* name;
   const char* source;
 };
+// The suitecut-init requests below run in the page's main world before any
+// author script. Each source evaluates to a function that the renderer calls
+// with the context key from extra_info, so the key is in no script source.
+// The scheme answers only a POST whose body is that key (see
+// init/init_snapshot_scheme.h); a page's own request gets 403.
 inline constexpr NativeRendererScriptSource kNativeIdentityScript{
     "suitecut:initial-document-identity",
-    "(()=>{const r=new "
-    "XMLHttpRequest();r.open('GET','suitecut-init://registry/"
-    "settings-bootstrap',false);r.send();if(r.status!==200)throw Error('Native initial identity "
-    "unavailable');return r.responseText==='true';})()"};
+    "(function(key){const r=new "
+    "XMLHttpRequest();r.open('POST','suitecut-init://registry/"
+    "settings-bootstrap',false);r.send(key);if(r.status!==200)throw Error('Native initial identity "
+    "unavailable');return r.responseText==='true';})"};
 inline constexpr NativeRendererScriptSource kNativeEvidenceScript{
     "suitecut:initial-document-evidence",
     "({url:location.href,state:document.readyState,length:history.length})"};
@@ -21,11 +26,11 @@ inline constexpr NativeRendererScriptSource kNativeEvidenceScript{
 // Uncaptured documents retain the existing synchronous transport.
 inline constexpr NativeRendererScriptSource kNativeSnapshotScript{
     "suitecut:init-snapshot",
-    "(()=>{var nativeSnapshot;if(typeof nativeSnapshot==='string')return nativeSnapshot;const "
-    "request=new "
-    "XMLHttpRequest();request.open('GET','suitecut-init://registry/"
-    "snapshot',false);request.send();if(request.status!==200)throw Error('Native init snapshot "
-    "request failed: '+request.status);return request.responseText;})()"};
+    "(function(key){var nativeSnapshot;if(typeof nativeSnapshot==='string')return "
+    "nativeSnapshot;const request=new "
+    "XMLHttpRequest();request.open('POST','suitecut-init://registry/"
+    "snapshot',false);request.send(key);if(request.status!==200)throw Error('Native init snapshot "
+    "request failed: '+request.status);return request.responseText;})"};
 // Local children select the native snapshot registry shared with their
 // parent. Keep a distinct fallback identity: they must not acquire a pristine
 // main-world factory or issue synchronous loads while the parent is paused.
@@ -40,10 +45,10 @@ const NativeRendererScriptSource& NativeSnapshotScriptForFrame(const Frame& fram
 }
 inline constexpr NativeRendererScriptSource kNativeCredentialScript{
     "suitecut:credential-readiness",
-    "(()=>{const r=new "
-    "XMLHttpRequest();r.open('GET','suitecut-init://registry/"
-    "credentials-ready',false);r.send();if(r.status!==200)throw Error('Native credential readiness "
-    "failed: '+r.status);})()"};
+    "(function(key){const r=new "
+    "XMLHttpRequest();r.open('POST','suitecut-init://registry/"
+    "credentials-ready',false);r.send(key);if(r.status!==200)throw Error('Native credential "
+    "readiness failed: '+r.status);})"};
 inline constexpr NativeRendererScriptSource kNativeEmptyScript{"suitecut:initial-empty-context",
                                                                "void 0"};
 inline constexpr std::array<NativeRendererScriptSource, 6> kNativeRendererScriptSources{

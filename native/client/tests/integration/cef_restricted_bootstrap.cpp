@@ -54,6 +54,7 @@ class Fixture {
       const bool parent = path.find("GET /parent-") != std::string::npos;
       const bool cross = path.find("GET /parent-cross") != std::string::npos;
       const bool nested = path.find("GET /restricted-nested") != std::string::npos;
+      const bool probe = path.find("GET /probe") != std::string::npos;
       std::string body =
           "<!doctype html><title>Restricted bootstrap regression</title><button "
           "onclick='globalThis.clicked=(globalThis.clicked||0)+1'>Actual "
@@ -69,10 +70,17 @@ class Fixture {
       if (nested)
         body += "<iframe id='nested' allow=\"sync-xhr 'none'\" src='" + Url("/restricted", true) +
                 "'></iframe>";
+      // Probe pages allow sync XHR, so a page can try every request shape
+      // the engine's own bootstrap uses.
+      if (probe) {
+        body = "<!doctype html><title>Init scheme probe</title>";
+        if (path.find("GET /probe-parent") != std::string::npos)
+          body += "<iframe id='child' src='" + Url("/probe-child", true) + "'></iframe>";
+      }
       const std::string headers =
-          "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nPermissions-Policy: "
-          "sync-xhr=()\r\nConnection: close\r\nContent-Length: " +
-          std::to_string(body.size()) + "\r\n\r\n";
+          std::string("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n") +
+          (probe ? "" : "Permissions-Policy: sync-xhr=()\r\n") +
+          "Connection: close\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n";
       const auto response = headers + body;
       size_t offset = 0;
       while (offset < response.size()) {
@@ -163,6 +171,57 @@ int main(int argc, char** argv) {
     }
     if (browser.main_page().evaluate("6*7").as_double() != 42)
       throw std::runtime_error("Root did not remain responsive");
+    // Page script, top-level or in a cross-origin frame, cannot read the
+    // engine's private init scheme, while init scripts (which may hold host
+    // secrets) and credential readiness keep working through it.
+    report["stage"] = "probe";
+    {
+      auto context = browser.new_context();
+      context.set_http_credentials(Json{{"username", "user"}, {"password", "pass"}});
+      const std::string canary = "suitecut-init-leak-canary";
+      context.add_init_script("globalThis.probeSeed='seeded';void '" + canary + "'");
+      auto probe_page = context.new_page();
+      probe_page.set_timeout(15s);
+      probe_page.navigate(fixture.Url("/probe-parent"));
+      const std::string probe =
+          "(async()=>{const out={seed:globalThis.probeSeed??null,reads:[]};"
+          "const guess='0123456789abcdef'.repeat(4);"
+          "for(const path of['snapshot','credentials-ready','settings-bootstrap']){"
+          "const url='suitecut-init://registry/'+path;"
+          "for(const[method,body]of[['GET',undefined],['POST',guess],['POST','']]){"
+          "const f={url,method,via:'fetch',status:0,text:''};"
+          "try{const r=await fetch(url,{method,body});f.status=r.status;f.text=await r.text()}"
+          "catch(e){f.status=-1}out.reads.push(f);"
+          "const x={url,method,via:'xhr',status:0,text:''};"
+          "try{const r=new XMLHttpRequest();r.open(method,url,false);r.send(body);"
+          "x.status=r.status;x.text=r.responseText}catch(e){x.status=-1}out.reads.push(x)}}"
+          "return out})()";
+      auto check = [&](const Json& result, const char* where) {
+        if (!result.is_object() || result.at("seed") != Json("seeded"))
+          throw std::runtime_error(std::string("Init script did not run in the probe ") + where +
+                                   ": " + result.dump());
+        const auto& reads = result.at("reads").as_array();
+        if (reads.size() != 18)
+          throw std::runtime_error(std::string("Probe ") + where + " ran " +
+                                   std::to_string(reads.size()) + " reads, expected 18");
+        for (const auto& read : reads)
+          if (read.at("status").as_double() == 200 ||
+              read.at("text").as_string().find(canary) != std::string::npos ||
+              !read.at("text").as_string().empty())
+            throw std::runtime_error(std::string("Page script read the private init scheme in ") +
+                                     where + ": " + read.dump());
+      };
+      Json row{{"path", "/probe-parent"}};
+      row["root"] = probe_page.evaluate(probe);
+      report["pending"] = row;
+      check(row.at("root"), "root");
+      row["child"] = probe_page.frame_locator("#child").evaluate(probe);
+      report["pending"] = row;
+      check(row.at("child"), "cross-origin child");
+      row["ok"] = true;
+      report["cases"].as_array().push_back(row);
+      context.close();
+    }
     browser.close();
     report["closed"] = true;
     report["ok"] = true;

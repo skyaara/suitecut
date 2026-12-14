@@ -5,7 +5,9 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <random>
 #include <string>
+#include <string_view>
 #include "include/cef_browser.h"
 #include "include/cef_request_context.h"
 #include "include/cef_resource_handler.h"
@@ -20,8 +22,49 @@ inline void RegisterSuiteCutInitScheme(CefRawPtr<CefSchemeRegistrar> registrar) 
                                  CEF_SCHEME_OPTION_CORS_ENABLED | CEF_SCHEME_OPTION_CSP_BYPASSING |
                                  CEF_SCHEME_OPTION_FETCH_ENABLED);
 }
+// The renderer's bootstrap XHR runs in the page's main world, so the request
+// context alone cannot tell it from page script. Each context therefore has a
+// random key that reaches the renderer only in CEF extra_info, which page
+// script cannot read. The bootstrap sends it as a text/plain POST body: that
+// needs no CORS preflight, and no page API (Resource Timing, Performance
+// observers) exposes request bodies, as it would a URL query.
+inline constexpr size_t kSuiteCutInitKeyBytes = 32;
+inline std::string SuiteCutInitNewKey() {
+  static constexpr char digits[] = "0123456789abcdef";
+  std::random_device random;
+  std::string key;
+  key.reserve(kSuiteCutInitKeyBytes * 2);
+  for (size_t index = 0; index < kSuiteCutInitKeyBytes; ++index) {
+    const auto byte = static_cast<unsigned>(random()) & 0xff;
+    key.push_back(digits[byte >> 4]);
+    key.push_back(digits[byte & 0xf]);
+  }
+  return key;
+}
+inline bool SuiteCutInitKeyMatches(std::string_view expected, std::string_view presented) {
+  if (expected.empty() || expected.size() != presented.size()) return false;
+  unsigned char difference = 0;
+  for (size_t index = 0; index < expected.size(); ++index)
+    difference |= static_cast<unsigned char>(expected[index] ^ presented[index]);
+  return !difference;
+}
+// The body of a POST that is exactly one key-sized byte element, else empty.
+inline std::string SuiteCutInitPresentedKey(CefRefPtr<CefRequest> request) {
+  if (!request || request->GetMethod() != "POST") return {};
+  const auto post = request->GetPostData();
+  if (!post || post->GetElementCount() != 1) return {};
+  CefPostData::ElementVector elements;
+  post->GetElements(elements);
+  if (elements.size() != 1 || elements.front()->GetType() != PDE_TYPE_BYTES) return {};
+  const size_t size = elements.front()->GetBytesCount();
+  if (size != kSuiteCutInitKeyBytes * 2) return {};
+  std::string bytes(size, '\0');
+  elements.front()->GetBytes(size, bytes.data());
+  return bytes;
+}
 // Browser-owned immutable snapshots, published on UI and read on IO. Factories
-// bind CefRequestContext identity; page-supplied IDs never select data.
+// bind CefRequestContext identity and the context's key; page-supplied IDs
+// never select data.
 class SuiteCutInitSnapshotStore : public std::enable_shared_from_this<SuiteCutInitSnapshotStore> {
  public:
   struct Lease {
@@ -43,9 +86,12 @@ class SuiteCutInitSnapshotStore : public std::enable_shared_from_this<SuiteCutIn
     // The handler streams the text, so no Chromium message bounds its size.
     // Allocate a new map node before changing accounting or accepted bytes.
     auto slot = old;
-    if (slot == snapshots_.end()) slot = snapshots_.emplace(id, Snapshot{}).first;
+    if (slot == snapshots_.end())
+      slot = snapshots_.emplace(id, Snapshot{nullptr, nullptr, SuiteCutInitNewKey()}).first;
     const auto next = bytes_ - previous + text->size();
-    slot->second = Snapshot{context, std::move(text)};
+    // The key lives as long as the context: renderers keep the one they got.
+    slot->second.context = std::move(context);
+    slot->second.text = std::move(text);
     bytes_ = next;
     return true;
   }
@@ -70,6 +116,17 @@ class SuiteCutInitSnapshotStore : public std::enable_shared_from_this<SuiteCutIn
     lease->store = shared_from_this();
     return lease;
   }
+  std::string Key(int id) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto found = snapshots_.find(id);
+    return found == snapshots_.end() ? std::string{} : found->second.key;
+  }
+  bool Authorized(int id, CefRefPtr<CefRequestContext> actual, std::string_view presented) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto found = snapshots_.find(id);
+    return found != snapshots_.end() && actual && found->second.context->IsSame(actual) &&
+           SuiteCutInitKeyMatches(found->second.key, presented);
+  }
   void Diagnostics(size_t& bytes, size_t& leases, size_t& lease_bytes) const {
     std::lock_guard<std::mutex> lock(mutex_);
     bytes = bytes_;
@@ -86,6 +143,7 @@ class SuiteCutInitSnapshotStore : public std::enable_shared_from_this<SuiteCutIn
   struct Snapshot {
     CefRefPtr<CefRequestContext> context;
     std::shared_ptr<const std::string> text;
+    std::string key;
   };
   mutable std::mutex mutex_;
   std::map<int, Snapshot> snapshots_;
@@ -164,27 +222,24 @@ class SuiteCutInitSnapshotFactory : public CefSchemeHandlerFactory {
       : store_(std::move(store)), context_(context), ready_(std::move(ready)) {}
   CefRefPtr<CefResourceHandler> Create(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
                                        const CefString&, CefRefPtr<CefRequest> request) override {
-    if (ready_ && browser && frame && request->GetMethod() == "GET" &&
-        request->GetURL() == "suitecut-init://registry/credentials-ready")
-      return new suitecut::CredentialReadyHandler(ready_, browser->GetIdentifier(),
-                                                  browser->GetHost()->GetRequestContext());
-    if (ready_ && browser && frame && request->GetMethod() == "GET" &&
-        request->GetURL() == "suitecut-init://registry/settings-bootstrap")
-      return new suitecut::CredentialBootstrapHandler(ready_, browser->GetIdentifier(),
-                                                      browser->GetHost()->GetRequestContext());
-    if (browser && frame && request->GetMethod() == "GET" &&
-        request->GetURL() == "suitecut-init://registry/settings-document") {
-      if (const auto store = store_.lock())
-        if (store->Get(context_, browser->GetHost()->GetRequestContext()))
-          return new SuiteCutSettingsDocumentHandler();
+    const auto store = store_.lock();
+    if (!store || !browser || !frame || !request) return new SuiteCutInitSnapshotHandler(nullptr);
+    const auto url = request->GetURL().ToString();
+    const auto actual = browser->GetHost()->GetRequestContext();
+    // The startup document is a navigation, so it carries no key; it is empty.
+    if (request->GetMethod() == "GET" && url == "suitecut-init://registry/settings-document") {
+      if (store->Get(context_, actual)) return new SuiteCutSettingsDocumentHandler();
+      return new SuiteCutInitSnapshotHandler(nullptr);
     }
-    std::shared_ptr<SuiteCutInitSnapshotStore::Lease> lease;
-    if (browser && frame && request->GetMethod() == "GET" &&
-        request->GetURL() == kSuiteCutInitSnapshotURL) {
-      auto actual = browser->GetHost()->GetRequestContext();
-      if (const auto store = store_.lock()) lease = store->Get(context_, actual);
-    }
-    return new SuiteCutInitSnapshotHandler(std::move(lease));
+    // Everything else answers only the renderer's own bootstrap.
+    if (!store->Authorized(context_, actual, SuiteCutInitPresentedKey(request)))
+      return new SuiteCutInitSnapshotHandler(nullptr);
+    if (ready_ && url == "suitecut-init://registry/credentials-ready")
+      return new suitecut::CredentialReadyHandler(ready_, browser->GetIdentifier(), actual);
+    if (ready_ && url == "suitecut-init://registry/settings-bootstrap")
+      return new suitecut::CredentialBootstrapHandler(ready_, browser->GetIdentifier(), actual);
+    return new SuiteCutInitSnapshotHandler(
+        url == kSuiteCutInitSnapshotURL ? store->Get(context_, actual) : nullptr);
   }
 
  private:

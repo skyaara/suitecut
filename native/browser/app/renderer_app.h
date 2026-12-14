@@ -36,6 +36,7 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     entry.settings_bootstrap = info->GetBool("suitecutContextSettingsBootstrap");
     entry.initial_empty = info->GetBool("suitecutInitialEmptyDocument");
     entry.context = context;
+    entry.init_key = info->GetString("suitecutInitKey").ToString();
     ++entry.references;
   }
   void OnBrowserDestroyed(CefRefPtr<CefBrowser> browser) override {
@@ -85,9 +86,9 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     }
     if (owner->second.initial_empty && frame->IsMain()) {
       CefRefPtr<CefV8Value> pending;
-      CefRefPtr<CefV8Exception> error;
-      if (!context->Eval(suitecut::kNativeIdentityScript.source,
-                         suitecut::kNativeIdentityScript.name, 1, pending, error) ||
+      std::string error;
+      if (!CallKeyed(context, suitecut::kNativeIdentityScript, owner->second.init_key, pending,
+                     error) ||
           !pending || !pending->IsBool()) {
         auto failure = CefProcessMessage::Create("suitecutInitialEmptyFailure");
         failure->GetArgumentList()->SetString(0, "Actual initial document identity is unavailable");
@@ -178,8 +179,9 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
       if (!context->Eval(snapshot_script.source, snapshot_script.name, 1, current, failure))
         return false;
     } else {
+      std::string error;
       const bool fetched =
-          context->Eval(snapshot_script.source, snapshot_script.name, 1, current, failure);
+          CallKeyed(context, snapshot_script, owner->second.init_key, current, error);
       const auto parsed = fetched && current && current->IsString()
                               ? CefParseJSON(current->GetStringValue(), JSON_PARSER_RFC)
                               : nullptr;
@@ -190,8 +192,8 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
                                                          : "suitecutInitScriptBootstrapError");
         message->GetArgumentList()->SetString(
             0, "context snapshot: " +
-                   (failure ? failure->GetMessage().ToString()
-                            : std::string("Native init script snapshot is unavailable")));
+                   (!error.empty() ? error
+                                   : std::string("Native init script snapshot is unavailable")));
         frame->SendProcessMessage(PID_BROWSER, message);
         return false;
       }
@@ -201,14 +203,14 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     const auto snapshot = scripts->second;
     if (snapshot->credentials_installed) {
       CefRefPtr<CefV8Value> value;
-      CefRefPtr<CefV8Exception> error;
-      if (!context->Eval(suitecut::kNativeCredentialScript.source,
-                         suitecut::kNativeCredentialScript.name, 1, value, error)) {
+      std::string error;
+      if (!CallKeyed(context, suitecut::kNativeCredentialScript, owner->second.init_key, value,
+                     error)) {
         auto message = CefProcessMessage::Create(initial ? "suitecutInitialEmptyFailure"
                                                          : "suitecutInitScriptBootstrapError");
         message->GetArgumentList()->SetString(
-            0, "credentials: " + (error ? error->GetMessage().ToString()
-                                        : std::string("Native credential readiness failed")));
+            0, "credentials: " +
+                   (!error.empty() ? error : std::string("Native credential readiness failed")));
         frame->SendProcessMessage(PID_BROWSER, message);
         return false;
       }
@@ -287,6 +289,28 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
   }
 
  private:
+  // Evaluates a keyed bootstrap source to its function and calls it with the
+  // context key. The function is not kept, so nothing reachable from the page
+  // holds the key.
+  static bool CallKeyed(CefRefPtr<CefV8Context> context,
+                        const suitecut::NativeRendererScriptSource& script, const std::string& key,
+                        CefRefPtr<CefV8Value>& result, std::string& error) {
+    CefRefPtr<CefV8Value> function;
+    CefRefPtr<CefV8Exception> exception;
+    if (!context->Eval(script.source, script.name, 1, function, exception) || !function ||
+        !function->IsFunction()) {
+      if (exception) error = exception->GetMessage().ToString();
+      return false;
+    }
+    CefV8ValueList arguments{CefV8Value::CreateString(key)};
+    result = function->ExecuteFunctionWithContext(context, nullptr, arguments);
+    if (function->HasException()) {
+      error = function->GetException()->GetMessage().ToString();
+      function->ClearException();
+      result = nullptr;
+    }
+    return result != nullptr;
+  }
   struct Snapshot {
     int version = 0, binding_version = 0, credential_version = 0;
     bool credentials_installed = false;
@@ -294,6 +318,7 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
   };
   struct Browser {
     int context = 0, references = 0;
+    std::string init_key;
     bool popup = false, settings_bootstrap = false, initial_empty = false;
     CefRefPtr<CefV8Context> initial_context;
     CefRefPtr<CefFrame> initial_frame;

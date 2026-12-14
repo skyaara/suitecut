@@ -7,6 +7,13 @@ is **not consumed by author bootstrap**: the existing synchronous native fetch,
 initial Settings hold and fresh OOPIF fallback remain unchanged. Same-process
 child pristine main-world dispatch remains unavailable under containment.
 
+That fetch is a synchronous XHR from the page's main world, so the
+`suitecut-init` scheme cannot tell it from page script by origin or request
+context. Each context has a random key that reaches the renderer only in CEF
+`extra_info`; the bootstrap functions take it as an argument and send it as a
+text/plain POST body, and the scheme answers `snapshot`, `credentials-ready` and
+`settings-bootstrap` only when the body matches (`init/init_snapshot_scheme.h`).
+
 The next transport must avoid the actual synchronous-XHR cancellation caused by
 an ordinary debugger pause freezing another frame's load. A renderer cache alone
 cannot replace the browser's current authoritative snapshot.

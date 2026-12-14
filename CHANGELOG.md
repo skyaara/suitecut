@@ -34,6 +34,13 @@ Security and packaging:
   peer runs as this user; the socket path itself must not be a symlink.
 - The release workflow builds from freshly fetched, hash-checked SDKs and
   unlocks the signing keychain only for packaging.
+- A page, or a cross-origin frame in it, can no longer read a context's init
+  scripts and binding bootstraps by fetching `suitecut-init://registry/snapshot`,
+  nor its credential and settings state from the same scheme. The scheme now
+  answers only a POST whose body is a random per-context key, which the engine
+  hands to the renderer outside the page and sends from its own bootstrap.
+  Init scripts that hold tokens were readable by any site in the context
+  before this.
 
 ## 0.1.2 alpha (native) — 2026-12-12
 

@@ -475,6 +475,7 @@ suitecut_check(init-snapshot-receiver CXX20 ASSERTS STRICT SOURCES init/init_sna
 suitecut_check(init-snapshot-publication CXX20 ASSERTS STRICT SOURCES init/init_snapshot_publication_test.cc LIBS Threads::Threads)
 suitecut_check(init-snapshot-control CEF CXX20 ASSERTS SOURCES init/init_snapshot_control_test.cc)
 suitecut_check(init-snapshot-message CEF CXX20 ASSERTS SOURCES init/init_snapshot_message_test.cc)
+suitecut_check(init-snapshot-scheme CEF CXX20 ASSERTS SOURCES init/init_snapshot_scheme_test.cc)
 
 add_executable(suitecut-drag-completions-test input/drag_completions_test.cc)
 SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-drag-completions-test)
