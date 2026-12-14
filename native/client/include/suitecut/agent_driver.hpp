@@ -34,6 +34,13 @@ class AgentDriver {
   // The URL schemes the navigate tool and `pages new` open. Empty (the default) opens any; a
   // host whose agents must not read local files through the address bar leaves `file` out.
   void set_url_schemes(std::set<std::string> schemes);
+  // With a root, every file a tool call names (upload, image_compare, download,
+  // recording, tracing, profiler, a batch's uploads and the fields of raw
+  // commands) must be in it, as FilesRoot checks, or the call throws PathRefused
+  // before anything is sent. Null (the default) takes paths as given, for a
+  // host's own calls. A session sets it for each call by its caller's role.
+  void set_files_root(std::shared_ptr<const FilesRoot> root);
+  const FilesRoot* files_root() const { return files_root_.get(); }
   Json call(const std::string& tool, const Json& arguments = Json::object{});
   // Serialized, page-scoped calls only. Caps the native operation and nested
   // wait/batch budget; never changes the caller's persistent page timeout.
@@ -50,6 +57,8 @@ class AgentDriver {
  private:
   void DropIncognitoPage(int id);
   void CheckUrl(const std::string& url) const;
+  Json ConfinePaths(const std::string& tool, const Json& arguments) const;
+  std::shared_ptr<const FilesRoot> files_root_;
   std::set<std::string> schemes_;
   Json RecordingCommand(const Page& page, const Json& fields);
   std::shared_ptr<CredentialVault> vault_;

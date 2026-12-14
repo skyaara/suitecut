@@ -2,6 +2,7 @@
 #pragma once
 #include <cstddef>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -17,7 +18,8 @@ enum class AgentErrorCode {
   action_failed,
   observation_failed,
   verification_failed,
-  budget_exceeded
+  budget_exceeded,
+  path_refused  // a path outside the batch's files root (AgentBatchOptions::files_root)
 };
 struct AgentError {
   AgentErrorCode code;
@@ -39,11 +41,56 @@ struct AgentActionResult {
   AgentEffect effect = AgentEffect::unverified;
   std::optional<AgentEvidence> evidence;
 };
+// How a tool uses a file it names.
+enum class FileUse {
+  read,      // an existing regular file, such as an upload
+  create,    // a new file: one that is already there is never replaced
+  directory  // an existing directory, or a new one made in its parent
+};
+// A file path an agent named that its files root does not allow. code is the
+// typed error the session service answers with.
+class PathRefused : public std::invalid_argument {
+ public:
+  using std::invalid_argument::invalid_argument;
+  static constexpr const char* code = "path_refused";
+};
+// The one directory an agent's files may be in. Every path an agent's tool call
+// names, for the files it uploads or the downloads, recordings, traces, image
+// diffs and screenshots it writes, is checked here before the engine sees it:
+// - a relative path is taken in the root; an absolute one must be in it;
+// - a path with a .. component is refused, whatever it would reach;
+// - the parent is resolved with every symbolic link in it, and must still be in
+//   the root, so a link inside the root does not lead out of it;
+// - the file itself must not be a symbolic link: an existing file is opened with
+//   O_NOFOLLOW, and a new file must not exist yet (the engine and the service
+//   create it exclusively where they can).
+// A host's own calls are not checked: hosts name files anywhere, as before.
+class FilesRoot {
+ public:
+  // An absolute directory. One that is missing is made, mode 0700, in a parent
+  // that exists. The root is kept resolved (a link to it is followed once here).
+  explicit FilesRoot(const std::string& directory);
+  const std::string& path() const { return root_; }
+  // The resolved absolute path for |supplied|, or PathRefused saying why.
+  std::string check(const std::string& supplied, FileUse use) const;
+  // An engine command's (or a DevTools method's) fields with every file they
+  // name checked and replaced by its resolved path. Downloads, recordings,
+  // traces, profiles, HAR files, uploads (files) and DevTools' downloadPath are
+  // understood; a program path (ffmpegPath, ffprobePath) and any other field
+  // that names a file are refused: only a host names those.
+  Json check_command(const std::string& family, const Json& fields) const;
+
+ private:
+  std::string root_;
+};
 struct AgentBatchOptions {
   std::size_t max_actions = 0;  // Optional action-count limit; 0 means no limit.
   std::size_t max_bytes = 0;    // Optional serialized-batch byte limit; 0 means no limit.
   bool final_observation = true;
   Timeout max_duration{60000};  // Whole batch, including readbacks/observation; 1..300000 ms.
+  // When set, upload files and command fields are checked against it before any
+  // dispatch; a refusal fails the batch with path_refused. Not owned.
+  const FilesRoot* files_root = nullptr;
 };
 struct AgentBatchResult {
   bool ok = false;

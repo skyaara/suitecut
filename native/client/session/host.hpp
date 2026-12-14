@@ -108,6 +108,11 @@ struct HostOptions {
   // The recording tool's FFmpeg and ffprobe when a call names none; empty
   // keeps the driver's defaults.
   std::string ffmpeg, ffprobe;
+  // The one directory an agent's files may be in (FilesRoot in agent.hpp):
+  // uploads, downloads, recordings, traces and screenshots an agent names are
+  // checked against it; a host's are not. suitecut-session defaults it to
+  // NAME.files beside the session's socket. Empty: agents' paths are unchecked.
+  std::string files_root;
   // What tabs.open, tabs.navigate and an agent's navigate tool accept.
   std::set<std::string> schemes{"http", "https"};
   // A tab's frame rate while a view shows it, unless the view asks for its
@@ -249,10 +254,15 @@ class Host {
     bool control_lost = false;
   };
   // `allowed` is what a script run by the code tool may call: the caller's
-  // own tools. Without it, every tool of the session.
+  // own tools. Without it, every tool of the session. `confined` (an agent's
+  // call) checks every file the call names against the files root, and a path
+  // it refuses is path_refused before anything reaches the engine; a host's
+  // call names files anywhere.
   CallResult Agent(const std::string& owner, int page, const std::string& tool,
                    const Json& arguments, Claim claim, std::optional<std::uint64_t> expected,
-                   const std::set<std::string>* allowed = nullptr);
+                   const std::set<std::string>* allowed = nullptr, bool confined = false);
+  // Where agents' files go, or null if the session checks none.
+  const FilesRoot* Files() const { return files_root_.get(); }
   bool Code() const { return tools_.contains("code"); }
 
   // Protocol 0's long-poll: the session-wide change counter.
@@ -374,6 +384,7 @@ class Host {
 
   HostOptions options_;
   std::unique_ptr<Browser> browser_;
+  std::shared_ptr<const FilesRoot> files_root_;
   std::shared_ptr<Transport> transport_;
   std::set<std::string> tools_;
   Json catalog_ = Json::array{};

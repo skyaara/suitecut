@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <iostream>
 #include <filesystem>
+#include <fstream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -147,6 +149,175 @@ int engine() {
 }
 std::string first(const Json& observation) {
   return observation.at("snapshot").at(0).at("ref").as_string();
+}
+// An agent's files root (FilesRoot): traversal, links, absolute paths outside
+// it, new files over old ones and programs are refused before anything is
+// sent; files inside go to the engine by their resolved path; without a root
+// (a host's calls) paths go as given.
+void files_root(suitecut::AgentDriver& driver) {
+  namespace fs = std::filesystem;
+  char made[] = "/tmp/sc-agent-files-XXXXXX";
+  check(::mkdtemp(made) != nullptr, "Files scratch directory");
+  const std::string scratch = made;
+  try {
+    check(fs::is_directory(scratch) && !fs::exists(scratch + "/root"), "Fresh scratch");
+    auto root = std::make_shared<const suitecut::FilesRoot>(scratch + "/root");
+    const auto base = root->path();
+    check(base == fs::canonical(scratch + "/root").string() &&
+              (fs::status(base).permissions() & fs::perms::all) == fs::perms::owner_all,
+          "A missing root is made private and kept resolved");
+    std::ofstream(base + "/inside.txt") << "in";
+    std::ofstream(scratch + "/outside.txt") << "out";
+    check(::symlink((scratch + "/outside.txt").c_str(), (base + "/link.txt").c_str()) == 0 &&
+              ::symlink(scratch.c_str(), (base + "/out").c_str()) == 0,
+          "Links in the root");
+    const auto refused = [&](const std::string& path, suitecut::FileUse use) {
+      try {
+        root->check(path, use);
+        return false;
+      } catch (const suitecut::PathRefused&) {
+        return true;
+      }
+    };
+    using suitecut::FileUse;
+    for (const auto& path :
+         {scratch + "/outside.txt", std::string("/etc/hosts"), std::string("../outside.txt"),
+          base + "/../outside.txt", std::string("a/../inside.txt"), std::string("link.txt"),
+          std::string("out/outside.txt"), std::string("missing.txt"), std::string(""),
+          std::string("in\0side", 7), base})
+      check(refused(path, FileUse::read),
+            "A read outside the root, by .., by a link or of "
+            "nothing is refused");
+    for (const auto& path :
+         {scratch + "/new.txt", std::string("inside.txt"), std::string("link.txt"),
+          std::string("out/new.txt"), std::string("../new.txt")})
+      check(refused(path, FileUse::create),
+            "A new file outside the root, over a file or a link "
+            "is refused");
+    check(refused(scratch, FileUse::directory) && refused("out", FileUse::directory) &&
+              refused("inside.txt", FileUse::directory),
+          "A directory outside the root, a linked one or a file is refused");
+    check(root->check("inside.txt", FileUse::read) == base + "/inside.txt" &&
+              root->check(base + "//./inside.txt", FileUse::read) == base + "/inside.txt" &&
+              root->check(scratch + "/root/inside.txt", FileUse::read) == base + "/inside.txt",
+          "A file in the root resolves however it is spelled");
+    check(root->check("new.txt", FileUse::create) == base + "/new.txt" &&
+              !fs::exists(base + "/new.txt"),
+          "A new file in the root is allowed and not made");
+    check(root->check(".", FileUse::directory) == base &&
+              root->check(base + "/", FileUse::directory) == base &&
+              root->check("downloads", FileUse::directory) == base + "/downloads" &&
+              fs::is_directory(base + "/downloads"),
+          "The root and a new directory in it are allowed; the new one is made");
+
+    const auto mutations = [&] {
+      return driver.call("evaluate", Json{{"expression", "report"}}).at("mutations");
+    };
+    const auto last = [&] {
+      return driver.call("evaluate", Json{{"expression", "report"}}).at("last");
+    };
+    const auto throws = [&](const char* tool, Json arguments) {
+      try {
+        driver.call(tool, arguments);
+        return false;
+      } catch (const suitecut::PathRefused&) {
+        return true;
+      }
+    };
+    const Json input{{"kind", "css"}, {"value", "input"}};
+    const auto upload = [&](const std::string& path) {
+      return Json{{"target", input}, {"files", Json::array{Json(path)}}};
+    };
+    driver.set_files_root(root);
+    check(driver.files_root() == root.get(), "The driver keeps the root");
+    const auto before = mutations();
+    check(throws("upload", upload(scratch + "/outside.txt")) &&
+              throws("upload", upload("../outside.txt")) && throws("upload", upload("link.txt")) &&
+              throws("upload", upload("out/outside.txt")),
+          "An agent's upload outside the root is refused");
+    check(throws("download", Json{{"fields", Json{{"action", "saveAs"},
+                                                  {"downloadId", "d"},
+                                                  {"path", scratch + "/saved"}}}}) &&
+              throws("download", Json{{"fields", Json{{"action", "saveAs"},
+                                                      {"downloadId", "d"},
+                                                      {"path", "inside.txt"}}}}) &&
+              throws("download",
+                     Json{{"fields", Json{{"action", "setDirectory"}, {"path", "/tmp"}}}}),
+          "An agent's download outside the root or over a file is refused");
+    check(throws("recording",
+                 Json{{"fields", Json{{"action", "start"}, {"path", scratch + "/clip.webm"}}}}) &&
+              throws("recording", Json{{"fields", Json{{"action", "start"},
+                                                       {"path", "clip.webm"},
+                                                       {"ffmpegPath", "/bin/sh"}}}}),
+          "An agent's recording outside the root, or with its own program, is refused");
+    check(throws("image_compare", Json{{"expectedPath", "link.txt"}}) &&
+              throws("image_compare",
+                     Json{{"expectedPath", "inside.txt"}, {"diffPath", scratch + "/diff.png"}}),
+          "An agent's image files outside the root are refused");
+    check(throws("command", Json{{"family", "download"},
+                                 {"fields", Json{{"action", "saveAs"},
+                                                 {"downloadId", "d"},
+                                                 {"path", scratch + "/saved"}}}}) &&
+              throws("command",
+                     Json{{"family", "form"},
+                          {"fields", Json{{"action", "setInputFiles"},
+                                          {"files", Json::array{Json{{"path", "/etc/hosts"},
+                                                                     {"directory", false}}}}}}}) &&
+              throws("command", Json{{"family", "anything"},
+                                     {"fields", Json{{"nested", Json{{"outputPath", "x"}}}}}}) &&
+              throws("devtools",
+                     Json{{"method", "Page.setDownloadBehavior"},
+                          {"params", Json{{"behavior", "allow"}, {"downloadPath", scratch}}}}) &&
+              throws("devtools", Json{{"method", "DOM.setFileInputFiles"},
+                                      {"params", Json{{"files", Json::array{Json("/etc/hosts")}},
+                                                      {"nodeId", 1}}}}),
+          "Raw commands that name a file outside the root are refused");
+    const auto batch = driver.call(
+        "batch", Json{{"actions", Json::array{Json{{"action", "press"}, {"key", "Tab"}},
+                                              Json{{"action", "upload"},
+                                                   {"target", input},
+                                                   {"files", Json::array{Json("/etc/hosts")}}}}},
+                      {"finalObservation", false}});
+    check(batch.at("ok") == Json(false) && batch.at("error").at("code") == Json("pathRefused") &&
+              batch.at("error").at("index") == Json(1),
+          "A batch that uploads outside the root fails before dispatch");
+    const auto batch_command = driver.call(
+        "batch",
+        Json{{"actions",
+              Json::array{Json{
+                  {"action", "command"},
+                  {"family", "download"},
+                  {"fields", Json{{"action", "saveAs"}, {"downloadId", "d"}, {"path", "../x"}}}}}},
+             {"finalObservation", false}});
+    check(batch_command.at("error").at("code") == Json("pathRefused"),
+          "A batch command that saves outside the root fails before dispatch");
+    check(mutations() == before, "No refused call reached the engine");
+
+    driver.call("upload", upload("inside.txt"));
+    check(last().at("files").at(0).at("path") == Json(base + "/inside.txt"),
+          "A file in the root goes to the engine by its resolved path");
+    driver.call("batch",
+                Json{{"actions", Json::array{Json{{"action", "upload"},
+                                                  {"target", input},
+                                                  {"files", Json::array{Json("inside.txt")}}}}},
+                     {"finalObservation", false}});
+    check(last().at("files").at(0).at("path") == Json(base + "/inside.txt"),
+          "A batch's upload goes by its resolved path too");
+    driver.call("devtools", Json{{"method", "Page.setDownloadBehavior"},
+                                 {"params", Json{{"behavior", "allow"}, {"downloadPath", "dl"}}}});
+    check(last().dump().find(base + "/dl") != std::string::npos,
+          "DevTools' download directory goes by its resolved path");
+
+    driver.set_files_root(nullptr);
+    driver.call("upload", upload(scratch + "/outside.txt"));
+    check(last().at("files").at(0).at("path") == Json(scratch + "/outside.txt"),
+          "Without a root (a host's call) a path goes as given");
+  } catch (...) {
+    driver.set_files_root(nullptr);
+    fs::remove_all(scratch);
+    throw;
+  }
+  fs::remove_all(scratch);
 }
 }  // namespace
 int main(int argc, char** argv) {
@@ -549,6 +720,7 @@ int main(int argc, char** argv) {
                                                         {"timeoutMs", 30000}});
     check(tall_query.at("truncated").as_bool() && tall_query.at("controls").as_array().size() == 1,
           "Deep query ignored its text budget");
+    files_root(driver);
     std::cout << "PASS simple aliases, validation, UI evidence, sequence, frame context and "
                  "bounded deadline\n";
     return 0;

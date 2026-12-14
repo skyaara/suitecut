@@ -250,6 +250,40 @@ The `navigate` tool opens http, https, about and data URLs.
 `--allow-schemes http,https,file` (a comma-separated list) changes that, for
 example to let an agent load local files.
 
+### An agent's files
+
+A shared session keeps its agents' files in one directory, the files root:
+`NAME.files` beside the session's socket (private to the user, like the
+socket's directory), or the directory `--files-root DIR` names, made mode
+0700 if it is missing. Every file an agent's call names must be in it: the
+files it uploads (`upload`, a batch's `upload`), the downloads it saves or the
+download directory it sets (`download`), its recordings, traces and profiles,
+its `image_compare` files and the file a `view.screenshot` writes. Before
+anything reaches the engine the session:
+
+- takes a relative path in the root, and refuses an absolute path outside it;
+- refuses any path with a `..` component;
+- resolves the parent directory, symbolic links included, and refuses it if
+  it lands outside the root, so a link in the root leads nowhere else;
+- opens a file to read with `O_NOFOLLOW`, so the file itself is never a link,
+  and refuses a new file that is already there (a screenshot is created with
+  `O_EXCL`; a download, recording or trace may not replace a file).
+
+A refusal is the typed error `path_refused`, with a message that says why; in a
+batch it is the batch's `pathRefused` error, before any action is sent. An
+agent's own programs are refused too: `ffmpegPath` and `ffprobePath` are the
+host's (`--ffmpeg`, `--ffprobe`). A raw command (`command`, `submit`,
+`devtools`, a batch's `command`) has its uploads (`files`) and DevTools'
+`downloadPath` checked the same way, and any other field that names a file
+refused. An agent's `hello` reply names the root as `files`; nothing in it is
+deleted when the session closes. A host's calls (role `host`, and protocol 0)
+name files anywhere, as before.
+
+In the C++ API this is `FilesRoot` in `suitecut/agent.hpp`:
+`AgentDriver::set_files_root` holds a driver's calls to it, and
+`AgentBatchOptions::files_root` a batch's. `suitecut-native-control` and its
+MCP server do not set one: their caller is trusted with the machine's files.
+
 Groups control the advertised tool surface; they are not a security sandbox:
 capabilities such as navigation, uploads, or browser debugging still need a
 trusted host. Named CLI invocations select groups per request; MCP keeps the

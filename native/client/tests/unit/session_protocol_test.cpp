@@ -2165,6 +2165,132 @@ void grants_required() {
 
 // Raw protocol tools (any DevTools, engine or BiDi command) go to hosts, and to an agent
 // only through a grant that names devtools. Protocol 0 has no grants and never has them.
+// An agent's files: every file its calls name must be in the session's files
+// root (relative paths are taken there), with no .., no symbolic link and no
+// existing file replaced; a host's calls name files anywhere, as before.
+void files_root(Service& shared) {
+  {
+    Client agent(shared, Client::agent("default-files"));
+    const auto files = agent.hello().at("result").at("files").as_string();
+    check(files.ends_with("/protocol.files") && std::filesystem::is_directory(files),
+          "a session's files root is NAME.files beside its socket by default", agent.hello());
+  }
+  char made[] = "/tmp/sc-files-XXXXXX";
+  require(::mkdtemp(made) != nullptr, "scratch directory");
+  const std::string scratch = made, given = scratch + "/agent-files";
+  {
+    Service service(binary, engine, "files",
+                    {"--tools", "core,network,media", "--files-root", given});
+    require(ok(service.start()), "start a service with a files root");
+    // /tmp is a link on macOS: the root is kept resolved.
+    const auto root = std::filesystem::canonical(given).string();
+    const auto write = [](const std::string& path) { std::ofstream(path) << "bytes"; };
+    write(root + "/inside.txt");
+    write(scratch + "/outside.txt");
+    require(::symlink((scratch + "/outside.txt").c_str(), (root + "/link.txt").c_str()) == 0,
+            "a link to a file outside");
+    require(::symlink(scratch.c_str(), (root + "/out").c_str()) == 0,
+            "a link to a directory outside");
+
+    const std::string owner = "files-owner";
+    Client host(service, Client::host(owner));
+    Client agent(service, Client::agent(owner));
+    check(agent.hello().at("result").at("files") == Json(root),
+          "an agent's hello names its files root", agent.hello());
+    check(!host.hello().at("result").contains("files"), "a host's does not");
+    const int page = page_of(agent.result("tabs.open"));
+    const auto call = [&](Client& client, const char* tool, Json arguments) {
+      return client.call("agent.call",
+                         Json{{"page", page}, {"tool", tool}, {"arguments", std::move(arguments)}});
+    };
+    const Json input{{"kind", "css"}, {"value", "input"}};
+    const auto upload = [&](Client& client, const std::string& path) {
+      return call(client, "upload", Json{{"target", input}, {"files", Json::array{Json(path)}}});
+    };
+    const auto uploaded = [&] {
+      const auto forms = commands_named(service, "form");
+      return forms.empty() ? Json() : forms.back().at("files").at(0).at("path");
+    };
+    for (const auto& [path, why] : std::vector<std::pair<std::string, std::string>>{
+             {scratch + "/outside.txt", "an absolute path outside the root"},
+             {"/etc/hosts", "a system file"},
+             {"../outside.txt", "a relative path that climbs out"},
+             {root + "/../outside.txt", "an absolute path through .."},
+             {"link.txt", "a link in the root to a file outside"},
+             {"out/outside.txt", "a file under a linked directory"},
+             {"missing.txt", "a file that is not there"}}) {
+      const auto reply = upload(agent, path);
+      check(code(reply) == "path_refused", "an agent's upload of " + why + " is path_refused",
+            reply);
+    }
+    check(commands_named(service, "form").empty(), "and none of them reached the engine");
+    check(ok(upload(agent, "inside.txt")) && uploaded() == Json(root + "/inside.txt"),
+          "a file in the root uploads, by its resolved path", uploaded());
+    check(ok(upload(agent, root + "/inside.txt")) && uploaded() == Json(root + "/inside.txt"),
+          "and by its absolute path");
+    check(
+        ok(upload(host, scratch + "/outside.txt")) && uploaded() == Json(scratch + "/outside.txt"),
+        "a host's upload names any file, as given", uploaded());
+
+    const auto download = [&](Client& client, const char* action, const std::string& path) {
+      return call(client, "download",
+                  Json{{"fields", Json{{"action", action}, {"downloadId", "d1"}, {"path", path}}}});
+    };
+    check(code(download(agent, "saveAs", scratch + "/saved.pdf")) == "path_refused" &&
+              !std::filesystem::exists(scratch + "/saved.pdf"),
+          "an agent's download is not saved outside the root");
+    check(code(download(agent, "saveAs", "inside.txt")) == "path_refused",
+          "nor over a file that is there");
+    check(code(download(agent, "saveAs", "out/saved.pdf")) == "path_refused",
+          "nor through a linked directory");
+    check(code(download(agent, "setDirectory", scratch)) == "path_refused",
+          "nor does its download directory leave the root");
+    check(
+        ok(download(agent, "saveAs", "saved.pdf")) && std::filesystem::exists(root + "/saved.pdf"),
+        "a new file in the root is saved");
+    check(ok(download(host, "saveAs", scratch + "/host.pdf")) &&
+              std::filesystem::exists(scratch + "/host.pdf"),
+          "a host saves anywhere");
+
+    const auto recording =
+        call(agent, "recording",
+             Json{{"fields",
+                   Json{{"action", "start"}, {"path", "clip.webm"}, {"ffmpegPath", "/bin/sh"}}}});
+    check(code(recording) == "path_refused", "an agent names no program to run", recording);
+    check(
+        code(call(agent, "recording",
+                  Json{{"fields", Json{{"action", "start"}, {"path", scratch + "/clip.webm"}}}})) ==
+            "path_refused",
+        "nor a recording outside the root");
+    check(code(call(agent, "image_compare", Json{{"expectedPath", scratch + "/outside.txt"}})) ==
+              "path_refused",
+          "nor an image outside the root");
+
+    const auto shot = [&](Client& client, const std::string& path) {
+      return client.call("view.screenshot", Json{{"page", page}, {"to", Json{{"file", path}}}});
+    };
+    check(code(shot(agent, scratch + "/shot.png")) == "path_refused" &&
+              !std::filesystem::exists(scratch + "/shot.png"),
+          "an agent's screenshot is not written outside the root");
+    check(code(shot(agent, "inside.txt")) == "path_refused", "nor over a file that is there");
+    check(ok(shot(agent, "shot.png")) && std::filesystem::exists(root + "/shot.png"),
+          "a new screenshot in the root is written");
+    check(code(shot(agent, "shot.png")) == "path_refused", "once: it is not replaced");
+    check(ok(shot(host, scratch + "/shot.png")) && ok(shot(host, scratch + "/shot.png")),
+          "a host writes and replaces anywhere");
+
+    const auto ran = call(
+        agent, "code",
+        script(
+            {step("upload", Json{{"target", input}, {"files", Json::array{Json("/etc/hosts")}}})}));
+    check(ok(ran) && ran.at("result").at("result").at("ok") == Json(false) &&
+              ran.dump().find("files root") != std::string::npos,
+          "a script's calls are an agent's, held to the root too", ran);
+    check(uploaded() == Json(scratch + "/outside.txt"), "and its upload never reached the engine");
+  }
+  std::filesystem::remove_all(scratch);
+}
+
 void raw_tools() {
   Service service(binary, engine, "raw", {"--tools", "all"});
   require(ok(service.start()), "start a service with every tool");
@@ -2316,6 +2442,8 @@ int main(int argc, char** argv) {
       native_input(service);
       std::cerr << "-- person_prompts\n";
       person_prompts(service);
+      std::cerr << "-- files_root\n";
+      files_root(service);
     }
     std::cerr << "-- crashes_on_older_engine\n";
     crashes_on_older_engine();
