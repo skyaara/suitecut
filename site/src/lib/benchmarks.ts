@@ -1,4 +1,4 @@
-// Published numbers from docs/benchmarks.md and native/client/VALIDATION.md.
+// Published numbers from docs/benchmarks.md.
 
 export const captureHost =
   'Apple M4, 16 GB, macOS 27.0.1, commit 4694aa1, 2026-10-23. IOSurface capture, Metal NV12 conversion and h264_videotoolbox MP4 with 48 kHz page audio, a new canvas every frame and five CPU load workers.'

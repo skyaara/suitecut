@@ -10,8 +10,6 @@
   "compiled": false,
   "runtime_verified": false,
   "production_sdk_wired": true,
-  "source_cache": "/workspace/suitecut-websocket-vendor-source-20261017",
-  "patched_source_cache": "/workspace/suitecut-websocket-vendor-modified-20261017",
   "files": [
     {
       "path": "third_party/blink/public/devtools_protocol/domains/Network.pdl",

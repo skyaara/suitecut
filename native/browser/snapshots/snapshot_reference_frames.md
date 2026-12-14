@@ -68,14 +68,4 @@ The multi-group validator has 18 actual CEF groups; the exact merge literal has
 six VM controls including lone units and rollback. Four additional VM groups run
 the canonical native YAML formatter directly over composed observations, including
 opaque refs, depth, real boxes, isolated units and YAML-only output bounds. Those are component proofs,
-not compiled browser API claims. The two verifiers named here are Node scripts
-on the `archive/node` branch. `verify-native-aria-json-frames.mjs` has nine
-matching-candidate groups, including real OOPIF backend/frame identity, nested
-and aria-owned frames, old-publication preservation and renderer-held physical
-cancellation. Its browser execution and full Source compilation are pending the
-next integrated candidate. `verify-native-aria-yaml-frames.mjs` adds seven
-matching-candidate YAML groups for genuine same-process/OOPIF/nested children,
-unchanged default snapshots/DOM, canonical depth/boxes, exact isolated units,
-atomic generation replacement, hidden-child policy and YAML-only format failure
-preserving old connected references. Those live groups remain unexecuted until
-the corresponding implementation is compiled.
+not compiled browser API claims.

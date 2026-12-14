@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Package SuiteCut's macOS runtime as an embed kit: one folder an app copies
-into its own bundle (Napdock: its Browser extension's helpers/).
+into its own bundle.
 
   suitecut-browser.app                   the engine, with the CEF framework
                                          and the five helper apps (plain,
@@ -297,7 +297,7 @@ def package(args):
     notarization = notarize(stage, args.notarize, stage.parent) if args.notarize else None
 
     described = json.loads(run(stage / 'suitecut-session', '--version', '--json'))
-    # What an installer reading kit.json accepts (Napdock's): regular files
+    # What an installer reading kit.json accepts: regular files
     # only, no symlinks or hidden names, and plain names.
     files = []
     for path in sorted(stage.rglob('*')):

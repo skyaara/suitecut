@@ -1,17 +1,13 @@
 # Upstream CEF reports and feature ownership
 
-Prepared 2026-10-17 against stock CEF
-`156.0.7+g47dbc1d+chromium-156.0.8078.17`. The reports below are proposed exact
-publication text. Publishing was attempted through the connected GitHub app
-and the existing authenticated CLI; both returned `Resource not accessible by
-integration`. Neither report is published. [The publication receipt](publication.json)
-records the access failure and exact issue-body hashes. Neither candidate vendor patches nor a successful
-source-application check establish a compiled fix.
+Drafts of upstream CEF reports, written 2026-10-17 against stock CEF
+`156.0.7+g47dbc1d+chromium-156.0.8078.17`. They are not filed upstream. The
+candidate vendor patches do not establish a compiled fix.
 
-| Report | Classification and evidence | Publication |
-| --- | --- | --- |
-| [Alloy directory enumeration](alloy-directory-enumeration.md) | CEF-specific delegate gap; real protocol control and native debugger trace | Reviewed; publication blocked by GitHub access |
-| [MIDI public content-setting trap](midi-content-setting-trap.md) | Public CEF API safety/documentation issue; standalone named-enum SIGTRAP and returning SysEx control | Reviewed; publication blocked by GitHub access |
+| Report | Classification and evidence |
+| --- | --- |
+| [Alloy directory enumeration](alloy-directory-enumeration.md) | CEF-specific delegate gap; real protocol control and native debugger trace |
+| [MIDI public content-setting trap](midi-content-setting-trap.md) | Public CEF API safety/documentation issue; standalone named-enum SIGTRAP and returning SysEx control |
 
 The ordinary MIDI automation feature is separate from the public setter crash.
 Avoiding an unregistered content type in SuiteCut was our necessary engine fix.
@@ -21,15 +17,12 @@ reporting without claiming that CEF must adopt SuiteCut's independent MIDI polic
 ## Reproduction code
 
 - [Directory CDP probe](repro/directory-upload.mjs): dependency-free Node 22+
-  script; syntax checked, not run as a standalone CEF sample here. It reproduces
+  script; not run as a standalone CEF sample. It reproduces
   the same direct protocol sequence as the earlier actual embedder/GDB evidence.
 - [MIDI CEF probe](repro/midi-content-setting.cc): compiled and run against the
   actual stock library and existing official CEF wrapper. No SuiteCut browser
   sources, synthetic API responses, JavaScript permission patch, or injected
   library is used.
-- [Evidence receipt](evidence.json): version/hash pins, actual direct-child and
-  descendant receipts, earlier protocol trace, duplicate search and qualifications.
-  Detailed logs remain at `/workspace/suitecut-cef-report-proof-20261017`.
 
 For the directory probe, start a dedicated disposable `cefclient` Alloy browser
 with remote debugging enabled (for example, `--use-alloy-style
@@ -43,8 +36,7 @@ node docs/internals/cef-issues/repro/directory-upload.mjs http://127.0.0.1:9222
 The script replaces the first debuggable page's body, creates temporary real
 files, runs regular-file and directory controls, prints actual results, and exits
 1 if the directory selection is not populated. Run the server and script on the
-same filesystem. Exact sample switches may vary by CEF sample version; the
-standalone sample command itself has not been run here.
+same filesystem. Exact sample switches may vary by CEF sample version.
 
 For the MIDI probe, use a matching SDK and built `libcef_dll_wrapper.a`. A Linux
 example (substitute absolute paths) is:
@@ -60,8 +52,7 @@ c++ -std=c++20 -O2 -DNDEBUG -DCEF_USE_SANDBOX \
 
 Place matching runtime assets beside the executable, including `libcef.so`, ICU
 data, PAK files, locales and the V8 context snapshot. Preserve the normal CEF
-sandbox setup. On this display-free Linux workspace, the actual focused commands
-were:
+sandbox setup. On a display-free Linux host the focused commands are:
 
 ```sh
 ./midi-content-setting --probe-profile=/absolute/unique/profile-midi \
@@ -110,7 +101,5 @@ direct-enumeration and registry-entry reproductions. Searches are bounded and
 do not guarantee absence of every related issue.
 
 The [CEF AI policy](https://github.com/chromiumembedded/cef/blob/master/AI_POLICY.md)
-permits assistance while requiring human accountability, accurate reviewed
-output, and non-extractive contributions. The exact issue bodies disclose Codex
-assistance. The root reviews facts, reproduction and routing before publication.
-No code contribution or upstream pull request is included in this task.
+permits assistance while requiring human accountability and accurate reviewed
+output; follow it when filing.

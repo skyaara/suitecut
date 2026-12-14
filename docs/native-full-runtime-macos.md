@@ -141,7 +141,7 @@ keychain; notarytool asks for an app-specific password from
 [appleid.apple.com](https://appleid.apple.com), and nothing else ever sees it:
 
 ```sh
-xcrun notarytool store-credentials suitecut --apple-id YOUR_APPLE_ID --team-id WTD7AF5L23
+xcrun notarytool store-credentials suitecut --apple-id YOUR_APPLE_ID --team-id <TEAMID>
 ```
 
 Then pass `--notarize suitecut` to `package-native-runtime-macos.py` or

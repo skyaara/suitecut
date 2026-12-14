@@ -517,7 +517,6 @@ export const components: readonly Component[] = [
     links: [
       ['Client README', `${repo}/native/client/README.md`],
       ['Architecture', `${repo}/native/client/ARCHITECTURE.md`],
-      ['Validation', `${repo}/native/client/VALIDATION.md`],
       ['Agents and MCP', '/docs/agents'],
     ],
   },
@@ -568,7 +567,7 @@ export const components: readonly Component[] = [
     status: 'macOS ARM64',
     line: 'The engine inside your own Mac app, with tabs you can share with an agent',
     intro: [
-      'The embed kit is one folder of signed files: the engine’s app bundle, the suitecut-session service, licences and a kit.json manifest. An app copies it into its own bundle; there is no separate app to install. Napdock’s Browser extension is the first app that does.',
+      'The embed kit is one folder of signed files: the engine’s app bundle, the suitecut-session service, licences and a kit.json manifest. An app copies it into its own bundle; there is no separate app to install.',
       'Each tab’s frames reach your app as IOSurfaces in GPU memory, so your window shows the page without screenshots.',
       'suitecut/embed.h, in the same client library, starts or joins a session, opens tabs, attaches views and passes on pointer, wheel, key, text and IME input. Your app answers dialogs, file choosers and permission prompts, and can grant an agent access to chosen tool groups. Each tab records whether the agent or the person is in control.',
     ],

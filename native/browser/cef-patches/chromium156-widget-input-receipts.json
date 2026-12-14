@@ -10,8 +10,6 @@
   "compiled": false,
   "runtime_verified": false,
   "production_sdk_wired": false,
-  "source_cache": "/workspace/suitecut-widget-input-vendor-source-20261017",
-  "patched_source_cache": "/workspace/suitecut-widget-input-vendor-modified-20261017",
   "files": [
     {
       "path": "content/browser/devtools/protocol/input_handler.h",

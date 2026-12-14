@@ -41,11 +41,7 @@ implemented in its pinned Blink agent:
 - `Emulation.suiteCutClearWallTimeV1` clears only the wall-time adjustment after
   the same installed-clock check.
 
-These are custom-library methods, not stock protocol capabilities. There is no
-SuiteCut Source or SDK activation in this change. A separate
-[unapplied native adapter candidate](suitecut-process-wall-time-adapter.md) now
-provides explicit process-scoped protocol probing, native FIFO dispatch and
-physical cancellation cleanup; its process-lifecycle activation blocker remains.
+These are custom-library methods, not stock protocol capabilities. The engine does not use them.
 
 **Process scope is essential.** Pinned Chromium already coordinates virtual time
 across participating schedulers in a renderer process. Other pages and contexts

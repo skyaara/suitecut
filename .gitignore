@@ -6,7 +6,6 @@ dist/
 .suitecut/
 test-results/
 *.mp4
-!site/public/demo/*.mp4
 *.webm
 
 # Native build trees and compiler/debugger output

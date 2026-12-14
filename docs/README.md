@@ -34,14 +34,12 @@ its own [README](../benchmarks/README.md).
 ## Embedding
 
 suitecut as a browser runtime other apps embed, share with an AI agent and
-control. The direction's decisions were made by delegation on 2026-11-20;
-the API design marks what is built and what is still proposed.
+control.
 
 | Document                                                             |
 | -------------------------------------------------------------------- |
 | [The macOS embed kit](embedding/embed-kit-macos.md)                  |
 | [Embedding API and session protocol design](embedding/api-design.md) |
-| [Direction: an embeddable browser runtime](embedding/direction.md)   |
 
 ## Feature reference
 

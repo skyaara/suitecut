@@ -5,12 +5,12 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Do not include secrets, private recordings, or security reports. Use the private security form for vulnerabilities.
+      value: Do not include secrets, private data, or security reports. Use the private security form for vulnerabilities.
   - type: input
     id: version
     attributes:
       label: SuiteCut version or commit
-      placeholder: 0.1.0 or a commit SHA
+      placeholder: 0.1.2 or a commit SHA
     validations:
       required: true
   - type: input
@@ -24,7 +24,7 @@ body:
     id: reproduction
     attributes:
       label: Minimal reproduction
-      description: Include the smallest test, configuration, manifest detail, or command that reproduces the problem.
+      description: Include the smallest C++ snippet, CLI command or page that reproduces the problem.
       render: shell
     validations:
       required: true

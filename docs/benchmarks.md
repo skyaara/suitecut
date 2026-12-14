@@ -1,7 +1,8 @@
 # Benchmarks
 
-Latest valid capture measurements for the CEF 156 engine
-(`156.0.7+g47dbc1d+chromium-156.0.8078.17`). Each result names its commit,
+Capture measurements for the CEF 156.0.7 engine
+(`156.0.7+g47dbc1d+chromium-156.0.8078.17`), taken between 2026-10-17 and
+2026-10-23; they have not been re-measured on the current 156.0.30 pin. Each result names its commit,
 host, workload and the command that reproduces it. Older numbers measured on
 CEF 152, on the removed Playwright backend, or on short low-resolution runs are
 not published here.
@@ -66,8 +67,24 @@ fixture mode with any published number; the two are different workloads.
 
 ## Component measurements
 
-[Native performance review](internals/native-performance-review.md) records paired
-before/after component results (pixel conversion, frame fitting, HAR lookup)
-measured on Linux on 2026-10-17 with
-CEF 156. They measure specific helpers after optimisation work, not
-whole-browser throughput, and are kept there with their own caveats.
+Component results (pixel conversion, frame fitting, HAR lookup) were measured
+on Linux on 2026-10-17 with CEF 156.0.7. They measure specific helpers, not
+whole-browser throughput.
+
+## Client operation timings
+
+Measured on Linux x86_64 on 2026-10-19 against the pinned CEF 156.0.7 binary:
+1280×720 at 60 FPS, on-demand frame transport, a deterministic fixture, 30
+samples per small operation, six 256 KiB evaluations and 50 context/page
+cycles, over two repetitions. Memory is the application client's alone;
+CEF/Chromium memory is excluded.
+
+| Measurement                     | Native C++ client |
+| ------------------------------- | ----------------: |
+| Executable launch to ready      |            187 ms |
+| Small evaluation, median        |           0.50 ms |
+| 256 KiB evaluation, median      |           7.43 ms |
+| Locator count, median           |          11.92 ms |
+| Locator click, median           |          49.99 ms |
+| Locator fill, median            |          11.33 ms |
+| Peak client RSS                 |          3.63 MiB |

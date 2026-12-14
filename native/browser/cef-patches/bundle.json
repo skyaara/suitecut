@@ -171,18 +171,12 @@
   "vendorCompilation": "UNRUN",
   "runtimeVerification": "UNRUN",
   "productionActivation": "NONE",
-  "manualAdapters": [
-    "suitecut-verified-midi-adapter.patch",
-    "suitecut-process-wall-time-adapter.patch",
-    "suitecut-native-directory-adapter.patch"
-  ],
   "limits": [
     "Source applicability does not establish vendor compilation or complete API parity.",
     "Clock, coverage, raster and widget receipt candidates retain the scope limits in their adjacent manifests; SuiteCut's own size/count caps were removed from every patch.",
     "Native widget mouse controller and SDK are integrated behind the exact runtime probe; stock CEF remains unsupported and custom runtime is unverified.",
     "Production coverage controller requires the final lifecycle contract (JS revision 2/CSS revision 3); the older isolated producers are rejected until that backend contract exists.",
     "Native WebSocket controller/SDK policy integration is being completed separately; vendor compilation and runtime verification remain unrun.",
-    "Native directory and wall-time adapter activation remains manual and requires actual verified backend contracts.",
     "Output hashes for the JS/CSS coverage retention, WebSocket routing, widget receipt and probe files were recomputed 2026-11-19 by applying the bundle in order to the pinned sources (base hashes verified)."
   ]
 }

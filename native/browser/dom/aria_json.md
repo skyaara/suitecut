@@ -8,8 +8,8 @@ runs a caller-supplied observation callback. The independent raw AX API is intac
 
 Public shape preserves role/name/text, nested text fragments, state flags,
 raw link/placeholder properties, requested finite CSS boxes and depth. The
-canonical TypeScript serializer generates the native C++ literal, with an exact
-identity test. Known native scalar JSON strings preserve isolated UTF16 without
+native C++ literal is edited by hand (see [`native/shared`](../../shared/README.md)).
+Known native scalar JSON strings preserve isolated UTF16 without
 reinterpreting ordinary author tag-shaped objects or their text.
 
 Default captures use ordinary admission and the existing SelectorWait

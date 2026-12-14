@@ -34,14 +34,8 @@ compile, rebuilt `libcef.so`, device access or permission runtime was performed.
 Apply it at the Chromium source root using the pinned CEF build recipe in
 `README.md`; keep all other CEF patches and provenance explicit.
 
-`suitecut-verified-midi-adapter.patch` is a separate, unapplied SuiteCut header
-patch. After the vendor repair is genuinely rebuilt and validated, a candidate
-SuiteCut build may apply it and define
-`SUITECUT_VERIFIED_CEF156_SEPARATE_MIDI_PERMISSIONS`. It then maps `midi` to the
-new real setting and `midi-sysex` to both actual settings, because SysEx includes
-ordinary MIDI capability. No ordinary CEF prompt bit is invented. Grants,
-deny-unlisted updates, clear/reset and new-context permissions use the existing
-native context scopes. Never enable this candidate against the stock SDK.
+The engine does not enable the separate MIDI setting; ordinary MIDI overrides
+reject explicitly on the stock SDK.
 
 Required candidate acceptance includes ordinary query/grant/deny/request,
 SysEx-only denial after ordinary grant, ordinary access after SysEx grant,

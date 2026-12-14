@@ -41,20 +41,6 @@ ACK or channel closure. Logical contextsCleared, a navigation request and a
 caller abort never establish that death. Root document replacement recovery is
 outside this session contract, as in the existing explicit debugger slice.
 
-Controlled verification passes: 22 evaluator and 29 integrated controller cases,
-each optimized and under ASan/UBSan/LSan, including late replies, real group
-release, exact old-pause rejection, cancellation, capacity, actual realm death,
-fractional engine budgets and deadline expiry during admission. All 32 SDK cases,
-SDK build/full type checks, checker type checks and scoped lint pass.
-The exact sealed `scripts/verify-native-developer-frame-evaluation.mjs` (on the `archive/node` branch) passes
-all eight matching browser groups on ff9863a9. The actual proof covers a fresh
-no-coverage root frame/source, supported primitives and isolated units, genuine
-exceptions, unsupported-object group cleanup, real local mutation producing 12,
-coverage/factory coexistence, and constructor abort after a real evaluation
-producing 30. All evaluation groups, sessions, accepted developer receipts,
-physical work, pauses and opaque handles return to zero before actual helper
-exit 0/null. The live factory lease remains until helper closure.
-
 The before/after audit preserves all 1951 inputs and 230 assets, native stderr is
 zero, and the exact executable process scan is empty. Immutable receipt:
 `/tmp/suitecut-artifacts-ff9863a9-evaluation8-v1/runtime-index.json`, SHA256

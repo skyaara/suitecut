@@ -161,11 +161,3 @@ against the original budget at actual ACK publication. ACK-current versions,
 physical reservations and genuine install/release receipt counts are exposed in
 the existing native context diagnostics; unknown progress is not reported as an
 invented measured zero.
-
-`verify-native-init-snapshot-publication.mjs` (on the `archive/node` branch) is an authored eight-group real
-browser verifier. All eight groups passed on the matching sealed native and SDK.
-It checks actual native cross-process installation, aggregate ordering across
-scripts/bindings/credentials, unchanged first-author fallback, browser cache
-lifetime through same-renderer navigation, two admitted receivers, actual region
-release and owned context closure. It does not test or claim opaque dispatch,
-new-renderer pre-author cache use, or fresh OOPIF cache readiness.
