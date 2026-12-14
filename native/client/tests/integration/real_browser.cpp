@@ -168,19 +168,20 @@ int main(int argc, char** argv) {
   const auto output = option("--output", ".suitecut/native-client/cpp-results.json");
   const int iterations = std::stoi(option("--iterations", "30"));
   const int cycles = std::stoi(option("--cycles", "50"));
-  Json report{{"client", "native-cpp"},
-              {"compiler", __VERSION__},
-              {"iterations", iterations},
-              {"cycles", cycles},
-              {"passed", false},
-              {"checks", Json::array{}},
-              {"samples", Json::array{}},
-              {"timings", Json::object{}},
-              {"framesPerSecond", 60},
-              {"viewport", Json{{"width", 1280}, {"height", 720}}},
-              {"scope",
-               "Same CEF binary, viewport and fixture as Node client. Application CPU/RSS excludes "
-               "browser processes."}};
+  Json report{
+      {"client", "native-cpp"},
+      {"compiler", __VERSION__},
+      {"iterations", iterations},
+      {"cycles", cycles},
+      {"passed", false},
+      {"checks", Json::array{}},
+      {"samples", Json::array{}},
+      {"timings", Json::object{}},
+      {"framesPerSecond", 60},
+      {"viewport", Json{{"width", 1280}, {"height", 720}}},
+      {"scope",
+       "Same CEF binary, viewport and fixture for every client. Application CPU/RSS excludes "
+       "browser processes."}};
   const auto started = Clock::now();
   const auto cpu_before = std::clock();
   std::optional<suitecut::Browser> browser;
@@ -189,11 +190,11 @@ int main(int argc, char** argv) {
     if (iterations < 1 || iterations > 10000 || cycles < 0 || cycles > 10000)
       throw std::invalid_argument("Invalid iteration/cycle bound");
     const auto url = DataUrl(Read(option("--fixture", "native/client/tools/fixture.html")));
+    const auto engine = option("--browser", "");
+    if (engine.empty())
+      throw std::invalid_argument("--browser /path/to/suitecut-browser is required");
     suitecut::LaunchOptions launch;
-    launch.executable =
-        std::filesystem::absolute(
-            option("--browser", ".suitecut/engine-performance-fixes/runtime/suitecut-browser"))
-            .string();
+    launch.executable = std::filesystem::absolute(engine).string();
     launch.width = 1280;
     launch.height = 720;
     launch.frames_per_second = 60;

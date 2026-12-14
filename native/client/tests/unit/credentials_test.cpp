@@ -206,7 +206,7 @@ void bounds() {
   rejects([&] { vault.put("bad\nname", credential()); },
           "Control character credential name was accepted");
   check(read(file) == original, "Resource validation failure changed the vault");
-  // Formerly capped sizes (128-byte names, 64 KiB credentials, 256 entries, 1 MiB files) now pass
+  // The vault sets no size caps (names, credentials, entry counts, files): large values pass
   // through whole.
   const std::string long_name(4096, 'n');
   const Json large{{"password", std::string(2 * 1024 * 1024, 's')}};

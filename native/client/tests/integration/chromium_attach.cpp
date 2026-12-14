@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Standalone ownership regression. Run only under the native proof supervisor.
+// Standalone ownership regression. Run only under the tests/cef supervisor.
 #include "suitecut/browser.hpp"
 #include "suitecut/client.h"
 #include "cdp_internal.hpp"

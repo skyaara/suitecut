@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Run only under the native proof supervisor and measurement lock.
+// Run only under the tests/cef supervisor.
 #include "suitecut/browser.hpp"
 #include "suitecut/client.h"
 #include "cdp_internal.hpp"

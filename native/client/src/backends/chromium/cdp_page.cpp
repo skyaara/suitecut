@@ -393,7 +393,7 @@ Json screenshot(CdpRuntime& runtime, CdpPage& page, const Json& fields, Deadline
     width = right - left;
     height = bottom - top;
   }
-  // Device metrics are explicitly set to scale 1 by this backend. Read the actual
+  // Device metrics are explicitly set to scale 1 by this backend. Read the
   // value so raw CDP overrides cannot silently break css-scale screenshots.
   const auto dpr = number(window, "dpr");
   if (!std::isfinite(dpr) || dpr <= 0) throw std::runtime_error("Invalid screenshot device scale");

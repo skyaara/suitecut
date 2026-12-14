@@ -280,7 +280,7 @@ class Host {
   // shows prompts, a person's prompts are held too, with no deadline of the
   // session's: file choosers, permission requests, HTTP authentication,
   // client certificates, and where to save a download on a tab the agent does
-  // not hold. When the last such host leaves, today's policy answers them.
+  // not hold. When the last such host leaves, the default policy answers them.
   void PromptHost(std::uint64_t connection, const std::string& owner, bool person);
   Json AnswerPrompt(const std::string& owner, bool host, const std::string& prompt,
                     const Json& answer);
@@ -356,7 +356,7 @@ class Host {
   void DropPrompts(int page, const std::string& outcome, const std::string& kinds = "");
   // With state_ held: whether |owner| has a host that shows a person's prompts.
   bool PersonHost(const std::string& owner) const;
-  // With state_ held. A held request the session answers by today's policy
+  // With state_ held. A held request the session answers by the default policy
   // at once, outside state_, is returned as its engine prompt id.
   std::optional<std::string> HostPacket(int page, const Json& event);
   void DialogPacket(int page, const Json& dialog);

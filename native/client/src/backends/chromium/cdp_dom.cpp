@@ -230,7 +230,7 @@ Json upload(CdpRuntime& rt, CdpPage& page, const Json& request, Deadline deadlin
     throw std::runtime_error("Native directory input requires one directory path");
   if (files.empty()) {
     // CDP treats an empty file chooser selection as cancellation on some Chrome
-    // versions. Clear the genuine input with its native value setter instead.
+    // versions. Clear the input with its native value setter instead.
     // These notification events are JavaScript-generated (isTrusted=false).
     const auto cleared = rt.call(
         page, "Runtime.callFunctionOn",
@@ -561,7 +561,7 @@ Json cdp_dom_command(CdpRuntime& rt, CdpPage& page, const Json& request, Deadlin
                  {"delay", request.contains("delay") ? request.at("delay") : Json(0)}},
             deadline);
       // Selection is prepared on the resolved element in the isolated world;
-      // Chromium's editing pipeline receives actual Unicode fill text via CDP.
+      // Chromium's editing pipeline receives Unicode fill text via CDP.
       if (value.empty()) {
         frame_scope->input(Json{{"kind", "keyboard"}, {"action", "press"}, {"key", "Backspace"}},
                            deadline);

@@ -207,7 +207,7 @@ struct CdpFrameScope::Impl {
       for (const auto& candidate : candidates) {
         std::string session;
         try {
-          // Attach only to an enumerated live target. Verify the actual root
+          // Attach only to an enumerated live target. Verify the root
           // frame identity rather than assuming targetId equals frameId.
           session = rt.call(root, "Target.attachToTarget",
                             Json{{"targetId", candidate}, {"flatten", true}}, limit)

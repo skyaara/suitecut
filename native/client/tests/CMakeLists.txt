@@ -95,7 +95,7 @@ add_test(NAME c_abi_test COMMAND c_abi_test)
 set_tests_properties(c_abi_test PROPERTIES TIMEOUT ${suitecut_unit_timeout} LABELS "client;unit;abi")
 
 # The session service against a fake engine: protocol 0 as embedding apps
-# send it today, and protocol 1. They need the service, so they are built
+# send it, and protocol 1. They need the service, so they are built
 # with it.
 if(NOT WIN32 AND TARGET suitecut-shared-session)
   add_executable(session_fake_engine support/session_fake_engine.cpp)
@@ -111,7 +111,7 @@ if(NOT WIN32 AND TARGET suitecut-shared-session)
   add_dependencies(shared_session_test session_fake_engine suitecut-shared-session)
   add_test(NAME shared_session_test COMMAND shared_session_test
     $<TARGET_FILE:suitecut-shared-session> $<TARGET_FILE:session_fake_engine>)
-  # The same checks with protocol 1 off: the service as Napdock shipped it.
+  # The same checks with protocol 1 off: the service as protocol 0 hosts know it.
   add_test(NAME shared_session_protocol0_only_test COMMAND shared_session_test
     $<TARGET_FILE:suitecut-shared-session> $<TARGET_FILE:session_fake_engine> --protocol-1 off)
   add_executable(session_protocol_test unit/session_protocol_test.cpp)

@@ -121,7 +121,7 @@ void runtime() {
 
   options.path = path.c_str();
   options.signing_requirement =
-      "anchor apple generic and certificate leaf[subject.OU] = \"WTD7AF5L23\"";
+      "anchor apple generic and certificate leaf[subject.OU] = \"ABCDE12345\"";
 #ifdef __APPLE__
   check(sc_runtime_inspect(&options, &info, &error) == SC_ERROR && !info.signature_verified,
         "unsigned programs fail a signing requirement");
@@ -449,7 +449,7 @@ void session_flow() {
         "Mach sinks are macOS only");
 #endif
 
-  // Host events and prompts (phase 3).
+  // Host events and prompts.
   {
     check(
         open(nullptr, "host", SC_ROLE_HOST, nullptr, false, 1u << 31).status == SC_INVALID_ARGUMENT,

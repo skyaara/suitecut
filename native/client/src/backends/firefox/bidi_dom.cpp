@@ -443,7 +443,7 @@ Json upload(BidiRuntime& rt, BidiPage& page, const Json& request, Deadline deadl
     throw std::runtime_error("Native upload target does not accept directories");
   if (!directories && !files.empty() && metadata.at("directory").as_bool())
     throw std::runtime_error("Native directory input requires one directory path");
-  // sharedId is returned by Firefox for this actual selected DOM node. No
+  // sharedId is returned by Firefox for this selected DOM node. No
   // FileList, names or file contents are manufactured in JavaScript.
   rt.call("input.setFiles",
           Json{{"context", page.browsing_context},
@@ -593,7 +593,7 @@ Json drag(BidiRuntime& rt, BidiPage& page, BidiFrameScope& source_scope, const J
     pause(deadline);
   }
   if (trial) return Json{{"mode", "trial"}, {"crossContext", cross_context}, {"steps", steps}};
-  // Keep cleanup in the actual source actor, including after cancellation.
+  // Keep cleanup in the source actor, including after cancellation.
   // Native document capture and app pointer/legacy capture remain untouched.
   struct Release {
     BidiFrameScope& scope;

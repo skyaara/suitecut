@@ -1332,7 +1332,7 @@ struct CdpConnection::Impl {
       throw failure("Could not signal owned Chrome process group");
   }
   void reap_group_children() {
-    // An embedding application may itself be a subreaper. Once the actual
+    // An embedding application may itself be a subreaper. Once the
     // Chrome owner has been waited, retire only adopted children in its group;
     // never use waitpid(-1), which could steal application subprocess statuses.
     if (!child_exited || pid < 1) return;

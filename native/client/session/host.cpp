@@ -1043,7 +1043,7 @@ void Host::ReaderGone(std::uint64_t reader) {
     }
     for (auto& [owner, connections] : person_hosts_) {
       if (!connections.erase(reader) || !connections.empty()) continue;
-      // And today's policy answers a person's prompts again.
+      // And the default policy answers a person's prompts again.
       for (const auto& [id, tab] : tabs_)
         if (tab.owner == owner) {
           person.push_back(id);
@@ -1430,7 +1430,7 @@ std::string Host::Title(int page) {
 void Host::NavigateEngine(int page, Json fields) {
   // The engine's navigateFrame returns at commit; its older navigate command
   // waited for the load's end whatever it was asked. Without host events the
-  // older command stays, so protocol 0 clients see today's timing and history.
+  // older command stays, so protocol 0 clients see the original timing and history.
   if (host_events_ && fields.at("command") == Json("navigate")) {
     fields["command"] = "navigateFrame";
     fields["api"] = "page.goto";
@@ -1673,7 +1673,7 @@ void Host::Pump() {
     }
     if (!packet) continue;
     std::vector<int> hold, hold_person;                 // popups whose prompts a host should see
-    std::optional<std::pair<int, std::string>> policy;  // a held request today's policy answers
+    std::optional<std::pair<int, std::string>> policy;  // a held request the default policy answers
     try {
       const auto header = Json::parse(packet->header);
       const auto type = header.at("type").as_string();
@@ -1795,7 +1795,7 @@ std::optional<std::string> Host::HostPacket(int page, const Json& event) {
                            : "";
     if (state == "opened") {
       // Not a tab of an owner with a host, or an agent's tab where its own
-      // credentials answer: today's policy, with no prompt.
+      // credentials answer: the default policy, with no prompt.
       if (found == tabs_.end() || !PersonHost(found->second.owner)) return engine_id;
       if (kind == "auth" && found->second.control == Control::agent &&
           event.contains("agentCredentials") && event.at("agentCredentials") == Json(true))
@@ -1888,7 +1888,7 @@ std::optional<std::string> Host::HostPacket(int page, const Json& event) {
 }
 
 // With state_ held. A download that starts on a tab the agent does not hold,
-// for an owner with a host, asks where to save it. Today's policy has already
+// for an owner with a host, asks where to save it. The policy has already
 // started it into the profile's download directory; an answer copies it from
 // there once it completes, or cancels it.
 void Host::DownloadPacket(int page, const Json& download) {
