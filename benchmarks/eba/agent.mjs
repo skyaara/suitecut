@@ -233,6 +233,17 @@ async function serve(tool, port, out, model) {
   /** One command at a time: a model that sends two at once still gets them in order. */
   let queue = Promise.resolve()
   const server = createServer((request, response) => {
+    // Only this file's own client: a web page open during the run can send a
+    // simple cross-site POST to localhost, but not one with a JSON content type
+    // and without an Origin header.
+    if (
+      request.headers.origin !== undefined ||
+      request.headers['content-type'] !== 'application/json'
+    ) {
+      response.statusCode = 403
+      response.end()
+      return
+    }
     let text = ''
     request.on('data', (chunk) => (text += String(chunk)))
     request.on('end', () => {
@@ -273,6 +284,7 @@ if (argv[0] === 'serve') {
   const rest = argv.filter((value, index) => value !== '--port' && argv[index - 1] !== '--port')
   const reply = await globalThis.fetch(`http://127.0.0.1:${port}/`, {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ command: rest[0] ?? 'help', args: rest.slice(1) }),
   })
   process.stdout.write(await reply.text())

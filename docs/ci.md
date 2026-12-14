@@ -100,7 +100,9 @@ from forks never see the signing key. The Cloudflare secrets go in the
 | `CLOUDFLARE_ACCOUNT_ID`      | `site.yml`    | The Cloudflare account ID                                                                              |
 
 Base64 encode a file for a secret with `base64 -i certificate.p12 | pbcopy`.
-The release job imports the certificate into a temporary keychain, signs with
-its fingerprint through `SUITECUT_MACOS_SIGN_IDENTITY`, stores the API key as
-the notarytool profile `suitecut-ci` in that keychain, and deletes the keychain
+The release job builds and tests everything first, from freshly downloaded and
+hash-checked SDKs (it restores no cache CI could have written). Only then does it
+import the certificate into a temporary keychain, sign with
+its fingerprint through `SUITECUT_MACOS_SIGN_IDENTITY`, store the API key as
+the notarytool profile `suitecut-ci` in that keychain, and delete the keychain
 at the end. Without the API key the archives are signed but not notarized.

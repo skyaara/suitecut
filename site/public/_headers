@@ -1,4 +1,9 @@
 # Cloudflare Pages response headers.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+  Strict-Transport-Security: max-age=31536000
 # The code explorer is not for crawlers or AI agents.
 /explore
   X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noai, noimageai

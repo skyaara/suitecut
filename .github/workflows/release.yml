@@ -40,7 +40,7 @@ jobs:
     outputs:
       version: ${{ steps.read.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - id: read
         name: Read the version and check the tag
         run: |
@@ -73,65 +73,10 @@ jobs:
       HAS_NOTARY_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' }}
       WANT_NOTARY: ${{ github.ref_type == 'tag' || inputs.notarize == true }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install build tools
         run: brew list ninja >/dev/null 2>&1 || brew install ninja
 
-      - name: Set up code signing
-        env:
-          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          API_KEY: ${{ secrets.APPLE_API_KEY_P8 }}
-          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: |
-          if [ "$HAS_CERTIFICATE" != true ]; then
-            if [ "$GITHUB_REF_TYPE" = tag ]; then
-              echo "::error::A tagged release needs the MACOS_CERTIFICATE_P12 secret"; exit 1
-            fi
-            echo "::warning::No signing certificate: the archives are ad-hoc signed and cannot be published"
-            echo "SUITECUT_MACOS_SIGN_IDENTITY=-" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          keychain=$RUNNER_TEMP/suitecut-signing.keychain-db
-          password=$(openssl rand -hex 24)
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$P12_PASSWORD" \
-            -T /usr/bin/codesign -T /usr/bin/security
-          rm -f "$RUNNER_TEMP/certificate.p12"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          security default-keychain -d user -s "$keychain"
-          identity=$(security find-identity -v -p codesigning "$keychain" \
-            | awk '/Developer ID Application/ { print $2; exit }')
-          [ -n "$identity" ] || { echo "::error::No Developer ID Application identity in the certificate"; exit 1; }
-          echo "SUITECUT_MACOS_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
-          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
-          if [ "$WANT_NOTARY" = true ]; then
-            if [ "$HAS_NOTARY_KEY" != true ]; then
-              echo "::warning::No APPLE_API_KEY_P8 secret: the archives will not be notarized"
-              exit 0
-            fi
-            printf '%s' "$API_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
-            xcrun notarytool store-credentials suitecut-ci --key "$RUNNER_TEMP/notary.p8" \
-              --key-id "$API_KEY_ID" --issuer "$API_ISSUER" --keychain "$keychain"
-            rm -f "$RUNNER_TEMP/notary.p8"
-            echo "NOTARIZE=--notarize suitecut-ci" >> "$GITHUB_ENV"
-          fi
-
-      - name: Cache the CEF SDK
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.SDK }}
-          key: cef-macosarm64Official-${{ hashFiles('native/browser/cef-build.json') }}
-      - name: Cache the codec CEF SDK
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.CODEC_SDK }}
-          key: cef-macosarm64-${{ hashFiles('native/browser/cef-build.json') }}
       - name: Fetch the pinned CEF SDKs and libyuv
         run: |
           python3 scripts/fetch-cef-sdk.py --pin macosarm64Official --dest "$SDK"
@@ -195,6 +140,53 @@ jobs:
             cmake --install "$W/client-$kind" --prefix "$W/sdk-$kind"
           done
 
+      # The Developer ID keychain is unlocked only for packaging, after every
+      # build and test step has run.
+      - name: Set up code signing
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          API_KEY: ${{ secrets.APPLE_API_KEY_P8 }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          if [ "$HAS_CERTIFICATE" != true ]; then
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::A tagged release needs the MACOS_CERTIFICATE_P12 secret"; exit 1
+            fi
+            echo "::warning::No signing certificate: the archives are ad-hoc signed and cannot be published"
+            echo "SUITECUT_MACOS_SIGN_IDENTITY=-" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          keychain=$RUNNER_TEMP/suitecut-signing.keychain-db
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$P12_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$keychain"
+          identity=$(security find-identity -v -p codesigning "$keychain" \
+            | awk '/Developer ID Application/ { print $2; exit }')
+          [ -n "$identity" ] || { echo "::error::No Developer ID Application identity in the certificate"; exit 1; }
+          echo "SUITECUT_MACOS_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          if [ "$WANT_NOTARY" = true ]; then
+            if [ "$HAS_NOTARY_KEY" != true ]; then
+              echo "::warning::No APPLE_API_KEY_P8 secret: the archives will not be notarized"
+              exit 0
+            fi
+            printf '%s' "$API_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+            xcrun notarytool store-credentials suitecut-ci --key "$RUNNER_TEMP/notary.p8" \
+              --key-id "$API_KEY_ID" --issuer "$API_ISSUER" --keychain "$keychain"
+            rm -f "$RUNNER_TEMP/notary.p8"
+            echo "NOTARIZE=--notarize suitecut-ci" >> "$GITHUB_ENV"
+          fi
+
       - name: Package the runtime and SDK archives
         run: |
           python3 scripts/package-native-runtime-macos.py --sdk "$W/sdk-static" --kind runtime \
@@ -246,7 +238,7 @@ jobs:
           done
           (cd "$W/public" && shasum -a 256 *.tar.gz > SHA256SUMS-macos && cat SHA256SUMS-macos)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-arm64
           path: ${{ env.W }}/public
@@ -254,7 +246,7 @@ jobs:
           retention-days: 30
       - name: Keep the verification reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-arm64-reports
           path: |
@@ -275,7 +267,7 @@ jobs:
       V: ${{ needs.version.outputs.version }}
       W: ${{ github.workspace }}/.suitecut/release
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install build dependencies
         run: |
           # Nothing here comes from the runner image's Microsoft repository, which
@@ -308,7 +300,7 @@ jobs:
           leaks=$(grep -rlaF -e "$HOME" -e "$GITHUB_WORKSPACE" "$W/stage" | head -20 || true)
           [ -z "$leaks" ] || { echo "::error::Build paths in packaged files"; echo "$leaks"; exit 1; }
           (cd "$W/public" && sha256sum *.tar.gz > SHA256SUMS-linux && cat SHA256SUMS-linux)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-x64
           path: ${{ env.W }}/public
@@ -326,8 +318,11 @@ jobs:
       V: ${{ needs.version.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      # gh reads GH_TOKEN; the write token need not sit in .git/config.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true

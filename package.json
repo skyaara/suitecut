@@ -15,7 +15,7 @@
     "type": "git",
     "url": "git+https://github.com/skyaara/suitecut.git"
   },
-  "homepage": "https://suitecut.aakashreddy.com",
+  "homepage": "https://suitecut.dev",
   "bugs": {
     "url": "https://github.com/skyaara/suitecut/issues"
   },
@@ -35,19 +35,19 @@
     "test:cef:unit": "python3 -m unittest discover -s tests/cef/unit -p 'test_*.py'"
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.0.0",
-    "eslint": "^10.9.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-import-resolver-typescript": "^4.4.5",
-    "eslint-plugin-import-x": "^4.17.1",
+    "eslint-plugin-import-x": "^4.20.1",
     "eslint-plugin-jsdoc": "^63.3.3",
     "prettier": "^3.9.6",
     "prettier-plugin-astro": "^0.14.1",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.67.0"
+    "typescript-eslint": "^8.75.0"
   }
 }

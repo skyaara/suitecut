@@ -4,7 +4,7 @@ import { defineConfig } from 'astro/config'
 
 export default defineConfig({
   output: 'static',
-  site: process.env.SUITECUT_SITE_URL ?? 'https://suitecut.aakashreddy.com',
+  site: process.env.SUITECUT_SITE_URL ?? 'https://suitecut.dev',
   base: process.env.SUITECUT_SITE_BASE ?? '/',
   trailingSlash: 'never',
   // Keep the space between text and an inline element that starts the next source line.

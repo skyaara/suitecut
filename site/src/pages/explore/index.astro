@@ -247,7 +247,12 @@ const data = {
   </div>
 
   <Fragment set:html={iconSprite(fileIcons.names)} />
-  <script is:inline type="application/json" id="explorer-data" set:html={JSON.stringify(data)} />
+  <script
+    is:inline
+    type="application/json"
+    id="explorer-data"
+    set:html={JSON.stringify(data).replaceAll('<', '\\u003c')}
+  />
 </BaseLayout>
 
 <script>
