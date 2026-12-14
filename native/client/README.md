@@ -207,9 +207,10 @@ Only `open` starts an absent session. `status` reports the native worker PID;
 defaults to ten minutes and is configurable at startup with `--idle-ms`.
 Concurrent opens serialize startup, and each worker serializes browser commands
 without creating a thread per request. IPC uses a private Unix socket, 4-byte
-length-prefixed messages, peer checks on Linux, and deadlines; dispatched input is never
+length-prefixed messages, peer checks, and deadlines; dispatched input is never
 automatically replayed on timeout or disconnect. The default session directory
-is `$XDG_RUNTIME_DIR/suitecut-control` or `/tmp/suitecut-control-UID`; override it
+is `$XDG_RUNTIME_DIR/suitecut-control`, on macOS `suitecut-control` in the per-user
+temporary directory, and otherwise `/tmp/suitecut-control-UID`; override it
 with a short absolute `--session-dir` owned by the user with mode 0700. Small
 startup lock files remain after close to prevent lock-file replacement races.
 Named sessions and exclusive CLI artifacts currently require POSIX.
@@ -580,6 +581,12 @@ permission returns an actionable error. Media overrides retain their original
 values for restoration before disconnect. Ordinary BiDi operations remain
 available without privileged access. BiDi context UUIDs belong to a session;
 reconnecting can assign new UUIDs to the same surviving caller tab.
+
+Firefox serves WebDriver BiDi on a localhost port with no authentication, unlike
+the Chromium backend's private pipe. Any local process that finds the port can
+drive the browser, and with `-remote-allow-system-access` run privileged script
+as the browser's user. Use the Firefox backend only on machines where other
+local accounts are trusted.
 
 Firefox's native HAR collector is separate from Chromium's CDP implementation.
 Firefox does not implement Chromium CDP, WebMCP, browser tracing or Chromium
