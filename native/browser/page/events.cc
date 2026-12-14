@@ -200,7 +200,7 @@ auto Source::ToolEvent(const std::string& method, Dict data, const std::string& 
     }
     if (network_ && !network_->FrameSessionAttached(child, session, frame_id)) return;
     if (!NativeFrameDebuggerAttached(child, session, frame_id)) return;
-    // Only actual observed live Inspector edges belong here. NetworkControls
+    // Only observed live Inspector edges belong here. NetworkControls
     // separately retains its migration graph while detached request bodies drain.
     native_target_parents_[child] = session;
     sessions_[child] = frame_id;

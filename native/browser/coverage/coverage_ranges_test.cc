@@ -20,7 +20,7 @@ int main() {
   assert((output == std::vector<CSSCoverageRange>{{1, 22}}));
   assert(!CSSCoverageRanges({{-1, 4, true}}, output, error));
   assert(!CSSCoverageRanges({{10, 4, true}}, output, error));
-  // No suitecut rule-count cap: 20000 rules (past the former 16384) all project.
+  // No suitecut rule-count cap: 20000 rules all project.
   {
     std::vector<CSSCoverageRule> many;
     for (int i = 0; i < 20000; ++i) many.push_back({i * 2, i * 2 + 1, true});

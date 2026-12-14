@@ -2,7 +2,7 @@
 #pragma once
 #include "include/cef_values.h"
 namespace suitecut {
-// The Engine calls this only for an actual public closePage request after
+// The Engine calls this only for a public closePage request after
 // resolving its real page/context registry entry. Internal cleanup skips it.
 inline CefRefPtr<CefDictionaryValue> TracePageCloseMetadata(CefRefPtr<CefDictionaryValue> params,
                                                             int page, double now) {

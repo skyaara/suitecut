@@ -12,7 +12,7 @@
 #include <string_view>
 namespace suitecut::runner {
 // Exact native process-channel identities. These are not SDK-supplied counters;
-// Decode is used only after actual SCM credentials + process start are checked.
+// Decode is used only after SCM credentials + process start are checked.
 class RetainedSourceWorkWire {
  public:
   struct Challenge {

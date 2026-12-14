@@ -5,7 +5,7 @@
 #include <vector>
 #include "network/route_callback_receipt.h"
 namespace suitecut {
-// The actual native scope/token pair is opaque to the language SDK. It is
+// The native scope/token pair is opaque to the language SDK. It is
 // returned only for callbacks already admitted by this exact Page owner.
 struct NativePageRouteCallbackSelection {
   uint64_t scope = 0;

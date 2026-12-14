@@ -91,7 +91,7 @@ void ArtifactDocumentsWait(const std::shared_ptr<ArtifactDocumentWork>& work) {
 }
 void ArtifactDocumentsNext(const std::shared_ptr<ArtifactDocumentWork>& work) {
   if (!ArtifactDocumentsCurrent(work)) return;
-  // Reconcile genuine newly attached children before finishing the native tree
+  // Reconcile newly attached children before finishing the native tree
   // preparation, however many frames the page creates.
   for (const auto& [id, frame] : frame_states_) {
     if (id == main_frame_id_ || !Descendant(id, main_frame_id_) || work->seen.contains(id))
@@ -125,7 +125,7 @@ void ArtifactDocumentsNext(const std::shared_ptr<ArtifactDocumentWork>& work) {
   const auto resource = ArtifactDocumentResource{id, frame->second.session, frame->second.loader,
                                                  frame->second.utility_context};
   // Record ownership before dispatch. Even an already canceled Runtime result
-  // cannot leave its actual DOM effects without a cleanup request in that realm.
+  // cannot leave its DOM effects without a cleanup request in that realm.
   if (!work->expression.empty()) {
     const auto same = [&resource](const ArtifactDocumentResource& prior) {
       return prior.frame == resource.frame && prior.session == resource.session &&
@@ -173,7 +173,7 @@ void ArtifactDocumentsNext(const std::shared_ptr<ArtifactDocumentWork>& work) {
         if (!remote->GetBool("value")) {
           // Runtime can expose the new utility realm before the HTML parser has
           // created its root. No stylesheet has been applied yet; wait briefly
-          // and recheck the actual document.
+          // and recheck the document.
           ArtifactDocumentsWait(work);
           return;
         }

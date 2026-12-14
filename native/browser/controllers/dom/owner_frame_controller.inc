@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Genuine owner-document backend identity is compared only within the same
-// actual Chromium V8 isolate. Backend integer IDs alone can collide across
+// Owner-document backend identity is compared only within the same
+// Chromium V8 isolate. Backend integer IDs alone can collide across
 // renderer processes. No selector/name/URL or generated author marker is used.
 std::unique_ptr<suitecut::OwnerFrameControls> owner_frame_controls_;
 suitecut::OwnerFrameControls& OwnerFramePeers() {
@@ -393,7 +393,7 @@ void OwnerFramePrepared(int id, uint64_t generation, int handle_id, const std::s
   work->context_generation = frame->second.context_generation;
   work->context_identity = frame->second.context_identity;
   work->utility_identity = frame->second.utility_identity;
-  // Prioritize the actual execution frame, then the real current page, then
+  // Prioritize the execution frame, then the real current page, then
   // context peers. The identity comparison, never this order, decides ownership.
   work->candidates.push_back({this, frame_id});
   const auto peers = engine_.OwnerFrameSources(page_id_);
@@ -421,7 +421,7 @@ void OwnerFramePrepared(int id, uint64_t generation, int handle_id, const std::s
           Complete(work->owner, false, "Native element owner retained node metadata unavailable");
           return;
         }
-        // A genuine Document is its own owner-document identity. Chromium cannot
+        // A Document is its own owner-document identity. Chromium cannot
         // rewrap a createHTMLDocument node in another browsing document's world;
         // its real nodeType/backend identity needs no JavaScript realm transfer.
         if (description->GetInt("nodeType") == 9) {

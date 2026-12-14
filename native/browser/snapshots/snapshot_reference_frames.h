@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-// Runs only on a native-owned retained capture in its genuine utility world.
+// Runs only on a native-owned retained capture in its utility world.
 // Child forests are exact JSON strings from other native captures, never DOM
 // attributes or author callback results. No author node is modified here.
 inline constexpr char kSuiteCutSnapshotReferenceMerge[] = R"JS(function(ref,childJSON){

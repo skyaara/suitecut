@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Exact flattened target attachments owned by this actual Source.
+// Exact flattened target attachments owned by this Source.
 struct NativeWebSocketPolicyScope {
   bool ready = false, failed = false;
   std::string error;

@@ -5,7 +5,7 @@
 #include <string>
 #include "coverage/coverage_controls.h"
 namespace suitecut {
-// Coordinates genuine document Inspector targets and optional dedicated workers.
+// Coordinates document Inspector targets and optional dedicated workers.
 class CoverageTargets {
  public:
   using Dict = CoverageControls::Dict;
@@ -34,7 +34,7 @@ class CoverageTargets {
                 Ready ready);
   void WorkerAttached(const std::string& session, const std::string& target, double deadline,
                       Ready ready);
-  // Context loss is logical data loss, never an actual channel-retirement ACK.
+  // Context loss is logical data loss, never a channel-retirement ACK.
   void Lost(const std::string& session, const std::string& error);
   void Detached(const std::string& session);
   bool Event(const std::string& method, Dict params, const std::string& session);

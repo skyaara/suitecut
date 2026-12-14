@@ -16,7 +16,7 @@
 namespace suitecut {
 // The writer owns each segment until this returns. Scatter/gather preserves the
 // wire format without concatenating payloads or polling before writable output.
-// Only actual kernel writes advance the publication receipt; partial writes and
+// Only kernel writes advance the publication receipt; partial writes and
 // cancellation retain the same physical byte accounting as individual writes.
 inline bool WriteNativePacket(int output, std::string_view header, std::span<const uint8_t> payload,
                               const std::atomic<bool>& stopping, AcceptedPacketReceipt& receipt) {

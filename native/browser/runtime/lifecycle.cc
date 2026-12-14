@@ -43,7 +43,7 @@ bool Engine::Initialize(Dict launch_video, double startup_deadline) {
         if (!CreatePage(1, 1, context))
           StartupFailed("Native launch recording page creation failed");
       });
-  // Rejections are delivered by Prepare as well. Its actual work retirement,
+  // Rejections are delivered by Prepare as well. Its work retirement,
   // and every error close, remain owned by the normal engine shutdown barrier.
   WakeTrace();
   return true;
@@ -151,7 +151,7 @@ bool Engine::PageCreated(int page, CefRefPtr<CefBrowser> browser) {
     }
   }
   // Admission precedes both the popup event and a real newPage reply. Encoder
-  // startup is asynchronous and follows actual OSR paint, never a fake frame.
+  // startup is asynchronous and follows OSR paint, never a fake frame.
   contexts_->PageCreated(page, browser);
   // Each context's worker broker is a hidden browser with its own renderer. A host that reads
   // request events gets service and shared worker traffic from the first page on. One that

@@ -163,7 +163,7 @@ int main() {
   PostMetadata("text/plain", "Hello", nullptr, false);
   PostMetadata("text/plain", "Hello", nullptr, true, false);
   PostMetadata("text/plain", "Hello", nullptr, true, true, false);
-  // No suitecut form-parameter cap: every pair past the old 256 bound is listed.
+  // No suitecut form-parameter cap: every pair past 256 is listed.
   std::string excessive;
   for (int i = 0; i < 4096; ++i) excessive += "a=b&";
   PostMetadata("application/x-www-form-urlencoded", excessive.c_str(), nullptr, true, true, true,

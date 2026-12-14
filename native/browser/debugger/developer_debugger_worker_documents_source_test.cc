@@ -16,7 +16,7 @@ static Dict JSON(const std::string& text) {
   assert(value);
   return value->GetDictionary();
 }
-// Actual production observation include, real CEF value graphs and controlled
+// Production observation include, real CEF value graphs and controlled
 // accepted-target maps. No running browser or physical protocol ACK claim.
 class Source {
  public:

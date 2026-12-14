@@ -57,7 +57,7 @@ class DownloadControls : public std::enable_shared_from_this<DownloadControls> {
     return navigation_requests_->Lookup(page, main, url, after);
   }
   void Handle(int owner, Dict params, double deadline, Reply reply);
-  // Native SDK aliases retain actual context ownership; they never expose an
+  // Native SDK aliases retain context ownership; they never expose an
   // arbitrary process-wide download ID to another context.
   bool SDKOwns(const std::string& id, int page, int context) const {
     const auto found = records_.find(id);

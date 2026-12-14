@@ -186,7 +186,7 @@ int main() {
            !h.domains->Conflicts("", "Debugger.enable"));
     ++groups;
   }
-  {  // A canceled accepted enable is retained, then actually disabled.
+  {  // A canceled accepted enable is retained, then disabled.
     Harness h;
     size_t failed = 0, released = 0;
     h.domains->Acquire("", 1, Domain::Kind::Factory, 100, [&](bool ok, const std::string&) {
@@ -292,7 +292,7 @@ int main() {
     h.Ack("Debugger.disable");
     ++groups;
   }
-  {  // Author pauses are resumed; genuine target/session closure retires receipts.
+  {  // Author pauses are resumed; target/session closure retires receipts.
     Harness h;
     size_t ready = 0;
     h.Acquire(1, Domain::Kind::Coverage, ready);
@@ -351,7 +351,7 @@ int main() {
     assert(h.domains->PhysicalCount() == 0);
     ++groups;
   }
-  {  // New lease during accepted disable waits ACK and genuine re-enable.
+  {  // New lease during accepted disable waits ACK and re-enable.
     Harness h;
     size_t ready = 0, released = 0;
     h.Acquire(1, Domain::Kind::Coverage, ready);
@@ -422,7 +422,7 @@ int main() {
     assert(h.domains->PhysicalCount() == 0);
     ++groups;
   }
-  {  // Actual coverage controller leases the domain without disabling factory.
+  {  // Coverage controller leases the domain without disabling factory.
     Harness h;
     size_t ready = 0;
     h.Acquire(1, Domain::Kind::Factory, ready);
@@ -557,7 +557,7 @@ int main() {
     assert(h.domains->PhysicalCount() == 0);
     ++groups;
   }
-  {  // Reentrant actual callbacks safely settle state and once-only resume.
+  {  // Reentrant callbacks safely settle state and once-only resume.
     double now = 1;
     size_t sends = 0, ready = 0;
     Domain::Hooks hooks;
@@ -683,7 +683,7 @@ int main() {
     h.domains->Closed();
     ++groups;
   }
-  {  // Raw logical timeout leaves physical receipt until actual channel closure.
+  {  // Raw logical timeout leaves physical receipt until channel closure.
     Harness h;
     auto raw = h.domains->BeginRaw("raw", "Debugger.enable", 10);
     assert(raw);
@@ -780,7 +780,7 @@ int main() {
     h.Ack("Debugger.disable");
     ++groups;
   }
-  {  // Large actual paused metadata is copied whole; suitecut does not cap it.
+  {  // Large paused metadata is copied whole; suitecut does not cap it.
     Harness h;
     size_t ready = 0, captured = 0;
     Domain::Resume resume;
@@ -895,7 +895,7 @@ int main() {
     for (auto& resume : resumes) resume([](bool ok, const std::string&) { assert(!ok); });
     ++groups;
   }
-  {  // An actual protocol error cannot prove raw domain state is unchanged.
+  {  // A protocol error cannot prove raw domain state is unchanged.
     Harness h;
     auto raw = h.domains->BeginRaw("actual", "Debugger.enable", 100);
     assert(raw);
@@ -938,7 +938,7 @@ int main() {
     h.domains->Closed();
     ++groups;
   }
-  {  // Explicit developer author pauses retain actual step/resume receipts.
+  {  // Explicit developer author pauses retain step/resume receipts.
     Harness h;
     size_t ready = 0, pauses = 0, expired = 0, continued = 0, released = 0;
     Domain::Continue next;
@@ -1095,7 +1095,7 @@ int main() {
     h.domains->Closed();
     ++groups;
   }
-  {  // A real pause before initial enable ACK is held through actual policy readiness.
+  {  // A real pause before initial enable ACK is held through policy readiness.
     Harness h;
     size_t ready = 0, pauses = 0;
     Domain::Continue next;
@@ -1142,7 +1142,7 @@ int main() {
     h.domains->Closed();
     ++groups;
   }
-  {  // Accepted developer source receipts survive Release, then actual resume ACK.
+  {  // Accepted developer source receipts survive Release, then resume ACK.
     Harness h;
     size_t released = 0;
     h.domains->AcquireDeveloper(
@@ -1169,7 +1169,7 @@ int main() {
     assert(released == 1);
     ++groups;
   }
-  {  // Actual lease/pause predicates and receipt diagnostics preserve owner kind.
+  {  // Lease/pause predicates and receipt diagnostics preserve owner kind.
     Harness h;
     uint64_t pause = 0;
     Domain::Continue next;
@@ -1232,7 +1232,7 @@ int main() {
     assert(h.domains->PhysicalCount() == 0);
     ++groups;
   }
-  {  // Starting coverage also shares actual policy while the developer stays paused.
+  {  // Starting coverage also shares policy while the developer stays paused.
     Harness h;
     uint64_t pause = 0;
     size_t ready = 0;
@@ -1289,7 +1289,7 @@ int main() {
     h.domains->Closed();
     ++groups;
   }
-  {  // Unsupported attribution fails after the actual pause is retained for resume.
+  {  // Unsupported attribution fails after the pause is retained for resume.
     Harness h;
     size_t rejected = 0;
     h.domains->AcquireScopedDeveloper(
@@ -1312,7 +1312,7 @@ int main() {
     assert(!h.domains->HasLease(1));
     ++groups;
   }
-  {  // An actual factory breakpoint hit bypasses scoped eligibility entirely.
+  {  // A factory breakpoint hit bypasses scoped eligibility entirely.
     Harness h;
     size_t ready = 0, captured = 0;
     Domain::Resume resume;
@@ -1397,7 +1397,7 @@ int main() {
     assert(released == 1);
     ++groups;
   }
-  {  // Reentrant actual channel death cannot publish a stale developer pause.
+  {  // Reentrant channel death cannot publish a stale developer pause.
     Harness h;
     h.domains->AcquireScopedDeveloper(
         "child", 1, 100, [](Dict) { return 100.; },
@@ -1446,7 +1446,7 @@ int main() {
     h.domains->Closed();
     ++groups;
   }
-  {  // Canceling an accepted cache upgrade retains both actual policy ACKs.
+  {  // Canceling an accepted cache upgrade retains both policy ACKs.
     Harness h;
     size_t factory = 0, failed = 0, released = 0;
     h.Acquire(1, Domain::Kind::Factory, factory);
@@ -1486,7 +1486,7 @@ int main() {
     h.domains->Closed();
     ++groups;
   }
-  {  // Actual cache failure closes the channel; no success or synthetic retirement.
+  {  // Cache failure closes the channel; no success or synthetic retirement.
     Harness h;
     size_t factory = 0, failed = 0;
     h.Acquire(1, Domain::Kind::Factory, factory);

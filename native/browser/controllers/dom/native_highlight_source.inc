@@ -42,7 +42,7 @@ bool NativeHighlightSend(const std::string& session, const std::string& method, 
       NativeTargetSessionDetached(session);
     reply(ok && bool(result), error);
   };
-  // Actual late ACKs survive caller cancel/retry/expiry; channel teardown below
+  // Late ACKs survive caller cancel/retry/expiry; channel teardown below
   // is the only alternative retirement boundary. No author by-value projection.
   devtools_.emplace(tool, DevToolsCall{0, std::move(callback), session, true, true, false});
   if (!SubmitDevTools(tool, method, params, session)) {
@@ -150,7 +150,7 @@ void NativeHighlightCommand(int owner, Dict message) {
       Complete(owner, false, "Invalid native highlight disposal identity");
       return;
     }
-    // A token disposer follows its actual Source-owned session, rather than
+    // A token disposer follows its Source-owned session, rather than
     // reacquiring a locator/frame that may now refer to a different document.
     auto controls = NativeHighlights();
     auto reply = [this, owner, generation = operation->generation](
@@ -272,7 +272,7 @@ void NativeHighlightCommand(int owner, Dict message) {
       true);
 }
 // Coverage retains its existing physical actual-ACK contract and original
-// publication deadlines. Shared DOM release can keep another genuine consumer.
+// publication deadlines. Shared DOM release can keep another consumer.
 bool NativeCoverageDOM(const std::string& session, const std::string& method, double deadline,
                        suitecut::CoverageControls::ProtocolReply reply) {
   if (method != "DOM.enable" && method != "DOM.disable") return false;
@@ -306,7 +306,7 @@ bool NativeRawDOM(int owner, uint64_t generation, const std::string& session,
     return true;
   }
   // A raw disable never receives a fabricated positive ACK while another
-  // native owner keeps the actual domain enabled.
+  // native owner keeps the domain enabled.
   if (domains->OtherOwners(session, "raw")) {
     ready(false, "Raw DOM.disable conflicts with native DOM-domain ownership");
     return true;

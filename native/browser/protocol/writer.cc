@@ -56,7 +56,7 @@ auto Writer::QueueWorkWatermark(std::shared_ptr<suitecut::AcceptedReaderWork> re
     header->SetString("writerCut", std::to_string(cut.nonce));
     WorkWatermark created{barrier, std::move(reader), reader_cut, cut, Json(header), false, false};
     // One slot per live barrier; a retired slot is reused, so the table only
-    // grows with barriers that are actually outstanding.
+    // grows with barriers that are outstanding.
     auto slot = std::find_if(watermarks_.begin(), watermarks_.end(),
                              [](const auto& value) { return !value; });
     if (slot == watermarks_.end())

@@ -10,7 +10,7 @@
 #include <vector>
 #include "include/cef_parser.h"
 
-// Transfer actual DOM backend nodes between CEF execution worlds. Every remote
+// Transfer DOM backend nodes between CEF execution worlds. Every remote
 // array/node belongs to the caller's existing native operation object group.
 class SuiteCutQueryNodeTransfer {
  public:

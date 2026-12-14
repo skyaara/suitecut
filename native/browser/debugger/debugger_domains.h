@@ -6,7 +6,7 @@
 #include <string>
 #include "include/cef_values.h"
 namespace suitecut {
-// One real Inspector domain per actual Source/session. Logical timeouts never
+// One real Inspector domain per Source/session. Logical timeouts never
 // retire accepted commands, factory capture receipts or paused execution.
 class DebuggerDomains {
  public:
@@ -25,9 +25,9 @@ class DebuggerDomains {
   using DeveloperExpired = std::function<void(uint64_t, Dict, const std::string&)>;
   struct Hooks {
     std::function<double()> now;
-    // Actual ACK/real channel closure only; false means dispatch not accepted.
+    // ACK/real channel closure only; false means dispatch not accepted.
     std::function<bool(const std::string&, const std::string&, Dict, double, Reply)> send;
-    // Actual current document bootstrap budget, not the original arm budget.
+    // Current document bootstrap budget, not the original arm budget.
     std::function<double(const std::string&, Dict)> pause_deadline;
     std::function<void(uint64_t, Dict, const std::string&)> pause_expired;
     std::function<void(const std::string&, const std::string&)> close_channel;
@@ -51,19 +51,19 @@ class DebuggerDomains {
                               Ready ready);
   void Arm(uint64_t lease, Dict exact_breakpoint_params, Paused paused, Ready ready);
   void Release(uint64_t lease, double cleanup_deadline, Ready ready);
-  // Track an actual Source-owned capture/source/group command. The returned
-  // reservation survives logical cancel. Retire only at actual ACK/closure or
+  // Track a Source-owned capture/source/group command. The returned
+  // reservation survives logical cancel. Retire only at ACK/closure or
   // a transport refusal proving that command was never physically admitted.
   uint64_t Hold(uint64_t lease);
   void Retire(uint64_t receipt);
   // Native registry facts, never timer-based retirement. A failed logical
-  // release may leave HasLease true until actual cleanup ACK/session closure.
+  // release may leave HasLease true until cleanup ACK/session closure.
   bool HasLease(uint64_t lease) const;
   bool IsPaused(uint64_t lease, uint64_t pause) const;
   bool Event(const std::string& method, Dict params, const std::string& session);
   // Raw public commands need a retained receipt even after caller cancellation.
   // Conservative ownership remains after successful raw commands until an
-  // actual uncontended Debugger.disable ACK or genuine session death.
+  // uncontended Debugger.disable ACK or session death.
   uint64_t BeginRaw(const std::string& session, const std::string& method, double deadline);
   void EndRaw(uint64_t receipt, bool actual_ok, bool actually_admitted = true);
   bool Conflicts(const std::string& session, const std::string& raw_method) const;

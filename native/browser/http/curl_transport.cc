@@ -27,7 +27,7 @@ std::string ResponseError(CURLcode result, const NativeCurlTransport::Headers& h
     auto lower = name;
     for (auto& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (lower != "content-encoding") continue;
-    // Preserve the actual header chain, whatever its length.
+    // Preserve the header chain, whatever its length.
     if (!encoding.empty()) encoding += ", ";
     encoding += value;
   }
@@ -157,7 +157,7 @@ struct NativeCurlTransport::Transfer {
         [this](auto bytes) { return data(bytes.data(), bytes.size()); },
         [this] { return Current(); });
     if (!decoder->Configure(encoding)) return DecodeFailure();
-    // HTTP representation emptiness is established by actual transfer
+    // HTTP representation emptiness is established by transfer
     // completion, never solely by a declared Content-Length value.
     return true;
   }
@@ -170,7 +170,7 @@ struct NativeCurlTransport::Transfer {
     }
     encoded_bytes += length;
     if (!decoder->Push({static_cast<const unsigned char*>(bytes), length})) return DecodeFailure();
-    // Finish at the genuine declared end while still inside the write
+    // Finish at the declared end while still inside the write
     // callback, so invalid compressed content cannot enter curl's idle pool.
     if (content_length && encoded_bytes == *content_length && !decoder->Finish())
       return DecodeFailure();
@@ -450,14 +450,14 @@ void NativeCurlTransport::Finish(CURL* handle, CURLcode result) {
   const auto found = active_.find(identified->second);
   if (found == active_.end()) return;
   const auto transfer = found->second;
-  // A custom HEAD upload must send its body, then stop at the actual final
+  // A custom HEAD upload must send its body, then stop at the final
   // response headers. libcurl NOBODY suppresses uploads; reading a HEAD body
   // would instead wait for bytes that the HTTP peer must never send.
   if (result == CURLE_WRITE_ERROR && transfer->head_upload_complete &&
       transfer->response.error.empty())
     result = CURLE_OK;
   // Content validation is our own native observation. Preserve libcurl's
-  // actual completion code/errno instead of publishing a synthetic curlCode.
+  // completion code/errno instead of publishing a synthetic curlCode.
   if (result == CURLE_OK) {
     if (!transfer->Current()) {
       if (transfer->response.error.empty())
@@ -466,7 +466,7 @@ void NativeCurlTransport::Finish(CURL* handle, CURLcode result) {
     } else if (transfer->PrepareDecoder() && transfer->decoder && transfer->encoded_bytes &&
                !transfer->decoder->Finish())
       transfer->DecodeFailure();
-    // An actual successful HTTP transfer with zero representation octets is
+    // A successful HTTP transfer with zero representation octets is
     // empty, even if encoding metadata is present. Header validation above
     // still applies. Any nonempty compressed stream requires codec completion;
     // partial HTTP framing keeps its real curl failure and never enters here.

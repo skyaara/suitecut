@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Included inside Source. The first empty CEF document is kept free of authored
 // context scripts. Native renderer overrides ACK, then current authored init
-// scripts are installed in that same actual initial empty document. Public operations still wait
-// for Source's actual ready packet.
+// scripts are installed in that same initial empty document. Public operations still wait
+// for Source's ready packet.
 std::shared_ptr<const suitecut::ContextSettings> context_settings_;
 std::shared_ptr<suitecut::ContextSettingsPage> settings_page_;
 bool initial_empty_document_ = false, initial_empty_ready_ = false;
@@ -349,7 +349,7 @@ void SettingsChild(const std::string& session, suitecut::ContextSettingsPage::Re
     return;
   }
   auto steps = context_settings_->Plan(false, width_, height_, scale_);
-  // Media uses the actual page controller, including later page-level updates.
+  // Media uses the page controller, including later page-level updates.
   steps.erase(std::remove_if(steps.begin(), steps.end(),
                              [](const auto& step) {
                                return step.method == "Emulation.setEmulatedMedia" ||
@@ -368,7 +368,7 @@ void SettingsChild(const std::string& session, suitecut::ContextSettingsPage::Re
 }
 
 // CEF invokes auth on IO. context_settings_ is an immutable constructor-owned
-// snapshot, published with the actual CefClient and never reset on page close.
+// snapshot, published with the CefClient and never reset on page close.
 bool GetAuthCredentials(CefRefPtr<CefBrowser> browser, const CefString& url, bool proxy,
                         const CefString& host, int port, const CefString& realm,
                         const CefString& scheme, CefRefPtr<CefAuthCallback> callback) override {

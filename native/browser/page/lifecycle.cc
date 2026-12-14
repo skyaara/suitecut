@@ -872,7 +872,7 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   event_waiters_.clear();
   event_history_.clear();
   event_history_bytes_ = 0;
-  native_file_selection_.reset();  // Actual OnBeforeClose retires any blocked native lane.
+  native_file_selection_.reset();  // OnBeforeClose retires any blocked native lane.
   folder_observers_.clear();
   folder_operation_ = 0;
   folder_generation_ = 0;

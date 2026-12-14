@@ -21,7 +21,7 @@ inline void RegisterSuiteCutInitScheme(CefRawPtr<CefSchemeRegistrar> registrar) 
                                  CEF_SCHEME_OPTION_FETCH_ENABLED);
 }
 // Browser-owned immutable snapshots, published on UI and read on IO. Factories
-// bind actual CefRequestContext identity; page-supplied IDs never select data.
+// bind CefRequestContext identity; page-supplied IDs never select data.
 class SuiteCutInitSnapshotStore : public std::enable_shared_from_this<SuiteCutInitSnapshotStore> {
  public:
   struct Lease {

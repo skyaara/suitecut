@@ -208,7 +208,7 @@ auto Source::NativeReadResponseBody(const std::string& session, const std::strin
           }
         },
         [] { return Now(); }, [this] { WakeDeadlines(); });
-  // HAR owns logical timeout. This callback settles only on actual CDP ACK
+  // HAR owns logical timeout. This callback settles only on CDP ACK
   // or real channel close, preserving native physical-read accounting.
   response_reads_->Read(session, request, deadline, std::move(reply));
 }

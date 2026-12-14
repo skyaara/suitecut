@@ -65,7 +65,7 @@ inline std::optional<InitStartupSnapshot> DecodeInitStartupSnapshot(std::string_
 }
 
 // Renderer-thread-only, opt-in data ledger. Trusted native adapters supply the
-// actual owner/document/readiness identities. No renderer/author packet can
+// owner/document/readiness identities. No renderer/author packet can
 // invoke these methods by itself. The current bootstrap does not call this.
 class InitStartupSelections {
  private:
@@ -209,7 +209,7 @@ class InitStartupSelections {
       if (document.frame.empty() || document.frame.find('\0') != std::string::npos ||
           !document.sequence || document.sequence <= record.last_document)
         return {};
-      // Consume the genuine creation attempt even on cache/readiness miss. The
+      // Consume the creation attempt even on cache/readiness miss. The
       // caller must take its unchanged fallback; this realm cannot be upgraded
       // later after author execution just because a new cache entry arrives.
       record.last_document = document.sequence;

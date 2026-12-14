@@ -9,7 +9,7 @@
 #include <vector>
 namespace suitecut {
 // A native assertion clock decision is not an observed mismatch. Publication
-// remains held until the actual Source query/group owner is physically ready.
+// remains held until the Source query/group owner is physically ready.
 class AssertionDeadlineControls {
  public:
   enum class Verdict { Hold, Deadline, HardFailure };

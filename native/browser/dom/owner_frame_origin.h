@@ -7,8 +7,8 @@
 
 namespace suitecut {
 // An exact Inspector resolve error is not sufficient evidence of no owner:
-// Chromium also uses it for an invalid execution context. A genuinely pinned
-// unique context and its actual Document are validated on both sides of the
+// Chromium also uses it for an invalid execution context. A pinned
+// unique context and its Document are validated on both sides of the
 // resolve before the missing-live-frame alternative is accepted. Native callers
 // retain the original operation deadline, group and physical command leases.
 class OwnerFrameOrigin : public std::enable_shared_from_this<OwnerFrameOrigin> {

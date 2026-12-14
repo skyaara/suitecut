@@ -209,7 +209,7 @@ class ContextVideoFile {
     (void)OpenIn(dir);
     if (unlinkat(dir.get(), name_.c_str(), 0))
       throw std::runtime_error("Cannot delete native video artifact");
-    removed = true;  // Actual unlink is retained even if later durability/cancel checks fail.
+    removed = true;  // Unlink is retained even if later durability/cancel checks fail.
     if (fsync(dir.get()))
       throw std::runtime_error("Native video artifact deleted but directory flush failed");
   }

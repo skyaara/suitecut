@@ -26,7 +26,7 @@ int main() {
   assert(result && result->GetString("url") == "https://native.test/b" &&
          result->GetString("method") == "PUT" && result->GetString("body").empty() &&
          result->GetList("headers")->GetSize() == 0 && result->GetInt("timeoutMs") == 0);
-  // No redirect/retry count caps: counts past the old 100 pass through.
+  // No redirect/retry count caps: counts past 100 pass through.
   {
     const auto many = suitecut::NativeRouteFetchRequest(
         request, Parse(R"({"maxRetries":101,"maxRedirects":500})"), 1, 100, 200, error);
@@ -45,8 +45,8 @@ int main() {
   assert(suitecut::NativeRouteFetchDeadline(Parse(R"({"timeoutMs":0})"), 1, 100, 90, error) == 90);
   assert(suitecut::NativeRouteFetchDeadline(Parse(R"({"timeoutMs":2147483647})"), 1, 100, 90,
                                             error) == 90);
-  // Genuine NetworkControls pause, command/cancel, and lease lifetime. The
-  // HTTP producer is controlled here; this does not claim actual HTTP/CEF IO.
+  // NetworkControls pause, command/cancel, and lease lifetime. The
+  // HTTP producer is controlled here; this does not claim HTTP/CEF IO.
   for (int mode : {0, 1, 2, 3, 4, 5}) {
     double now = 1;
     std::vector<Dict> events;

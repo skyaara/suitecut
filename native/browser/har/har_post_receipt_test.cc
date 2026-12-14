@@ -107,7 +107,7 @@ int main() {
              ->GetString("text") == "new");
   capture.Stop(1);
   assert(capture.physical() == 0);
-  // A genuine original body already captured from raw metadata is authoritative.
+  // An original body already captured from raw metadata is authoritative.
   // A later Fetch-only missing-body lookup must not replace or pin it again.
   assert(capture.Start(1));
   auto raw = CefDictionaryValue::Create();

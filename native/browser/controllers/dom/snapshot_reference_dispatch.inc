@@ -37,7 +37,7 @@ void ReferenceSubmit(int owner, uint64_t generation, const std::string& session,
   settlement->physical = std::move(physical);
   settlement->done = std::move(done);
   // Register before CEF submission: a real ACK may be delivered synchronously.
-  // Every actual ACK is delivered, including after cancel/retry. Consumers
+  // Every ACK is delivered, including after cancel/retry. Consumers
   // settle physical registry ownership before checking logical continuation.
   const auto [position, inserted] =
       devtools_.emplace(tool, DevToolsCall{owner,

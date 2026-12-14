@@ -134,7 +134,7 @@ void WireScopePSLAndExpiry() {
   CHECK(all[1].identity > all[0].identity);
   // Host-only provenance is part of the authoritative wire store even though
   // the public storage-state format has only domain spelling.
-  // Public URL selection uses a domain criterion; actual sending still
+  // Public URL selection uses a domain criterion; sending still
   // respects host-only provenance, as independently checked above.
   CHECK(Cookies(jar, {"http://sub.a.b.one.com/"}).size() == 1);
   Receive(jar, "http://a.b.one.com/expire",
@@ -323,7 +323,7 @@ void ActualAllocationAccounting() {
     const std::vector<Jar::Input> two{second_large};
     CHECK(second.Import(two, clock_now, error));
     CHECK(upstream.current == first.AllocatedBytes() + second.AllocatedBytes());
-    // A transactional replacement retains the old actual allocations until the
+    // A transactional replacement retains the old allocations until the
     // new list commits; a rejected wire update changes nothing.
     const auto old = Cookies(first);
     const auto bytes = first.AllocatedBytes();

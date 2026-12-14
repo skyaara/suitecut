@@ -14,7 +14,7 @@
 
 namespace suitecut {
 // ExtraInfo has a physical ID shared by every redirect hop and no URL/hop ID.
-// Match its receipt FIFO only to hops explicitly marked by genuine protocol
+// Match its receipt FIFO only to hops explicitly marked by protocol
 // redirectHasExtraInfo/hasExtraInfo. A late receipt can never become the next
 // hop's headers merely because that request is currently in the map. Request
 // and response receipts each use their own instance and native stream.

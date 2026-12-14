@@ -12,7 +12,7 @@ struct SuiteCutCaptureRect {
   int x = 0, y = 0, width = 0, height = 0;
 };
 
-// The published rectangle and actual fitted pixels share exactly this rounding.
+// The published rectangle and fitted pixels share exactly this rounding.
 inline bool SuiteCutCaptureContentRect(int source_width, int source_height, int canvas_width,
                                        int canvas_height, SuiteCutCaptureRect& rect) {
   // No suitecut size cap. libyuv takes an int stride, so a row of BGRA must fit

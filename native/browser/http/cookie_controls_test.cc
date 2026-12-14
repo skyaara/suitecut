@@ -81,7 +81,7 @@ int main() {
                        ++closed;
                      });
   }
-  // No concurrent cookie operation cap: all 200 reach the actual channel.
+  // No concurrent cookie operation cap: all 200 reach the channel.
   assert(controls->Physical() == 200 && calls.size() == 200);
   controls->Closed(7);
   assert(controls->Physical() == 200 && closed == 200);
@@ -91,7 +91,7 @@ int main() {
     call.reply(false, nullptr, "Actual channel close");
   }
   assert(controls->Physical() == 0 && complete == 3);
-  // Public URL selection agrees with the actual native loopback cookie wire
+  // Public URL selection agrees with the native loopback cookie wire
   // policy, while external HTTP and domain/path boundaries remain restricted.
   for (const auto* host : {"localhost", "127.0.0.1", "[::1]"}) {
     auto actual = raw->Copy(false);
@@ -126,7 +126,7 @@ int main() {
       Parse(R"({"partitionKey":"https://example.test","secure":false})"), error));
   assert(!suitecut::CookieControls::Partition(
       Parse(R"({"partitionKeyHasCrossSiteAncestor":false})"), error));
-  // Actual cookie records remain native-owned through private V8 matching and
+  // Cookie records remain native-owned through private V8 matching and
   // exact partition-aware deletion acknowledgements under the same deadline.
   const auto pattern = Parse(R"({"filter":{"name":{"sourceJSON":"\"^chip\"","flags":"g"}}})");
   controls->Handle(100, 7, "clearCookies", pattern, 7000, done);

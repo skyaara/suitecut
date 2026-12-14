@@ -13,7 +13,7 @@
 #include "include/cef_parser.h"
 
 namespace suitecut {
-// Optional byte retention for genuinely streamed image resources. This never
+// Optional byte retention for streamed image resources. This never
 // enables Network durable messages and never retains Document resources.
 // Physical command receipts live independently of cache entries.
 class NativeResponseStreams {
@@ -34,7 +34,7 @@ class NativeResponseStreams {
       // Chromium's streaming bit spans a physical redirect ID. Re-enabling on
       // a later hop could duplicate already-streamed bytes in bufferedData.
       // Retain no redirected image body until that behavior is independently
-      // joined to genuine byte offsets; the primary body API stays untouched.
+      // joined to byte offsets; the primary body API stays untouched.
       if (!actual->HasKey("redirectResponse"))
         Start(session, request, actual->GetString("type"), now_() + 30000);
     } else if (method == "Network.dataReceived")
@@ -166,7 +166,7 @@ class NativeResponseStreams {
     if (actual_ok) {
       const auto parsed = CefParseJSON(actual_json, JSON_PARSER_RFC);
       const auto actual = parsed ? parsed->GetDictionary() : nullptr;
-      // Preserve malformed metadata and nonempty genuine primary bodies for
+      // Preserve malformed metadata and nonempty primary bodies for
       // the existing response reader to validate; this is no replacement API.
       if (!actual || actual->GetType("body") != VTYPE_STRING ||
           actual->GetType("base64Encoded") != VTYPE_BOOL || !actual->GetString("body").empty())
@@ -210,7 +210,7 @@ class NativeResponseStreams {
     for (const auto& [key, entry] : entries_)
       if (key.starts_with(session + "\n")) keys.push_back(key);
     for (const auto& key : keys) Erase(key);
-    // This is an actual target channel close, so outstanding physical replies
+    // This is a target channel close, so outstanding physical replies
     // belonging to that exact session can no longer arrive.
     for (auto it = physical_.begin(); it != physical_.end();)
       if (it->second.session == session) {
@@ -253,7 +253,7 @@ class NativeResponseStreams {
   size_t bytes() const { return bytes_; }
   // Completed cache entries do not keep a 100 Hz owner timer alive. Their
   // fixed age is checked by Body; storage is swept on admission, existing
-  // owner ticks, or actual Close.
+  // owner ticks, or Close.
   bool NeedsTick() const { return !physical_.empty(); }
 
  private:

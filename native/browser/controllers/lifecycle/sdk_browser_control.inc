@@ -70,7 +70,7 @@ void SDKBrowserHARWait(int id, uint64_t generation) {
     Complete(id, false, "Native HAR capture is unavailable");
     return;
   }
-  // The native recorder admits one consumer per context. Its actual `_owner`
+  // The native recorder admits one consumer per context. Its `_owner`
   // identity lets the Page facade publish only records observed by this Source.
   // Do not infer ownership from URL, timing, worker proximity or frame guesses.
   auto log = result->GetDictionary("log");

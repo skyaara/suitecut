@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Included inside a worker owner (a page's Source, the context workers' Client)
-// after worker_controller.inc. Console references stay in their actual worker
+// after worker_controller.inc. Console references stay in their worker
 // Runtime session and are never adopted into a DOM frame. The owner supplies
 // WorkerConsoleTargetHeld, which may answer or defer a command for a target
 // that is not ready for it: worker_console_publication.inc for a page,

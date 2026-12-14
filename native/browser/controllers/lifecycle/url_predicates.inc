@@ -23,7 +23,7 @@ void PollURLPredicate(int id, std::uint64_t generation, Dict config) {
     return;
   }
   const auto frame = browser_->GetMainFrame();
-  // CEF can replace the main frame during navigation. The actual page owner
+  // CEF can replace the main frame during navigation. The page owner
   // still exists; keep the original operation/deadline and retry its frame.
   if (!frame) {
     CefPostDelayedTask(TID_UI, new Task([self = CefRefPtr<Source>(this), id, generation, config] {

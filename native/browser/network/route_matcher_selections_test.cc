@@ -57,7 +57,7 @@ int main() {
   assert(leases.Finish(ticket.token, ticket.scope, ticket.id));
   assert(other_selections.Result(ticket, true, 2));
   assert(done && selected == "host" && !policy->available());
-  // Actual removal/id reuse during user code cannot select the replacement.
+  // Removal/id reuse during user code cannot select the replacement.
   registry.Clear();
   assert(registry.Register("reuse", "**/*", 1, false, true));
   done = false;
@@ -70,7 +70,7 @@ int main() {
   assert(leases.Finish(ticket.token, scope, ticket.id));
   assert(selections.Result(ticket, true, 1));
   assert(done && selected.empty());
-  // A queued callback delivered after actual removal skips the unavailable
+  // A queued callback delivered after removal skips the unavailable
   // original policy; it must not abort the request as an invalid author result.
   registry.Clear();
   assert(registry.Register("remaining", "**/*", 0));
@@ -99,7 +99,7 @@ int main() {
     bool skipped_early = false;
     assert(selections.Result(ticket, std::nullopt, 1, &skipped_early));
     assert(skipped_early && done && selected == "remaining");
-    assert(leases.size() == size_t(running));  // Issued retires; genuinely Running never does.
+    assert(leases.size() == size_t(running));  // Issued retires; Running never does.
     if (running) assert(leases.Finish(ticket.token, scope, ticket.id));
   }
   // Replaying an older false receipt cannot decide a subsequent candidate.
@@ -120,7 +120,7 @@ int main() {
   assert(leases.Finish(ticket.token, scope, ticket.id));
   assert(selections.Result(ticket, true, 1));
   assert(done && selected == "older");
-  // Invalid async results retire logically but retain genuine running work.
+  // Invalid async results retire logically but retain running work.
   done = false;
   assert(selections.Select(registry.Match("https://real.test/a"), "https://real.test/a", 100, 0, 0,
                            complete));
@@ -148,7 +148,7 @@ int main() {
   selections.Clear();
   assert(!done && leases.running() == 1);
   assert(leases.Finish(ticket.token, scope, ticket.id));
-  // Per-owner publication does not borrow another channel, and actual owner
+  // Per-owner publication does not borrow another channel, and owner
   // closure retires only its logical continuation, retaining real running work.
   done = false;
   bool owner_done = false;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Registration retains immutable actual token/document identities. The real
+// Registration retains immutable token/document identities. The real
 // query path borrows its native group for each observation; resident policy
 // must not pin a retired group after navigation or snapshot replacement.
 std::function<bool()> LocatorHandlerReferences(Dict target, std::string& error) {

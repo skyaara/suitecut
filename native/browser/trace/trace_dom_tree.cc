@@ -145,7 +145,7 @@ bool TraceDOMTree::Convert(Dict captured, const std::vector<std::string>& comput
       }
       if (i) children_[parent].push_back(i);
     }
-    // Skip genuine iframe nodes under the actual HEAD tree, including shadows.
+    // Skip iframe nodes under the HEAD tree, including shadows.
     for (size_t i = 0; i < count && ok_; ++i) {
       const auto name = String(strings_, names_, i, ok_);
       const int parent = parents->GetInt(i);
@@ -158,7 +158,7 @@ bool TraceDOMTree::Convert(Dict captured, const std::vector<std::string>& comput
           }
       }
     }
-    // CDP identifies actual embedded documents by document-table index.
+    // CDP identifies embedded documents by document-table index.
     // A head iframe's descendant document cannot become a rendered snapshot.
     if (auto embedded = nodes->GetDictionary("contentDocumentIndex")) {
       auto indices = embedded->GetList("index"), values = embedded->GetList("value");

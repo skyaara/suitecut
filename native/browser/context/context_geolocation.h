@@ -27,7 +27,7 @@ struct NativeGeolocationValue {
 };
 // UI-thread desired state plus real target callback ownership. Logical timeout
 // or cancellation does not retire a dispatched update, unlock the context, or
-// invent an ACK. The sender must callback only for an actual protocol result,
+// invent an ACK. The sender must callback only for a protocol result,
 // failed submission, or destruction of that exact native target/channel.
 class NativeContextGeolocation {
  public:
@@ -220,7 +220,7 @@ class NativeContextGeolocation {
             target->second.in_flight = false;
             const auto state = states_.find(target->second.context);
             if (state == states_.end()) return;
-            // An update arriving during initial bootstrap waits behind its genuine
+            // An update arriving during initial bootstrap waits behind its
             // outstanding command. A stale bootstrap ACK cannot make Source ready.
             const auto active = updates_.find(state->second.owner);
             if (ok && state->second.revision != setting_revision &&

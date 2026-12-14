@@ -64,7 +64,7 @@ int main() {
   assert(diagnostics->GetInt("networkBodyOwners") == 0);
   assert(ack.size() == 1);
   ack[0](true, "");
-  // Native HAR fallback cooperates with actual ordinary route order, without
+  // Native HAR fallback cooperates with ordinary route order, without
   // inventing a callback lease for replay or rematching an overridden URL.
   controls.UnbindReplay("native-har", [](bool ok, const std::string&) { assert(ok); });
   auto register_route =
@@ -93,7 +93,7 @@ int main() {
   assert(!finished && sent.back().first == "Fetch.continueRequest");
   ack.back()(true, "");
   assert(finished);
-  // Default notFound abort is genuine Fetch failure, with no fake response.
+  // Default notFound abort is Fetch failure, with no fake response.
   controls.UnbindReplay("har-fallback", [](bool ok, const std::string&) { assert(ok); });
   assert(controls.BindReplay("har-abort", "**", replay, false,
                              [](bool ok, const std::string&) { assert(ok); }));

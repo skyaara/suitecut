@@ -51,7 +51,7 @@ class NativeRouteCallbackWaits {
     entries_.erase(found);
     reply(false, error);
   }
-  // Convenience for a snapshot whose actual remove ACK already arrived. The
+  // Convenience for a snapshot whose remove ACK already arrived. The
   // production two-stage adapter reserves the observer before mutating policy.
   bool Wait(int operation, int context, NativeRouteCallbackSnapshot snapshot, double deadline,
             Reply reply) {

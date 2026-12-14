@@ -42,7 +42,7 @@ int main() {
   callbacks.back()(true, json);
   callbacks.back()(true, json);
   assert(reads.physical() == 0 && received.size() == 1 && received[0] == exact);
-  // Logical timeouts retain all actual pending callbacks; there is no reader cap.
+  // Logical timeouts retain all pending callbacks; there is no reader cap.
   for (int i = 0; i < 64; ++i) {
     reads.Read("actual-worker-session", "actual-request", 31, reply);
   }
@@ -56,7 +56,7 @@ int main() {
     callbacks[i](true, json);
   }
   assert(reads.physical() == 0 && received.size() == 2);
-  // A genuine close settles remaining callers before ignoring late CDP replies.
+  // A close settles remaining callers before ignoring late CDP replies.
   reads.Read("actual-worker-session", "actual-request", 61, reply);
   reads.Close();
   assert(errors == 65 && reads.physical() == 0);

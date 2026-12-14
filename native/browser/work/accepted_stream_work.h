@@ -61,7 +61,7 @@ class AcceptedReaderWork {
     }
     return created.ticket;
   }
-  // The UI task may genuinely enter/return before CefPostTask's caller resumes.
+  // The UI task may enter/return before CefPostTask's caller resumes.
   bool PostingReturned(NativeStreamTicket ticket, bool accepted) noexcept {
     std::lock_guard lock(mutex_);
     auto* row = Find(ticket);
@@ -78,7 +78,7 @@ class AcceptedReaderWork {
     return true;
   }
   // Only before a backend call was attempted, e.g. task allocation failure or
-  // actual reply-credit reservation refusal. Never use for timeout/cancellation.
+  // reply-credit reservation refusal. Never use for timeout/cancellation.
   bool NeverPosted(NativeStreamTicket ticket) noexcept {
     std::lock_guard lock(mutex_);
     auto* row = Find(ticket);

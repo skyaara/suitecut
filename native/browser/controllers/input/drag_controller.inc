@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Include inside Source. Uses actual browser drag data and trusted protocol input.
+// Include inside Source. Uses browser drag data and trusted protocol input.
 struct NativeDragWork {
   int owner = 0;
   uint64_t generation = 0;
@@ -111,7 +111,7 @@ void NativeDragTarget(std::shared_ptr<NativeDragWork> work) {
       Complete(work->owner, true);
       return;
     }
-    // A renderer barrier orders genuine dragstart/interception before drop.
+    // A renderer barrier orders dragstart/interception before drop.
     Evaluate(
         work->owner, "true",
         [this, work](bool ok, const std::string& json) {
@@ -323,7 +323,7 @@ bool NativeManualInput(std::shared_ptr<InputWork> work, const std::string& metho
     work->busy = true;
     operation_sessions_[work->owner] = "";
     // Interception clears Chromium's DragController state, so cancelDragging
-    // would ACK without ending this genuine intercepted source drag.
+    // would ACK without ending this intercepted source drag.
     DevTools(work->owner, "Input.dispatchDragEvent",
              NativeManualDragPacket("dragCancel", manual_drag_),
              [this, work, method, params, done](bool ok, const std::string& json) {

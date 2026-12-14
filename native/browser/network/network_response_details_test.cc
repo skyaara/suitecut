@@ -100,7 +100,7 @@ int main() {
   security->SetDouble("validFrom", 1700000000.);
   assert(project(source)->HasKey("securityDetails"));
   // Navigation replies and network events share this fresh bounded projection.
-  // Actual Chromium TLS dictionaries include many additional protocol fields.
+  // Chromium TLS dictionaries include many additional protocol fields.
   auto raw = CefDictionaryValue::Create();
   raw->SetString("url", "https://native.test/secure");
   raw->SetInt("status", 200);

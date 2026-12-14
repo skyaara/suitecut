@@ -73,7 +73,7 @@ class RetainedSourceLeases {
     Ticket ticket;
     uint64_t emission = 0, nonce = 0, accepted = 0;
   };
-  // Supplied only from the one existing actual host waitpid/descendant domain.
+  // Supplied only from the one existing host waitpid/descendant domain.
   // channel_drained includes already-queued authenticated startup receipts.
   struct HostRetirement {
     Host host;
@@ -151,7 +151,7 @@ class RetainedSourceLeases {
                      : State::Active;
     return true;
   }
-  // Every actual Source accepted operation must enter this ledger before its
+  // Every Source accepted operation must enter this ledger before its
   // backend admission. A timeout/request cancellation never retires it.
   bool Accepted(const Ticket& ticket, uint64_t emission, uint64_t operation, double now) {
     auto* row = Next(ticket, emission, now);

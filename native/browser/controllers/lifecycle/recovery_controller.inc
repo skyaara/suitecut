@@ -4,8 +4,8 @@ uint64_t renderer_views_ = 0, failed_renderer_views_ = 0, recovery_after_rendere
          recovery_after_navigation_ = 0;
 bool recovery_requested_ = false;
 // Reload has no direct CEF acknowledgment. Each joining handler retains an
-// actual receipt until the new renderer/document/Runtime barrier below, or
-// actual page destruction. Logical navigation cancellation cannot retire it.
+// receipt until the new renderer/document/Runtime barrier below, or
+// page destruction. Logical navigation cancellation cannot retire it.
 std::map<uint64_t, std::shared_ptr<suitecut::NativeLocatorHandlerAsyncWork>>
     recovery_handler_receipts_;
 double recovery_handler_cleanup_deadline_ = 0;

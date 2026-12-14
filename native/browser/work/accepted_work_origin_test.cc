@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Authored and UNCOMPILED. Actual Source classification/Engine barrier is absent.
+// Authored and UNCOMPILED. Source classification/Engine barrier is absent.
 #include "work/accepted_work_origin.h"
 #include <cassert>
 #include <iostream>

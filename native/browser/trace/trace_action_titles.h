@@ -147,7 +147,7 @@ inline std::string TraceActionTitle(CefRefPtr<CefDictionaryValue> request, const
   if (method == "selectOption") return "Select option" + target;
   if (method == "dragTo") return "Drag" + target;
   if (method == "expect") return "Assert" + target;
-  // Unknown future native methods still retain their actual method name.
+  // Unknown future native methods still retain their method name.
   return method;
 }
 }  // namespace suitecut

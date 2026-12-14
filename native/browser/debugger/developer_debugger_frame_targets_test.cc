@@ -234,7 +234,7 @@ int main() {
     h.Close(6, child, h.Token(5));
     ++groups;
   }
-  {  // Independent actual OOPIF agents coexist and cannot exchange native tokens.
+  {  // Independent OOPIF agents coexist and cannot exchange native tokens.
     Host h;
     const auto a = h.Observe("a", "actual-a", 11), b = h.Observe("b", "actual-b", 12);
     h.Open(1, a);
@@ -266,7 +266,7 @@ int main() {
     h.Close(3, oopif, h.Token(2));
     ++groups;
   }
-  {  // A canceled open retains the actual channel incarnation through late ACKs.
+  {  // A canceled open retains the channel incarnation through late ACKs.
     Host h;
     const auto old = h.Observe("child", "actual-child-session", 5);
     h.Open(1, old);
@@ -323,7 +323,7 @@ int main() {
     ++groups;
   }
   {  // The real controlled channel boundary has already drained its domain
-    // callbacks. Manager fanout then needs no heap, even under actual new denial.
+    // callbacks. Manager fanout then needs no heap, even under new denial.
     Host h;
     const auto pin = h.Observe("child", "actual-child-session", 7);
     h.Open(1, pin);
@@ -345,7 +345,7 @@ int main() {
     assert(!failed && denied_allocations == before && !h.targets->Live());
     ++groups;
   }
-  {  // Actual host closure snapshots all preexisting records without allocating
+  {  // Host closure snapshots all preexisting records without allocating
     // after its closed flag is set. No pending Core public callbacks are claimed.
     Host h;
     const auto a = h.Observe("a", "actual-a", 7), b = h.Observe("b", "actual-b", 8);

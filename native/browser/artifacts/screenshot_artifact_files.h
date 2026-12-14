@@ -7,7 +7,7 @@
 #include <vector>
 namespace suitecut {
 // A background native file operation. The caller retains its physical job and
-// PNG byte reservations until this function returns after actual close/rollback.
+// PNG byte reservations until this function returns after close/rollback.
 // The assertion outcome is already frozen; this independent finalization clock
 // cannot start another capture or extend the original assertion deadline.
 struct ScreenshotArtifactPublication {

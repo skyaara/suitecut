@@ -22,7 +22,7 @@
 #include "observability/console_journal.h"
 
 // Controlled command/scheduling seams exercise the real owned native module.
-// Actual worker author execution, contexts and browser lifecycle need live proof.
+// Worker author execution, contexts and browser lifecycle need live proof.
 namespace {
 double clock_value = 100;
 double Now() { return clock_value; }
@@ -288,7 +288,7 @@ void CheckConsoleGenerationOwnership() {
                std::to_string(source->worker_targets_.at("worker-A").generation));
 
     assert(source->worker_handles_.size() == 1 && source->worker_console_arguments_.size() == 1);
-    // A genuine handle index in this registry must not authorize a caller's
+    // A handle index in this registry must not authorize a caller's
     // other physical Inspector owner, even when target IDs/generations match.
     auto wrong = Request("dispose");
     wrong->SetInt("handle", handle);

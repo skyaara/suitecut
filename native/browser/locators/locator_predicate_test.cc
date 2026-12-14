@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Actual Source include with controlled Inspector receipts and production leases.
+// Source include with controlled Inspector receipts and production leases.
 #include <cassert>
 #include <functional>
 #include <iostream>

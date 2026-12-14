@@ -50,7 +50,7 @@ int main() {
       !suitecut::HTTPEncodeHeaderValue(
           u"\u043d\u0435\u0434\u043e\u043f\u0443\u0441\u0442\u0438\u043c\u043e\u0435", encoded) &&
       encoded.empty());
-  // No header value length cap: past the old 65536 units encodes whole.
+  // No header value length cap: past 65536 units encodes whole.
   assert(suitecut::HTTPEncodeHeaderValue(std::u16string(262144, u'a'), encoded) &&
          encoded.size() == 262144);
   assert(suitecut::HTTPEncodeHeaderValue(std::u16string(65536, u'a'), encoded) &&

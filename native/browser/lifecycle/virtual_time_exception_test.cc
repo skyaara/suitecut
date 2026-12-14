@@ -209,7 +209,7 @@ int main() {
     f.Ack(4);
     f.ReachTarget();
     f.Ack(10);
-    // No receipt byte cap: exception text past the old 65536 bytes is reported whole.
+    // No receipt byte cap: exception text past 65536 bytes is reported whole.
     assert(!f.done.back().ok && f.done.back().error.size() > 65537 &&
            f.done.back().error.ends_with(": " + std::string(65537, 'x')));
   }

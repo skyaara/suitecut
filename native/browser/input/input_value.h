@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-// Read actual control state in its native utility realm. Reading does not
+// Read control state in its native utility realm. Reading does not
 // acquire focus, scroll, alter selection, or require an enabled/visible control.
 inline constexpr const char* kSuiteCutInputValue = R"JS((element) => {
   const accepts = target => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;

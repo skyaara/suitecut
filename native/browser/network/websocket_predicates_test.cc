@@ -23,7 +23,7 @@ static std::string Json(Dict value) {
 
 // Execute the exact Source include. CEF dictionaries, socket journal and native
 // operation/candidate ownership are real; only Writer admission and time are
-// controlled. This does not represent an actual browser or Engine barrier.
+// controlled. This does not represent a browser or Engine barrier.
 struct SourceFixture {
   struct Packet {
     Dict header;
@@ -181,7 +181,7 @@ int main() {
            source.results.back().error.find("Timeout") != std::string::npos);
     assert(source.event_predicates_.PendingBytes() == 0);
   }
-  // A close predicate receives the genuine close instead of the early-close
+  // A close predicate receives the close instead of the early-close
   // failure reserved for other socket events.
   {
     SourceFixture source;

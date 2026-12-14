@@ -5,7 +5,7 @@
 #include <string>
 #include <utility>
 namespace suitecut {
-// A genuine child wait receipt survives releasing that wait only as a one-shot
+// A child wait receipt survives releasing that wait only as a one-shot
 // first-document creation token. It never asserts the renderer is still held.
 class PristineChildCreation {
  public:

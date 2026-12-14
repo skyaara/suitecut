@@ -549,7 +549,7 @@ int main() {
     h->Close();
     ++groups;
   }
-  // YAML uses the same actual multi-frame coordinator and final CommitBatch.
+  // YAML uses the same multi-frame coordinator and final CommitBatch.
   {
     CefRefPtr<Harness> h = new Harness();
     auto root = h->Start(false);

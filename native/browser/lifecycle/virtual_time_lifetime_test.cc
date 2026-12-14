@@ -59,7 +59,7 @@ int main() {
     assert(!f.clock.Begin({1, 1, Clock::Action::Advance, 0, 10000}, 0));
     assert(!f.clock.OwnsTarget());
   }
-  // Genuine native controller transitions; the Source event selection itself
+  // Native controller transitions; the Source event selection itself
   // still requires matching-build browser receipts.
   {
     Fixture f;

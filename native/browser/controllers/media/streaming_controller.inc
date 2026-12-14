@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included inside authored Source; Engine retains actual publisher children.
+// Included inside authored Source; Engine retains publisher children.
 #if defined(OS_LINUX) || defined(__APPLE__)
 static Dict StreamingResult(const std::string& stream, const suitecut::StreamPipelineResult& result,
                             const std::string& phase, const std::string& client_token) {
@@ -188,7 +188,7 @@ void StreamingCommand(int id, uint64_t generation, Dict message) {
                                                   self->engine_.streaming()->ClientToken(stream))));
           },
           message->GetString("clientToken").ToString());
-      // This is the Engine's actual allocated identity, before encoded ACK.
+      // This is the Engine's allocated identity, before encoded ACK.
       // It permits native status observation of a real initial outage without
       // guessing stream IDs or extending the original start deadline.
       const auto starting = Json(StreamingResult(stream, controls->Status(stream), "starting",

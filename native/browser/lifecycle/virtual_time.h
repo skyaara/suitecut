@@ -11,7 +11,7 @@
 #include <string_view>
 
 namespace suitecut {
-// Genuine renderer virtual-time budget control. This is deliberately narrower
+// Renderer virtual-time budget control. This is deliberately narrower
 // than a fake-JavaScript clock: no Date/timer implementation is replaced.
 class NativeVirtualTime {
  public:
@@ -69,7 +69,7 @@ class NativeVirtualTime {
   void Closed();
   void TargetChanged() { FailClosed("Native virtual time current-document scope changed"); }
   Snapshot State() const;
-  // Ownership begins before install ACK and lasts through actual target close.
+  // Ownership begins before install ACK and lasts through target close.
   bool OwnsTarget() const;
 
  private:

@@ -7,7 +7,7 @@
 #include <string>
 #include "debugger/developer_debugger_controls.h"
 namespace suitecut {
-// One Source's captured frame controllers. Records carry actual immutable
+// One Source's captured frame controllers. Records carry immutable
 // observer/session/attachment/document identities; request frame text selects
 // only the initial observation and never supplies any Inspector authority.
 class DeveloperDebuggerFrameTargets {
@@ -29,7 +29,7 @@ class DeveloperDebuggerFrameTargets {
       reply(false, "", "Native frame debugger actual current pin is unavailable");
       return;
     }
-    // Same-frame reopening is forbidden through actual physical retirement,
+    // Same-frame reopening is forbidden through physical retirement,
     // including after navigation invalidated the old immutable document pin.
     for (const auto& [id, record] : records_)
       if (record->pin.frame == actual.frame && record->control->Retained()) {
@@ -91,8 +91,8 @@ class DeveloperDebuggerFrameTargets {
       if (record->control->NeedsTick()) return true;
     return false;
   }
-  // The actual initial root renderer death also destroys its same-process
-  // child realms. Independent actual OOPIF agent sessions are not included.
+  // The initial root renderer death also destroys its same-process
+  // child realms. Independent OOPIF agent sessions are not included.
   void RootRealmDestroyed(uint64_t actual_source_epoch) {
     ForEach([&](const std::shared_ptr<Record>& record) {
       if (record->pin.channel.session.empty()) record->control->RealmDestroyed(actual_source_epoch);

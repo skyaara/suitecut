@@ -7,8 +7,8 @@
 #include <limits>
 #include <iostream>
 int main() {
-  // No per-upload or simultaneous byte budget: 40 MiB (past the old 8 MiB
-  // per-upload and 16 MiB budget) appends whole.
+  // No per-upload or simultaneous byte budget: 40 MiB (past 8 MiB
+  // per upload and 16 MiB in total) appends whole.
   constexpr size_t MiB = 1048576;
   std::vector<uint8_t> upload;
   std::string error;

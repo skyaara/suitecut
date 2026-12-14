@@ -71,7 +71,7 @@ void ScreenshotAssertionViewPaint(PaintElementType type, int width, int height) 
   }
 }
 void ScreenshotAssertionViewChannelClosed() {
-  // Policy ChannelClosed already retired actual transport/view obligations.
+  // Policy ChannelClosed already retired transport/view obligations.
   auto retired = std::move(screenshot_assertion_views_);
   screenshot_assertion_views_.clear();
   for (auto& [owner, work] : retired) {

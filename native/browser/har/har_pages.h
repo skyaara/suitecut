@@ -8,7 +8,7 @@
 #include <vector>
 #include "include/cef_values.h"
 namespace suitecut {
-// Only actual CEF page identities, titles and Chromium lifecycle timestamps
+// Only CEF page identities, titles and Chromium lifecycle timestamps
 // enter this journal. Brokers never acquire a fabricated public page.
 class NativeHARPages {
  public:

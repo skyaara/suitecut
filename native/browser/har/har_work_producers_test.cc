@@ -26,7 +26,7 @@ int main() {
   Publication publication(
       [](uint64_t, size_t, size_t, std::span<const uint8_t>, bool) { return true; }, [](auto) {},
       [](const auto&) { assert(false); });
-  // Retaining an actual pending read issues one independent physical receipt
+  // Retaining a pending read issues one independent physical receipt
   // per exact policy. Data delivery and metadata invalidation do not settle it.
   {
     Preparation::Data data;
@@ -53,7 +53,7 @@ int main() {
     receipt();
     assert(!book.physical());
   }
-  // An actual read failure is retained as failure, including after logical
+  // A read failure is retained as failure, including after logical
   // Clear. Physical settlement still requires the independent raw receipt.
   {
     Preparation::Data data;
@@ -76,7 +76,7 @@ int main() {
     assert(selected->front()->settled() && selected->front()->failed() &&
            selected->front()->error() == "actual read rejected" && !book.physical());
   }
-  // A retirement callback without a genuine data outcome is hard/unknown,
+  // A retirement callback without a data outcome is hard/unknown,
   // never an invented successful read or an uncharged pending operation.
   {
     Preparation::Receipt receipt;
@@ -93,7 +93,7 @@ int main() {
            selected->front()->error().find("without its actual data") != std::string::npos &&
            !book.physical());
   }
-  // A request crossing HAR fallback policies keeps all actual selected policy
+  // A request crossing HAR fallback policies keeps all selected policy
   // pins through one shared terminal ACK, even after no route remains logical.
   {
     auto work = std::make_shared<suitecut::NativeHARFetchWork>();
@@ -123,7 +123,7 @@ int main() {
     book.ScopeClosed(5);
     assert(!book.physical() && selected->front()->settled());
   }
-  // Actual cleanup ACK retires the request while preserving its first genuine
+  // Cleanup ACK retires the request while preserving its first
   // native failure, not relabeling a failed HAR fulfillment as success.
   {
     suitecut::NativeHARFetchWork work;

@@ -12,9 +12,9 @@
 #include <vector>
 #include "include/cef_parser.h"
 namespace suitecut {
-// One genuine secondary Inspector session per admitted Page target.
+// One secondary Inspector session per admitted Page target.
 // No command changes the primary Network agent. This collector admits only
-// exact-ID Other/Image resources observed independently by both actual agents.
+// exact-ID Other/Image resources observed independently by both agents.
 class NativePrivateResponseSession {
  public:
   using Dict = CefRefPtr<CefDictionaryValue>;
@@ -27,7 +27,7 @@ class NativePrivateResponseSession {
         now_(std::move(now)),
         wake_(std::move(wake)),
         fatal_(std::move(fatal)) {}
-  ~NativePrivateResponseSession() {  // Destruction is allowed only after its actual Page channel
+  ~NativePrivateResponseSession() {  // Destruction is allowed only after its Page channel
                                      // closes.
     *alive_ = false;
     ActualClose();
@@ -64,7 +64,7 @@ class NativePrivateResponseSession {
                   if (!*alive || closed_) return;
                   if (!ok && (detaching_ || now_() >= deadline_)) {
                     // Source deadline mapping may hide an accepted attach result. Keep
-                    // the reservation until the genuine parent channel closes; an
+                    // the reservation until the parent channel closes; an
                     // already-observed attached event still permits exact detach.
                     Detach("Private body attachment original deadline exceeded");
                     return;
@@ -108,7 +108,7 @@ class NativePrivateResponseSession {
     if (*alive && !closed_) wake_();
     return true;
   }
-  // Called synchronously for genuine primary root-session Network events.
+  // Called synchronously for primary root-session Network events.
   // Nested frame/worker sessions are intentionally outside this first slice.
   void Primary(const std::string& method, Dict params) { Observe(method, params, false); }
   // Returns true only for this collector's real nested channel messages.
@@ -167,7 +167,7 @@ class NativePrivateResponseSession {
     return true;
   }
   // The caller retains its original body-read owner/deadline. A callback is
-  // retired only by a real nested reply or actual channel destruction.
+  // retired only by a real nested reply or channel destruction.
   bool Read(const std::string& request, double deadline, Reply reply) {
     const auto alive = alive_;
     Tick(now_());
@@ -185,7 +185,7 @@ class NativePrivateResponseSession {
       params->SetString("requestId", request);
       return Inner("Network.getResponseBody", params, deadline, std::move(reply));
     }
-    // The primary terminal event can precede delivery of the same genuine
+    // The primary terminal event can precede delivery of the same
     // terminal event on the private channel. Wait only for that exact record,
     // under the caller's original deadline; no command has yet been sent.
     waiting_.emplace(++next_wait_, Wait{request, deadline, std::move(reply)});
@@ -208,7 +208,7 @@ class NativePrivateResponseSession {
       Detach("Private body original deadline exceeded");
     if (*alive) MaybeReads();
   }
-  // Invoke at actual parent Page OnBeforeClose, or at actual detach above.
+  // Invoke at parent Page OnBeforeClose, or at detach above.
   void ActualClose(const std::string& error = "Private body Page channel closed") {
     if (closed_) return;
     closed_ = true;
@@ -323,7 +323,7 @@ class NativePrivateResponseSession {
     if (!Identity(params, "requestId", request)) return;
     auto found = records_.find(request);
     if (method == "Network.requestWillBeSent") {
-      // A genuine shared-ID redirect or repeat remains disqualifying even if
+      // A shared-ID redirect or repeat remains disqualifying even if
       // Chromium changes or omits its later optional resource type.
       if (found != records_.end() &&
           (params->HasKey("redirectResponse") ||
@@ -410,7 +410,7 @@ class NativePrivateResponseSession {
            if (!*alive || closed_ || ok) return;
            // A timely outer rejection proves non-delivery. Deadline-mapped
            // failures are ambiguous: the nested command may already be accepted.
-           // A successful outer ACK never retires the genuine inner receipt.
+           // A successful outer ACK never retires the inner receipt.
            const auto found = pending_.find(id);
            if (found == pending_.end()) return;
            if (detaching_ || now_() >= found->second.deadline) {
@@ -443,7 +443,7 @@ class NativePrivateResponseSession {
     const auto reason = detach_error_;
     if (session_.empty()) {
       // A timed-out attach can have been accepted even when Source's deadline
-      // result omitted its session ID. Only actual parent close is a fence.
+      // result omitted its session ID. Only parent close is a fence.
       if (!fatal_requested_) {
         fatal_requested_ = true;
         auto fatal = fatal_;
@@ -467,7 +467,7 @@ class NativePrivateResponseSession {
         auto fatal = fatal_;
         fatal(reason);
       }
-      // Actual Target.detachedFromTarget or Page OnBeforeClose owns cleanup.
+      // Target.detachedFromTarget or Page OnBeforeClose owns cleanup.
     });
     if (*alive && ready) ready(false, reason);
   }

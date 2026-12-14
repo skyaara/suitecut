@@ -6,7 +6,7 @@
 #include <vector>
 #include "credentials/credential_crypto.h"
 namespace suitecut {
-// Context-owned canonical credential material. Actual browser authenticators are
+// Context-owned canonical credential material. Browser authenticators are
 // separately acknowledged native leases; this registry never fabricates them.
 class CredentialStore {
  public:

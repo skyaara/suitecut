@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Isolated genuine CEF initialized-codec/paint capability probe. It is never
-// linked into the production browser; controlled image tests run on actual UI.
+// Isolated CEF initialized-codec/paint capability probe. It is never
+// linked into the production browser; controlled image tests run on UI.
 #include "artifacts/screenshot_compare_control_test.h"
 #include "include/cef_api_hash.h"
 #include "include/cef_app.h"

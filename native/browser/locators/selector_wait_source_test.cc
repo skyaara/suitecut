@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Actual Source sender and rejection helper over controlled submission/receipt
-// boundaries; actual CEF dictionaries/parser, no browser integration claim.
+// Source sender and rejection helper over controlled submission/receipt
+// boundaries; CEF dictionaries/parser, no browser integration claim.
 #include <cassert>
 #include <functional>
 #include <iostream>

@@ -13,7 +13,7 @@
 #include "network/route_registry.h"
 
 namespace suitecut {
-// Fetch can precede Network.requestWillBeSent. Keep the genuine pause until
+// Fetch can precede Network.requestWillBeSent. Keep the pause until
 // that event supplies Chromium's typed initiator and exact parent request ID.
 // This owner never invents a Route or consumes a registration for preflight.
 class NativeNetworkPreflights {
@@ -42,7 +42,7 @@ class NativeNetworkPreflights {
   }
   ~NativeNetworkPreflights() { Clear(); }
   // Admission owns a detached copy. On rejection the caller still owns the
-  // actual Fetch pause and must abort it or close the native channel.
+  // Fetch pause and must abort it or close the native channel.
   static std::optional<size_t> RetainedBytes(Dict data) {
     size_t bytes = 256;
     if (!MeasureDictionary(data, bytes)) return {};
@@ -132,7 +132,7 @@ class NativeNetworkPreflights {
       }
       entry->dispatched = true;
       // Retain the pause and its metadata until this exact physical receipt
-      // or a genuine channel close, including a logical deadline failure.
+      // or a channel close, including a logical deadline failure.
       auto send = state->send;
       send(
           entry->session, method, params,
@@ -160,7 +160,7 @@ class NativeNetworkPreflights {
         return;
       }
   }
-  // Only genuine Target.detachedFromTarget or real browser OnBeforeClose.
+  // Only Target.detachedFromTarget or real browser OnBeforeClose.
   void SessionClosed(const std::string& session) {
     auto state = state_;
     for (auto it = state->entries.begin(); it != state->entries.end();)

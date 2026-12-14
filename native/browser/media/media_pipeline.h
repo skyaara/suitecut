@@ -13,7 +13,7 @@ class MacCaptureFrame;
 
 // Capture clocks are milliseconds from the native monotonic Source clock.
 // Manual frames use the Source's fixed capture canvas. Automatic viewport
-// paints retain actual native pixels and geometry until worker-side fitting.
+// paints retain native pixels and geometry until worker-side fitting.
 struct MediaPipelineOptions {
   std::string ffmpeg_path;
   std::string launcher_path;
@@ -109,7 +109,7 @@ class MediaPipeline {
   void Pause(double timestamp_ms);
   void Resume(double timestamp_ms);
   void Stop(double timestamp_ms, std::chrono::steady_clock::time_point deadline);
-  // Tighten physical lifetime without ending capture before a genuine frame.
+  // Tighten physical lifetime without ending capture before a frame.
   void LimitDeadline(std::chrono::steady_clock::time_point deadline);
   void Cancel(const std::string& reason = "Native recording canceled");
   bool Settled() const;

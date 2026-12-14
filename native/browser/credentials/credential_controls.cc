@@ -292,7 +292,7 @@ void CredentialControls::Start(std::shared_ptr<Work> item) {
         changed = true;
       }
     }
-    // A genuine event can queue behind another observation which commits the
+    // An event can queue behind another observation which commits the
     // same counter first. Recheck the committed store at dequeue time: there is
     // no native change to publish, clear or import for that superseded event.
     if (!changed) {

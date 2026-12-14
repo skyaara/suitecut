@@ -3,8 +3,8 @@
 #include <vector>
 #include "har/har_work_receipts.h"
 namespace suitecut {
-// One genuine Fetch pause may traverse several HAR fallback policies. Every
-// selected policy remains owned until that same actual request has a successful
+// One Fetch pause may traverse several HAR fallback policies. Every
+// selected policy remains owned until that same request has a successful
 // terminal Fetch ACK (or its real native channel closes). This chain survives
 // route IDs, logical operation cancellation and fallback into a host handler.
 class NativeHARFetchWork {
@@ -27,7 +27,7 @@ class NativeHARFetchWork {
     session_.swap(selected_session);
     return true;
   }
-  // A rejected terminal command is an actual failure observation, but leaves
+  // A rejected terminal command is a failure observation, but leaves
   // the request paused. A subsequently sent failRequest also needs its ACK.
   void Failed(const std::string& error) {
     for (auto& entry : entries_) entry.admission.observe_failure(error);
@@ -38,8 +38,8 @@ class NativeHARFetchWork {
     for (auto& entry : entries_) entry.admission.acknowledge(true, "");
     entries_.clear();
   }
-  // Call only for an unsent pause erased by actual target detach, or after
-  // actual OnBeforeClose. A dispatched command's closure retains its own chain.
+  // Call only for an unsent pause erased by target detach, or after
+  // OnBeforeClose. A dispatched command's closure retains its own chain.
   void ActualChannelClosed() {
     if (completed_) return;
     completed_ = true;

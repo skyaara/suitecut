@@ -8,7 +8,7 @@
 #include "debugger/developer_debugger_controls.h"
 #include "debugger/developer_debugger_worker_documents.h"
 namespace suitecut {
-// One Source's captured worker controllers. Records carry actual immutable
+// One Source's captured worker controllers. Records carry immutable
 // observer/session/attachment/Runtime realm identities; request target text selects
 // only the initial observation and never supplies any Inspector authority.
 class DeveloperDebuggerWorkerTargets {
@@ -31,7 +31,7 @@ class DeveloperDebuggerWorkerTargets {
       reply(false, "", "Native worker debugger actual current pin is unavailable");
       return;
     }
-    // Same-target reopening is forbidden through actual physical retirement,
+    // Same-target reopening is forbidden through physical retirement,
     // including after realm loss invalidated the old immutable document pin.
     for (const auto& [id, record] : records_)
       if (record->pin.attachment.target == actual.attachment.target &&

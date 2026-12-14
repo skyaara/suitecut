@@ -12,7 +12,7 @@
 namespace suitecut {
 // Cross-page read-only CDP calls cannot borrow the remote page's public request
 // IDs. Their process count survives cancellation/closure of the originating page;
-// only the actual remote ACK, submission failure or remote channel death retires
+// only the remote ACK, submission failure or remote channel death retires
 // a call. A remote renderer that hasn't answered in 30 s gives the call's slot
 // back and is reported; a late answer then settles nothing.
 class OwnerFrameControls {

@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-// CEF-free ownership and buffered candidate state. Timers and the actual event
+// CEF-free ownership and buffered candidate state. Timers and the event
 // journal remain with Source's native scheduler.
 class SuiteCutEventPredicateController {
  public:

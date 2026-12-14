@@ -11,7 +11,7 @@
 #include <vector>
 namespace suitecut {
 // Native UI-actor bookkeeping only. No Inspector session or ACK is generated.
-// Binding hooks must query actual Source/observer/default-context facts.
+// Binding hooks must query Source/observer/default-context facts.
 class FrameDebuggerScopes : public std::enable_shared_from_this<FrameDebuggerScopes> {
  public:
   struct Host {
@@ -59,7 +59,7 @@ class FrameDebuggerScopes : public std::enable_shared_from_this<FrameDebuggerSco
   struct Hooks {
     std::function<double()> now;
     std::function<bool(const Pin&)> current;
-    // This must query the shared arbiter's actual HasLease(nativeLease).
+    // This must query the shared arbiter's HasLease(nativeLease).
     std::function<bool(uint64_t)> lease_present;
     std::function<void(Token, const Pin&)> cleanup;
     // Must request posted host closure; the request never retires ownership.
@@ -90,7 +90,7 @@ class FrameDebuggerScopes : public std::enable_shared_from_this<FrameDebuggerSco
       error = "Native frame debugger scope has no exact current owner/document or original budget";
       return {};
     }
-    // Exclude the actual host/session even if an old attachment with the same
+    // Exclude the host/session even if an old attachment with the same
     // session string is closing. Logical release cannot lend its old pause.
     if (closed_ || budget_->channels.contains(pin.channel)) {
       error = "Native debugger channel is already owned or cleaning up";
@@ -114,7 +114,7 @@ class FrameDebuggerScopes : public std::enable_shared_from_this<FrameDebuggerSco
     physical_self_ = shared_from_this();
     return record->token;
   }
-  // Bracket the actual AcquireDeveloper call, including synchronous refusal or
+  // Bracket the AcquireDeveloper call, including synchronous refusal or
   // reentrant Ready failure. Returning from dispatch is never an engine ACK.
   bool BeginAcquire(Token token) {
     auto record = Find(token);
@@ -135,7 +135,7 @@ class FrameDebuggerScopes : public std::enable_shared_from_this<FrameDebuggerSco
     TryRetire(record);
   }
   // A logical Ready(false) can precede real enable/removal ACKs. HasLease and
-  // pending actual callbacks, rather than this callback, determine retirement.
+  // pending callbacks, rather than this callback, determine retirement.
   bool Ready(Token token, bool ok) {
     auto self = shared_from_this();
     auto record = Find(token);
@@ -149,7 +149,7 @@ class FrameDebuggerScopes : public std::enable_shared_from_this<FrameDebuggerSco
     record->deadline = 0;
     return true;
   }
-  // Actual provenance can be checked while the real domain acquisition is
+  // Provenance can be checked while the real domain acquisition is
   // pending: a pause may arrive before its enable/skip ACK. This does not
   // publish logical readiness or permit ordinary caller operations.
   bool ObservedCurrent(Token token) const {
@@ -183,7 +183,7 @@ class FrameDebuggerScopes : public std::enable_shared_from_this<FrameDebuggerSco
     ++budget_->calls;
     return {instance_, id};
   }
-  // Only actual ACK, real dispatch refusal, or a proven exact channel boundary
+  // Only ACK, real dispatch refusal, or a proven exact channel boundary
   // may retire a receipt. Public cancel/deadline must call Close instead.
   bool Retire(Receipt receipt) {
     auto self = shared_from_this();
@@ -244,7 +244,7 @@ class FrameDebuggerScopes : public std::enable_shared_from_this<FrameDebuggerSco
         return true;
     return false;
   }
-  // Invoke after exact actual session callback/arbiter drain, never a frame
+  // Invoke after exact session callback/arbiter drain, never a frame
   // registry clear, navigation request, renderer-loss guess or user signal.
   void ChannelClosed(const Channel& channel, uint64_t actual_attachment) {
     auto self = shared_from_this();

@@ -96,7 +96,7 @@ int main() {
     file << CefWriteJSON(value, JSON_WRITER_DEFAULT).ToString();
   }
   assert(!Files::Read(path, action, loaded, error) && error.find("path") != std::string::npos);
-  // Only explicit fallback may interpret an actual empty log as zero entries.
+  // Only explicit fallback may interpret an empty log as zero entries.
   const auto empty = (directory / "empty-log.har").string();
   {
     std::ofstream file(empty);
@@ -132,7 +132,7 @@ int main() {
   assert(!Files::Read(empty, action, loaded, error, true));
   now = 2;
   // No suitecut byte or count cap on HAR files: unreferenced ZIP members, bodies
-  // past the old 2 MiB bound and more entries than ZIP32 holds load whole.
+  // past 2 MiB and more entries than ZIP32 holds load whole.
   suitecut::TraceArchive zip;
   assert(zip.AddText("har.har", R"({"log":{"entries":[]}})", error));
   for (size_t i = 0; i < 4; ++i)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included inside actual Source. All frame/loader/session identities come from
+// Included inside Source. All frame/loader/session identities come from
 // the native CEF frame registry; captures never manufacture a page or realm.
 struct NativeTraceAPI {
   suitecut::TraceJournal::Lease lease;
@@ -28,7 +28,7 @@ bool NativeTraceScreenshots() const {
   return browser_ && !closing_page_ && !native_trace_page_closing_ && config &&
          config->screenshots && engine_.traces()->CaptureLease(context).context;
 }
-// Actual console callbacks enter the chunk before public delivery, so a stop
+// Console callbacks enter the chunk before public delivery, so a stop
 // requested by the last console listener observes every accepted event.
 void NativeTraceConsole(Dict info, CefRefPtr<CefListValue> arguments) {
   const int context = engine_.contexts()->ContextId(page_id_);
@@ -75,7 +75,7 @@ void NativeTraceConsole(Dict info, CefRefPtr<CefListValue> arguments) {
   }
   traces->ConsoleCaptured(lease, json);
 }
-// Observe accepted genuine socket records before deferred public FIFO delivery.
+// Observe accepted socket records before deferred public FIFO delivery.
 // The immutable native session lease is selected here, never at a late write.
 void NativeTraceWebSocket(Dict info, const std::vector<uint8_t>& bytes, double observed) {
   const int context = engine_.contexts()->ContextId(page_id_);

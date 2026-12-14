@@ -6,9 +6,9 @@
 #include <span>
 #include <string_view>
 namespace suitecut {
-// Only the actual HTTP/1 raw-body observer may enable this parser, after a
+// Only the HTTP/1 raw-body observer may enable this parser, after a
 // verified Content-Length and absence of transfer encoding. It validates the
-// protocol token solely in surplus bytes genuinely received beyond that body;
+// protocol token solely in surplus bytes received beyond that body;
 // it neither guesses unseen bytes nor inspects a content-encoding label.
 class NativeHTTP1SurplusPrefix {
  public:

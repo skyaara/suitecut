@@ -8,7 +8,7 @@
 namespace suitecut {
 // One exact native request/channel. No callbacks or retained payloads. The
 // adapter must establish native observation coverage before Begin and pin the
-// actual owner/session/document; mirrored sessions must never enter this sum.
+// owner/session/document; mirrored sessions must never enter this sum.
 class NativeHARResponseBytes {
  public:
   void Begin(bool covered) {

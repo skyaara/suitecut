@@ -20,7 +20,7 @@ int main() {
       Parse(
           R"({"requestId":"actual-same-id","type":"Document","request":{"url":"http://native.test/one","method":"GET","headers":{}}})"),
       "");
-  // The genuine true redirectHasExtraInfo marker describes both raw streams.
+  // The true redirectHasExtraInfo marker describes both raw streams.
   controls.Event("Network.requestWillBeSentExtraInfo",
                  Parse(R"({"requestId":"actual-same-id","headers":{"Actual-Wire":"one"}})"), "");
   controls.Event(

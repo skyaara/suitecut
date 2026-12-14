@@ -17,7 +17,7 @@ struct CSSCoverageRange {
   bool operator==(const CSSCoverageRange&) const = default;
 };
 // Native CSS rule intervals can nest. The most specific containing rule owns
-// each segment; a genuinely unused child excludes that segment from its parent.
+// each segment; an unused child excludes that segment from its parent.
 // Identical observations accumulate usage. Offsets remain CSS UTF16 offsets.
 inline bool CSSCoverageRanges(const std::vector<CSSCoverageRule>& input,
                               std::vector<CSSCoverageRange>& output, std::string& error) {

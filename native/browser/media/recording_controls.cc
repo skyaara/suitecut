@@ -135,7 +135,7 @@ void RecordingControls::Started(const std::string& id, double timestamp) {
     record.result.first_timestamp_ms = timestamp;
     result = record.result;
     page = record.page;
-    // Genuine Started transfers successful startup to the resident recorder.
+    // Started transfers successful startup to the resident recorder.
     // Canceled owner receipts remain until Finished physically joins it.
     for (const auto& [owner, reply] : record.ready) {
       (void)reply;
@@ -323,7 +323,7 @@ void RecordingControls::BeforePageClose(int page, std::function<void()> continua
       }
     if (pending) page_closes_[page].push_back(std::move(continuation));
   }
-  // Automatic admission precedes first paint. Retain the actual page until its
+  // Automatic admission precedes first paint. Retain the page until its
   // first real frame starts the encoder; never manufacture a frame or ready ACK.
   // A native first-frame failure still reaches Finished and releases the page.
   if (stop) stop->Stop(hooks_.now(), deadline);

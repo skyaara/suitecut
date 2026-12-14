@@ -106,7 +106,7 @@ auto Source::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser, PaintElementType 
       !engine_.recordings()->NeedsFrame(page_id_, true) && (surface_output_ || type == PET_VIEW)) {
     if (type == PET_VIEW) {
       native_view_stale_ = true;
-      // Screenshot comparisons wait on a genuine paint, then capture over
+      // Screenshot comparisons wait on a paint, then capture over
       // DevTools. A page without a viewer returns early here, so it tells them
       // about the paint itself.
       if (!surface_output_) ScreenshotComparisonPaint();
@@ -356,7 +356,7 @@ auto Source::ChromeScreencastStart() -> void {
   auto params = CefDictionaryValue::Create();
   params->SetString("format", "jpeg");
   params->SetInt("quality", 90);
-  // Only the actual capture extent is requested; without one, Chromium sends
+  // Only the capture extent is requested; without one, Chromium sends
   // its own full-size frames. suitecut imposes no screencast size cap.
   if (capture_width_ > 0) params->SetInt("maxWidth", capture_width_);
   if (capture_height_ > 0) params->SetInt("maxHeight", capture_height_);
@@ -453,8 +453,8 @@ auto Source::ChromeScreencastFrame(Dict params) -> void {
   const bool publishing = false;
 #endif
   const bool needs_canvas = frame_transport_enabled_ || recording_canvas || publishing;
-  // OnPaint still retains the genuine view and feeds traces/screenshots.
-  // Compose, fit and convert pixels only for an actual downstream consumer.
+  // OnPaint still retains the view and feeds traces/screenshots.
+  // Compose, fit and convert pixels only for a downstream consumer.
   if (!needs_canvas && !recording_viewport) return;
   std::vector<uint8_t> output;
   const std::vector<uint8_t>* composed = &view_;
@@ -475,12 +475,12 @@ auto Source::ChromeScreencastFrame(Dict params) -> void {
           static_cast<size_t>(end - start) * 4);
     }
   }
-  // Automatic video consumes the genuine composed paint before the legacy
-  // stream/manual-recording fit. Its worker owns scaling and current CSS fit.
+  // Automatic video consumes the composed paint before the
+  // stream/manual-recording fit below. Its worker owns scaling and current CSS fit.
   if (recording_viewport && frame_css_width_ && frame_css_height_)
     engine_.recordings()->ViewportFrame(page_id_, *composed, frame_width_, frame_height_,
                                         frame_css_width_, frame_css_height_, timestamp);
-  // Hand one owned BGRA snapshot to the existing recorder worker. Fitting
+  // Hand one owned BGRA snapshot to the recorder worker. Fitting
   // and color conversion must not consume CEF's next paint budget.
   if (clocked_capture) ++capture_clock_sequence_;
   if (recording_canvas &&
@@ -532,7 +532,7 @@ auto Source::ChromeScreencastFrame(Dict params) -> void {
   if (!frame_transport_enabled_) return;
   auto header = Header("frame");
   header->SetString("pixelFormat", i420_ ? "i420" : "bgra");
-  // CSS dimensions are proven only by a genuine current-viewport OnPaint.
+  // CSS dimensions are proven only by a current-viewport OnPaint.
   // A pending resize can still publish the old canvas; advertise it as unknown.
   if (frame_css_width_ && frame_css_height_) {
     auto viewport = CefDictionaryValue::Create();

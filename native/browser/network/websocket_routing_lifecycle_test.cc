@@ -16,7 +16,7 @@
 #include "include/cef_parser.h"
 #include "include/cef_values.h"
 
-// Drives actual adapter state with out-of-order native protocol receipts.
+// Drives adapter state with out-of-order native protocol receipts.
 // No renderer, transport delivery or custom CEF runtime acceptance is claimed.
 class RoutingLifecycle {
  public:

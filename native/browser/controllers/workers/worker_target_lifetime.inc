@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Included inside the real Source. Inspector channel loss and author target
-// destruction are separate native receipts, bound to this actual owner.
+// destruction are separate native receipts, bound to this owner.
 std::map<std::string, WorkerTarget> native_detached_workers_;
 bool native_worker_discovery_started_ = false, native_worker_discovery_ready_ = false;
 void NativeWorkerTargetDiscoveryStart() {
@@ -46,7 +46,7 @@ bool NativeWorkerTargetDestroyed(Dict actual) {
   if (id.empty()) return false;
   if (const auto current = worker_targets_.find(id); current != worker_targets_.end()) {
     // This exact owned target was destroyed, independently of Inspector detach.
-    // Capture its actual session before the existing physical teardown mutates it.
+    // Capture its session before the existing physical teardown mutates it.
     current->second.context_destroyed = true;
     const auto session = current->second.session;
     NativeTargetSessionDetached(session);
@@ -70,7 +70,7 @@ void NativeWorkerReattached(Dict actual, uint64_t before) {
       current->second.generation <= before || current->second.session != session ||
       previous->second.generation >= current->second.generation)
     return;
-  // The logical target was already genuinely observed on its prior attachment.
+  // The logical target was already observed on its prior attachment.
   current->second.observed =
       current->second.observed || previous->second.published || previous->second.observed;
   native_detached_workers_.erase(previous);
@@ -81,7 +81,7 @@ void NativeWorkerTargetOwnerClosed() {
   worker_channel_detached_ = {};
   for (const auto& [id, target] : retired)
     if (target.kind == "worker") {
-      // Actual Source::OnBeforeClose proves document-owned dedicated execution
+      // Source::OnBeforeClose proves document-owned dedicated execution
       // ended. Shared/service execution has a separate profile-owned lifetime.
       WorkerPublish(target, "close");
       NativeWorkerCloseWaiters(target);

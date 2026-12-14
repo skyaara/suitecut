@@ -75,7 +75,7 @@ int main() {
              ->GetDictionary("response")
              ->GetDictionary("headers")
              ->GetString("Actual-Wire") == "yes");
-  // A matching URL/ID in an unrelated actual frame cannot steal a request.
+  // A matching URL/ID in an unrelated frame cannot steal a request.
   assert(controls.FrameSessionAttached("unrelated", "", "different-frame"));
   auto scoped = request("scoped-id", "real-child-frame");
   controls.Event("Network.requestWillBeSent", scoped, "");

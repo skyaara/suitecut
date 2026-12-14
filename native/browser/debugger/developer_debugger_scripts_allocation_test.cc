@@ -11,7 +11,7 @@ namespace {
 long fail_after = -1;
 size_t allocations = 0;
 }  // namespace
-// Fail the actual string/map allocations, including the outgoing JSON build.
+// Fail the string/map allocations, including the outgoing JSON build.
 void* operator new(std::size_t size) {
   if (fail_after >= 0 && allocations++ == static_cast<size_t>(fail_after)) throw std::bad_alloc();
   if (void* memory = std::malloc(size ? size : 1)) return memory;

@@ -115,7 +115,7 @@ int main(int argc, char** argv) {
       const auto prefix = "failed to decompress '" + encoding +
                           "' encoding: ";  // The native content decoder rejects inside the real
                                            // curl write callback;
-      // retain that actual completion code instead of inventing a libcurl decoder code.
+      // retain that completion code instead of inventing a libcurl decoder code.
       assert(response.error.starts_with(prefix) && response.error.size() > prefix.size());
       assert(response.error_code == CURLE_WRITE_ERROR && response.status == 200);
     }

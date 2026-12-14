@@ -56,7 +56,7 @@ void FailSendKeysCleanup(const std::shared_ptr<InputWork>& work, const char* rea
   work->send_keys_cleanup_failed = true;
   if (closed_reason_.empty()) closed_reason_ = reason;
   // No protocol counter or local map mutation proves a physical key release.
-  // Keep the queue owner/descriptors until actual OnBeforeClose clears them.
+  // Keep the queue owner/descriptors until OnBeforeClose clears them.
   CefPostTask(TID_UI, new Task([self = CefRefPtr<Source>(this)] {
                 if (self->browser_) suitecut::browser::CloseBrowser(self->browser_, true);
               }));
@@ -71,7 +71,7 @@ bool CleanupSendKeysSequence(const std::shared_ptr<InputWork>& work) {
         work, "Native send-keys cleanup could not allocate a physical key-release command");
     return true;
   }
-  // Build the real release packet without deleting actual held-state ownership
+  // Build the real release packet without deleting held-state ownership
   // until a successful native ACK confirms dispatch, or the target closes.
   auto params = CefDictionaryValue::Create();
   int remaining_modifiers = 0;

@@ -126,7 +126,7 @@ void ScreenshotAssertionSubmit(suitecut::ScreenshotAssertionRetirement::Identity
       ScreenshotAssertionOriginalDeadline(identity);
     const auto entry = screenshot_assertion_retirement_.Get(identity);
     // A late ordinary continuation could start a direct native view lease or
-    // other non-CDP work. Validate its actual response but never run it after
+    // other non-CDP work. Validate its response but never run it after
     // freeze. The PNG callback alone must always retire its capture latch;
     // cleanup callbacks acknowledge only their own native restoration work.
     if (cleanup || stage == SuiteCutArtifactController::ResponseStage::PNG ||
@@ -189,7 +189,7 @@ void ScreenshotAssertionSubmit(suitecut::ScreenshotAssertionRetirement::Identity
     if (stage == SuiteCutArtifactController::ResponseStage::PNG) {
       // The producer acquired a capture latch before asking for submission.
       // It needs an explicit no-submit observation, not a dropped callback.
-      // finish is not used because no actual protocol response exists.
+      // finish is not used because no protocol response exists.
       settlement->done = true;
       try {
         settlement->callback(false, false, "{}");
@@ -206,7 +206,7 @@ void ScreenshotAssertionSubmit(suitecut::ScreenshotAssertionRetirement::Identity
     rollback();
     return;
   }
-  // Same-thread synchronous ACKs may occur during SubmitDevTools. Their actual
+  // Same-thread synchronous ACKs may occur during SubmitDevTools. Their
   // receipt wins over a later false return; Settlement makes both paths unique.
   if (!screenshot_assertion_retirement_.EnterSubmission(*ticket)) {
     rollback();

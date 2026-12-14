@@ -15,7 +15,7 @@ class FrameDebuggerPause {
   using Lookup = std::function<std::optional<Script>(const std::string&, const std::string&)>;
   using Disposition = DebuggerDomains::DeveloperPauseDisposition;
   // Invoke only from the captured channel's scoped arbiter callback. The
-  // actual native arbiter/host, not this packet dictionary, routes the session.
+  // native arbiter/host, not this packet dictionary, routes the session.
   static Disposition Classify(const std::shared_ptr<FrameDebuggerScopes>& scopes,
                               FrameDebuggerScopes::Token token, DebuggerDomains::Dict packet,
                               const Lookup& lookup) {

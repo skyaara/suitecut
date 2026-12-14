@@ -663,7 +663,7 @@ struct MediaPipeline::Impl {
         completion(std::move(done)),
         started(std::move(ready)),
         progress(std::move(update)) {
-    // Explicit absolute missing paths are left to the actual helper exec error,
+    // Explicit absolute missing paths are left to the helper exec error,
     // preserving its native diagnostics. Bare/relative programs resolve here.
     if (!options.ffmpeg_path.empty() && options.ffmpeg_path.front() != '/')
       options.ffmpeg_path = ResolveMediaExecutable(options.ffmpeg_path);
@@ -729,7 +729,7 @@ struct MediaPipeline::Impl {
     pollfd streams[3]{{child.diagnostics.Get(), POLLIN, 0},
                       {writing ? child.input.Get() : -1, POLLOUT, 0},
                       {wake[0].Get(), POLLIN, 0}};
-    // Poll only waits for actual pipe/child readiness. Cancellation has its own
+    // Poll only waits for pipe/child readiness. Cancellation has its own
     // wake fd; an original finish deadline bounds each resource wait exactly.
     int timeout = 50;
     auto deadline = finish_deadline.load();
@@ -820,7 +820,7 @@ struct MediaPipeline::Impl {
   void Publish(MediaPipelineResult& progress) {
     std::lock_guard lock(mutex);
     // Preserve counters written by concurrent CEF frame/audio ingestion while
-    // publishing the worker's actual delivered CFR/PCM progress.
+    // publishing the worker's delivered CFR/PCM progress.
     progress.preparation_frames = std::max(progress.preparation_frames, result.preparation_frames);
     progress.input_frames = result.input_frames;
     progress.gpu_input_frames = result.gpu_input_frames;
@@ -1122,7 +1122,7 @@ struct MediaPipeline::Impl {
         if (frame) {
           if (options.dynamic_viewport) {
             // The bounded newest-paint queue drops superseded input before any
-            // scaling. Work stays off CEF's UI thread and uses the genuine
+            // scaling. Work stays off CEF's UI thread and uses the
             // current paint extent rather than the page's launch geometry.
             const double fit = std::min({1., options.output_width / frame->css_width,
                                          options.output_height / frame->css_height});
@@ -1291,7 +1291,7 @@ struct MediaPipeline::Impl {
               finished.physical_encoder_pid = encoder.pid;
               encoder_spawned = true;
               if (options.hardware_h264) {
-                // Prepare VideoToolbox with a genuine paint in a private frame.
+                // Prepare VideoToolbox with a paint in a private frame.
                 // Start acknowledges only after hardware initialization and a
                 // subsequent real paint. The warm-up packet is an isolated GOP
                 // and is removed at final mux; it is never a reported frame.
@@ -1329,7 +1329,7 @@ struct MediaPipeline::Impl {
               std::max(0.0, frame->timestamp - first) * options.frames_per_second / 1000;
           uint64_t before = static_cast<uint64_t>(RoundedClock(slot));
           // Native matching-rate captures have a quantized microsecond clock.
-          // Round each genuine interval, retaining bounded sub-slot phase
+          // Round each interval, retaining bounded sub-slot phase
           // ambiguity instead of accumulating it until a distinct paint is
           // coalesced. Use the interval's slot count so a real missing capture
           // still inserts its CFR hold; faster-than-output inputs still merge.
@@ -1345,7 +1345,7 @@ struct MediaPipeline::Impl {
           // Preserve an established cadence across phase jitter near a half
           // slot too. A bounded 3/4-slot hysteresis avoids oscillating between
           // duplicate and skipped slots when the initial paint arrived early.
-          // Faster-than-output paints still coalesce; actual missing paints
+          // Faster-than-output paints still coalesce; missing paints
           // and sustained clock drift leave this window and retain CFR holds.
           if (!clocked && !options.capture_timestamps_exact && last_frame_timestamp >= 0 &&
               (frame->timestamp - last_frame_timestamp) * options.frames_per_second / 1000 >= .5 &&
@@ -1454,7 +1454,7 @@ struct MediaPipeline::Impl {
           }
           // Nearest-slot assignment or bounded phase jitter can place the
           // final accepted paint just beyond the rounded stop slot. Retain
-          // that genuine image rather than silently discarding it at stop.
+          // that image rather than silently discarding it at stop.
           if (emitted_generation != held_generation) {
             write_held();
             ++finished.output_frames;
@@ -1711,7 +1711,7 @@ void MediaPipeline::CanvasFrame(const std::vector<uint8_t>& bgra, int width, int
     } else
       sample.timestamp -= impl_->excluded;
     if (sample.timestamp < impl_->latest_frame) return;
-    // Number admitted genuine view paints, excluding paused/offline periods.
+    // Number admitted view paints, excluding paused/offline periods.
     // Queue retirement happens after numbering and therefore retains holes.
     sample.sequence = capture_sequence ? ++impl_->capture_sequence : 0;
     if (impl_->AudioPreroll()) return;

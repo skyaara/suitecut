@@ -12,7 +12,7 @@
 #include "include/cef_parser.h"
 
 namespace suitecut {
-// A native context journal contains genuine per-Source network metadata. Page
+// A native context journal contains per-Source network metadata. Page
 // creation announcements do not govern observation; initial popup requests can
 // be journaled before its public page handshake.
 class NativeContextNetworkControls {

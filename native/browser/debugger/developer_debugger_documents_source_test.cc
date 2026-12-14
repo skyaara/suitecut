@@ -59,7 +59,7 @@ void CloseBrowser(const Browser& browser, bool force) {
   browser->GetHost()->CloseBrowser(force);
 }
 }  // namespace suitecut::browser
-// Actual included production adapter, with controlled Source facts and posted
+// Included production adapter, with controlled Source facts and posted
 // close observations. This is not a CEF browser/observer or physical ACK proof.
 class Source {
  public:
@@ -179,7 +179,7 @@ int main() {
     assert(source.NativeFrameDebuggerTreePrepare(10, ""));
     source.Default();
     const auto before = source.native_frame_debugger_documents_->DocumentStamp("root");
-    // Runtime.enable is ahead of the queued tree. These actual facts arrive
+    // Runtime.enable is ahead of the queued tree. These facts arrive
     // before the real sender boundary and must not be frozen at queue admission.
     source.NativeFrameDebuggerFrameInvalidated("root", "");
     source.Default("root", "", 8, "replacement-before-real-send");

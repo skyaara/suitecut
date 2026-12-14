@@ -82,7 +82,7 @@ int main() {
   }
   // Automatic pools start empty, use their host budget, and reuse the same
   // workers across bursts. Explicit internal overrides allow deterministic
-  // coverage of genuinely concurrent busy jobs even on a one-core host.
+  // coverage of concurrent busy jobs even on a one-core host.
   CheckBusyWorkers(0);
   CheckBusyWorkers(2);
   {
@@ -109,7 +109,7 @@ int main() {
       ++finished;
     }));
     started.get_future().wait();
-    // Accepted canceled queued jobs execute their actual native retirement path.
+    // Accepted canceled queued jobs execute their native retirement path.
     assert(jobs.Submit([&] {
       assert(canceled.load());
       ++finished;

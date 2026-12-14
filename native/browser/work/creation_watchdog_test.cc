@@ -53,8 +53,8 @@ int main() {
            Ready(work));
     ++controls;
   }
-  // A genuinely still-unready watchdog fires once under its original command
-  // ancestry; only actual callback return and capture destruction discharge it.
+  // A still-unready watchdog fires once under its original command
+  // ancestry; only callback return and capture destruction discharge it.
   {
     Work work;
     bool destroyed = false;
@@ -94,7 +94,7 @@ int main() {
     assert(destroyed && Ready(work));
     ++controls;
   }
-  // Dropping a refused/unposted scheduler wrapper destroys its actual callback;
+  // Dropping a refused/unposted scheduler wrapper destroys its callback;
   // there is no strong Source->watchdog->Source cycle or invented execution.
   {
     Work work;
@@ -127,7 +127,7 @@ int main() {
     ++controls;
   }
   // Capture destructors can reenter cancellation but cannot discharge the
-  // receipt early; pending_.reset has already removed the actual callback.
+  // receipt early; pending_.reset has already removed the callback.
   {
     Work work;
     bool destroyed = false;
@@ -171,7 +171,7 @@ int main() {
     assert(settings->Cancel() && Ready(work));
     ++controls;
   }
-  // Only existing genuine resident-worker policy may ignore a pending resident
+  // Only existing resident-worker policy may ignore a pending resident
   // monitor; this owner does not reclassify Command/unknown/foreign origins.
   {
     Work work;
@@ -183,7 +183,7 @@ int main() {
     assert(resident->Cancel() && Ready(work));
     ++controls;
   }
-  // Work posted by an actually firing watchdog inherits its exact command and
+  // Work posted by a firing watchdog inherits its exact command and
   // remains independently charged after the completed watchdog releases.
   {
     Work work;

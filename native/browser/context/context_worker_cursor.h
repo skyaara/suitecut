@@ -16,7 +16,7 @@ class NativeContextWorkerCursors {
   // Each of 1024 admitted active targets can have a channel-close receipt and
   // then an author-close receipt; 1024 already-detached targets can close once.
   // Ordinary event exhaustion rejects new attachments before their admission,
-  // so these actual retirement receipts have a finite reserved upper bound.
+  // so these retirement receipts have a finite reserved upper bound.
   static constexpr uint64_t kRetirementSequences = 3 * kTargets;
   static constexpr uint64_t kAdmissionSequence = kMaxSequence - kRetirementSequences;
   struct Lease {
@@ -56,7 +56,7 @@ class NativeContextWorkerCursors {
     entry->active = false;
     return true;
   }
-  // Called only from the actual context-gone callback, never logical cancellation.
+  // Called only from the context-gone callback, never logical cancellation.
   bool ContextGone(int context) {
     const auto found = entries_.find(context);
     if (found == entries_.end()) return true;

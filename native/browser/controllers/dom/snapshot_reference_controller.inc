@@ -106,7 +106,7 @@ void ReferenceRequest(const std::shared_ptr<SnapshotReferenceCapture>& work,
       [callback = std::move(callback), lease = std::move(lease)](bool submitted, bool ok,
                                                                  const std::string& json) mutable {
         // Settlement occurs even when the original operation disappeared. Keep
-        // the actual group alive through callback execution, then release once.
+        // the group alive through callback execution, then release once.
         callback(submitted && ok, json);
         lease.reset();
       });
@@ -137,7 +137,7 @@ void InstallReferenceSnapshot(const std::shared_ptr<SnapshotReferenceCapture>& w
   params->SetString("objectGroup", group->name);
   params->SetBool("returnByValue", false);
   // Installation consumes the temporary capture object. Hold only its existing
-  // selector physical lease until the actual installer ACK, without adding the
+  // selector physical lease until the installer ACK, without adding the
   // persistent destination group to the selector's temporary group registry.
   auto temporary = selector_waits_ && selector_waits_->Contains(work->owner)
                        ? selector_waits_->Begin(work->owner)
@@ -369,7 +369,7 @@ void ResolveSnapshotReference(int id, const std::string& token,
 
 void SnapshotReferenceRendererClosed() {
   if (!snapshot_references_) return;
-  // This CEF callback attests actual main-renderer destruction, distinct from
+  // This CEF callback attests main-renderer destruction, distinct from
   // logical cancellation. Separate surviving target sessions still need ACKs.
   snapshot_references_->ChannelDestroyed("");
   for (const auto& [id, frame] : frame_states_)

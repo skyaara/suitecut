@@ -12,7 +12,7 @@ int main() {
   auto parsed = CefParseJSON("{\"afterSequence\":23}", JSON_PARSER_RFC);
   auto params = parsed->GetDictionary();
   assert(params->GetType("afterSequence") == VTYPE_INT);
-  assert(params->GetDouble("afterSequence") == 0);  // Genuine CEF conversion boundary.
+  assert(params->GetDouble("afterSequence") == 0);  // CEF conversion boundary.
   assert(NativeContextWorkerAfterSequence(params, 24) == 23);
   assert(!NativeContextWorkerAfterSequence(params, 22));
   params->SetDouble("afterSequence", 2147483648.0);

@@ -79,7 +79,7 @@ bool NativeContextVideo::Submit(std::shared_ptr<Work> work, std::function<void()
   if (serial_ == UINT64_MAX) return false;
   work->serial = ++serial_;
   work_.emplace(work->serial, work);
-  // Destruction of the actual queued job releases its body/captures before
+  // Destruction of the queued job releases its body/captures before
   // publishing return. No logical cancellation can manufacture this receipt.
   struct Job {
     std::shared_ptr<Work> work;
@@ -252,7 +252,7 @@ bool NativeContextVideo::PageCreated(int page, int context, MediaPipelineOptions
     record->name = std::filesystem::path(actual.output_path).filename().string();
     record->config = config->second;
     // Allocate every public registry node/string before starting a producer.
-    // Transferring these nodes after the genuine native ID returns allocates no
+    // Transferring these nodes after the native ID returns allocates no
     // storage and cannot strand a recording behind a metadata allocation error.
     record->id.reserve(128);
     Descriptor descriptor;

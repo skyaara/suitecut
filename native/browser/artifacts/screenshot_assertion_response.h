@@ -5,7 +5,7 @@
 #include "artifacts/artifact_controls.h"
 #include "debugger/devtools_utf16.h"
 namespace suitecut {
-// Validate the actual native stage response even when its logical continuation
+// Validate the native stage response even when its logical continuation
 // is suppressed by assertion freeze. No late pixel value is admitted here.
 struct ScreenshotResponseObservation {
   bool valid = false;

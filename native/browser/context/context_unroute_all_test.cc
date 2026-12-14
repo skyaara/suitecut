@@ -10,7 +10,7 @@
 #include "include/cef_api_hash.h"
 #include "context/context_unroute_all.h"
 // Real allocation failures exercise manager preparation, not a separate copy
-// of its policy. Faulting ends at the actual admission boundary, before send.
+// of its policy. Faulting ends at the admission boundary, before send.
 static long allocation_fail = -1;
 [[gnu::noinline]] void* operator new(std::size_t size) {
   if (allocation_fail == 0) throw std::bad_alloc();
@@ -124,7 +124,7 @@ int main() {
     f.HARAck();
     assert(f.reply == 1 && f.success && !f.transaction.pending());
   }
-  // Removal waits behind the genuine earlier bootstrap installer ACK on each
+  // Removal waits behind the earlier bootstrap installer ACK on each
   // owner channel. Logical deactivation never retires either held callback.
   {
     Fixture f;
@@ -146,7 +146,7 @@ int main() {
     assert(!f.Remove() && f.handler->available() && f.generic.pending() == 0 &&
            !f.transaction.pending());
   }
-  // Fail every actual allocation up to admission. No first-family removal,
+  // Fail every allocation up to admission. No first-family removal,
   // retained observer, partial target queue or emitted receipt may survive.
   {
     bool completed = false;
@@ -221,7 +221,7 @@ int main() {
     fetch->acknowledge(true, "");
   }
   // An admitted synchronous consumer may cancel. Committed removal still
-  // dispatches and retains both physical target callbacks until actual ACK.
+  // dispatches and retains both physical target callbacks until ACK.
   {
     Fixture f;
     f.Attach();
@@ -255,7 +255,7 @@ int main() {
     assert(!f.generic.physical() && !f.har.physical() && !f.generic.pending() && !f.har.pending() &&
            f.reply == 1);
   }
-  // Actual observer destruction cannot leave an idle target's HAR binding
+  // Observer destruction cannot leave an idle target's HAR binding
   // installed. Dispatch uses only independently guarded manager pointers.
   {
     Fixture f;
@@ -292,7 +292,7 @@ int main() {
     f.HARAck();
     assert(f.reply == 1 && !f.success && f.error.find("deadline") != std::string::npos);
   }
-  // A genuine new target after commit inherits neither selected registration.
+  // A new target after commit inherits neither selected registration.
   {
     Fixture f;
     assert(f.Remove() && f.success);

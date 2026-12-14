@@ -18,7 +18,7 @@
 #include "locators/selector_wait_controls.h"
 
 // Controlled actual-CEF value/command seams cover only native preparation and
-// ownership. Actual DOM backend identity and retained handles need live proof.
+// ownership. DOM backend identity and retained handles need live proof.
 struct Harness {
   using Dict = CefRefPtr<CefDictionaryValue>;
   struct Frame {

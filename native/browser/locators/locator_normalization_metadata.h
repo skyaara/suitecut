@@ -75,7 +75,7 @@ inline bool LocatorNormalizationMetadata(const std::string& original, std::strin
 // This finite reply belongs only to the native utility normalizer. Chromium
 // serializes the exact selected Element and the authored metadata JSON in one
 // synchronous invocation, so backend identity and identity-validated AST share
-// one actual capture boundary. Arbitrary author dictionaries are never walked.
+// one capture boundary. Arbitrary author dictionaries are never walked.
 inline bool LocatorNormalizationCapture(CefRefPtr<CefDictionaryValue> result, int& backend,
                                         std::string& metadata, std::string& error) {
   backend = 0;

@@ -315,7 +315,7 @@ bool ZIP(const Bytes& bytes, const Action& action, Bytes& json, Resources& resou
     if (!TraceArchive::ValidName(name)) return fail("Invalid native HAR ZIP entry name");
     const bool document = name.ends_with(".har") && !name.starts_with("resources/");
     if (!reader->OpenFile("")) return fail("Native HAR ZIP entry cannot be opened");
-    // Grow from the bytes actually read; the header's declared size is
+    // Grow from the bytes read; the header's declared size is
     // verified afterwards, never trusted for one up-front allocation.
     Bytes value;
     uint8_t chunk[65536];
@@ -362,7 +362,7 @@ bool NativeHARFiles::Read(const std::string& path, const Action& action, Dict& a
     error = "Native HAR archive is not a valid JSON object";
     return false;
   }
-  // Explicit replay fallback treats an actual empty log as zero matches.
+  // Explicit replay fallback treats an empty log as zero matches.
   // Other malformed shapes remain strict.
   const auto log = result->GetDictionary("log");
   if (allow_empty_log && log && !log->HasKey("entries"))

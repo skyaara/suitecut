@@ -9,7 +9,7 @@ int main() {
   // New document capture can restart at zero after a zero-only blank stream.
   if (!near(clock.Map(0, 200, true, 0), 200)) return 2;
   if (!near(clock.Map(8.333, 209, true, 1), 208.333)) return 3;
-  // Late delivery preserves original source time and genuine missing slots.
+  // Late delivery preserves original source time and missing slots.
   if (!near(clock.Map(16.666, 300, true, 2), 216.666)) return 4;
   if (!near(clock.Map(33.333, 320, true, 4), 233.333)) return 5;
   if (!near(clock.Map(0, 400, true, 0), 400)) return 6;
@@ -31,7 +31,7 @@ int main() {
   }
   const double missing = cadence.Map(21602 * 8.333, 180020, true, 21602, 120);
   if (std::llround(missing * 120 / 1000) != 21602) return 10;
-  // A genuine arbitrary quiet interval must retain its original duration.
+  // An arbitrary quiet interval must retain its original duration.
   if (!near(cadence.Map(21602 * 8.333 + 100, 180120, true, 21603, 120) - missing, 100)) return 11;
   // No 120 Hz cap on the restoration: 240 Hz (4166 us) keeps every slot too.
   SuiteCutCaptureClock fast;

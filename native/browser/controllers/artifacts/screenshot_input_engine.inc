@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Included after Source is complete. Control-plane chunks/watch/cleanup remain
-// usable after a public page closes; actual leases retain their native owner.
+// usable after a public page closes; leases retain their native owner.
 void Engine::ScreenshotInputControl(int id, Dict params, uint64_t generation) {
   const auto page_type = params->GetType("pageId");
   const int page = params->GetInt("pageId");

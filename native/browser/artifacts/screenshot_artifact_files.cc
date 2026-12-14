@@ -122,7 +122,7 @@ ScreenshotArtifactPublication WriteScreenshotArtifacts(
         return;
       }
     }
-    // Use the actually opened directory, never a replacement path. Refuse to
+    // Use the opened directory, never a replacement path. Refuse to
     // unlink any entry whose real inode differs from the created file.
     for (const auto& file : files)
       if (file.created) {
@@ -237,7 +237,7 @@ ScreenshotArtifactPublication WriteScreenshotArtifacts(
     if (::fstatat(parent.value, final.c_str(), &state, AT_SYMLINK_NOFOLLOW) ||
         !Same(state, own_identity) || !S_ISDIR(state.st_mode))
       throw Failure("published directory identity changed", errno);
-    // Publish no paths until every genuine write/fsync/close has completed.
+    // Publish no paths until every write/fsync/close has completed.
     const auto actual_path = (std::filesystem::path(root_path) / final / files[0].name).string();
     const auto diff_path =
         diff.empty() ? std::string{}

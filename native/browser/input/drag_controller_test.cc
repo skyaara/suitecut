@@ -32,7 +32,7 @@ static bool* fail_after_transfer = nullptr;
 [[gnu::noinline]] void operator delete(void* value) noexcept { std::free(value); }
 [[gnu::noinline]] void operator delete(void* value, std::size_t) noexcept { std::free(value); }
 
-// Actual production include, controlled Source registry and actual libCEF value
+// Production include, controlled Source registry and libCEF value
 // envelopes. No CefInitialize/renderer/widget/event-delivery claim is made.
 class Source {
  public:

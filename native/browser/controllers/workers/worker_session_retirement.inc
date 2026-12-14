@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Actual session closure also retires flattened worker descendant channels.
+// Session closure also retires flattened worker descendant channels.
 // Reuse the same complete Source teardown for network/body/binding/AX owners;
 // no timer, URL match or logical worker failure invokes this boundary.
 void NativeTargetSessionDetached(const std::string& root) {
@@ -16,7 +16,7 @@ void NativeTargetSessionDetached(const std::string& root) {
     sessions_.erase(child);
     pending_child_bootstraps_.erase(child);
     NativeTraceSessionDetached(child);
-    // Retire coverage only at this genuine target-close boundary, before
+    // Retire coverage only at this target-close boundary, before
     // retained Inspector callbacks can attempt teardown on a gone session.
     NativePristineSessionDetached(child);
     NativeDebuggerDetached(child);
@@ -56,7 +56,7 @@ void NativeTargetSessionDetached(const std::string& root) {
       else
         ++it;
     }
-    // The actual child session is gone; its retained AX/media commands no longer
+    // The child session is gone; its retained AX/media commands no longer
     // perform physical browser work, so retire their retained ownership now.
     CompleteVisibilityInContext(child);
     std::vector<DevToolsCallback> ax_detached;

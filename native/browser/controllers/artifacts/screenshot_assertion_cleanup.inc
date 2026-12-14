@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Included inside Source and the controlled native cleanup host. Plans contain
-// only actual controller/document resources, never authored command packets.
+// only controller/document resources, never authored command packets.
 struct ScreenshotAssertionRestoreCommand {
   std::string frame, session, method;
   Dict params;
@@ -23,7 +23,7 @@ void ScreenshotAssertionCleanupFailed(const std::shared_ptr<ScreenshotAssertionC
     return;
   work->failed = true;
   screenshot_assertion_retirement_.Fail(work->identity, error, Now());
-  // The actual dirty-resource obligation stays held until real channel close.
+  // The dirty-resource obligation stays held until real channel close.
   // NetworkFatal already posts bounded teardown outside the DevTools observer.
   NetworkFatal(error);
 }
@@ -47,7 +47,7 @@ bool ScreenshotAssertionCleanupBegin(int owner,
   }
   // This is the native dirty-resource obligation, independent of individual
   // renderer commands. A failed/partially submitted plan cannot disappear in
-  // the gaps between sequential actual ACKs.
+  // the gaps between sequential ACKs.
   auto physical =
       screenshot_assertion_retirement_.Begin(identity, Policy::Work::Cleanup, 0, "", Now());
   if (!physical || !screenshot_assertion_retirement_.EnterSubmission(*physical)) {
@@ -110,7 +110,7 @@ bool ScreenshotAssertionCleanupBegin(int owner,
     return true;
   } catch (const std::bad_alloc&) {
     // Keep the accepted cleanup ticket and original document resource map until
-    // actual teardown; allocation failure never acknowledges native cleanup.
+    // teardown; allocation failure never acknowledges native cleanup.
     screenshot_assertion_retirement_.Fail(identity, "Native screenshot cleanup allocation failed",
                                           Now());
     NetworkFatal("Native screenshot cleanup allocation failed");
@@ -147,7 +147,7 @@ void ScreenshotAssertionCleanupNext(const std::shared_ptr<ScreenshotAssertionCle
     work->waiting = true;
     work->view = false;
     // This helper retains a native paint ticket before real WasResized and
-    // waits for an actual matching PET_VIEW callback, not its void return.
+    // waits for a matching PET_VIEW callback, not its void return.
     ScreenshotAssertionRestoreView(work->identity, [this, work](bool ok, const std::string& error) {
       work->waiting = false;
       if (!ok) {

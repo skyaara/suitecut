@@ -45,7 +45,7 @@ bool Engine::LocatorHandlerControl(int id, const std::string& command, Dict mess
 }
 void Engine::TickLocatorHandlers() {
   if (locator_handler_leases_.empty()) return;
-  // Snapshot bounded capabilities: actual retirement can synchronously resume
+  // Snapshot bounded capabilities: retirement can synchronously resume
   // an action and admit another handler. Never iterate a mutated owner map.
   std::vector<std::pair<int, CefRefPtr<Source>>> ready;
   for (const auto& [page, source] : locator_handler_leases_) {
@@ -57,7 +57,7 @@ void Engine::TickLocatorHandlers() {
   // Each exact callback drains independently. Unrelated logical waiters are
   // not part of its ownership; no global idle result is claimed here.
   // Remove the capability before resume so a newly dispatched invocation gets
-  // a distinct lease; the local CefRefPtr still protects this actual Source.
+  // a distinct lease; the local CefRefPtr still protects this Source.
   for (const auto& [page, source] : ready) {
     const auto found = locator_handler_leases_.find(page);
     if (found == locator_handler_leases_.end() || found->second != source ||
@@ -68,7 +68,7 @@ void Engine::TickLocatorHandlers() {
   }
 }
 void Engine::LocatorHandlerChannelClosed() {
-  // Called only by the reader's actual EOF/framing termination, not by page or
+  // Called only by the reader's EOF/framing termination, not by page or
   // renderer close. No author RAW/RETIRED callback receipt is manufactured.
   for (const auto& [page, source] : locator_handler_leases_) {
     (void)page;

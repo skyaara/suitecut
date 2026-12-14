@@ -8,7 +8,7 @@
 #include <utility>
 
 namespace suitecut {
-// One reversible close attempt per actual page. Only genuine CEF DoClose
+// One reversible close attempt per page. Only CEF DoClose
 // approval transfers its original policy to irreversible page cleanup.
 class PageBeforeUnload {
  public:

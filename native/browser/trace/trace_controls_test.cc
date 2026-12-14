@@ -150,7 +150,7 @@ int main() {
     }
     assert(!writer->PhysicalCount());
   };
-  // A genuine filesystem ENOTDIR retires its trace session before replying;
+  // A filesystem ENOTDIR retires its trace session before replying;
   // the same context must accept another recording and native ZIP write.
   {
     std::ofstream blocker(directory / "blocker");

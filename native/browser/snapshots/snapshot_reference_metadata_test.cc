@@ -21,8 +21,7 @@ int main() {
          output[0].backend == 41 && output[1].backend == 42);
   actual = nullptr;
   assert(output.size() == 2 &&
-         output[0].backend ==
-             41);  // Native values are independent of the actual CEF response owner.
+         output[0].backend == 41);  // Native values are independent of the CEF response owner.
   assert(
       suitecut::SnapshotReferenceNodes(
           Reply(

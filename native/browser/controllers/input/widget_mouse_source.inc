@@ -89,7 +89,7 @@ bool NativeWidgetMouseCall(const std::shared_ptr<InputWork>& work, const std::st
     Complete(work->owner, false, "Native original mouse document is unavailable");
     return true;
   }
-  // NativeFrame.mouse already carries the actual frame ID. The vendor lease
+  // NativeFrame.mouse already carries the frame ID. The vendor lease
   // API addresses attached frame widgets directly, so its coordinates stay in
   // that frame's viewport; it never re-hit-tests a replacement/OOPIF widget.
   const auto target =

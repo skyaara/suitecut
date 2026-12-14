@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-// Generated from the authored formatNativeAriaTree in src/native-aria.ts.
-// Keep the fixed native and SDK serialization contract identical; regenerate with the
-// repository formatter generator after changing that function.
+// The formatNativeAriaTree script literal, edited here directly. Its serialization is a
+// fixed contract shared by the CEF runtime and external backends.
 inline constexpr char kSuiteCutNativeAriaFormatter[] =
     R"JS(function formatNativeAriaTree(nodes, options = {}) {
     const output = [];

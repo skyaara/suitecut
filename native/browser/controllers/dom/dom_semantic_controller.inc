@@ -159,7 +159,7 @@ void DOMSemanticFinish(const std::shared_ptr<DOMSemanticControls>& state) {
         }
         const auto serialized = value->GetString("value").ToString();
         // JSON.stringify escapes isolated UTF16. Validate a separate projection,
-        // keeping the exact original string for the actual renderer observation.
+        // keeping the exact original string for the renderer observation.
         auto valid =
             CefParseJSON(suitecut::StorageJSONValidationProjection(serialized), JSON_PARSER_RFC);
         if (!valid || valid->GetType() != VTYPE_LIST) {
@@ -193,7 +193,7 @@ void DOMSemanticReadControl(const std::shared_ptr<DOMSemanticControls>& state) {
     params->SetBool("fetchRelatives", false);
     AXRequest(work, "Accessibility.getPartialAXTree", params,
               [this, state, work, index, backend](Dict result) {
-                // Borrowed CEF child values must never escape their actual reply owner.
+                // Borrowed CEF child values must never escape their reply owner.
                 const auto borrowed = result->GetList("nodes");
                 const auto nodes = borrowed ? borrowed->Copy() : nullptr;
                 SuiteCutAXForest projector;
@@ -337,7 +337,7 @@ void DOMSemanticCollectFileControls(const std::shared_ptr<DOMSemanticControls>& 
   auto params = CefDictionaryValue::Create();
   params->SetString("objectId", work->array);
   params->SetString("objectGroup", "suitecut-automation-" + std::to_string(work->owner));
-  // The retained array contains actual scoped composed-DOM file controls, not
+  // The retained array contains scoped composed-DOM file controls, not
   // IDs/names synthesized from author HTML or platform language assumptions.
   params->SetString("functionDeclaration", "function(){return this.length?(" +
                                                std::string(kSuiteCutDOMSemanticSnapshot) +
@@ -420,7 +420,7 @@ void DOMSemanticCollectFileControls(const std::shared_ptr<DOMSemanticControls>& 
   });
 }
 // Native operation/frame/deadline and physical admission are shared with raw AX
-// capture; the authored DOM forest enriches only genuine opaque UA controls.
+// capture; the authored DOM forest enriches only opaque UA controls.
 void CaptureDOMSemantic(int id, Dict message,
                         std::function<void(const std::string&, const std::string&)> done,
                         std::function<void(const std::string&)> reference_done = {}) {

@@ -172,7 +172,7 @@ int main() {
   controls.Event("Network.loadingFailed", data, "");
   assert(events.back()->GetString("errorText") == "net::ERR_BLOCKED_BY_CLIENT");
   assert(events.back()->GetDictionary("request")->GetString("blockedReason") == "inspector");
-  // A header wait is genuinely cancelable without consuming a later field event.
+  // A header wait is cancelable without consuming a later field event.
   data->SetString("requestId", "cancel-real-request");
   data->SetString("type", "Fetch");
   controls.Event("Network.requestWillBeSent", data, "");

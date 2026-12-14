@@ -5,7 +5,7 @@
 #include <utility>
 #include "include/cef_values.h"
 namespace suitecut {
-// Parse only an actual Runtime.getProperties receipt for a retained function.
+// Parse only a Runtime.getProperties receipt for a retained function.
 // Source separately pins the exact captured object/group/document and deadline.
 inline std::optional<std::string> PristineFunctionScript(CefRefPtr<CefDictionaryValue> result) {
   if (!result || result->HasKey("exceptionDetails")) return std::nullopt;

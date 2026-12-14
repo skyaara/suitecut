@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-// Evaluated once in the actual pristine main context; the result is retained
+// Evaluated once in the pristine main context; the result is retained
 // only by native Inspector object group, never on a public global.
 inline constexpr char kSuiteCutPristineDispatchFactory[] = R"SCFACTORY((()=>{
   'use strict';
@@ -124,7 +124,7 @@ inline constexpr char kSuiteCutPristineDispatchFactory[] = R"SCFACTORY((()=>{
     Constructor=DeviceMotionEvent;
   }
   const event=new Constructor(type,options);
-  // dispatchEvent's native boolean records actual preventDefault(), while the
+  // dispatchEvent's native boolean records preventDefault(), while the
   // public method intentionally returns void. Listener exceptions retain the
   // browser's normal pageerror behavior; the helper never swallows them.
   return {ready:true,dispatched:apply(nativeDispatch,element,[event])};

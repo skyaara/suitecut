@@ -12,7 +12,7 @@
 
 namespace suitecut {
 // A real Source owns this channel. A logical deadline cannot erase a pending
-// physical CDP callback; genuine Source close retires its canceled channel.
+// physical CDP callback; Source close retires its canceled channel.
 class NativeResponseBodyReads {
  public:
   using Bytes = std::vector<uint8_t>;

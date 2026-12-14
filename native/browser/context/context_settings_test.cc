@@ -118,7 +118,7 @@ int main() {
   assert(Settings::Parse(
       Parse(R"({"viewport":{"width":2000,"height":1200},"deviceScaleFactor":2})"), big, error));
   assert(big.CaptureDimensions(1280, 720, 1, error));
-  // No suitecut size caps: Chromium validates values past the former limits itself.
+  // No suitecut size caps: Chromium validates large values itself.
   Settings huge;
   assert(Settings::Parse(
       Parse(R"({"viewport":{"width":8000,"height":6000},"deviceScaleFactor":5,"userAgent":")" +
@@ -183,7 +183,7 @@ int main() {
   assert(live_provider(challenge)->GetString("username") == "updated");
   live_snapshot->Set(nullptr);
   assert(live_provider(challenge)->GetString("response") == "CancelAuth");
-  // Empty credentials remain an actual Fetch CancelAuth policy, including a
+  // Empty credentials remain a Fetch CancelAuth policy, including a
   // handler created before the first dynamic configuration update.
   const auto empty_config = std::make_shared<const Settings>(empty_credentials);
   const auto empty_snapshot = std::make_shared<suitecut::NativeContextAuthenticationSnapshot>(

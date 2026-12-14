@@ -53,7 +53,7 @@ int main() {
   assert(seven->GetBool("secure") && seven->GetBool("httpOnly"));
   assert(!cookies->GetDictionary(7)->HasKey("sameSite"));
   assert(cookies->GetDictionary(8)->GetString("sameSite") == "None");
-  // Exported values own their original header graph after actual source edits.
+  // Exported values own their original header graph after source edits.
   response->GetDictionary("headers")->SetString("Set-Cookie", "replacement=not-original");
   assert(two->GetString("value") == "\"value2\"");
   assert(cookies->GetSize() == 9);

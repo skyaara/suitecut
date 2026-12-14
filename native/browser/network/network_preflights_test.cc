@@ -51,7 +51,7 @@ int main() {
     Controls controls(send, resume, failure, [] {}, [&] { return now; });
     auto pause = Pause();
     assert(controls.Hold(pause, "real-session", plan, 100));
-    pause->Clear();  // genuine detached ownership
+    pause->Clear();  // detached ownership
     controls.Resolve(
         [](const auto&, const auto&, const auto&) { return Controls::Classification{}; });
     assert(sent.empty() && resumed.empty() && controls.pending() == 1);
@@ -137,7 +137,7 @@ int main() {
     });
     controls.Clear();
     assert(controls.pending() == 0 &&
-           Controls::global_pending() == 1);  // actual sender still retains the native completion
+           Controls::global_pending() == 1);  // sender still retains the native completion
     receipts.back()(true, "");
     receipts.clear();
     assert(Controls::global_pending() == 0 && Controls::global_bytes() == 0);

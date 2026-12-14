@@ -14,7 +14,7 @@
 #include "include/cef_parser.h"
 
 namespace suitecut {
-// Genuine CDP socket identities and payload bytes. This observer never changes
+// CDP socket identities and payload bytes. This observer never changes
 // browser sockets; routing requires a separate native transport owner.
 class NativeWebSocketControls {
  public:
@@ -120,7 +120,7 @@ class NativeWebSocketControls {
           return true;
         }
       }
-    // Issued IDs never repeat. Absence from the live table proves actual close;
+    // Issued IDs never repeat. Absence from the live table proves close;
     // a queued close still owns Writer ordering and must be delivered first.
     if (event != "close" && !socket.empty() && !Live(socket) && !PendingClose(socket)) {
       waiter.reply(false, nullptr, {}, "WebSocket closed");

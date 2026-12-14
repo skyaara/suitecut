@@ -5,7 +5,7 @@
 #include <string>
 #include <utility>
 namespace suitecut {
-// Records actual Runtime default-context identities, independently of logical
+// Records Runtime default-context identities, independently of logical
 // contextsCleared. A Runtime re-enable snapshot is not a fresh author realm.
 class PristineCreationIdentities {
  public:
@@ -17,7 +17,7 @@ class PristineCreationIdentities {
     known_.insert(key);
     return Observation::Fresh;
   }
-  // Only actual context destruction/session death can forget a known realm.
+  // Only context destruction/session death can forget a known realm.
   void Destroyed(uint64_t epoch, const std::string& identity) { known_.erase({epoch, identity}); }
   void SessionClosed(uint64_t epoch) {
     for (auto it = known_.begin(); it != known_.end();) {

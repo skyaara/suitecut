@@ -20,7 +20,7 @@
 #include "context/context_authentication_controls.h"
 #include "http/cookie_control_protocol.h"
 
-// A real private CEF target channel scoped to an actual request context. It has
+// A real private CEF target channel scoped to a request context. It has
 // no SDK Page/Frame identity and stays alive until that context is disposed.
 class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutContextWorkers> {
  public:
@@ -84,7 +84,7 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
     std::function<void(int)> idle;
     std::function<double()> now;
     std::shared_ptr<suitecut::AcceptedInspectorWork> inspector_work;
-    // Actual native broker ownership, never a page or an SDK-provided context.
+    // Native broker ownership, never a page or an SDK-provided context.
     std::function<void(int, int, CefRefPtr<CefRequestContext>, Dict, Dict, double,
                        std::shared_ptr<void>, std::function<bool(bool, Dict, const std::string&)>)>
         route_fetch;

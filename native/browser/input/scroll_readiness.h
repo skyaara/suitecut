@@ -3,7 +3,7 @@
 #define SUITECUT_SCROLL_READINESS_H_
 
 // This inspects layout only. Source owns retries, cancellation, the original
-// deadline and the actual DOM.scrollIntoViewIfNeeded protocol command.
+// deadline and the DOM.scrollIntoViewIfNeeded protocol command.
 inline constexpr char kSuiteCutScrollReadiness[] = R"JS(async function(){
   const element=this;
   const attached=()=>{

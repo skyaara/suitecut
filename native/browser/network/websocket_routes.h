@@ -402,14 +402,14 @@ class NativeWebSocketRoutes {
               Fail(target, "Native WebSocket configuration or cleanup could not be confirmed");
               return;
             }
-            // An actual method-not-found receipt proves stock CEF did not enable.
+            // A method-not-found receipt proves stock CEF did not enable.
             if (!unsupported && !not_dispatched)
               Fail(target, "Native WebSocket configuration transport state is uncertain");
             return;
           }
           target->enabled = wanted;
           if (!wanted) {
-            // The actual agent disable ACK retires routing ownership, including a
+            // The agent disable ACK retires routing ownership, including a
             // channel observed while disable was in flight; it does not prove
             // that an underlying continued transport has closed.
             for (auto& [request, socket] : target->sockets)

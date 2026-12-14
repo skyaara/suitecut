@@ -82,7 +82,7 @@ int main() {
   assert(sent.size() == 1 && sent.back().method == "Fetch.fulfillRequest" &&
          sent.back().params->GetString("requestId") == "actual-preflight-pause");
   assert(events.size() ==
-         events_before);  // genuine automatic preflight never invokes a fabricated SDK Route
+         events_before);  // automatic preflight never invokes a fabricated SDK Route
   auto state = CefDictionaryValue::Create();
   controls.Diagnostics(state);
   assert(state->GetInt("networkClassifyingPauses") == 1 &&

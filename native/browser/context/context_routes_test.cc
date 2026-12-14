@@ -133,7 +133,7 @@ int main() {
     assert(routes.physical() == 1);
     page.Ack();
     assert(routes.physical() == 0);
-    // Actual receipt at the original deadline cannot become late logical success.
+    // Receipt at the original deadline cannot become late logical success.
     now = 120;
     assert(
         routes.Install(13, 1, Route::Create("late-ack", "**/*", 0), 130, [&](bool ok, const auto&) {

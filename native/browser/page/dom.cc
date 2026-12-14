@@ -640,7 +640,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       "if(" +
       std::string(pause_before_stable ? "true" : "false") +
       ")return {ready:false,beforeStable:true};"
-      // Click stability belongs after focus/hover, on the node we will actually
+      // Click stability belongs after focus/hover, on the node we will
       // press. Trial clicks still prove stability without admitting real input.
       "const a=bounds();if(" +
       std::string(pointer_work || action != "click" || config->GetBool("trial") ? "true"
@@ -1131,7 +1131,7 @@ auto Source::QueryEvaluate(int id, uint64_t generation, Dict message) -> void {
     return;
   }
   // Custom engines retain their declared author realm for selection. Native
-  // DOM metadata observes those actual backend nodes in the isolated realm,
+  // DOM metadata observes those backend nodes in the isolated realm,
   // so page replacements of browser intrinsics cannot forge native states.
   const bool native_metadata = message->GetBool("visibility") || message->GetBool("elementState") ||
                                message->GetBool("accessibility");
@@ -1381,7 +1381,7 @@ auto Source::RetryContext(int id) -> void {
     // No attempt can reenter while its old document still has physical
     // commands in flight. Their callbacks settle ownership but cannot run
     // query continuations after Pause, and the whole old group is released
-    // below only after all genuine ACKs have arrived.
+    // below only after all ACKs have arrived.
     selector_waits_->Pause(id);
     if (!selector_waits_->Ready(id)) {
       if (!context_retry_queued_.insert(id).second) return;

@@ -50,7 +50,7 @@ inline bool HTTPValidUTF8(std::string_view bytes) {
   return true;
 }
 // An outgoing public header is a byte field. Map Latin-1 code units to their
-// actual wire octets and reject controls or scalars outside that byte range.
+// wire octets and reject controls or scalars outside that byte range.
 // This is deliberately distinct from UTF-8 URL and body encoding.
 inline bool HTTPEncodeHeaderValue(std::u16string_view text, std::string& bytes) {
   bytes.clear();

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Included inside Source. The capture controller invokes this after its
-// temporary rendering styles are active, so geometry reflects the actual shot.
+// temporary rendering styles are active, so geometry reflects the shot.
 using ArtifactGeometryDone = std::function<void(bool, const std::string&)>;
 struct ArtifactGeometryWork {
   int owner = 0;

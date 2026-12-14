@@ -8,7 +8,7 @@
 
 namespace suitecut {
 // Only Source creation's UI-thread watchdogs use this owner. The delayed CEF
-// wrapper retains this state, not Source. UI cancellation destroys the actual
+// wrapper retains this state, not Source. UI cancellation destroys the
 // callback/captures before its native work receipt. A later wrapper Execute is
 // then inert. This does not exempt a queued or executing Command-origin task.
 class NativeCreationWatchdog {

@@ -157,9 +157,9 @@ int main() {
   assert(removal.Attach(9, "page:9", [](auto, auto) {}, [](bool ok, const auto&) { assert(!ok); }));
   removal.Closed(9);
   assert(removal_notifications == 0 && removal.targets() == 0 && removal.physical() == 0);
-  // Actual ACKs can arrive after the original deadline before any timer runs.
+  // ACKs can arrive after the original deadline before any timer runs.
   // The accepted configuration is preserved and each physical callback remains
-  // owned until its genuine completion, while the caller cannot succeed late.
+  // owned until its completion, while the caller cannot succeed late.
   {
     double now = 1;
     Controls receipts([&] { return now; });

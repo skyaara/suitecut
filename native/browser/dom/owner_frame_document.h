@@ -7,7 +7,7 @@
 
 namespace suitecut {
 // One real peer-document transaction owns its private object group until the
-// renderer acknowledges release or its actual channel dies. Origin cancellation
+// renderer acknowledges release or its channel dies. Origin cancellation
 // only stops new reads; it never abandons a possibly-created remote group
 // unless the renderer hasn't answered in time, which is reported, not fatal.
 class OwnerFrameDocument : public std::enable_shared_from_this<OwnerFrameDocument> {

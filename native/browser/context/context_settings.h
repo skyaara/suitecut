@@ -146,7 +146,7 @@ struct ContextSettings {
   std::vector<Step> Plan(bool main, int fallback_width, int fallback_height,
                          double fallback_scale) const {
     std::vector<Step> steps;
-    // CEF's certificate callback covers main navigation only. The genuine
+    // CEF's certificate callback covers main navigation only. The
     // Security handler also covers cross-site frame and subresource requests;
     // its acknowledgement precedes authored context initialization.
     if (main && ignore_https_errors.value_or(false)) {
@@ -164,7 +164,7 @@ struct ContextSettings {
       p->SetString("timezoneId", *timezone);
       steps.push_back({"Emulation.setTimezoneOverride", p});
     }
-    // acceptLanguage is an actual native UA override, affecting navigator and
+    // acceptLanguage is a native UA override, affecting navigator and
     // outgoing HTTP. Locale-only configuration still retains the native UA.
     if (user_agent || locale) {
       auto p = CefDictionaryValue::Create();
@@ -510,7 +510,7 @@ class ContextSettingsRegistry {
   std::map<int, std::shared_ptr<const ContextSettings>> states_;
 };
 
-// One page's actual physical override acknowledgments. Callers invoke this on
+// One page's physical override acknowledgments. Callers invoke this on
 // an empty root document or a debugger-paused child before author execution.
 // The sender must retain its physical request until ACK/real target destruction
 // and close the browser on its native deadline; logical cancellation is not ACK.

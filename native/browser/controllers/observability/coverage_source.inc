@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included inside actual Source. Coverage callbacks use the existing retained
+// Included inside Source. Coverage callbacks use the existing retained
 // native command registry and observer-safe deferred Inspector dispatch.
 suitecut::CoverageScriptInventory native_coverage_inventory_;
 std::shared_ptr<suitecut::CoverageTargets> native_coverage_;
@@ -98,7 +98,7 @@ void NativeCoverageEnsure() {
     return false;
   };
   // Failure may arrive inside an Inspector observer. Post teardown and retain
-  // every accepted coverage callback until actual ACK or OnBeforeClose.
+  // every accepted coverage callback until ACK or OnBeforeClose.
   hooks.close_channel = [this](const std::string&, const std::string& cause) {
     NetworkFatal(cause);
   };
@@ -119,13 +119,13 @@ void NativeCoverageEnsure() {
                              ? result->GetString("message").ToString()
                          : ok ? std::string()
                               : json;
-      // A trusted Inspector session-not-found error also attests genuine
+      // A trusted Inspector session-not-found error also attests
       // channel retirement; domain/method errors never imply this boundary.
       if (!ok && !session.empty() && cause == "Session with given id not found.")
         NativeTargetSessionDetached(session);
       reply(ok, result, cause);
     };
-    // owner0 denotes an actual controller-owned command. Retained=true keeps it
+    // owner0 denotes a controller-owned command. Retained=true keeps it
     // registered across public operation cancellation; only ACK/close retires it.
     devtools_.emplace(assigned, DevToolsCall{0, callback, session, true, true, true});
     if (!SubmitDevTools(assigned, method, params, session)) {
@@ -140,7 +140,7 @@ void NativeCoverageEnsure() {
     return true;
   };
   native_coverage_ = std::make_shared<suitecut::CoverageTargets>(std::move(hooks));
-  // Dedicated workers retain actual target/session/context identity. Shared
+  // Dedicated workers retain target/session/context identity. Shared
   // and service workers belong to the context broker, outside Page coverage.
   worker_coverage_attach_ = [this](const std::string& session, const std::string& target,
                                    const std::string& kind, double deadline,
@@ -193,8 +193,8 @@ void NativeCoverageCommand(int owner, Dict params) {
 }
 void NativeCoverageChild(const std::string& session, const std::string& frame, double deadline,
                          std::function<void(bool, const std::string&)> ready) {
-  // This is a genuine Source child-bootstrap branch. Author execution remains
-  // paused until any active JS/CSS recording owns its actual domain ACKs.
+  // This is a Source child-bootstrap branch. Author execution remains
+  // paused until any active JS/CSS recording owns its domain ACKs.
   if (!native_coverage_) {
     ready(true, "");
     return;
@@ -204,7 +204,7 @@ void NativeCoverageChild(const std::string& session, const std::string& frame, d
 void NativeCoverageDetached(const std::string& session) {
   native_coverage_inventory_.Detached(session);
   if (session.empty() || !native_coverage_) return;
-  // The actual session-close error can precede its detach event. Retire the
+  // The session-close error can precede its detach event. Retire the
   // worker metadata first so a closed bootstrap cannot report a live failure.
   WorkerDetached(session);
   native_coverage_->Detached(session);
@@ -231,7 +231,7 @@ void NativeCoverageClosed() {
     native_coverage_->Closed();
   }
   native_coverage_registered_scripts_.clear();
-  // OnBeforeClose is the genuine channel-retirement boundary. These commands
+  // OnBeforeClose is the channel-retirement boundary. These commands
   // cannot receive another browser ACK after this callback.
   for (const int id : native_coverage_calls_) {
     devtools_.erase(id);

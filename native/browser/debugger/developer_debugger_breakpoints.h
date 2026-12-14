@@ -6,8 +6,8 @@
 #include "debugger/debugger_domains.h"
 namespace suitecut {
 // One explicit developer lease's real script breakpoints. Native IDs, pending
-// set replies and removed-but-unacknowledged IDs remain reserved until an actual
-// reply or actual Inspector channel death. UI actor only, except global count.
+// set replies and removed-but-unacknowledged IDs remain reserved until a
+// reply or Inspector channel death. UI actor only, except global count.
 class DeveloperDebuggerBreakpoints {
  public:
   using Dict = CefRefPtr<CefDictionaryValue>;
@@ -34,7 +34,7 @@ class DeveloperDebuggerBreakpoints {
   void Close();
   void Tick(double now);
   bool NeedsTick() const;
-  // Actual Inspector channel closure only, after retained callbacks drain.
+  // Inspector channel closure only, after retained callbacks drain.
   void Closed();
   size_t Retained() const;
   static size_t ProcessRetained();

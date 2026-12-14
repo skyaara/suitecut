@@ -20,7 +20,7 @@
 #include "artifacts/artifact_controls.h"
 #include "work/operation_registry.h"
 
-// Controlled native scheduling/CDP seams. Real CEF values are used; actual
+// Controlled native scheduling/CDP seams. Real CEF values are used;
 // child-renderer pixels and lifecycle are verified separately in the live proof.
 namespace {
 std::deque<CefRefPtr<CefTask>> scheduled;
@@ -285,7 +285,7 @@ int main() {
       assert(ok);
       ++done;
     });
-    // An uncommitted child has no actual world to prepare. Native screenshot
+    // An uncommitted child has no world to prepare. Native screenshot
     // readiness must not wait for a deliberately stalled subframe navigation.
     assert(source->calls.size() == 1 && source->calls.front().session == "oopif");
     assert(source->ArtifactDocumentContextCount() == 1);

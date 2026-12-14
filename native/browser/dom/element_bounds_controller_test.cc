@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Controlled receipts exercise the actual Source include, not a second geometry
+// Controlled receipts exercise the Source include, not a second geometry
 // implementation. Physical/group lease semantics use the production controller.
 #include <algorithm>
 #include <array>

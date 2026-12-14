@@ -71,9 +71,9 @@ int main() {
   assert(controller->Observed(1, 1, observed, error));
   assert(adopted == 1 && pending.size() == 1 && pending.front().page == 2);
   bool got = false;
-  // The canonical counter is still41 until the first real fanout ACK. A second
-  // actual event queues behind it, but must not clear/reimport the same state
-  // after that ACK commits42.
+  // The canonical counter is still 41 until the first real fanout ACK. A second
+  // event queues behind it, but must not clear/reimport the same state
+  // after that ACK commits 42.
   assert(controller->Observed(1, 1, observed, error));
   assert(pending.size() == 1);
   controller->Handle(

@@ -25,7 +25,7 @@ bool ScreenshotAssertionScopeBegin(int owner, uint64_t generation, double deadli
     }
     // Baseline decoding requires no realm. A page can still be creating its
     // first utility context; pin a real root now if available, and otherwise
-    // require its full native document at the first actual renderer dispatch.
+    // require its full native document at the first renderer dispatch.
     if (ReferenceDocument(main_frame_id_) &&
         !ScreenshotAssertionRememberFrame(identity, main_frame_id_)) {
       screenshot_assertion_retirement_.Fail(

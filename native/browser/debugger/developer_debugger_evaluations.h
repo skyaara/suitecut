@@ -5,7 +5,7 @@
 #include <string>
 #include "debugger/debugger_domains.h"
 namespace suitecut {
-// Each direct paused-frame evaluation owns its actual native object group until
+// Each direct paused-frame evaluation owns its native object group until
 // release ACK/channel death, including exceptions, unsupported objects and abort.
 class DeveloperDebuggerEvaluations {
  public:
@@ -28,9 +28,9 @@ class DeveloperDebuggerEvaluations {
   void Cancel(int owner);
   void Close();
   void Tick(double now);
-  void RealmDestroyed();  // Genuine old V8 realm death; accepted calls remain.
+  void RealmDestroyed();  // Old V8 realm death; accepted calls remain.
   bool NeedsTick() const;
-  void Closed();  // Actual Inspector boundary only.
+  void Closed();  // Inspector boundary only.
   size_t Retained() const;
   static size_t ProcessRetained();
 

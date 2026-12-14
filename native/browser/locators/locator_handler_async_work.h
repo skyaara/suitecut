@@ -12,7 +12,7 @@
 
 namespace suitecut {
 // Process lifetime identity: later Engine instances cannot alias an invocation
-// whose genuine asynchronous owner is still physically retained.
+// whose asynchronous owner is still physically retained.
 inline uint64_t NextNativeLocatorHandlerInvocation(uint64_t maximum) noexcept {
   static std::atomic<uint64_t> sequence{0};
   auto value = sequence.load(std::memory_order_relaxed);
@@ -22,7 +22,7 @@ inline uint64_t NextNativeLocatorHandlerInvocation(uint64_t maximum) noexcept {
   }
   return 0;
 }
-// Actual asynchronous callback/captured-state lifetime, separate from CEF Task
+// Asynchronous callback/captured-state lifetime, separate from CEF Task
 // and Inspector tickets. Logical cancellation cannot discharge this receipt.
 class NativeLocatorHandlerAsyncWork {
  public:

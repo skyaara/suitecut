@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace suitecut {
-// UI-thread policy and actual target ACK ownership. Workers inherit their real
+// UI-thread policy and target ACK ownership. Workers inherit their real
 // ancestor's network state; unsupported worker emulation is never dispatched.
 class NativeContextNetworkPolicy {
  public:

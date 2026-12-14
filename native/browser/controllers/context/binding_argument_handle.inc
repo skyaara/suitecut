@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The retained wrapper has a native-authored accessor around the actual browser
+// The retained wrapper has a native-authored accessor around the browser
 // argument. Reading its property descriptor must never serialize a large scalar
 // or await a Promise. Only bounded descriptive metadata crosses the host edge.
 void BindingArgumentMetadata(int id, const std::string& wrapper, const std::string& group,

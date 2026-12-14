@@ -7,7 +7,7 @@
 #include <utility>
 
 namespace suitecut {
-// Pin the actual default realm, not just its reusable Inspector integer ID.
+// Pin the default realm, not just its reusable Inspector integer ID.
 // This guards ownership; it does not create context-local native time.
 class NativeVirtualTimeDocument {
  public:

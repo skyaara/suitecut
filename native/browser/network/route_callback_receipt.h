@@ -3,7 +3,7 @@
 #include <memory>
 #include <vector>
 namespace suitecut {
-// An immutable observer handle to one actual native-issued callback. Only its
+// An immutable observer handle to one native-issued callback. Only its
 // issuing lease book can mutate the receipt. Logical observer cancellation has
 // no access to the physical callback entry or its completion transition.
 class NativeRouteCallbackReceipt {

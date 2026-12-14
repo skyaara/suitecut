@@ -80,7 +80,7 @@ class NativeWidgetMouse : public std::enable_shared_from_this<NativeWidgetMouse>
       return;
     }
     // Ordinary clicks can leave the legacy drag interceptor enabled. Retire
-    // that policy through its actual ACK before admitting raw widget input.
+    // that policy through its ACK before admitting raw widget input.
     auto intercept = CefDictionaryValue::Create();
     intercept->SetBool("enabled", false);
     pending_ = true;
@@ -132,7 +132,7 @@ class NativeWidgetMouse : public std::enable_shared_from_this<NativeWidgetMouse>
     lease_.clear();
     document_.clear();
     buttons_ = 0;
-    // Actual Source Inspector closure owns callback retirement. Do not clear a
+    // Source Inspector closure owns callback retirement. Do not clear a
     // pending flag/closure until its real transport callback is retired.
     if (!pending_) {
       DispatchDone(false, "Native widget channel closed");

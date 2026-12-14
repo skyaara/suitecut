@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Private native profile lifecycle. Logical command cancellation never retires
-// actual cookie/broker/utility ownership; closure waits their native ACKs.
+// cookie/broker/utility ownership; closure waits their native ACKs.
 void SuiteCutHTTPControls::ScopeCommandStart(int owner, int context_id, const std::string& action,
                                              Dict params, Reply reply, bool initialize,
                                              double deadline) {
@@ -282,7 +282,7 @@ void SuiteCutHTTPControls::OrderCookies(
   value->SetList(cookies->Copy());
   const size_t cookie_bytes = CefWriteJSON(value, JSON_WRITER_DEFAULT).ToString().size();
   // The caller's result and the visitor's detached cookie list can both remain
-  // alive after logical cancellation. Charge both until the actual callback.
+  // alive after logical cancellation. Charge both until the callback.
   reservation->Reserve(retained_bytes + cookie_bytes);
   cookies = cookies->Copy();
   ++pending_cookie_visits_;

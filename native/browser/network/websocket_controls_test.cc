@@ -136,7 +136,7 @@ int main(int argc, char** argv) {
     ordered.Tick(6);
     assert(closed && outputs == 2 && ordered.pending() == 0);
   }
-  // A genuine close rejects other waits only after Writer admission. Another
+  // A close rejects other waits only after Writer admission. Another
   // socket, a close waiter, and a canceled waiter keep their own ownership.
   {
     bool accepted = true, rejected = false, closed = false, other = false;
@@ -249,7 +249,7 @@ int main(int argc, char** argv) {
                         }));
     assert(replay);
   }
-  // Session detachment supplies an actual close. Closed identity knowledge is
+  // Session detachment supplies a close. Closed identity knowledge is
   // bounded by the issued serial/live table.
   {
     Controls detached([](Dict, const Controls::Bytes&) { return true; }, [] {},

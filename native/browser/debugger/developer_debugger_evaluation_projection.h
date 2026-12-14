@@ -4,7 +4,7 @@
 #include <string>
 #include "debugger/devtools_utf16.h"
 namespace suitecut {
-// Selected, genuinely typed Inspector scalars only. Author by-value objects are
+// Selected, typed Inspector scalars only. Author by-value objects are
 // never traversed or interpreted as private UTF16 transport tags.
 class DeveloperDebuggerEvaluationProjection {
  public:

@@ -12,7 +12,7 @@
 #include <vector>
 #include "include/cef_values.h"
 namespace suitecut {
-// Native ownership of genuine Fetch.authRequired challenges. Profiles
+// Native ownership of Fetch.authRequired challenges. Profiles
 // provide credentials directly; no username or password crosses SDK events.
 class NativeNetworkAuthentication {
  public:

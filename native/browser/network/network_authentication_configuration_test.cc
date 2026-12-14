@@ -66,7 +66,7 @@ int main() {
     calls[i].done(true, "");
   }
   assert(route_enabled);
-  // The actual broker service-worker session keeps auth-enabled Fetch setup,
+  // The broker service-worker session keeps auth-enabled Fetch setup,
   // while its existing native worker ancestry still excludes offline commands.
   auto offline = CefDictionaryValue::Create();
   offline->SetString("action", "setOffline");

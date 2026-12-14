@@ -1,4 +1,4 @@
-// Insert in Engine::Command before page lookup; no page must remain open to
+// Included in Engine::Route before page lookup; no page must remain open to
 // acknowledge a physically settled author callback. NetworkControls supplies
 // the shared global lease table through route_callback_leases.h.
 if (command == "routeCallback") {

@@ -103,7 +103,7 @@ class RetainedSourceEndpoint {
   RetainedSourceEndpoint(const RetainedSourceEndpoint&) = delete;
   RetainedSourceEndpoint& operator=(const RetainedSourceEndpoint&) = delete;
   uint64_t Ticket() const noexcept { return Enabled() ? config_.ticket : 0; }
-  // Install only with the actual native Engine work authority. Existing startup
+  // Install only with the native Engine work authority. Existing startup
   // registration remains a distinct protocol and cannot imply this capability.
   int WorkDescriptor() const noexcept { return work_enabled_ ? config_.fd : -1; }
   bool PrepareAcceptedWork() {
@@ -180,7 +180,7 @@ class RetainedSourceEndpoint {
     startup_ = true;
     return true;
   }
-  // Called only at the actual process-level hook after Engine destruction,
+  // Called only at the process-level hook after Engine destruction,
   // CefShutdown and Writer.Stop. This receipt is NOT a core CloseReceipt, an
   // idle grant, a successful command receipt or proof of physical process exit.
   bool WriteShutdownReached(int exit_code) {

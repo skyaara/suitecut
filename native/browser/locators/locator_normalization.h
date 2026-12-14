@@ -2,7 +2,7 @@
 #pragma once
 // Native utility-world builtin query AST generation. These are authored selector
 // candidates over the real selected Element, never parsed human diagnostics.
-// A candidate is accepted only after exact actual Element identity validation.
+// A candidate is accepted only after exact Element identity validation.
 inline constexpr char kSuiteCutLocatorNormalization[] = R"JS(function(query){
   const target=this;
   if(!(target instanceof Element)||target.ownerDocument!==document||!target.isConnected)throw new Error('Native locator normalization requires a connected Element in the current document');
@@ -21,7 +21,7 @@ inline constexpr char kSuiteCutLocatorNormalization[] = R"JS(function(query){
     const text=target.getAttribute(name);if(text!==null){const result=accept([{engine,text,exact:true}],'attribute');if(result)return result;}
   }
   // Configured test IDs are explicit attribute data in the returned AST. A
-  // full actual data-* scan also supports custom SDK test-ID attributes
+  // full data-* scan also supports custom SDK test-ID attributes
   // without depending on mutable host-global selector settings afterward.
   const attributes=target.attributes;
   for(let index=0;index<attributes.length;++index){

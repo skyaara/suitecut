@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included inside Source. Reserve the actual native keyboard queue before focus
+// Included inside Source. Reserve the native keyboard queue before focus
 // or caret preparation so competing input cannot steal the prepared target.
 void BeginSendKeys(int id, uint64_t generation, Dict config) {
   const int delay = config->GetInt("delay");
@@ -36,7 +36,7 @@ void SendKeysPrepared(int id, Dict state) {
   ContinueInput(work);
 }
 
-// Logical cancellation cannot release a keyboard owner while its genuine DOM
+// Logical cancellation cannot release a keyboard owner while its DOM
 // preparation is physically in flight. The retained CEF reply/session teardown
 // retires the lease; the raw callback never resumes an expired operation.
 std::map<int, size_t> send_keys_physical_;

@@ -102,7 +102,7 @@ class DeveloperDebuggerBreakpoints::Impl : public std::enable_shared_from_this<I
         return;
       }
       // Remove the exact record before a reentrant user reply can admit a new
-      // breakpoint; its actual removal ACK has already been observed.
+      // breakpoint; its removal ACK has already been observed.
       self->records_.erase(record->token);
       if (self->records_.empty()) self->physical_self_.reset();
       self->Finish(record, true, "{}", "");
@@ -172,7 +172,7 @@ class DeveloperDebuggerBreakpoints::Impl : public std::enable_shared_from_this<I
       record->set_pending = false;
       if (!ok) {
         // Native transport/budget failures can arrive after a successful engine
-        // mutation. Only an actual structured Inspector error or a proven
+        // mutation. Only a structured Inspector error or a proven
         // dispatch refusal permits retirement without a returned native ID.
         const bool agent_error = result && result->GetType("code") == VTYPE_INT &&
                                  result->GetType("message") == VTYPE_STRING;
@@ -184,7 +184,7 @@ class DeveloperDebuggerBreakpoints::Impl : public std::enable_shared_from_this<I
         return;
       }
       // A successful malformed reply may still have installed a breakpoint.
-      // Without its genuine ID, only an actual channel close proves cleanup.
+      // Without its ID, only a channel close proves cleanup.
       std::string resolved;
       int line = 0, column = 0;
       if (!result || result->GetType("breakpointId") != VTYPE_STRING ||

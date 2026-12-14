@@ -159,7 +159,7 @@ void LocatorPickCoordinates(const std::shared_ptr<LocatorSuggestionWork>& work, 
                                "Native picking frame content transform is unavailable");
                       return;
                     }
-                    // CDP's hit test accepts integer pixels. Report the actual native rounded
+                    // CDP's hit test accepts integer pixels. Report the native rounded
                     // Inspector coordinates, separately from requested local coordinates.
                     LocatorPickAt(work, static_cast<int>(std::llround(mapped[0])),
                                   static_cast<int>(std::llround(mapped[1])), root);

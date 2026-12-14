@@ -45,9 +45,7 @@ int main() {
     const double old_target = timestamp(original) + wider_request_bound;
     const double old_receipt =
         timestamp(original + static_cast<uint64_t>(wider_request_bound) * 1000);
-    // This illustrates quantization, not an old liveness failure: adding the
-    // old tolerance also rounds upward here. Its failed contrary assertion is
-    // preserved in the private proof; no existing browser defect is inferred.
+    // This illustrates quantization: adding the tolerance also rounds upward here.
     assert(old_receipt < old_target && old_receipt + 0.001 >= old_target);
     for (const auto tail : {uint64_t{0}, uint64_t{1}, uint64_t{33}, uint64_t{999}}) {
       const uint64_t begin = original + tail;
@@ -82,7 +80,7 @@ int main() {
       assert(!f.clock.Begin({2, 8, Clock::Action::RunFor, bad, 10000, 31}, 2));
       assert(f.wire.size() == before && !f.clock.State().active && f.clock.State().paused);
     }
-    // The largest admitted budget is checked against actual origin before the
+    // The largest admitted budget is checked against origin before the
     // first advance. Here origin zero fits the native precision horizon exactly.
     assert(f.clock.Begin({2, 8, Clock::Action::RunFor, maximum, 10000, 31}, 2));
     f.Ack(true, 0, 3);
@@ -122,7 +120,7 @@ int main() {
     assert(f.clock.Begin({2, 8, Clock::Action::RunFor, 1000, 10000, 31}, 2));
     const auto count = f.wire.size();
     f.Ack(true, static_cast<double>(((uint64_t{1} << 50) - 1) / 1000), 3);
-    // A genuine observed target overflow rejects before any advance and keeps
+    // An observed target overflow rejects before any advance and keeps
     // the acknowledged paused clock usable by subsequent real owners.
     assert(f.wire.size() == count && f.done.size() == 2 && !f.done.back().ok && f.closed.empty());
     assert(!f.clock.State().active && !f.clock.State().physical && f.clock.State().paused);
@@ -208,7 +206,7 @@ int main() {
     f.Ack(true, std::nullopt, 4);
     f.clock.BudgetExpired(5);
     f.Ack(true, 8999, 6);
-    assert(f.done.size() == 1);  // genuine timestamp is still short
+    assert(f.done.size() == 1);  // timestamp is still short
     f.clock.BudgetExpired(7);
     f.Ack(true, 9000, 8);
     assert(f.wire.back().kind == Clock::Kind::Pause);

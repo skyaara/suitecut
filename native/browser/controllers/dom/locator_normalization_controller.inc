@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included inside Source. Only actual selected utility Elements can produce a
+// Included inside Source. Only selected utility Elements can produce a
 // normalized builtin AST. Numeric+unique contexts and native generation are
 // pinned from before selection through the atomic backend/AST capture reply.
 struct LocatorNormalizationWork {
@@ -23,7 +23,7 @@ bool LocatorNormalizationCurrent(const std::shared_ptr<LocatorNormalizationWork>
 void CaptureLocatorNormalization(const std::shared_ptr<LocatorNormalizationWork>& work,
                                  const std::string& target) {
   if (!LocatorNormalizationCurrent(work)) return;
-  // All actual frame-path/selection groups now have one physical owner. They
+  // All frame-path/selection groups now have one physical owner. They
   // must not also be fire-and-forget released by Complete on caller cancel.
   if (!ReferenceTemporaryGroups(work->owner)) {
     Complete(work->owner, false,

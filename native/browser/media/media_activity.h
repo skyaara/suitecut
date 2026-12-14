@@ -3,7 +3,7 @@
 
 namespace suitecut {
 void RegisterMediaMainThread();
-// Scoped to actual recording work. No display/sleep assertion and no
+// Scoped to recording work. No display/sleep assertion and no
 // persistent process priority change after the recording has settled.
 class MediaActivity {
  public:

@@ -2,7 +2,7 @@
 #pragma once
 
 // Resolve an associated label only for targets that are not already editable
-// controls. This runs on the genuine selected node in its native utility realm;
+// controls. This runs on the selected node in its native utility realm;
 // the C++ action scheduler retains frame identity, deadline and input ownership.
 inline constexpr const char* kSuiteCutEditableTarget = R"JS((element) => {
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element.isContentEditable)

@@ -41,7 +41,7 @@ int main() {
   std::vector<Dict> events;
   SuiteCutPersonPrompts prompts([&](Dict event) { events.push_back(event->Copy(false)); });
   Calls calls;
-  // Not subscribed: nothing is held; the caller applies today's policy.
+  // Not subscribed: nothing is held; the caller applies the default policy.
   assert(!prompts.Show("file", CefDictionaryValue::Create(), Holding(calls)) && events.empty());
   prompts.Subscribe(true);
   auto info = CefDictionaryValue::Create();
@@ -62,7 +62,7 @@ int main() {
          !events[1]->HasKey("value") && !events[1]->HasKey("mode"));
   assert(!prompts.Answer(first, Answer("value", "again"), error) &&
          error == "The prompt was answered or has closed");
-  // {"policy":true} is today's answer.
+  // {"policy":true} is the default answer.
   assert(prompts.Show("auth", CefDictionaryValue::Create(), Holding(calls)));
   auto policy = CefDictionaryValue::Create();
   policy->SetBool("policy", true);
@@ -82,7 +82,7 @@ int main() {
   prompts.Dismissed("permission:7");
   assert(prompts.Size() == 1 && events.back()->GetString("kind") == "permission" &&
          calls.cancel == 2);
-  // The last window leaving answers what is held as today's policy.
+  // The last window leaving answers what is held as the default policy.
   prompts.Subscribe(false);
   assert(prompts.Size() == 0 && calls.policy == 2 &&
          events.back()->GetString("kind") == "certificate" &&

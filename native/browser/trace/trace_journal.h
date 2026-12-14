@@ -9,7 +9,7 @@
 #include "trace/trace_archive.h"
 
 namespace suitecut {
-// Context and chunk ownership is native. Captures are supplied only by actual
+// Context and chunk ownership is native. Captures are supplied only by
 // Source/HTTP/renderer callbacks; the journal never invents a completed action.
 class TraceJournal {
  public:

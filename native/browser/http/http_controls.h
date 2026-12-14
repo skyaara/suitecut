@@ -24,7 +24,7 @@
 #include "http/api_cookie_jar.h"
 #include "http/api_origins_snapshot.h"
 
-// UI-thread native HTTP ownership. libcurl makes requests; the actual CEF
+// UI-thread native HTTP ownership. libcurl makes requests; the CEF
 // cookie manager remains the browser-context jar. No SDK networking is used.
 class SuiteCutHTTPControls : public std::enable_shared_from_this<SuiteCutHTTPControls> {
  public:

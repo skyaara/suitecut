@@ -41,7 +41,7 @@ bool ArtifactViewPaint(PaintElementType type, int width, int height) {
       artifact_view_ready_ = nullptr;
       if (operations_.IsCurrent(artifact_view_owner_, artifact_view_generation_)) ready(true, "");
     }
-    return true;  // The media pipeline retains its actual original view.
+    return true;  // The media pipeline retains its original view.
   }
   if (type == PET_VIEW &&
       (std::abs(width - width_ * scale_) > 1 || std::abs(height - height_ * scale_) > 1))

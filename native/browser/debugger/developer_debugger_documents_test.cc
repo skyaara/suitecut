@@ -36,7 +36,7 @@ int main() {
     assert(docs.Resolve("root", before));
     docs.FrameInvalidated("root");
     assert(!docs.Resolve("root", after) && !docs.Current(before));
-    // A genuinely restored Source tuple still receives a new native document.
+    // A restored Source tuple still receives a new native document.
     assert(docs.DefaultCreated(Default(), error) && docs.Resolve("root", after) &&
            after.document > before.document && !docs.Current(before));
     ++groups;

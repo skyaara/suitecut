@@ -26,7 +26,7 @@ static Dict JSON(const std::string& json) {
   assert(value);
   return value->GetDictionary();
 }
-// Controlled Source adapter host. The production includes and actual CEF value
+// Controlled Source adapter host. The production includes and CEF value
 // graph execute here; observations/sender replies are deliberate test seams,
 // not a running CEF browser or a claim of real Inspector acknowledgements.
 class Source {
@@ -241,7 +241,7 @@ int main() {
       s.Close(6, "child", s.Token(5));
       ++groups;
     }
-    {  // A genuine root author pause is foreign to the same-process child lease.
+    {  // A root author pause is foreign to the same-process child lease.
       Source s;
       s.Default("root", "", 7, "root-unique");
       s.Default("child", "", 8, "child-unique");
@@ -259,7 +259,7 @@ int main() {
       assert(s.close_requests.empty());
       ++groups;
     }
-    {  // The independent actual OOPIF channel can coexist with a root lease.
+    {  // The independent OOPIF channel can coexist with a root lease.
       Source s;
       s.Default("root", "", 7, "root-unique");
       assert(s.NativeFrameDebuggerAttached("actual-iframe-session", "", "remote"));
@@ -312,7 +312,7 @@ int main() {
              s.calls.empty() && s.close_requests.empty());
       ++groups;
     }
-    {  // Persistent actual factory-kind domain ownership keeps Debugger enabled.
+    {  // Persistent factory-kind domain ownership keeps Debugger enabled.
       // Scoped root cleanup reenters Changed; breakpoint-close notification can
       // synchronously retire the developer lease without any disable command.
       Source s;
@@ -331,7 +331,7 @@ int main() {
       assert(acquired);
       s.Start(1, "open");
       assert(!s.results.contains(1) && s.Has("", "Debugger.enable"));
-      // The observer needs historical scripts. Only the actual cache-policy ACK
+      // The observer needs historical scripts. Only the cache-policy ACK
       // can complete its admission while the factory lease remains present.
       s.Cache("", false);
       if (s.Has("", "Debugger.setSkipAllPauses")) s.Ack("", "Debugger.setSkipAllPauses");

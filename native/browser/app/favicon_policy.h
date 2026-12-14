@@ -6,7 +6,7 @@
 namespace suitecut {
 
 // Headless captures have no browser chrome consuming tab icons. Chromium's
-// genuinely classified browser-icon requests are canceled before resource load;
+// classified browser-icon requests are canceled before resource load;
 // authored XHR, fetch, and image requests retain their ordinary request types.
 class HeadlessBrowserIconRequest final : public CefResourceRequestHandler {
  public:

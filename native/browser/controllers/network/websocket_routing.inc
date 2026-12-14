@@ -37,7 +37,7 @@ void NativeWebSocketRouteCleanup(uint64_t epoch, std::function<void(bool)> done 
     return;
   }
   if (closing_page_) {
-    // OnBeforeClose is the actual channel-death receipt. Do not dispatch
+    // OnBeforeClose is the channel-death receipt. Do not dispatch
     // replacement work while its moved callback registry is being drained.
     native_routed_retiring_ = true;
     native_routed_configuring_ = true;
@@ -53,7 +53,7 @@ void NativeWebSocketRouteCleanup(uint64_t epoch, std::function<void(bool)> done 
   NativeWebSocketRoutePump();
   auto params = CefDictionaryValue::Create();
   params->SetBool("enabled", false);
-  // NativeNetworkSend owns the actual reply independently of any canceled
+  // NativeNetworkSend owns the reply independently of any canceled
   // command. Its physical watchdog retains the call and retires the source
   // when the real reply fails to arrive; dispatch failure also calls back.
   NativeNetworkSend(

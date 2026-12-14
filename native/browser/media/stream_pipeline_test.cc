@@ -158,7 +158,7 @@ suitecut::StreamPipelineOptions Options(const char* launcher, const char* ffmpeg
 }
 }  // namespace
 int main(int argc, char** argv) {
-  // Genuine stalled subprocess fixture: it keeps the admitted pipe open,
+  // Stalled subprocess fixture: it keeps the admitted pipe open,
   // emits no encoded progress, and exits only through the native owner's kill.
   if (std::filesystem::path(argv[0]).filename() == "native-stream-stalled-encoder") {
     for (;;) poll(nullptr, 0, -1);
@@ -323,8 +323,8 @@ int main(int argc, char** argv) {
            << ",\"audioFrames\":" << result.audio_submitted_frames << "}";
   }
   {
-    // Pending PCM past the old thirty-second queue bound, in packets larger
-    // than the old 4096-frame packet bound, is kept rather than failing.
+    // Pending PCM past thirty seconds of queue, in packets larger
+    // than 4096 frames, is kept rather than failing.
     auto no_frame = options;
     no_frame.first_frame_deadline = Clock::time_point{};
     suitecut::StreamPipeline overflow(no_frame);

@@ -5,7 +5,7 @@
 #include <vector>
 #include "include/cef_values.h"
 namespace suitecut {
-// Materializes actual DOMSnapshot protocol node data as a native HTML tree.
+// Materializes DOMSnapshot protocol node data as a native HTML tree.
 // No script runs in an author realm and no author DOM is mutated.
 class TraceDOMTree {
  public:

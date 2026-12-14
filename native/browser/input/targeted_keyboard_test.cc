@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-// Actual production admission, queue, retained-command and retirement includes.
+// Production admission, queue, retained-command and retirement includes.
 // Controlled DevTools callbacks/CEF values; no browser, renderer or focus claim.
 class Task {
  public:

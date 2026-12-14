@@ -6,46 +6,46 @@
 #include <vector>
 #include "include/cef_values.h"
 namespace suitecut {
-// Native author-realm coverage for one actual Inspector target. CEF target/session
+// Native author-realm coverage for one Inspector target. CEF target/session
 // ownership and transactions across targets are embedder responsibilities. Retention
-// probes the actual versioned backend final-lifecycle contract before enabling.
+// probes the versioned backend final-lifecycle contract before enabling.
 // This controller exclusively enables DOM for CSS, then disables CSS before
-// DOM; other engine consumers currently use DOM methods without enabling it.
+// DOM; other engine consumers use DOM methods without enabling it.
 // Any future domain-enabling consumer must share an embedder-owned lease.
 // A direct root-only owner rejects child targets; CoverageTargets instead owns
-// one controller per actual iframe session. Workers remain a distinct API.
+// one controller per iframe session. Workers remain a distinct API.
 class CoverageControls {
  public:
   using Dict = CefRefPtr<CefDictionaryValue>;
   using ProtocolReply = std::function<void(bool, Dict, const std::string&)>;
   using Reply = std::function<void(bool, const std::string&, const std::string&)>;
   struct Hooks {
-    // Actual coordinator-owned Inspector identities, never inferred from URLs.
+    // Coordinator-owned Inspector identities, never inferred from URLs.
     std::string target_session, target_id;
     std::function<double()> now;
-    // Must reply only on actual Inspector ACK or genuine transport closure.
+    // Must reply only on Inspector ACK or transport closure.
     // The deadline is the original logical call/read deadline, not a new budget.
     std::function<bool(const std::string&, Dict, double, ProtocolReply)> send;
-    // Optional paired shared domain leases. Positive readiness requires actual
+    // Optional paired shared domain leases. Positive readiness requires
     // domain-state ACKs. A logical failure may settle this readiness waiter
     // earlier; the shared owner must independently retain its accepted physical
-    // callbacks until actual ACK/closure. A factory lease can keep pauses on.
+    // callbacks until ACK/closure. A factory lease can keep pauses on.
     std::function<bool(double, ProtocolReply)> debugger_acquire;
     std::function<bool(double, ProtocolReply)> debugger_release;
     std::function<bool(int)> author_context;
-    // Classify only actual context-registry script identities; false denotes a
-    // genuine native binding bridge, empty URL denotes unnamed author init code.
+    // Classify only context-registry script identities; false denotes a
+    // native binding bridge, empty URL denotes unnamed author init code.
     std::function<bool(Dict, std::string&)> script_url;
-    // Snapshot only genuine prior scriptParsed metadata after shared Debugger readiness.
+    // Snapshot only prior scriptParsed metadata after shared Debugger readiness.
     std::function<bool(double, std::vector<Dict>&, std::string&)> script_inventory;
     std::function<bool()> root_target_only;
-    // Optional shared native payload admission across actual target controllers.
+    // Optional shared native payload admission across target controllers.
     // Reservations follow real stored source/measurement ownership, including
-    // canceled records retained by actual callbacks.
+    // canceled records retained by callbacks.
     std::function<bool(size_t)> reserve_payload;
     std::function<void(size_t)> release_payload;
     std::function<void()> wake;
-    // A domain teardown failure or >30s late physical ACK requires actual channel
+    // A domain teardown failure or >30s late physical ACK requires channel
     // closure. No timeout is treated as a physical command retirement.
     std::function<void(const std::string&)> close_channel;
   };
@@ -56,7 +56,7 @@ class CoverageControls {
   void Event(const std::string& method, Dict params);
   void NativeScript(int context, const std::string& script);
   void Navigated();
-  // A final counter payload is separate from actual session/command retirement.
+  // A final counter payload is separate from session/command retirement.
   bool FinalReceipt(const std::string& action, std::string& output, std::string& error) const;
   void OutOfProcessFrameAttached();
   void Cancel(int owner);

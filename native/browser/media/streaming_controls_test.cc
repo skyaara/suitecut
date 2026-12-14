@@ -294,7 +294,7 @@ int main(int argc, char** argv) {
     assert(controls->Phase(id) == "complete");
   }
   {
-    // An actual admitted FFmpeg process is stopped by the OS, so EOF alone
+    // An admitted FFmpeg process is stopped by the OS, so EOF alone
     // cannot settle it. The later finite owner must bound an unlimited stop.
     Receiver receiver(directory / "shorter-stop.webm");
     bool ready = false, first_stop = false, second_stop = false, recovering = false;

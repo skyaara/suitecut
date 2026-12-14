@@ -119,9 +119,9 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
   auto data = parsed ? parsed->GetDictionary() : nullptr;
   if (data && data->GetType("id") == VTYPE_INT) raw_replies_.erase(data->GetInt("id"));
   if (!data) {
-    // An actual Inspector reply can contain a JavaScript isolated UTF16
+    // An Inspector reply can contain a JavaScript isolated UTF16
     // scalar that CEF dictionaries cannot represent. Parse a separate
-    // validation projection only to recover the genuine envelope identity.
+    // validation projection only to recover the envelope identity.
     // No projected role/name/value is ever forwarded as browser metadata.
     const auto original = std::string(static_cast<const char*>(message), size);
     const auto projection = suitecut::StorageJSONValidationProjection(original);
@@ -546,7 +546,7 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
          (message.find("destroyed") != std::string::npos ||
           message.find("find") != std::string::npos)))
       message += " (execution context unavailable after navigation or closure)";
-    // A failed body lookup can outlive its actual document resource. Use
+    // A failed body lookup can outlive its document resource. Use
     // the original request's loader, rather than the current URL, to explain
     // the failure while preserving Chromium's original error text.
     const auto body_read = body_waiters_.find(owner);
@@ -565,7 +565,7 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
       CompleteCountZero(owner);
       return;
     }
-    // An actual frame/context lifecycle event owns empty-scope visibility.
+    // A frame/context lifecycle event owns empty-scope visibility.
     // Unrelated protocol failures remain errors, never a catch-and-false.
     if (visibility_snapshots_.Contains(owner)) {
       Complete(owner, false, message);
@@ -705,7 +705,7 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
   // direct dispatch path; queued commands are not claimed by this marker.
   if (session.empty() && method == "Network.enable" &&
       std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS") && diagnostic_messages_++ < 2000) {
-    // Only the first actual direct root dispatch owns this diagnostic scalar.
+    // Only the first direct root dispatch owns this diagnostic scalar.
     // A refused send produces no reply marker; no logical readiness uses it.
     if (!diagnostic_network_enable_) diagnostic_network_enable_ = id;
     std::fprintf(stderr, "native Network.enable dispatch page=%d browser=%d id=%d session=root\n",
@@ -841,7 +841,7 @@ auto Source::DevTools(int owner, const std::string& method, Dict params, DevTool
       return;
     }
     // This family transfers the duplicate generic eval tracker before the
-    // actual call is submitted, so cancellation cannot bypass the held
+    // call is submitted, so cancellation cannot bypass the held
     // selector lease with a fire-and-forget release of the same group.
     if ((locator_suggestion_work_.contains(owner) || element_bounds_operations_.contains(owner) ||
          locator_predicate_operations_.contains(owner) || aria_json_operations_.contains(owner) ||

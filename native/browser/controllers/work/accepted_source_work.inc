@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included inside Source. Only actual pending automation/backend ownership is
+// Included inside Source. Only pending automation/backend ownership is
 // joined. Frame state, handles, timers, listeners, routes, uploaded File backing
 // and paused virtual-time policy remain resident under the worker fixture.
 bool InspectorChannelCrashed(const suitecut::AcceptedInspectorWork::Channel& channel) const {
@@ -67,7 +67,7 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if (!native_media_queue_.empty()) return "!native_media_queue_.empty()";
   if ((native_idle_ && native_idle_->Pending())) return "(native_idle_&&native_idle_->Pending())";
   // Retained console arguments are resident handles during a viewer handover;
-  // their materializations are still actual work.
+  // their materializations are still work.
   if ((!viewer && !console_arguments_.empty())) return "(!viewer&&!console_arguments_.empty())";
   if (!console_materializations_.empty()) return "!console_materializations_.empty()";
   if (!artifact_document_work_.empty()) return "!artifact_document_work_.empty()";
@@ -123,7 +123,7 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
     return "(native_dom_domains_&&(native_dom_domains_->Physical()||native_dom_domains_->"
            "PendingReleases()))";
   // Published AI references are resident state during a viewer handover;
-  // their actual installs, releases and borrows must still retire first.
+  // their installs, releases and borrows must still retire first.
   if ((snapshot_references_ &&
        ((!viewer && snapshot_references_->Active()) || snapshot_references_->InstallPhysical() ||
         snapshot_references_->Physical() || snapshot_references_->Borrows())))

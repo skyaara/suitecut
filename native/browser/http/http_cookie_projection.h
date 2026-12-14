@@ -18,7 +18,7 @@ inline bool HTTPLoopback(const std::string& host) {
   return inet_pton(AF_INET6, address.c_str(), &ipv6) == 1 && IN6_IS_ADDR_LOOPBACK(&ipv6);
 }
 // A native API request has no browser top-level partition key. Preserve all
-// partitioned browser cookies in its actual profile, without flattening them
+// partitioned browser cookies in its profile, without flattening them
 // into this unpartitioned wire request.
 inline std::string HTTPJarHeader(CefRefPtr<CefListValue> cookies, const std::string& url,
                                  double now) {

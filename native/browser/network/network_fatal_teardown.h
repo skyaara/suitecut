@@ -6,7 +6,7 @@
 #include <utility>
 namespace suitecut {
 // Physical debugger closure is posted outside the observer. This state remains
-// pending until OnBeforeClose confirms actual owner teardown.
+// pending until OnBeforeClose confirms owner teardown.
 class NativeNetworkFatalTeardown {
  public:
   using Post = std::function<bool(std::function<void()>)>;

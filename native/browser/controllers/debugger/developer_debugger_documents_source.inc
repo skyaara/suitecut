@@ -117,7 +117,7 @@ bool NativeFrameDebuggerBeforeSend(int command, const std::string& session, bool
   }
   // This initial query was queued for an old channel incarnation which really
   // closed/replaced. Do not send it to the newer attachment or treat a skipped
-  // query as an actual reply; its old Source registry was drained at closure.
+  // query as a reply; its old Source registry was drained at closure.
   if (NativeFrameDebuggerAttachment(session) != expected_attachment) return false;
   if (native_frame_debugger_trees_.Dispatching(command, session, expected_attachment)) return true;
   NativeFrameDebuggerMetadataFailure(
@@ -244,7 +244,7 @@ void NativeFrameDebuggerContextsCleared(const std::string& session) {
   if (native_frame_debugger_scopes_) native_frame_debugger_scopes_->Tick();
 }
 void NativeFrameDebuggerRootRealmInvalidated() {
-  // Called at actual CEF renderer death before the existing exact realm hook.
+  // Called at CEF renderer death before the existing exact realm hook.
   // Do not run cleanup yet: RealmDestroyed must mark its V8 groups first.
   if (!native_frame_debugger_documents_) return;
   native_frame_debugger_trees_.ContextsCleared("", NativeFrameDebuggerAttachment(""));
@@ -254,7 +254,7 @@ void NativeFrameDebuggerDetached(const std::string& session, uint64_t attachment
   if (!attachment || !native_frame_debugger_documents_ || !native_frame_debugger_scopes_) return;
   const suitecut::FrameDebuggerScopes::Channel channel{
       {handle_namespace_, native_frame_debugger_observer_}, session};
-  // Called after the existing actual session arbiter/Source callback drain.
+  // Called after the existing session arbiter/Source callback drain.
   native_frame_debugger_trees_.Detached(session, attachment);
   native_frame_debugger_documents_->Detached(session, attachment);
   NativeDeveloperFrameChannelClosed(channel, attachment);
