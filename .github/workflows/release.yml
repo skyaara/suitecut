@@ -40,7 +40,7 @@ jobs:
     outputs:
       version: ${{ steps.read.outputs.version }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: read
         name: Read the version and check the tag
         run: |
@@ -73,7 +73,7 @@ jobs:
       HAS_NOTARY_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' }}
       WANT_NOTARY: ${{ github.ref_type == 'tag' || inputs.notarize == true }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Fail a tag at once when it cannot be signed, not after the builds.
       - name: Check the signing secrets
         if: github.ref_type == 'tag' && env.HAS_CERTIFICATE != 'true'
@@ -244,7 +244,7 @@ jobs:
           done
           (cd "$W/public" && shasum -a 256 *.tar.gz > SHA256SUMS-macos && cat SHA256SUMS-macos)
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-arm64
           path: ${{ env.W }}/public
@@ -252,7 +252,7 @@ jobs:
           retention-days: 30
       - name: Keep the verification reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-arm64-reports
           path: |
@@ -273,7 +273,7 @@ jobs:
       V: ${{ needs.version.outputs.version }}
       W: ${{ github.workspace }}/.suitecut/release
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install build dependencies
         run: |
           # Nothing here comes from the runner image's Microsoft repository, which
@@ -306,7 +306,7 @@ jobs:
           leaks=$(grep -rlaF -e "$HOME" -e "$GITHUB_WORKSPACE" "$W/stage" | head -20 || true)
           [ -z "$leaks" ] || { echo "::error::Build paths in packaged files"; echo "$leaks"; exit 1; }
           (cd "$W/public" && sha256sum *.tar.gz > SHA256SUMS-linux && cat SHA256SUMS-linux)
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-x64
           path: ${{ env.W }}/public
@@ -325,10 +325,10 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       # gh reads GH_TOKEN; the write token need not sit in .git/config.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
