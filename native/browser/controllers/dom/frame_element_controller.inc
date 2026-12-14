@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // DOM.getFrameOwner reads Chromium's real frame-to-backend-node relationship.
 // Preparation shares bounded selected-node command/group ownership: cancellation
-// stops delivery while actual DevTools acknowledgments retire physical work.
+// stops delivery while DevTools acknowledgments retire physical work.
 struct FrameElementWork {
   int owner = 0, context = 0;
   uint64_t generation = 0;
@@ -85,7 +85,7 @@ void FrameElementHandle(int id, Dict message) {
                   Complete(work->owner, false, "Native frame owner DOM node unavailable");
                   return;
                 }
-                // Pass only an internally resolved object ID into the ordinary genuine
+                // Pass only an internally resolved object ID into the ordinary
                 // retained-handle constructor; public inputs never select that receiver.
                 auto config = CefDictionaryValue::Create();
                 config->SetString("action", "create");

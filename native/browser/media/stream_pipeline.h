@@ -9,11 +9,11 @@
 #include <vector>
 
 namespace suitecut {
-// A continuous native clock feeds an actual FFmpeg network publisher. Codec
+// A continuous native clock feeds a FFmpeg network publisher. Codec
 // pairs are explicit: h264/aac in FLV, or vp9/opus in WebM. These settings never
 // imply that output frames contain distinct captured browser images.
 struct StreamReconnectOptions {
-  unsigned max_attempts = 3;  // Replacement attempts per actual outage.
+  unsigned max_attempts = 3;  // Replacement attempts per outage.
   std::chrono::milliseconds initial_delay{250}, max_delay{5000}, timeout{30000};
 };
 struct StreamAttemptResult {
@@ -60,14 +60,14 @@ struct StreamPipelineResult {
   std::vector<StreamAttemptResult> attempts;
   std::string failure, diagnostics;
   // The output clock origin can follow a retained image during reconnect.
-  // first_captured_timestamp_ms remains that image's genuine capture time.
+  // first_captured_timestamp_ms remains that image's capture time.
   double first_timestamp_ms = -1, first_captured_timestamp_ms = -1;
   double duration_ms = 0;
   uint64_t input_frames = 0, submitted_frames = 0, held_frames = 0;
   uint64_t superseded_frames = 0, encoded_frames = 0;
   uint64_t audio_input_frames = 0, audio_submitted_frames = 0;
   uint64_t audio_gap_frames = 0, audio_overlap_frames = 0, paused_audio_frames = 0;
-  // FFmpeg progress reports actual muxed bytes, not remote receipt or decoding.
+  // FFmpeg progress reports muxed bytes, not remote receipt or decoding.
   uint64_t muxed_bytes = 0;
   bool encoded_progress_observed = false, muxed_progress_observed = false;
   uint64_t paused_input_audio_frames = 0, switched_audio_frames = 0;
@@ -84,14 +84,14 @@ class StreamPipeline {
   ~StreamPipeline();
   StreamPipeline(const StreamPipeline&) = delete;
   StreamPipeline& operator=(const StreamPipeline&) = delete;
-  // Input ownership is taken only after the Engine selects this actual page.
+  // Input ownership is taken only after the Engine selects this page.
   void Frame(const std::vector<uint8_t>& data, double native_timestamp_ms);
   void Audio(std::vector<uint8_t> stereo_s16, double native_timestamp_ms);
   // Live pause holds the last image and outputs explicit silence on the
   // continuing publisher clock. It does not compress a broadcast's timeline.
   void Pause(bool paused);
-  // Clearing queued input at a genuine page switch avoids playing old PCM.
-  // The owner must deliver the actual new page capture; no DOM/event simulation.
+  // Clearing queued input at a page switch avoids playing old PCM.
+  // The owner must deliver the new page capture; no DOM/event simulation.
   void SwitchSource();
   void Stop(std::chrono::steady_clock::time_point original_deadline);
   void Cancel(const std::string& reason = "Native stream canceled");

@@ -11,7 +11,7 @@
 #include "include/cef_parser.h"
 #include "include/cef_values.h"
 namespace suitecut {
-// Actual native WebAuthn virtual devices and credential imports for one CEF page.
+// Native WebAuthn virtual devices and credential imports for one CEF page.
 // Commands are physically serialized, including cancellation/repair. Target
 // bootstrap callbacks only settle after acknowledgments for the latest config.
 class CredentialPage : public std::enable_shared_from_this<CredentialPage> {
@@ -72,7 +72,7 @@ class CredentialPage : public std::enable_shared_from_this<CredentialPage> {
   // Only the exact credential attached to a physically pending addCredential
   // command is an import echo. Busy alone cannot distinguish an authored
   // ceremony from an import; dropping every credentialAdded while busy loses
-  // genuine browser-created credential material.
+  // browser-created credential material.
   bool OwnsImportEvent(const std::string& id, const VirtualCredential& credential) const {
     const auto found = sessions_.find(id);
     if (found == sessions_.end() || !found->second->active || !found->second->importing)

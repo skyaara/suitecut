@@ -145,7 +145,7 @@ int main() {
              ->GetString("_file") == "resources/" + hash + ".dat");
   assert(std::filesystem::exists(directory / "resources" / (hash + ".dat")));
   assert(Files::Read(plain, action, loaded, error));
-  // Read the actual prior-format ZIP as well, using unmodified safe path logic.
+  // Read the prior-format ZIP as well, using unmodified safe path logic.
   auto legacy = raw->Copy(false);
   auto legacy_entries = legacy->GetDictionary("log")->GetList("entries");
   for (size_t i = 0; i < legacy_entries->GetSize(); ++i)

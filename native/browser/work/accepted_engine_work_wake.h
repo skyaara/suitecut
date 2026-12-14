@@ -13,7 +13,7 @@
 #include <unistd.h>
 namespace suitecut {
 // The native process control socket is a real descriptor. A blocking kernel
-// watcher posts only on actual readability, never runs an author callback or
+// watcher posts only on readability, never runs an author callback or
 // interprets work/idle on another thread. All messages and readiness remain UI.
 class AcceptedEngineWorkWake {
  private:

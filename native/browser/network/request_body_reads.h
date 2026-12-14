@@ -11,9 +11,9 @@
 #include "include/cef_parser.h"
 
 namespace suitecut {
-// Genuine Network.getRequestPostData receipts include exact binary/multipart
+// Network.getRequestPostData receipts include exact binary/multipart
 // bytes via the pinned protocol base64Encoded field. No SDK body reconstruction.
-// Logical cancellation retains its native receipt until actual ACK/channel close.
+// Logical cancellation retains its native receipt until ACK/channel close.
 class NativeRequestBodyReads {
  public:
   using Bytes = std::vector<uint8_t>;
@@ -102,7 +102,7 @@ class NativeRequestBodyReads {
     if (!*alive) return;
     if (!closed_ && !reads_.empty()) wake_();
   }
-  // Native consumers can disappear while the actual Chromium reader remains.
+  // Native consumers can disappear while the Chromium reader remains.
   // This only cancels delivery; the real callback still owns the physical slot.
   void CancelAll() {
     for (auto& [id, read] : reads_) read.reply = {};

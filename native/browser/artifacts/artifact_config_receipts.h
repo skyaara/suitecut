@@ -5,7 +5,7 @@
 #include <string>
 namespace suitecut {
 // The real Source DevTools record retains this callback through logical
-// cancellation. Its actual ACK/close retires the configuration lease. A final
+// cancellation. Its ACK/close retires the configuration lease. A final
 // physical capture callback still runs after cancellation solely to release
 // the existing controller latch; ordinary stale continuations never run.
 inline std::function<void(bool, const std::string&)> RetainArtifactConfiguration(

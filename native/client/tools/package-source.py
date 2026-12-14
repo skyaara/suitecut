@@ -19,7 +19,7 @@ def main():
     args = parser.parse_args()
     files = [ROOT / 'LICENSE', ROOT / 'THIRD_PARTY_NOTICES.md', ROOT / 'native/README.md']
     files += [SDK / name for name in ('CMakeLists.txt', 'CMakePresets.json', 'README.md',
-                                     'VALIDATION.md', 'ARCHITECTURE.md')]
+                                     'ARCHITECTURE.md')]
     for directory in ('src', 'include', 'session', 'cmake', 'examples', 'tests', 'tools', 'skills'):
         files += [p for p in (SDK / directory).rglob('*') if p.is_file()
                   and '__pycache__' not in p.parts and p.suffix != '.pyc']

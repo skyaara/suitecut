@@ -81,8 +81,8 @@ int main(int argc, char** argv) {
            controls->Status(automatic).first_timestamp_ms < 0);
     assert(controls->PhysicalCount() == 1 && !controls->ContextReady(31));
     const auto close_deadline = Clock::now() + std::chrono::seconds(10);
-    // Context finalization precedes per-page close in the actual Engine. Both
-    // must retain the admitted recorder while no genuine paint has arrived.
+    // Context finalization precedes per-page close in the Engine. Both
+    // must retain the admitted recorder while no paint has arrived.
     controls->FinalizeContext(31, 100, close_deadline);
     bool closed = false;
     controls->BeforePageClose(
@@ -108,7 +108,7 @@ int main(int argc, char** argv) {
     const auto original_first_frame = no_frame_options.first_frame_deadline;
     const auto no_frame = controls->StartAutomatic(32, 33, std::move(no_frame_options));
     bool failed_closed = false;
-    // A genuine already-expired close cap must wake the real worker, not wait
+    // An already-expired close cap must wake the real worker, not wait
     // for the later first-frame cap or fabricate a successful encoder start.
     controls->BeforePageClose(
         32,
@@ -216,9 +216,9 @@ int main(int argc, char** argv) {
   assert(owner_close && actual_page_close);
   assert(std::filesystem::exists(directory / "page-cancel.webm"));
 
-  // Automatic admission returns a genuine registry identity before the first
+  // Automatic admission returns a registry identity before the first
   // real frame, with no invented command or ready callback. The same physical
-  // pipeline and close barrier are then exercised with actual FFmpeg.
+  // pipeline and close barrier are then exercised with FFmpeg.
   auto automatic_options = options("automatic.webm");
   automatic_options.dynamic_viewport = true;
   const auto automatic = controls->StartAutomatic(20, 21, std::move(automatic_options));

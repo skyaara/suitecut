@@ -102,7 +102,7 @@ const std::string actual =
 const std::string waiting = R"({"result":{"type":"object","value":{"waiting":true}}})";
 int main() {
   cef_api_hash(CEF_API_VERSION, 0);
-  // Hold the genuine first query, then the actual group release. A native
+  // Hold the first query, then the group release. A native
   // deadline decision must not make either physical ownership count zero.
   {
     Host h;

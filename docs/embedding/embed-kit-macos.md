@@ -1,8 +1,8 @@
 # The macOS embed kit
 
 One folder of signed files that an app copies into its own bundle. There is no
-separate `SuiteCut.app` to install. Napdock copies it into its built-in Browser
-extension's `helpers/` folder, next to its Swift helper `browserhost`.
+separate `SuiteCut.app` to install. A host app copies it into its own bundle, for
+example next to its helper executables.
 
 ## Layout
 
@@ -25,7 +25,7 @@ kit.json                              versions, protocols, signing, and every fi
 
 `kit.json`'s `files` lists every regular file except `kit.json` itself, as
 `{path, size, sha256}`. The kit holds no symlinks, hidden names or characters
-outside `[A-Za-z0-9 ()._@+-]`, because Napdock's installer rejects them.
+outside `[A-Za-z0-9 ()._@+-]`, because a host app's installer may reject them.
 
 The session takes the same arguments as `suitecut-shared-session`:
 
@@ -96,8 +96,8 @@ from macOS 26. On Apple it now uses `strtod_l` in the C locale.
 ## Signing
 
 - `scripts/package-embed-kit-macos.py` signs inside out with the Developer
-  ID from the shared signing policy (`native_macos_signing.py`). That is team
-  `WTD7AF5L23` here.
+  ID from the shared signing policy (`native_macos_signing.py`). The team is the
+  one the signing policy names (`<TEAMID>`).
 - Every signature uses `--options runtime --timestamp`.
 - Entitlements are in `native/browser/entitlements/`: `allow-jit` for the
   Renderer and GPU helpers only, nothing else.
@@ -183,23 +183,23 @@ arm64): 56 of 56. The official kit passed the same 56 on 2026-11-21.
 
 - **On the kit:**
   - `kit.json` lists exactly the kit's files, with the right sizes and
-    sha256, in the form Napdock reads.
+    sha256, in the form a host installer reads.
   - `otool -L`: the 11 Mach-O files link only `/usr/lib` and
     `/System/Library`.
   - `vtool`: nothing needs macOS newer than 14.0. The engine, the session
     and the five helpers are built for exactly 14.0.
   - `codesign --verify --deep --strict` passes for the framework, each
     helper, the engine's bundle and the session. Each has the hardened
-    runtime, team `WTD7AF5L23`, and the entitlements `kit.json` names.
-- **On a `cp -R` copy**, the way Napdock installs it, every check below ran
+    runtime, team `<TEAMID>`, and the entitlements `kit.json` names.
+- **On a `cp -R` copy**, the way a host app installs it, every check below ran
   against the copy:
   - The copy's signatures pass the same `codesign` check.
   - `suitecut-native-cef_host_events` passed 79 of 79, and
     `suitecut-native-cef_embed_frames` 26 of 26. These are the commands
     `ctest -L embed-host-events` and `ctest -L embed-frames` run.
   - `scripts/verify-embed-sample-macos.py` passed.
-  - Protocol 0, as browserhost speaks it: the session starts with
-    browserhost's arguments and environment. `tabs open`, `tabs list` (url
+  - Protocol 0, as an existing host speaks it: the session starts with
+    that host's arguments and environment. `tabs open`, `tabs list` (url
     and title), `view screenshot` (a 1280x720 PNG with the page's colour) and
     `tabs close` all work, and `close` ends the session and its engine.
 

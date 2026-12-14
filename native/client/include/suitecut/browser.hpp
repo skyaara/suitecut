@@ -41,7 +41,7 @@ class Locator {
   // Native option objects support value, label and index without conversion.
   Json select_options(Json choices) const;
   std::int64_t count() const;
-  Json text_content() const;  // String or null, as reported by the actual node.
+  Json text_content() const;  // String or null, as reported by the node.
   std::string inner_text() const;
   std::string inner_html() const;
   std::string input_value() const;
@@ -134,7 +134,7 @@ class Page {
   Locator get_by_title(const std::string& text, bool exact = true) const;
   Locator get_by_test_id(const std::string& value) const;
   Locator get_by_ref(const std::string& ref) const;
-  // Native accessibility forest with genuine stable references, not invented IDs.
+  // Native accessibility forest with stable references, not invented IDs.
   Json observe(bool boxes = false, int depth = -1) const;
   // Native screenshot options: format=png/jpeg/webp, fullPage, clip, quality, etc.
   std::vector<std::uint8_t> screenshot(Json options = Json::object{}) const;
@@ -189,7 +189,7 @@ class Page {
   void restore_storage_state(Json state) const;
   void subscribe_frames(bool enabled = true) const;
   Json devtools(const std::string& method, Json params = Json::object{}) const;
-  // Actual WebDriver BiDi protocol (Firefox); Chromium CDP remains devtools().
+  // WebDriver BiDi protocol (Firefox); Chromium CDP remains devtools().
   Json bidi(const std::string& method, Json params = Json::object{}) const;
   // Chromium capture uses bounded source frames and sample-and-hold resampling.
   // Requested output FPS does not imply the browser produced unique frames.

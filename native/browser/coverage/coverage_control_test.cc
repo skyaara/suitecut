@@ -109,7 +109,7 @@ int main() {
              ->GetDictionary(0)
              ->GetDouble("count") == 1);
   // Canceling a startup logically retires its owner but retains the real pending
-  // debugger command. Its late ACK must trigger actual domain disable, not start.
+  // debugger command. Its late ACK must trigger domain disable, not start.
   const int canceled = invoke("startJS");
   const int prior = replies;
   coverage.Cancel(canceled);
@@ -119,7 +119,7 @@ int main() {
   ack("Debugger.disable");
   assert(coverage.PhysicalCount() == 0 && replies == prior + 1);
   // CSS owns DOM.enable too. Cancel before its real ACK still retains and
-  // disables that actual domain; physical0 cannot precede DOM.disable ACK.
+  // disables that domain; physical0 cannot precede DOM.disable ACK.
   const int canceled_css = invoke("startCSS");
   const int prior_css = replies;
   coverage.Cancel(canceled_css);
@@ -232,7 +232,7 @@ int main() {
   ack("Profiler.takePreciseCoverage", Object(R"({"result":[{"scriptId":"old","functions":[]}]})"));
   jsEnd();
   assert(success && result == "[]");
-  // Native stylesheet text and genuinely unused CSS ranges remain represented.
+  // Native stylesheet text and unused CSS ranges remain represented.
   invoke("startCSS");
   ack("DOM.enable");
   ack("CSS.enable");

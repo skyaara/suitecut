@@ -20,7 +20,7 @@
 #include "include/cef_task.h"
 namespace suitecut {
 namespace {
-// Preserve the actual platform failure, including a stable POSIX name where
+// Preserve the platform failure, including a stable POSIX name where
 // the standard error condition provides one. No path existence guess replaces it.
 std::string TraceFileError(const std::error_code& code) {
   const char* name = nullptr;

@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
   assert(!combined.contains(CEF_CONTENT_SETTING_TYPE_MIDI) &&
          !denied.contains(CEF_CONTENT_SETTING_TYPE_MIDI));
   // Even the raw policy helper cannot emit unsafe MIDI on a mixed input. The
-  // actual public ingress rejects that name before mutating context state.
+  // public ingress rejects that name before mutating context state.
   assert(!NativePermissionSettings({"midi", "midi-sysex", "idle-detection"})
               .contains(CEF_CONTENT_SETTING_TYPE_MIDI));
   for (const auto& definition : NativePermissionDefinitions())

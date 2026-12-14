@@ -10,8 +10,6 @@
   "requires_patch_sha256": "b15c122bf173977d5efd4842f463d9175365d0e1ed9430d03a312192433eb854",
   "compiled": false,
   "runtime_verified": false,
-  "source_cache": "/workspace/suitecut-widget-probe-vendor-20261017/base",
-  "patched_source_cache": "/workspace/suitecut-widget-probe-vendor-20261017/modified",
   "files": [
     {
       "path": "content/browser/devtools/protocol/input_handler.h",

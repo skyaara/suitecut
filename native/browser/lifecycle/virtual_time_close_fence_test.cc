@@ -57,7 +57,7 @@ int main() {
     Fence f;
     f.Request();
     assert(f.Post(0));
-    // Actual renderer death may precede execution of an already posted close.
+    // Renderer death may precede execution of an already posted close.
     assert(f.RendererTerminated({{1, 1, 4000}}, 1));
     assert(!f.EnterPosted(2));
     assert(!f.Post(3));
@@ -147,7 +147,7 @@ int main() {
     assert(operations.Finish(85));
     fence.Finished(85, operation->generation);
     assert(fence.Post(12) && fence.EnterPosted(13));
-    // Accepted Inspector work is untouched until actual page destruction.
+    // Accepted Inspector work is untouched until page destruction.
     clock.Acknowledge(old_physical, true, 14, 1000);
     assert(clock.State().physical);
     fence.Closed();

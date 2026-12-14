@@ -64,8 +64,7 @@ struct CookieInput {
 // so the folder is `SuiteCut-<name>` there, a name none of Chrome's own
 // folders has. The name is a short token, so no caller reaches outside.
 // One context at a time has a saved profile open (see SavedProfileOpen).
-// Without `profile`, |path| stays empty and the context is off the record,
-// as before.
+// Without `profile`, |path| stays empty and the context is off the record.
 constexpr const char* kSavedProfilePrefix = "SuiteCut-";
 bool SavedProfileName(const std::string& name) {
   if (name.empty() || name.size() > 64) return false;
@@ -409,7 +408,7 @@ void SuiteCutContextControls::HTTPCommitCookies(int owner, int context, Dict par
     reply(false, nullptr, "Native HTTP cookie profile is closed");
     return;
   }
-  // This entry point accepts only internally parsed actual HTTP response
+  // This entry point accepts only internally parsed HTTP response
   // cookies. Public cookie inputs continue through Handle's full validation.
   params->SetBool("storageInternal", true);
   cookies_->Handle(owner, context, "addCookies", params,
@@ -861,7 +860,7 @@ uint32_t SuiteCutContextControls::AllowedPermissions(int page_id, const std::str
   const auto context = contexts_.find(page->second.context);
   if (context == contexts_.end() || context->second.closing) return 0;
   const auto canonical = Origin(origin);
-  // CEF reports the actual requesting origin. A globally granted HTTP(S)
+  // CEF reports the requesting origin. A globally granted HTTP(S)
   // policy must not authorize an opaque/data/invalid origin by its wildcard.
   if (canonical.empty()) return 0;
   const auto exact = context->second.permissions.find(canonical),
@@ -1111,7 +1110,7 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
         if (!pending) suitecut::browser::CloseBrowser(page->second.browser, false);
       }
       // Dispatch acknowledgement is not a page-closed receipt. Do not mutate
-      // the context/page or finalize resources before genuine DoClose approval.
+      // the context/page or finalize resources before DoClose approval.
       reply(true, Result(context, params->GetInt("pageId")), "");
       return true;
     }

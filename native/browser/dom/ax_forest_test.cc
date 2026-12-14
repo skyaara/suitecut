@@ -49,7 +49,7 @@ int main() {
   links[0].node->GetDictionary("properties")->SetString("url", "/path");
   assert(forest->GetDictionary(3)->GetDictionary("properties")->GetString("url") == "/path");
   // CEF adopts fresh dictionaries. Populate URL before attachment and verify
-  // the actual projected child, rather than a detached factory reference.
+  // the projected child, rather than a detached factory reference.
   links[0].node->Remove("properties");
   SuiteCutAXForest::SetRawURL(links[0].node, "../raw?x=1#spot");
   assert(forest->GetDictionary(3)->GetDictionary("properties")->GetString("url") ==

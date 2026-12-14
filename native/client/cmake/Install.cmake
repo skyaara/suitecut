@@ -10,7 +10,7 @@ set(client_public_headers client.h embed.h browser.hpp transport.hpp json.hpp cr
 foreach(header IN LISTS client_public_headers)
   install(FILES "${PROJECT_SOURCE_DIR}/include/suitecut/${header}" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/suitecut)
 endforeach()
-install(FILES README.md VALIDATION.md ARCHITECTURE.md ../../LICENSE ../../THIRD_PARTY_NOTICES.md
+install(FILES README.md ARCHITECTURE.md ../../LICENSE ../../THIRD_PARTY_NOTICES.md
   DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/doc/SuiteCutClient)
 install(DIRECTORY skills/ DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/SuiteCutClient/skills)
 install(EXPORT SuiteCutClientTargets NAMESPACE SuiteCut:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SuiteCutClient)

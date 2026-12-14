@@ -15,7 +15,7 @@
 #include "har/har_multipart.h"
 
 namespace suitecut {
-// Native, immutable archive matching. Request bytes come from actual Fetch
+// Native, immutable archive matching. Request bytes come from Fetch
 // metadata; missing multipart file bytes never become an empty POST match.
 class NativeHARReplay {
  public:
@@ -74,7 +74,7 @@ class NativeHARReplay {
       } else if (!Bytes(content, "encoding", entry.match.body, error))
         return false;
       // Captured bodies are decoded, so forwarding stale wire encodings or
-      // lengths would describe a different payload than the actual archive.
+      // lengths would describe a different payload than the archive.
       const bool representation_only = entry.method == "HEAD" || entry.match.status == 304;
       std::erase_if(entry.match.headers, [representation_only](const auto& header) {
         const auto name = Lower(header.first);

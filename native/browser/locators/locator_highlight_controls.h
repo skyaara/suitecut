@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 namespace suitecut {
-// One genuine Chromium Overlay node-tool per actual Inspector session. Multiple
+// One Chromium Overlay node-tool per Inspector session. Multiple
 // arbitrary locator nodes are deliberately unsupported; never show only the
 // last of several nodes while claiming the entire locator was highlighted.
 class LocatorHighlights : public std::enable_shared_from_this<LocatorHighlights> {
@@ -58,7 +58,7 @@ class LocatorHighlights : public std::enable_shared_from_this<LocatorHighlights>
       reply(false, "Native highlight session is physically busy", "");
       return;
     }
-    // A current document check precedes every actual side effect. A frame that
+    // A current document check precedes every side effect. A frame that
     // shares a renderer session replaces that session's previous node tool.
     state->document = std::move(document);
     state->backend = backend;

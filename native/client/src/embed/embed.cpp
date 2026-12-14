@@ -36,7 +36,33 @@ namespace suitecut::embed {
 
 // ---- Wire ----------------------------------------------------------------
 
+namespace {
+// True when the peer on a connected Unix socket runs as this user. Linux has
+// SO_PEERCRED; macOS and the BSDs have getpeereid, which glibc lacks.
+bool PeerIsSameUser(int fd) {
+#if defined(__linux__)
+  ucred peer{};
+  socklen_t bytes = sizeof peer;
+  return ::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &bytes) == 0 && peer.uid == ::getuid();
+#else
+  uid_t uid = 0;
+  gid_t gid = 0;
+  return ::getpeereid(fd, &uid, &gid) == 0 && uid == ::getuid();
+#endif
+}
+}  // namespace
+
 Wire::Wire(const std::string& socket_path) {
+  // The hello, grant tokens and the person's prompt answers go over this
+  // socket, so it must belong to this user: an app may pass a directory that
+  // another account can write to.
+  struct stat st{};
+  if (::lstat(socket_path.c_str(), &st) != 0) {
+    if (errno == ENOENT) throw Closed("No session is running at " + socket_path);
+    throw std::runtime_error("stat " + socket_path + ": " + std::strerror(errno));
+  }
+  if (!S_ISSOCK(st.st_mode) || st.st_uid != ::getuid())
+    throw std::runtime_error(socket_path + " is not a socket owned by this user");
   sockaddr_un address{};
   address.sun_family = AF_UNIX;
   if (socket_path.size() >= sizeof address.sun_path)
@@ -57,6 +83,11 @@ Wire::Wire(const std::string& socket_path) {
     if (error == ENOENT || error == ECONNREFUSED)
       throw Closed("No session is running at " + socket_path);
     throw std::runtime_error("connect " + socket_path + ": " + std::strerror(error));
+  }
+  if (!PeerIsSameUser(fd_)) {
+    ::close(fd_);
+    fd_ = -1;
+    throw std::runtime_error("The session at " + socket_path + " runs as another user");
   }
   ::fcntl(fd_, F_SETFL, ::fcntl(fd_, F_GETFL) | O_NONBLOCK);
 }
@@ -227,9 +258,7 @@ Program Run(const std::vector<std::string>& argv, std::chrono::milliseconds time
 // ---- Handles ---------------------------------------------------------------
 
 namespace {
-// A C caller may pass any int where the ABI takes a C enum. In C++, reading
-// an enum object whose value is outside its enumerators' range is undefined,
-// so the ABI reads the bytes as the underlying integer before checking them.
+// Reads a C enum argument as its integer, as in src/c_api/client.cpp (out-of-range values).
 template <class E>
 std::underlying_type_t<E> raw_enum(const E& value) {
   std::underlying_type_t<E> out;

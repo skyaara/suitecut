@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included privately in each actual page, broker and utility CEF client.
+// Included privately in each page, broker and utility CEF client.
 std::shared_ptr<suitecut::AcceptedInspectorWork> inspector_work_;
 std::optional<suitecut::AcceptedInspectorWork::Channel> inspector_channel_;
 void NativeInspectorOpened(std::shared_ptr<suitecut::AcceptedInspectorWork> ledger,
@@ -24,7 +24,7 @@ void NativeInspectorNeverDispatched(int command) {
 template <class Dispatch>
 bool NativeInspectorCall(int command, std::string_view session, Dispatch&& actual) {
   // Snapshot the native lease before a reentrant CEF send can close/reset its
-  // owner fields. The caller also retains its actual CefBrowser locally.
+  // owner fields. The caller also retains its CefBrowser locally.
   const auto ledger = inspector_work_;
   const auto channel = inspector_channel_;
   const auto ticket = ledger && channel ? ledger->Pending(*channel, command) : std::nullopt;

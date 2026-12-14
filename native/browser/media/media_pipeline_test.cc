@@ -400,7 +400,7 @@ int main(int argc, char** argv) {
     assert(DecodedFrames(argv[1], o.output_path) == result.output_frames);
   }
   {
-    // Multiple genuine paints in one output slot must not disappear from
+    // Multiple paints in one output slot must not disappear from
     // accounting merely because the encoder queue never overflowed.
     auto o = options("coalesced.webm");
     o.frames_per_second = 30;
@@ -419,7 +419,7 @@ int main(int argc, char** argv) {
     assert(DecodedFrames(argv[1], o.output_path) == result.output_frames);
   }
   {
-    // A delayed UI callback can deliver all genuine 120 Hz paints in a short
+    // A delayed UI callback can deliver all 120 Hz paints in a short
     // burst. Preserve them within 25 ms rather than introducing a hold/drop
     // pair and then losing their successors while the source clock catches up.
     auto o = options("matched-burst-stop.webm");
@@ -555,8 +555,8 @@ int main(int argc, char** argv) {
     assert(result.coalesced_frames == 0 && DecodedFrames(argv[1], o.output_path) == 10);
   }
   {
-    // Accumulated sub-slot quantization must not coalesce genuine native
-    // cadence. A subsequent two-slot source interval remains a genuine gap.
+    // Accumulated sub-slot quantization must not coalesce native
+    // cadence. A subsequent two-slot source interval remains a gap.
     auto o = options("native-cfr-phase.webm");
     o.frames_per_second = o.capture_frames_per_second = 120;
     o.capture_timestamps_exact = true;
@@ -766,7 +766,7 @@ int main(int argc, char** argv) {
     assert(DecodedFrames(argv[1], o.output_path) == result.output_frames);
   }
   {
-    // A genuine final paint nearest to the next CFR slot must survive stop,
+    // A final paint nearest to the next CFR slot must survive stop,
     // even when ceil(stop duration) alone would end before that image's slot.
     auto o = options("terminal-paint.webm");
     o.frames_per_second = o.capture_frames_per_second = 120;
@@ -928,7 +928,7 @@ int main(int argc, char** argv) {
     auto o = options("overflow.webm");
     o.audio = true;
     o.first_frame_deadline = Clock::now() + std::chrono::seconds(2);
-    // No first frame: pending audio past the old 30 s queue bound is kept, not
+    // No first frame: pending audio past 30 s of queue is kept, not
     // a failure; only the first-frame deadline ends this recording.
     MediaPipeline pipeline(o);
     for (int packet = 0; packet < 1600 && !pipeline.Settled(); ++packet)

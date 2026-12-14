@@ -75,7 +75,7 @@ inline constexpr char kSuiteCutDispatchEvent[] = R"JS(function(element,packet,ha
     Constructor=DeviceMotionEvent;
   }
   const event=new Constructor(type,options);
-  // dispatchEvent's native boolean records actual preventDefault(), while the
+  // dispatchEvent's native boolean records preventDefault(), while the
   // public method intentionally returns void. Listener exceptions retain the
   // browser's normal pageerror behavior; the helper never swallows them.
   return {ready:true,dispatched:EventTarget.prototype.dispatchEvent.call(element,event)};

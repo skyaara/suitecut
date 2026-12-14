@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Include inside Source. C++ reselects and polls; each author predicate runs once
-// on the actual selected node adopted into that frame's genuine main world.
+// on the selected node adopted into that frame's main world.
 struct LocatorPredicateWork {
   int owner = 0;
   uint64_t generation = 0;
@@ -64,7 +64,7 @@ void LocatorPredicateFailure(const std::shared_ptr<LocatorPredicateWork>& work, 
 void LocatorPredicateRetry(const std::shared_ptr<LocatorPredicateWork>& work) {
   if (!LocatorPredicateCurrent(work)) return;
   locator_waits_[work->owner] = "element predicate to be truthy before waitForFunction";
-  // Actual in-flight calls/groups remain in SelectorWaits until their ACKs.
+  // In-flight calls/groups remain in SelectorWaits until their ACKs.
   locator_predicate_work_.erase(work->owner);
   RetryContext(work->owner);
 }
@@ -116,7 +116,7 @@ void LocatorPredicateArguments(const std::shared_ptr<LocatorPredicateWork>& work
     return;
   }
   // JS wrappers stay in their creation realm. Only a real DOM backend node may
-  // be adopted across same-origin frames within the same actual target session.
+  // be adopted across same-origin frames within the same target session.
   const auto source_frame = frame_states_.find(handle.frame_id),
              target_frame = frame_states_.find(work->frame);
   if (handle.node_id.empty() || source.session != destination.session ||

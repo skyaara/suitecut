@@ -11,7 +11,7 @@
 #include "include/cef_jsdialog_handler.h"
 #include "include/cef_values.h"
 
-// UI-thread-only ownership of genuine CEF dialog callbacks. The embedder's
+// UI-thread-only ownership of CEF dialog callbacks. The embedder's
 // single deadline pump also expires unanswered dialogs; navigation resets them.
 class SuiteCutDialogControls {
  public:
@@ -119,7 +119,7 @@ class SuiteCutDialogControls {
       if (answer) state.callback->Continue(false, CefString());
     }
   }
-  // A genuine CEF reset (navigation) as Clear(), but each dropped dialog is
+  // A CEF reset (navigation) as Clear(), but each dropped dialog is
   // reported closed, so a window showing it as a prompt can take it down.
   void Reset() {
     auto pending = std::move(pending_);

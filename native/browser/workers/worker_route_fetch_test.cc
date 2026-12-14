@@ -10,7 +10,7 @@
 using Dict = CefRefPtr<CefDictionaryValue>;
 // The production broker include and NetworkControls run against real CEF value
 // objects. Context references and HTTP completions are controlled here; no
-// browser, curl IO, cookies or actual worker execution is claimed by this test.
+// browser, curl IO, cookies or worker execution is claimed by this test.
 struct Context {
   std::shared_ptr<int> cef;
   int id = 0;

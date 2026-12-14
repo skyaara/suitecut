@@ -639,7 +639,7 @@ int main() {
     f.Ack("Debugger.disable");
     ++groups;
   }
-  {  // Evaluate uses an actual retained pause/frame, including opaque membership.
+  {  // Evaluate uses a retained pause/frame, including opaque membership.
     Fixture f;
     f.Open();
     f.Run(2, "waitForPause");
@@ -692,7 +692,7 @@ int main() {
     f.Close();
     ++groups;
   }
-  {  // Exact actual renderer death is separate from a logical document change.
+  {  // Exact renderer death is separate from a logical document change.
     Fixture f;
     f.Open();
     f.Run(2, "waitForPause");
@@ -788,7 +788,7 @@ int main() {
     assert(!f.scopes->Retained() && !f.results.contains(1));
     ++groups;
   }
-  {  // Actual domain loss is distinct from the still-registered Source callback.
+  {  // Domain loss is distinct from the still-registered Source callback.
     Fixture f(true);
     f.Open();
     f.Run(2, "scriptSource", 100, ",\"scriptId\":\"actual-script\"");
@@ -801,7 +801,7 @@ int main() {
     assert(f.results.at(3).ok && !f.scopes->Physical() && !f.scopes->Retained());
     ++groups;
   }
-  {  // A genuine pause can precede actual enable/skip acknowledgement without
+  {  // A pause can precede enable/skip acknowledgement without
     // publishing a ready session or borrowing another document's frame.
     Fixture f(true);
     f.controls->Handle(1, JSON(R"({"action":"open"})"), 100, f.Reply(1));
@@ -847,7 +847,7 @@ int main() {
     assert(!f.scopes->Retained());
     ++groups;
   }
-  {  // Child sessions retain their actual channel; agent-wide mutators cannot
+  {  // Child sessions retain their channel; agent-wide mutators cannot
     // consume a current pause or emit a protocol command.
     Fixture f(true, "actual-oopif-session", true);
     f.Open();
@@ -888,7 +888,7 @@ int main() {
     f.Close();
     ++groups;
   }
-  {  // An author pause can precede enable ACK on the genuine child session.
+  {  // An author pause can precede enable ACK on the child session.
     Fixture f(true, "actual-oopif-session", true);
     f.controls->Handle(1, JSON(R"({"action":"open"})"), 100, f.Reply(1));
     f.Pause();
@@ -916,7 +916,7 @@ int main() {
     ++groups;
   }
   {  // A canceled child source request retains its scope after domain loss until
-    // the actual registered callback arrives; a logical close is no receipt.
+    // the registered callback arrives; a logical close is no receipt.
     Fixture f(true, "actual-oopif-session", true);
     f.Open();
     const auto token = f.Session();

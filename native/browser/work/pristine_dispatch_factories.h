@@ -7,8 +7,8 @@
 #include <string>
 #include "include/cef_values.h"
 namespace suitecut {
-// Stores genuine Inspector function IDs for exactly pinned default contexts.
-// send callbacks must run on actual protocol ACK or actual channel death.
+// Stores Inspector function IDs for exactly pinned default contexts.
+// send callbacks must run on protocol ACK or channel death.
 class PristineDispatchFactories {
  public:
   using Dict = CefRefPtr<CefDictionaryValue>;
@@ -29,7 +29,7 @@ class PristineDispatchFactories {
   struct Hooks {
     std::function<double()> now;
     std::function<bool(const Context&)> current;
-    // Own a shared Debugger receipt before sending; retire it after this actual
+    // Own a shared Debugger receipt before sending; retire it after this
     // callback has enqueued any late-created group cleanup, never on timeout.
     std::function<bool(const Context&, const std::string&, Dict, double, Reply)> send;
     std::function<void(const std::string&, const std::string&)> close_channel;
@@ -37,9 +37,9 @@ class PristineDispatchFactories {
   };
   explicit PristineDispatchFactories(Hooks hooks);
   ~PristineDispatchFactories();
-  // Source may authorize only a genuine native idle hold or creation observed
+  // Source may authorize only a native idle hold or creation observed
   // under the already-armed bootstrap barrier. Matching a later script alone
-  // never authorizes a warmed realm. Tickets are one-shot per actual context.
+  // never authorizes a warmed realm. Tickets are one-shot per context.
   Ticket Expect(Context owner, Barrier actual_barrier, double original_deadline);
   void Capture(Ticket ticket, Ready ready);
   std::optional<Factory> Find(const Context& owner) const;
@@ -47,10 +47,10 @@ class PristineDispatchFactories {
   void Invalidate(const Context& owner, const std::string& reason);
   void ContextDestroyed(const Context& owner, const std::string& reason);
   void ContextsCleared(const std::string& session, const std::string& reason);
-  // Actual renderer-process death destroys its V8 groups but is NOT Inspector
-  // session closure: accepted command callbacks remain owned until actual ACK.
+  // Renderer-process death destroys its V8 groups but is NOT Inspector
+  // session closure: accepted command callbacks remain owned until ACK.
   void RealmDestroyed(const std::string& session, uint64_t source_epoch, const std::string& reason);
-  // Only after the actual session died; logical context loss is not closure.
+  // Only after the session died; logical context loss is not closure.
   void SessionClosed(const std::string& session);
   void Closed();
   void Tick(double now);

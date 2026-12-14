@@ -118,7 +118,7 @@ std::optional<suitecut::PristineDispatchFactories::Factory> NativePristineFind(
   if (!record || !record->readable) return std::nullopt;
   return native_pristine_factories_->Find(*owner);
 }
-// Called only from the successful genuine capture receipt, before exposing a
+// Called only from the successful capture receipt, before exposing a
 // factory or releasing its initial/bootstrap hold. Script bytes/URLs are never
 // used to classify this anonymous Inspector script as native.
 void NativePristineCapture(uint64_t ticket, const NativePristineKey& key, double deadline,
@@ -162,7 +162,7 @@ void NativePristineCapture(uint64_t ticket, const NativePristineKey& key, double
         return;
       }
       // Coverage records keep this exact attestation for already-collected as
-      // well as future script data; actual realm/group lifetime is independent.
+      // well as future script data; realm/group lifetime is independent.
       if (!NativeCoverageMarkNativeScript(key.session, key.context, *script)) {
         native_pristine_factories_->Invalidate(
             key, "Native pristine function provenance identity unavailable");
@@ -259,7 +259,7 @@ void NativePristineEnsureSession(const std::string& session, double deadline,
           return;
         }
         state->second.arming = true;
-        // A genuine child wait holds author execution independently of the arm
+        // A child wait holds author execution independently of the arm
         // reply. Its own original budget must classify a pause preceding that ACK.
         for (const auto& [id, frame] : frame_states_)
           if (frame.session == session && frame.context > 0) NativePristineContextCreated(id);
@@ -469,7 +469,7 @@ double NativePristinePauseDeadline(const std::string& session, Dict pause) {
   const auto owner = NativePristinePauseOwner(session, pause);
   auto* record = owner ? NativePristineRecord(*owner) : nullptr;
   // A replay, warmed realm or previously completed capture cannot authorize
-  // another capture. Immediate refusal merely resumes the genuine pause.
+  // another capture. Immediate refusal merely resumes the pause.
   return record && record->ticket && !record->capture_started && !record->readable &&
                  record->unavailable.empty()
              ? record->deadline
@@ -717,7 +717,7 @@ void NativePristineContextsCleared(const std::string& session) {
     NativePristineRetireContext(key, "Actual native main execution contexts cleared");
 }
 void NativePristineSessionDetached(const std::string& session) {
-  // Only the genuine Target.detachedFromTarget/session-not-found seam calls it.
+  // Only the Target.detachedFromTarget/session-not-found seam calls it.
   NativePristineContextsCleared(session);
   if (native_pristine_factories_) native_pristine_factories_->SessionClosed(session);
   const auto state = native_pristine_sessions_.find(session);
@@ -736,7 +736,7 @@ void NativePristineSessionDetached(const std::string& session) {
 void NativePristineRendererFailed() {
   // Root Inspector state can outlive its renderer. Never reuse armed readiness
   // as evidence after a renderer restart, and never fabricate session closure.
-  // CEF reports this browser's actual main renderer death. Its root-session
+  // CEF reports this browser's main renderer death. Its root-session
   // V8 groups are gone; OOPIF sessions may belong to surviving processes.
   // Preserve every accepted Inspector callback and shared Debugger Hold.
   if (native_pristine_factories_)
@@ -791,7 +791,7 @@ bool NativePristineNeedsTick() const {
 }
 
 // Runtime/Page lifecycle notifications are native ownership evidence. Keep
-// these domains enabled for the exact reserved Inspector session until actual
+// these domains enabled for the exact reserved Inspector session until
 // detach/close, including acquisition, retirement and failed-recovery states.
 bool NativePristineRawLifecycleConflict(const std::string& method,
                                         const std::string& session) const {

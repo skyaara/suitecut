@@ -116,8 +116,8 @@ class NativeRouteMatcherSelections {
                  Failure::Deadline);
     }
   }
-  // Actual owner closure drops logical continuations. Running language work
-  // remains retained by leases until its genuine receipt/process boundary.
+  // Owner closure drops logical continuations. Running language work
+  // remains retained by leases until its receipt/process boundary.
   void CancelOwner(const std::string& owner) {
     auto alive = alive_;
     std::vector<uint64_t> closed;
@@ -178,7 +178,7 @@ class NativeRouteMatcherSelections {
       }
       Ticket ticket{"match:" + std::to_string(id), candidate->registration, entry.url, scope_, 0,
                     candidate->policy != nullptr};
-      // Account actual retained string capacities and the emitter's local ticket
+      // Account retained string capacities and the emitter's local ticket
       // (diagnostics only). Keep the peak charged until this selection finishes.
       const size_t selection_bytes =
           2 * (ticket.id.capacity() + ticket.registration.capacity() + ticket.url.capacity()) +

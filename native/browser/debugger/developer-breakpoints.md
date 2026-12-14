@@ -44,16 +44,6 @@ capacity, reentrant session replacement, and an author script whose metadata
 collides with native metadata but lacks actual native attestation. The 27 SDK
 cases, SDK build/type checks and scoped lint also pass.
 
-`scripts/verify-native-developer-breakpoints.mjs` (on the `archive/node` branch) defines eight browser
-checks using actual served source, paused frame IDs, author effects, coverage and
-factory coexistence, installed-ID cleanup and constructor-abort cleanup. It
-requires the matching compiled SDK/native, actual process exit and strict native
-stderr. Its exact sealed SDK/native run passed all eight checks with empty native
-stderr, actual helper exit 0/null and no remaining matching native processes.
-All 1903 source/SDK/runtime inputs and 230 static assets matched before and
-after the run. Held set-ACK cleanup is currently a controlled
-native receipt test, not a claimed live browser gate.
-
 The actual receipts show one installed native breakpoint with one sustained
 pause, zero breakpoint records after remove while the pause remains, and zero
 breakpoint/session/physical/receipt/pause ownership after close or constructor

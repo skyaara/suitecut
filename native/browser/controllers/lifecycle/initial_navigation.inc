@@ -1,5 +1,5 @@
 // Included inside Source. Replaces only the real, untouched CEF startup entry.
-// The browser still performs a genuine Location.replace navigation; no history
+// The browser still performs a Location.replace navigation; no history
 // counter, History API state, or lifecycle notification is manufactured.
 bool initial_history_checked_ = false, initial_history_check_pending_ = false,
      initial_history_candidate_ = false, initial_history_dirty_ = false;
@@ -73,7 +73,7 @@ bool ReplaceInitialNavigation(int id, Dict navigation_params) {
   if (nav == navigations_.end() || nav->second.frame != main_frame_id_) return false;
   const bool candidate = initial_history_candidate_;
   initial_history_candidate_ = false;
-  // A custom referrer requires Page.navigate's actual native referrer policy.
+  // A custom referrer requires Page.navigate's native referrer policy.
   // Never silently drop it to obtain startup history parity.
   if (!candidate || navigation_params->HasKey("referrer")) return false;
   // Renderer-initiated top-level data/file navigation is forbidden by Chromium
@@ -157,7 +157,7 @@ bool ReplaceInitialNavigation(int id, Dict navigation_params) {
       });
   return true;
 }
-// A BFCache restoration does not emit a second load event. Read the actual
+// A BFCache restoration does not emit a second load event. Read the
 // restored DOM through its native isolated realm to recover existing readiness.
 void ObserveRestoredDocument(const std::string& frame_id) {
   const auto frame = frame_states_.find(frame_id);

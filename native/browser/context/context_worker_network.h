@@ -14,7 +14,7 @@
 #include "include/cef_parser.h"
 
 namespace suitecut {
-// Canonical context requests use actual Chromium target + Network request IDs.
+// Canonical context requests use Chromium target + Network request IDs.
 // Each observation retains its separate physical Source/broker command alias.
 // A page close removes that alias; it never invents a replacement page/frame.
 class NativeContextWorkerNetwork {
@@ -123,8 +123,8 @@ class NativeContextWorkerNetwork {
       value->SetString("redirectedFrom", entry->previous);
     else
       value->Remove("redirectedFrom");
-    // Attribution remains genuine worker ownership even if a page also observes
-    // this actual worker target. No Page ID is placed in this projection.
+    // Attribution remains worker ownership even if a page also observes
+    // this worker target. No Page ID is placed in this projection.
     value->SetBool("serviceWorker", kind == "service_worker");
     std::shared_ptr<RouteOwner> route_owner = entry->route_owner;
     if (event == "route") {
@@ -167,7 +167,7 @@ class NativeContextWorkerNetwork {
     return true;
   }
   // This field is overwritten only by the verified native route bridge. Its
-  // nonce is local to this actual manager admission domain, not a browser ID.
+  // nonce is local to this manager admission domain, not a browser ID.
   static uint64_t RouteOperationGeneration(Dict command) {
     if (!command || command->GetType("suitecutRouteOperation") != VTYPE_STRING) return 0;
     const auto text = command->GetString("suitecutRouteOperation").ToString();
@@ -321,7 +321,7 @@ class NativeContextWorkerNetwork {
     for (const auto& [id, pending] : pending_) canceled.push_back(id);
     for (int id : canceled) CancelOwner(id);
     // Logical disposal cannot retire an unacknowledged physical body read.
-    // Source/broker real close (or actual ACK) invokes its retained callback.
+    // Source/broker real close (or ACK) invokes its retained callback.
     owners_.clear();
     entries_.clear();
     aliases_.clear();

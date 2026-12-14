@@ -44,7 +44,7 @@ struct InitStartupSemanticMessage {
 };
 
 // Renderer-thread-only unused data adapter. No browser operation registry or
-// Engine clock is accessible here; browser success is decided on actual receipt
+// Engine clock is accessible here; browser success is decided on receipt
 // by InitStartupReadiness below. No bootstrap code calls this adapter.
 class InitStartupReceiver {
  public:
@@ -119,7 +119,7 @@ class InitStartupReceiver {
       if (!semantic) return {};
       if (!Admitted(peer)) return {Status::Invalidated, false, {}};
       // No browser deadline is compared in this process. The original browser
-      // operation is revalidated by its own registry upon actual receipt.
+      // operation is revalidated by its own registry upon receipt.
       auto installed = InitSnapshotMessage::Install(receiver_, message, expected, 0, 0);
       if (installed.status != InitSnapshotReceiver::Status::Installed &&
           installed.status != InitSnapshotReceiver::Status::Duplicate) {

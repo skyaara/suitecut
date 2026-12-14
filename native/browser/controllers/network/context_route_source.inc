@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Included inside the actual Source. This gate precedes public READY and does
-// not require an SDK Page to exist before a genuine intercepted first request.
+// Included inside the Source. This gate precedes public READY and does
+// not require an SDK Page to exist before an intercepted first request.
 void NativeStartContextRoutes() {
   if (closing_page_ || !browser_) return;
   if (!engine_.routes().Attach(

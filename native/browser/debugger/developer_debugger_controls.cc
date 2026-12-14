@@ -77,7 +77,7 @@ class DeveloperDebuggerControls::Impl : public std::enable_shared_from_this<Impl
   // public wrapper is destroyed while canonical cleanup is still outstanding.
   std::shared_ptr<Impl> physical_self_;
   std::map<int, std::shared_ptr<Operation>> operations_;
-  // One logical startup waiter; no native lease exists until actual pins do.
+  // One logical startup waiter; no native lease exists until pins do.
   std::shared_ptr<Operation> opening_;
   std::map<uint64_t, Call> calls_;
   uint64_t next_call_ = 0;
@@ -164,7 +164,7 @@ class DeveloperDebuggerControls::Impl : public std::enable_shared_from_this<Impl
     std::vector<std::shared_ptr<Operation>> closes;
     for (const auto& [id, op] : operations_)
       if (op->action == "close") closes.push_back(op);
-    // Moving the already-owned token cannot allocate in the actual receipt
+    // Moving the already-owned token cannot allocate in the receipt
     // path. Only this complete physical retirement authorizes a later close
     // observer to join; an arbitrary unknown token is never a success.
     if (state->completion->error.empty() &&
@@ -192,10 +192,10 @@ class DeveloperDebuggerControls::Impl : public std::enable_shared_from_this<Impl
     hooks_.domains->Release(state->lease, hooks_.now() + kCleanup,
                             [self, state](bool ok, const std::string& error) {
                               if (!self->Current(state)) return;
-                              // Actual arbiter channel retirement can finish a release observer
+                              // Arbiter channel retirement can finish a release observer
                               // with its channel-closed notification. Preserve the established
                               // physical close contract there; an error while its lease still
-                              // exists remains a real failed cleanup and requires actual posted
+                              // exists remains a real failed cleanup and requires posted
                               // channel closure.
                               if (!ok && self->hooks_.domains->HasLease(state->lease)) {
                                 if (state->completion->error.empty())
@@ -247,7 +247,7 @@ class DeveloperDebuggerControls::Impl : public std::enable_shared_from_this<Impl
       const auto scope_hold = found->second.scope_receipt;
       self->calls_.erase(found);
       // The consumer processes late work/cleanup before the preceding Hold
-      // retires. A logical cancellation never erases this actual callback.
+      // retires. A logical cancellation never erases this callback.
       if (self->Current(state)) done(ok, data, error);
       self->hooks_.domains->Retire(hold);
       if (scope_hold) self->hooks_.scopes->Retire(scope_hold);
@@ -302,7 +302,7 @@ class DeveloperDebuggerControls::Impl : public std::enable_shared_from_this<Impl
   }
   double PauseDeadline(const std::shared_ptr<State>& state) const {
     if (!Current(state)) return hooks_.now();
-    // A canceled armed pause still needs genuine cleanup capture/resume. This
+    // A canceled armed pause still needs cleanup capture/resume. This
     // separate cleanup watchdog never revives a public operation's old budget.
     if (state->closing)
       return state->intent && state->intent->cleanup > 0 ? state->intent->cleanup : hooks_.now();
@@ -351,8 +351,8 @@ class DeveloperDebuggerControls::Impl : public std::enable_shared_from_this<Impl
     if (state->intent) {
       const auto receipt = state->intent->receipt;
       state->intent.reset();
-      // This actual developer pause supersedes the armed next-statement intent;
-      // the arbiter now retains its own actual capture/resume obligation.
+      // This developer pause supersedes the armed next-statement intent;
+      // the arbiter now retains its own capture/resume obligation.
       hooks_.domains->Retire(receipt);
     }
     if (state->closing) {
@@ -623,7 +623,7 @@ class DeveloperDebuggerControls::Impl : public std::enable_shared_from_this<Impl
               [self, state, op](bool ok, Dict, const std::string& error) {
                 if (!ok) {
                   // A failed ACK does not prove a previously accepted pause request had
-                  // no execution effect. Keep the intent until actual pause/closure.
+                  // no execution effect. Keep the intent until pause/closure.
                   self->Finish(op, false, "", error);
                   self->BeginClose(state, error);
                   return;
@@ -636,7 +636,7 @@ class DeveloperDebuggerControls::Impl : public std::enable_shared_from_this<Impl
                 }
                 self->Deliver(state);
               })) {
-      // No command was physically admitted: the intent can genuinely retire.
+      // No command was physically admitted: the intent can retire.
       if (state->intent) {
         hooks_.domains->Retire(state->intent->receipt);
         state->intent.reset();
@@ -894,7 +894,7 @@ class DeveloperDebuggerControls::Impl : public std::enable_shared_from_this<Impl
   void Closed() {
     if (closed_) return;
     closed_ = true;
-    // This method is an actual channel boundary, never a logical page abort.
+    // This method is a channel boundary, never a logical page abort.
     auto state = std::move(state_);
     calls_.clear();
     physical_self_.reset();

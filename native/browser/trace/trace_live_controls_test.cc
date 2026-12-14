@@ -85,7 +85,7 @@ int main() {
   event->SetString("text", "idle-console");
   controls->ConsoleCaptured(lease, "{\"type\":\"console\",\"text\":\"actual-idle\"}");
   assert(controls->Resource(lease, "resources/body.css", {0, 255, 1}));
-  // Stop waits the held actual live writer, then writes the final snapshot and
+  // Stop waits the held live writer, then writes the final snapshot and
   // ZIP under the same namespace, preserving intervening events exactly.
   call("stopChunk", nullptr, "first.zip");
   assert(ok == 1 && !controls->ContextReady(1));
@@ -99,7 +99,7 @@ int main() {
   assert(first.find("actual-idle") != std::string::npos &&
          first.find("\"after\"") != std::string::npos &&
          std::filesystem::exists(directory / "first.zip"));
-  // A chunk replacement flushes the actual old active chunk before clearing
+  // A chunk replacement flushes the old active chunk before clearing
   // it, and validates the next name before altering current ownership.
   call("startChunk", "second");
   assert(ok == 3);
@@ -124,7 +124,7 @@ int main() {
   work();
   assert(controls->PhysicalCount() == 0 && bad == 2 &&
          !std::filesystem::exists(directory / "expired.zip"));
-  // Actual page/context close cancels busy work and waits genuine retirement.
+  // Page/context close cancels busy work and waits retirement.
   call("startChunk", "closed");
   now = 411;
   controls->Tick(now);
@@ -133,7 +133,7 @@ int main() {
   assert(!controls->ContextReady(1));
   work();
   assert(controls->ContextReady(1) && !std::filesystem::exists(directory / "closed.trace"));
-  // Failed idle writes surface at genuine stop, and another session can start.
+  // Failed idle writes surface at stop, and another session can start.
   {
     std::ofstream file(directory / "blocker");
     file << "file";

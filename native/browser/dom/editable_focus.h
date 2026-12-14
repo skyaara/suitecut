@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-// Native text packets edit the actual focused control/selection. Never admit
+// Native text packets edit the focused control/selection. Never admit
 // them when focus() failed or an author synchronously redirected that focus.
-// Executed on the genuine selected node in its owning native utility realm.
+// Executed on the selected node in its owning native utility realm.
 inline constexpr const char* kSuiteCutEditableFocus = R"JS((element) => {
   if (!element.isConnected) return false;
   const root = element.getRootNode();

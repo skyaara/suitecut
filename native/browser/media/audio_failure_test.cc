@@ -98,7 +98,7 @@ void Drain() {
 
 int main() {
   LoadSuiteCutCEFForTest();
-  // Genuine active-stream failure survives dispatch and retains its Source.
+  // Active-stream failure survives dispatch and retains its Source.
   auto active = std::make_shared<Observation>();
   CefRefPtr<Source> source = new Source(active);
   source->OnAudioStreamError(nullptr, "capture device stopped");

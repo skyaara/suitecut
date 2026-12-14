@@ -281,7 +281,7 @@ int main() {
     test.Empty();
   }
   {
-    // Past the former 2 MiB baseline cap: admitted whole.
+    // A large baseline is admitted whole.
     Fixture test;
     std::string error;
     const auto ticket =

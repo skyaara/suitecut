@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Independent API jars are actual native stores. Every method enters through
+// Independent API jars are native stores. Every method enters through
 // the same original Engine owner as managed origin storage and private filters.
 suitecut::NativeAPICookieJar::Clock SuiteCutHTTPControls::JarClock(double deadline) const {
   return {hooks_.now, static_cast<double>(std::time(nullptr)), deadline, false};

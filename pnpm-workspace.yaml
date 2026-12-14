@@ -2,7 +2,6 @@ packages:
   - 'site'
 allowBuilds:
   esbuild: true
-  protobufjs: true
   unrs-resolver: true
 linkWorkspacePackages: true
 overrides:
@@ -11,5 +10,9 @@ overrides:
   http-cache-semantics: '^4.2.1'
   smol-toml: '^1.8.1'
   source-map-js: '^1.2.2'
-  fast-uri: '^3.1.8'
+  fast-uri: '^3.1.9'
+  undici: '^8.12.2'
+  cross-spawn: '^7.1.1'
+  css-what: '^8.1.0'
   brace-expansion: '^5.0.12'
+  'minimatch@>=10 <11.0.12': '^11.0.12'

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Actual native input retirement; retained callbacks precede queue handoff.
+// Native input retirement; retained callbacks precede queue handoff.
 void CleanupInput(int id) {
   const auto found = input_work_.find(id);
   if (found == input_work_.end()) return;

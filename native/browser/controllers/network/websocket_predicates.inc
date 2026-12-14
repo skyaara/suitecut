@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Include inside Source. Shared native candidate/ACK ownership and host physical
 // callback accounting are the same as other event predicates. Only the journal
-// cursor belongs to the genuine WebSocket controller rather than page events.
+// cursor belongs to the WebSocket controller rather than page events.
 struct WebSocketPredicateWait {
   std::uint64_t generation;
   std::string socket, event, public_event;
@@ -116,7 +116,7 @@ void WebSocketPredicatePublished(Dict info) {
   if (info->GetString("event") != "close") return;
   // This hook runs only after the real close packet entered the Writer FIFO.
   // A host predicate may remain physically live after native cancellation;
-  // shared SDK accounting retains that callback until its actual settlement.
+  // shared SDK accounting retains that callback until its settlement.
   std::vector<std::pair<int, std::uint64_t>> closed;
   for (const auto& [id, wait] : websocket_predicates_)
     if (wait.event != "close" && info->GetString("socketId") == wait.socket)

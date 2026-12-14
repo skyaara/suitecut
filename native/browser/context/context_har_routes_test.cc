@@ -53,7 +53,7 @@ int main() {
   assert(!installed);
   acks[1](true, "");
   assert(installed && broker_ready && policy.physical() == 0);
-  // Another genuine context never inherits context1's route or callbacks.
+  // Another context never inherits context1's route or callbacks.
   bool isolated = false;
   assert(policy.Attach(2, "page:2", apply("isolated"), [&](bool ok, const std::string&) {
     assert(ok);
@@ -99,7 +99,7 @@ int main() {
   assert(policy.pending() == 0 && policy.targets() == 0 && policy.physical() == physical);
   for (size_t i = old + 1; i < acks.size(); ++i) acks[i](true, "");
   assert(policy.physical() == 0 && failures == 0);
-  // An actual ACK crossing the original deadline fails before the next Tick,
+  // An ACK crossing the original deadline fails before the next Tick,
   // retires logical ownership, and keeps physical rollback until its own ACK.
   double clock = 1;
   std::vector<Policy::Result> late_acks;
@@ -127,8 +127,8 @@ int main() {
   late_acks[1](true, "");
   assert(deadline_policy.physical() == 0);
 
-  // Actual target detachment fails readiness once while its dispatched archive
-  // policy remains physically owned until the genuine installer callback.
+  // Target detachment fails readiness once while its dispatched archive
+  // policy remains physically owned until the installer callback.
   {
     Policy detached([](const auto&, const auto&) { assert(false); });
     assert(detached.Seed(1));

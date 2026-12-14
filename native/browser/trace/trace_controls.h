@@ -30,7 +30,7 @@ class TraceControls : public std::enable_shared_from_this<TraceControls> {
     std::function<void(TraceJournal::Lease, const std::string&)> source;
     std::function<void()> wake;
     std::function<void(int)> settled_context;
-    // Posts an actual owner-thread completion; failed posts are drained by Tick.
+    // Posts an owner-thread completion; failed posts are drained by Tick.
     std::function<bool(std::function<void()>)> post, background;
   };
   explicit TraceControls(Hooks hooks);

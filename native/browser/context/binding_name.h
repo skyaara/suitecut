@@ -2,7 +2,7 @@
 #pragma once
 #include <string>
 #include <limits>
-// Internal UTF8/WTF8 bookkeeping only: count genuine ECMAScript UTF16 units.
+// Internal UTF8/WTF8 bookkeeping only: count ECMAScript UTF16 units.
 // Surrogate triples are permitted; overlong/invalid scalar byte sequences are not.
 inline size_t SuiteCutBindingNameUnits(const std::string& value) {
   size_t count = 0;

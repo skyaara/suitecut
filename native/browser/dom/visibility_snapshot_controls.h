@@ -9,7 +9,7 @@
 #include <vector>
 namespace suitecut {
 // Logical one-observation scope only. SelectorWaitControls independently keeps
-// real Inspector commands and groups alive through their actual release ACKs.
+// real Inspector commands and groups alive through their release ACKs.
 class VisibilitySnapshotControls {
  public:
   struct Scope {

@@ -2,8 +2,7 @@
 // Prompts that go to the person (person_prompts.h): file choosers, permission
 // and media requests, HTTP authentication and client certificates. Each one
 // is held for a window's answer only with --suitecut-host-events=1 and while
-// the session has subscribed the page; otherwise today's policy answers it,
-// as it always has.
+// the session has subscribed the page; otherwise the default policy answers it.
 #include "page/source.h"
 
 #include "context/context_auth_policy.h"

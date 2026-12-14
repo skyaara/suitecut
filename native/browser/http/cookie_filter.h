@@ -125,7 +125,7 @@ inline bool BuildCookieFilterEvaluation(CookieFilterDict input, double deadline,
   auto value = CefValue::Create();
   value->SetDictionary(payload);
   const auto json = CefWriteJSON(value, JSON_WRITER_DEFAULT).ToString();
-  // This runs only in the genuine context-private broker realm. V8 owns RegExp
+  // This runs only in the context-private broker realm. V8 owns RegExp
   // syntax/flags/UTF16 semantics and its real execution timeout bounds backtracking.
   const auto expression =
       R"JS(((input)=>{const patterns=Object.entries(input.filter).map(([field,value])=>[field,typeof value==='string'?value:new RegExp(JSON.parse(value.sourceJSON),value.flags)]);const matches=[];for(let i=0;i<input.cookies.length;++i){const cookie=input.cookies[i];if(patterns.every(([field,value])=>{if(typeof value==='string')return cookie[field]===value;value.lastIndex=0;return value.test(cookie[field]);}))matches.push(i);}return {matches};})( )JS" +

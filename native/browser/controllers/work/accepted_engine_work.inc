@@ -101,9 +101,9 @@ uint64_t Engine::AcceptedSourceTicket() const noexcept {
   return native_work_endpoint_ ? native_work_endpoint_->Ticket() : 0;
 }
 double Engine::AcceptedWorkNow() {
-  // The Runner's DedicatedRealMilliseconds uses this same native steady-clock
-  // epoch. Browser Now() has a different process-relative origin and MUST NOT
-  // be compared with the unchanged Runner-issued absolute deadline.
+  // Client-issued absolute deadlines use this same native steady-clock epoch.
+  // Browser Now() has a different process-relative origin and MUST NOT be
+  // compared with them.
   return std::chrono::duration<double, std::milli>(Clock::now().time_since_epoch()).count();
 }
 void Engine::PostAcceptedWork() {
@@ -129,7 +129,7 @@ void Engine::PumpAcceptedWork() {
   using Wire = suitecut::runner::RetainedSourceWorkWire;
   if (native_work_wake_->Failed())
     throw std::runtime_error("Native Engine work descriptor watcher failed");
-  // A bounded drain; socket readiness schedules another actual UI turn if more
+  // A bounded drain; socket readiness schedules another UI turn if more
   // real messages remain. No browser callback runs on the kernel watcher.
   for (size_t count = 0; count < 16; ++count) {
     auto message = native_work_endpoint_->ReceiveAcceptedWork();
@@ -174,7 +174,7 @@ void Engine::PumpAcceptedWork() {
   if (!native_work_) return;
   auto& work = *native_work_;
   if (work.granted) {
-    // Recheck actual used native lanes before accepting a new borrow. Native
+    // Recheck used native lanes before accepting a new borrow. Native
     // work triggered by resident state remains worker-owned, not physically0.
     if (!work.resume_generation) return;
     if (!AcceptedWorkReady()) {
@@ -191,7 +191,7 @@ void Engine::PumpAcceptedWork() {
   }
   if (AcceptedWorkNow() >= work.challenge.deadline) {
     // Expiration is a refusal. Keep all raw/file/callback owners and let the
-    // original Runner cleanup own actual close/exit; never fabricate an ACK.
+    // original cleanup own close/exit; never fabricate an ACK.
     if (!work.refused) {
       work.refused = true;
       if (!native_work_endpoint_->WriteAcceptedUnsupported(work.challenge.nonce, 1))
@@ -228,14 +228,14 @@ void Engine::PumpAcceptedWork() {
     if (!native_work_endpoint_->WriteAcceptedCuts(Wire::Kind::Cut, *work.cuts))
       throw std::runtime_error("Native Engine cutoff publication failed");
   }
-  // The actual OBSERVED datagram wakes the UI through the descriptor watcher.
+  // The OBSERVED datagram wakes the UI through the descriptor watcher.
   // Polling here adds latency and retains an unnecessary coordinator task.
   if (!work.observed) return;
   if (!writer_.WorkWatermarkWritten(work.challenge.nonce, work.cuts->reader, work.cuts->writer)) {
     PostAcceptedWork();
     return;
   }
-  // Same actual UI turn, after original stdout's full write and authenticated
+  // Same UI turn, after original stdout's full write and authenticated
   // original decoder observation. Logical registry erase alone never qualifies.
   if (!AcceptedWorkReady()) {
     PostAcceptedWork();

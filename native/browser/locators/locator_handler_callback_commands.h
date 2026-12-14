@@ -4,8 +4,8 @@
 
 namespace suitecut {
 // Capability policy only: ingress must additionally authenticate the native
-// invocation/operation token and retain its actual physical descendants. Retain
-// actual async callback/job receipts before admitting their finite operations.
+// invocation/operation token and retain its physical descendants. Retain
+// async callback/job receipts before admitting their finite operations.
 inline constexpr bool NativeLocatorHandlerCallbackCommandAllowed(std::string_view command,
                                                                  std::string_view action) noexcept {
   if (command == "evaluate" || command == "queryEvaluate" || command == "normalizeLocator" ||
@@ -46,7 +46,7 @@ inline constexpr bool NativeLocatorHandlerCallbackCommandAllowed(std::string_vie
            action == "setInputFiles" || action == "uploadBegin" || action == "uploadAppend" ||
            action == "uploadAbort" || action == "fileChooserSubscribe" ||
            action == "fileChooserElement";
-  // Browser network reads and route mutations use the actual native reply/job
+  // Browser network reads and route mutations use the native reply/job
   // scopes; no SDK networking or guessed response completion is introduced.
   if (command == "network") {
     return action == "waitEvent" || action == "response" || action == "finished" ||

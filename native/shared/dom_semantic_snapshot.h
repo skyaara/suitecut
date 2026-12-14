@@ -53,7 +53,7 @@ inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query
     if(frame.next<frame.children.length){const child=frame.children[frame.next++];stack.push({element:child,entered:false,next:0,result:[],depth:frame.depth+1});continue;}
     let result=frame.result;
     if(e.nodeType===1&&!frame.excluded){text(result,pseudo(e,'::after'),e);if(block(style(e).display)){if(result[0]?.role==='text')result[0].text=' '+result[0].text;if(result.at(-1)?.role==='text')result.at(-1).text+=' ';}
-      // Actual native AX metadata supplies UA control semantics inaccessible
+      // Native AX metadata supplies UA control semantics inaccessible
       // to author DOM (not a localized label inferred from input attributes).
       const native=e instanceof HTMLInputElement&&e.type==='file'?options.nativeControls?.get(e):undefined;
       if(native){

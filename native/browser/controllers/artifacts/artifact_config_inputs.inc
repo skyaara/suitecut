@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included inside Source. Only actual page artifacts can consume these native
+// Included inside Source. Only page artifacts can consume these native
 // purpose-bound leases; no placeholder PNG or baseline file task is involved.
 std::map<int, std::shared_ptr<suitecut::ScreenshotInputs::Data>> artifact_input_configs_;
 size_t ArtifactInputReceiptCount() const {

@@ -156,7 +156,7 @@ void ScreenshotAssertionFreeze(suitecut::ScreenshotAssertionRetirement::Identity
           identity, error.empty() ? "Native screenshot comparison failed" : error, Now());
     screenshot_assertion_retirement_.Freeze(identity, ok && result && result->GetBool("passed"),
                                             Now());
-    // Remove the logical capture first. Its native cleanup plan and actual
+    // Remove the logical capture first. Its native cleanup plan and
     // capture callback survive independently of this map/job transition.
     if (artifacts_) artifacts_->Cancel(identity.owner);
     try {
@@ -186,7 +186,7 @@ void ScreenshotAssertionReleaseFailed(int owner) {
   ScreenshotAssertionFreeze(scope->second->identity, false, nullptr,
                             "Actual native screenshot object-group release failed");
 }
-// The Complete intercept leaves original operations admitted while actual raw
+// The Complete intercept leaves original operations admitted while raw
 // captures, restore/paint/group ACKs, decoder/IO and UI releases are pending.
 bool ScreenshotAssertionCompleteRequested(int owner, bool ok, const std::string& error,
                                           const std::string& json) {

@@ -255,7 +255,7 @@ int main() {
     const auto staged = h.Begin();
     assert(staged && h.refs.Dispatched(staged) &&
            h.refs.Installed(staged, true, "actual-native-formatter-failure-candidate", 2));
-    h.refs.Cancel(1, 1, 3);  // A genuine precommit formatter failure cancels staging only.
+    h.refs.Cancel(1, 1, 3);  // A precommit formatter failure cancels staging only.
     assert(h.refs.Lookup(token, Harness::Doc()) && h.refs.Active() == 1 && h.refs.Resident() == 2 &&
            h.refs.Physical() == 1);
     h.AckAt(0);

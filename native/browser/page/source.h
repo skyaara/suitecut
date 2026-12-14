@@ -664,8 +664,7 @@ class Source : public CefClient,
   std::map<std::string, std::string> native_target_parents_;
   std::map<int, std::string> session_trees_;
   int next_devtools_ = 0;
-  int diagnostic_network_enable_ =
-      0;  // 0 unseen, positive real dispatch, -1 actual reply observed.
+  int diagnostic_network_enable_ = 0;  // 0 unseen, positive real dispatch, -1 reply observed.
   size_t diagnostic_messages_ = 0;
   size_t command_diagnostic_messages_ = 0;
   std::map<int, std::string> event_waiters_;

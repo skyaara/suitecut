@@ -5,7 +5,7 @@
 #include <optional>
 
 namespace suitecut {
-// One actual native UI actor orders policy admission. Target installation,
+// One native UI actor orders policy admission. Target installation,
 // Inspector event sequence and asynchronous file completion are independent.
 // Only this actor can mint a nonzero token; SDK values never enter this type.
 class NativeRouteRegistrationOrder {

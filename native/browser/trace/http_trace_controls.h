@@ -13,7 +13,7 @@
 #include "http/curl_transport.h"
 
 namespace suitecut {
-// Independent journals for actual native HTTP contexts. The embedder reports
+// Independent journals for native HTTP contexts. The embedder reports
 // admission, accepted curl transfers and real completion; this class performs
 // no HTTP request and never borrows a browser page's trace/session identity.
 class HTTPTraceControls {
@@ -132,7 +132,7 @@ class HTTPTraceControls {
     calls_.emplace(owner, Call{scope, call});
     controls_->Before(context, call, before);
   }
-  // Invoke only after curl accepted this actual owner/generation transfer.
+  // Invoke only after curl accepted this owner/generation transfer.
   // Headers are the native configured values; no generated wire headers are
   // invented. A later transport observer may enrich them with exact wire data.
   void Request(int owner, uint64_t generation, const std::string& url, const std::string& method,

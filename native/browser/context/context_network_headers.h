@@ -12,7 +12,7 @@
 #include <vector>
 
 namespace suitecut {
-// UI-thread context defaults and actual Source/broker ACK ownership. Page
+// UI-thread context defaults and Source/broker ACK ownership. Page
 // overrides are merged by NetworkControls before reaching Chromium. Future
 // targets join any in-progress update before its original deadline completes.
 class NativeContextNetworkHeaders {

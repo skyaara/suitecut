@@ -117,7 +117,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
     };
     worker_websocket_failure_ = [this](const std::string& error) {
       // A broker detach alone could release a paused shared/service worker.
-      // Retire the actual owning request context through Engine's acknowledged
+      // Retire the owning request context through Engine's acknowledged
       // context-close path before dropping its control channel.
       if (auto owner = owner_.lock(); owner && owner->hooks_.websocket_failure)
         owner->hooks_.websocket_failure(context_, error);
@@ -612,7 +612,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
             }
           },
           [this] { return Now(); }, [this] { WakeDeadlines(); });
-    // HAR owns logical timeout. This callback settles only on actual CDP ACK
+    // HAR owns logical timeout. This callback settles only on CDP ACK
     // or real channel close, preserving native physical-read accounting.
     response_reads_->Read(session, request, deadline, std::move(reply));
   }
@@ -719,7 +719,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
         CefParseJSON(std::string(static_cast<const char*>(message), size), JSON_PARSER_RFC);
     auto data = parsed ? parsed->GetDictionary() : nullptr;
     if (!data) {
-      // Recover only the actual reply envelope from a separate validation
+      // Recover only the reply envelope from a separate validation
       // projection. Unsupported scalar metadata is never published or copied.
       const auto original = std::string(static_cast<const char*>(message), size);
       const auto projection = suitecut::StorageJSONValidationProjection(original);
@@ -844,7 +844,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
       return true;
     }
     if (method == "Inspector.targetCrashed" && worker_sessions_.contains(session)) {
-      // Chromium reports SharedWorkerGlobalScope.close() as an actual inspector
+      // Chromium reports SharedWorkerGlobalScope.close() as an inspector
       // target crash before removing its global discovery metadata.
       auto& target = worker_targets_.at(worker_sessions_.at(session));
       finished_targets_.insert(target.id);
@@ -967,7 +967,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
       pending.params = evaluation;
     }
     // ControlSend retains the physical callback on original deadline expiry;
-    // only a real CDP ACK or actual OnBeforeClose retires this owner.
+    // only a real CDP ACK or OnBeforeClose retires this owner.
     const int control = ControlSend(
         suitecut::NativeCookieMethodName(pending.method), pending.params, "",
         [self = CefRefPtr<Client>(this), owner, reply = std::exchange(pending.reply, nullptr)](
@@ -996,7 +996,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
     const auto pending = cookie_controls_.find(owner);
     if (pending == cookie_controls_.end()) return;
     const auto control = controls_.find(pending->second);
-    // Actual dispatched commands keep their physical completion callback. An
+    // Dispatched commands keep their physical completion callback. An
     // unsent job becomes stale in DispatchCurrent when its control is erased.
     if (control == controls_.end() || control->second.dispatched) return;
     auto callback = std::exchange(control->second.callback, nullptr);
@@ -1219,7 +1219,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
     if (!dispatch_queue_.Push(id, Json(packet), owner, session)) {
       NativeInspectorNeverDispatched(id);
       // A rejected resume/bootstrap must not leave an author target paused.
-      // Closing this actual private debugger channel releases its attachment.
+      // Closing this private debugger channel releases its attachment.
       if (!dispatch_close_task_) {
         dispatch_close_task_ = true;
         CefPostTask(

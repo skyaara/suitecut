@@ -89,16 +89,14 @@ with `find_package(SuiteCutClient)`.
 
 The [macOS embed kit](docs/embedding/embed-kit-macos.md) is one folder of signed
 files an app copies into its bundle: the engine app, the `suitecut-session`
-service the app talks to, licences and a `kit.json` manifest. Napdock's Browser
-extension is the first app that uses it. The
-[direction](docs/embedding/direction.md) and
-[API design](docs/embedding/api-design.md) documents describe where embedding
-is going.
+service the app talks to, licences and a `kit.json` manifest. Apps copy it into
+their own bundle. The [API design](docs/embedding/api-design.md) document
+specifies the session protocol and C ABI.
 
 ## Verification
 
 Engine and client checks run under CTest in their build directories. The
-real-browser suite runs six C++ workflows, built with the client's
+real-browser suite runs ten C++ workflows, built with the client's
 `client-cef-binaries` target, against an actual engine:
 
 ```sh

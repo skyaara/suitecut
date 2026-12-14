@@ -15,7 +15,7 @@ inline constexpr NativeRendererScriptSource kNativeIdentityScript{
 inline constexpr NativeRendererScriptSource kNativeEvidenceScript{
     "suitecut:initial-document-evidence",
     "({url:location.href,state:document.readyState,length:history.length})"};
-// The genuine pre-author debugger pause can fill this function-local slot from
+// The pre-author debugger pause can fill this function-local slot from
 // the browser-owned snapshot. No global binding or web request is needed in
 // restricted documents. var is deliberately hoisted before the first pause.
 // Uncaptured documents retain the existing synchronous transport.
@@ -26,7 +26,7 @@ inline constexpr NativeRendererScriptSource kNativeSnapshotScript{
     "XMLHttpRequest();request.open('GET','suitecut-init://registry/"
     "snapshot',false);request.send();if(request.status!==200)throw Error('Native init snapshot "
     "request failed: '+request.status);return request.responseText;})()"};
-// Local children select the native snapshot registry shared with their actual
+// Local children select the native snapshot registry shared with their
 // parent. Keep a distinct fallback identity: they must not acquire a pristine
 // main-world factory or issue synchronous loads while the parent is paused.
 inline constexpr NativeRendererScriptSource kNativeLocalChildSnapshotScript{

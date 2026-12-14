@@ -115,7 +115,7 @@ int main() {
     assert(!result && h.collector->physical() == 1);
     h.InnerReply(h.ID(3), R"({"body":"actual bytes","base64Encoded":false})");
     assert(result && h.collector->physical() == 0);
-    // Both actual agent identities are required; matching URL is neither read nor used.
+    // Both agent identities are required; matching URL is neither read nor used.
     auto left = Actual("different-frame");
     auto right = Actual("different-frame", "Other", "other-frame");
     h.collector->Primary("Network.requestWillBeSent", left);
@@ -149,7 +149,7 @@ int main() {
     assert(h.collector->Read("invalid", 50, [&](bool ok, const auto&) { rejected = !ok; }));
     h.InnerReply(h.ID(4), R"({"body":"%%%","base64Encoded":true})");
     assert(rejected);
-    // Logical expiration retains the actual inner receipt until real channel close.
+    // Logical expiration retains the inner receipt until real channel close.
     h.Admit("held");
     int expired = 0;
     assert(h.collector->Read("held", 5, [&](bool ok, const auto& error) {

@@ -34,7 +34,7 @@ int main() {
     Registry current, future;
     assert(current.RegisterContext(older));
     assert(current.Register("har-new", "**/*", 0, true, false, har_new));
-    // Actual future-target bootstrap binds all HAR before ordinary policy.
+    // Future-target bootstrap binds all HAR before ordinary policy.
     assert(future.Register("har-new", "**/*", 0, true, false, har_new));
     assert(future.RegisterContext(older));
     Expect(current, {"har-new", "normal-old"});

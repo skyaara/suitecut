@@ -21,7 +21,7 @@ int main() {
     assert(suitecut::HTTPLoopback(host));
   for (const auto& host : {"localhost.evil.test", "xlocalhost", "128.0.0.1", "0.0.0.0", "::2"})
     assert(!suitecut::HTTPLoopback(host));
-  // Creation metadata must be a genuine observation; path order is never
+  // Creation metadata must be an observation; path order is never
   // silently promoted to API creation order when CEF omits partition identity.
   auto paths =
       CefParseJSON(

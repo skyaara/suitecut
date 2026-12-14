@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Included inside Source. These phase reads use actual CEF callbacks, the
-// genuine document epochs and the same physical capture reservation as PDF.
+// Included inside Source. These phase reads use CEF callbacks, the
+// document epochs and the same physical capture reservation as PDF.
 std::shared_ptr<suitecut::TracePhaseControls> native_trace_phases_;
 uint64_t native_trace_png_readbacks_ = 0, native_trace_aria_readbacks_ = 0;
 static std::string NativeTracePhaseCause(const std::string& json, const std::string& fallback) {

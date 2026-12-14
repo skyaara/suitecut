@@ -147,7 +147,7 @@ int main() {
     assert(b.replies == 0);
     b.StartJS("actual-child-session");
     assert(b.ok && b.replies == 1);
-    // The same real target-local script ID in two sessions remains two genuine
+    // The same real target-local script ID in two sessions remains two
     // source/count records. Utility contexts never enter either author journal.
     b.coverage->Event(
         "Debugger.scriptParsed",
@@ -447,7 +447,7 @@ int main() {
     b.Ack("", "Debugger.disable");
     b.Ack("actual-child-session", "Debugger.disable");
     assert(!b.coverage->PhysicalCount() && resumed == 0);
-    // No Tick has run since actual cleanup ACKs. Admission must use genuine
+    // No Tick has run since cleanup ACKs. Admission must use
     // readiness now, and the old bootstrap cannot bypass this new startup.
     b.Invoke("startJS");
     b.StartJS("");
@@ -581,7 +581,7 @@ int main() {
     b.Invoke("startJS", 1000, Object(R"({"includeWorkers":true})"));
     b.StartJS("");
     b.StartJS("actual-worker-session");
-    // Genuine main navigation resets the old worker scope. Early worker context
+    // Main navigation resets the old worker scope. Early worker context
     // destruction alone cannot fabricate success or prematurely retire a channel.
     b.coverage->Lost("actual-worker-session", "Actual worker context lost");
     b.coverage->Navigated();
@@ -606,7 +606,7 @@ int main() {
     b.now = 111;
     b.Ack("actual-worker-session", "Debugger.enable");
     assert(ready == 0 &&
-           b.coverage->PhysicalCount() == 2);  // real root teardown plus actual late worker cleanup
+           b.coverage->PhysicalCount() == 2);  // real root teardown plus late worker cleanup
     b.Ack("actual-worker-session", "Debugger.disable");
     b.EndJS("");
     b.coverage->Tick(b.now);

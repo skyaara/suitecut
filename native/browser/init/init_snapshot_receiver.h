@@ -6,7 +6,7 @@
 #include <vector>
 
 namespace suitecut {
-// Renderer-thread only. Admission comes from actual native browser/frame/epoch
+// Renderer-thread only. Admission comes from native browser/frame/epoch
 // ownership, never from the shared packet. Readers must die on this same thread.
 // This registry does not admit a renderer, release author execution, or send an
 // ACK by itself. It reports facts for the native process-message adapter.
@@ -24,7 +24,7 @@ class InitSnapshotReceiver {
   };
 
  public:
-  // The caller owns the actual mapped memory represented by bytes through hold.
+  // The caller owns the mapped memory represented by bytes through hold.
   struct Region {
     std::shared_ptr<const void> hold;
     std::span<const uint8_t> bytes;
@@ -36,7 +36,7 @@ class InitSnapshotReceiver {
     const InitSnapshotPin& Pin() const { return pin_; }
     std::string_view Payload() const { return payload_; }
     ~Lease() {
-      // Actual last reader drops the mapping before making release observable.
+      // Last reader drops the mapping before making release observable.
       region_.hold.reset();
       state_->slots[slot_].released = true;
     }
@@ -111,9 +111,9 @@ class InitSnapshotReceiver {
   // Logical retirement stops new readers. Existing readers keep the mapping.
   bool Retire(const InitSnapshotOwner& owner) { return owners_.erase(Key(owner)) != 0; }
   void Closed() { owners_.clear(); }
-  // These facts are generated only by actual last-reader destruction. Draining
+  // These facts are generated only by last-reader destruction. Draining
   // them does not assert successful IPC delivery; the adapter must retain each
-  // outgoing release ACK through its own actual send/closure boundary.
+  // outgoing release ACK through its own send/closure boundary.
   std::vector<InitSnapshotPin> TakeReleased() {
     std::vector<InitSnapshotPin> pins;
     pins.reserve(state_->count);

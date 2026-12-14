@@ -10,7 +10,7 @@
 namespace suitecut {
 // A public recorder owns admission separately from physical body callbacks and
 // file work. Browser/context close can await the real file commit after every
-// actual response owner has detached; cancellation never retires a running job.
+// response owner has detached; cancellation never retires a running job.
 class NativeHARRecording : public std::enable_shared_from_this<NativeHARRecording> {
  public:
   using Dict = CefRefPtr<CefDictionaryValue>;

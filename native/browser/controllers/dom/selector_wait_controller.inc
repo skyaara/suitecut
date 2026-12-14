@@ -6,7 +6,7 @@ suitecut::SelectorWaitControls& SelectorWaits() {
         [] { return Now(); }, [this](const std::string& message) { Degraded(message); },
         [this](int owner, const std::string& group, const std::string& session,
                std::function<void()> settled) {
-          // Only an actual Inspector channel-close receipt removes sessions_.
+          // Only an Inspector channel-close receipt removes sessions_.
           // A prior group ACK can continue this sequential release after that close.
           if (!session.empty() && !sessions_.contains(session)) {
             settled();
@@ -63,7 +63,7 @@ bool SelectorWaitRejectedSession(int id, bool success, const void* result, size_
   const auto expected = found->second.session;
   auto acknowledged = std::exchange(found->second.callback, nullptr);
   devtools_.erase(found);
-  // This actual backend denial proves the exact accepted channel is gone.
+  // This backend denial proves the exact accepted channel is gone.
   // Retire other physical work through the existing real-channel boundary;
   // the denied command's own callback remains alive until it settles below.
   NativeTargetSessionDetached(expected);

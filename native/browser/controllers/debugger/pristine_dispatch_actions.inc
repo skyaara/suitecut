@@ -153,7 +153,7 @@ void NativeMainDispatchSend(const std::shared_ptr<NativeMainDispatchWork>& w) {
                                : "function(packet,target,...handles){return "
                                  "this('dispatch',target,packet,handles,undefined,undefined," +
                                      mask + ");}";
-  // Retain only validated JSON and actual object-ID strings across callbacks.
+  // Retain only validated JSON and object-ID strings across callbacks.
   // Parse the complete final graph once: no retained CefList/CefValue packet
   // or child wrapper is reparented into a different CEF value controller.
   std::string json = "{\"objectId\":" + Literal(w->factory) +

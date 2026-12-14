@@ -73,7 +73,7 @@ int main() {
          publication.Taken(*ready));
   assert(publication.Queue(Event(6, 9999)) && failures.empty());
   publication.Clear();
-  // Repeated genuine metadata keeps the consumed body token valid. Gates own
+  // Repeated metadata keeps the consumed body token valid. Gates own
   // original command deadlines and erase entries before synchronous callbacks.
   const auto gated = publication.Begin({0, 255}, 100);
   assert(gated);

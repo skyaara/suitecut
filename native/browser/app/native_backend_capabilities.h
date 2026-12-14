@@ -3,7 +3,7 @@
 #include "include/cef_values.h"
 
 namespace suitecut {
-// These flags describe the actual production adapter and pinned stock backend,
+// These flags describe the production adapter and pinned stock backend,
 // not the presence of a proposed vendor patch in the source distribution.
 inline CefRefPtr<CefDictionaryValue> NativeBackendCapabilities() {
   auto result = CefDictionaryValue::Create();

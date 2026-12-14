@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Include inside Source. Selection remains atomic in the actual utility world.
+// Include inside Source. Selection remains atomic in the utility world.
 void SelectTextAction(int id, uint64_t generation, Dict config) {
   if (!operations_.IsCurrent(id, generation) || !browser_) return;
   if (config->HasKey("force") && config->GetType("force") != VTYPE_BOOL) {

@@ -31,7 +31,7 @@ inline std::optional<std::uint64_t> SuiteCutConsoleArrayLength(std::string_view 
     return std::nullopt;
   return value;
 }
-// Only actual preview indices and Chromium's actual Array(length) description
+// Only preview indices and Chromium's Array(length) description
 // determine gaps. Overflow never implies that unseen tail indices are holes.
 inline std::string SuiteCutFormatConsoleArray(
     const std::string& description, const std::vector<SuiteCutConsoleArrayProperty>& properties,

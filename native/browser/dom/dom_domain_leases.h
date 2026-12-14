@@ -10,7 +10,7 @@
 #include <vector>
 namespace suitecut {
 // UI-thread native domain ownership. Accepted enable/disable work retires only
-// on its actual Inspector ACK or genuine target-channel destruction. Callers
+// on its Inspector ACK or target-channel destruction. Callers
 // keep logical deadlines; readiness truthfully reports even a late enable ACK
 // so their physical cleanup still releases an acquired lease.
 class DOMDomainLeases : public std::enable_shared_from_this<DOMDomainLeases> {
@@ -53,8 +53,8 @@ class DOMDomainLeases : public std::enable_shared_from_this<DOMDomainLeases> {
     auto acquire = std::move(state->owners.at(owner).ready);
     state->owners.erase(owner);
     --owners_;
-    // Reserve before any callback can reenter or destroy the actual channel.
-    // The actual enable ACK also settles releases shared with a newer owner.
+    // Reserve before any callback can reenter or destroy the channel.
+    // The enable ACK also settles releases shared with a newer owner.
     state->releases.push_back(std::move(ready));
     ++releases_;
     if (acquire) acquire(false, "Native DOM domain lease released before readiness");

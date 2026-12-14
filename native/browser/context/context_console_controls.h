@@ -11,7 +11,7 @@
 #include "include/cef_parser.h"
 
 namespace suitecut {
-// A native context journal contains genuine per-Source console metadata. Page
+// A native context journal contains per-Source console metadata. Page
 // creation announcements do not govern observation; initial popup console events can
 // be journaled before its public page handshake.
 class NativeContextConsoleControls {

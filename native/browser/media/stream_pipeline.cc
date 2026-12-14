@@ -38,7 +38,7 @@ struct StreamPicture {
   size_t reserved = 0;
   std::atomic<bool> submitted{false};
   ~StreamPicture() {
-    // Release the actual allocation before making its byte reservation reusable.
+    // Release the allocation before making its byte reservation reusable.
     std::vector<uint8_t>().swap(data);
     if (reserved) owner->fetch_sub(reserved);
   }
@@ -147,8 +147,8 @@ struct StreamChild {
       } else {
         wait_failure =
             "Native publisher lost child waitpid ownership: " + std::string(strerror(errno));
-        // An actual pidfd cannot refer to a recycled PID. Retain this physical
-        // owner until that original process has genuinely exited, even if an
+        // A pidfd cannot refer to a recycled PID. Retain this physical
+        // owner until that original process has exited, even if an
         // external process reaper took its wait status.
 #if defined(__linux__)
         if (identity.Get() >= 0) {
@@ -266,7 +266,7 @@ struct StreamChild {
                  "-pix_fmt", "yuv420p", "-threads", "4", "-b:v",
                  std::to_string(options.bitrate_kbps) + "k"});
     if (options.i420) {
-      // Preserve the actual Source BT.709 limited-range I420 interpretation at
+      // Preserve the Source BT.709 limited-range I420 interpretation at
       // raw decoder admission as well as tagging the encoded stream.
       const std::vector<std::string> color{"-colorspace",  "bt709",      "-color_primaries",
                                            "bt709",        "-color_trc", "iec61966-2-1",

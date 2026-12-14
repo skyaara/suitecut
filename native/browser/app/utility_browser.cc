@@ -202,7 +202,7 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
                                                                  CefRefPtr<CefRequest> request,
                                                                  bool, bool, const CefString&,
                                                                  bool& disable_default) override {
-    // Correlated API requests use actual CEF transport and its raw header
+    // Correlated API requests use CEF transport and its raw header
     // observer. Utility document requests are always intercepted locally.
     if (observer_)
       if (auto observer = observer_(request)) return observer;

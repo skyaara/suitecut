@@ -1016,7 +1016,7 @@ bool FormFileDialog(cef_file_dialog_mode_t mode, CefRefPtr<CefFileDialogCallback
   callback->Continue({folder_path_});
   return true;
 }
-// These callbacks own actual CEF DevTools ACKs independently of the logical
+// These callbacks own CEF DevTools ACKs independently of the logical
 // command. No timeout, observer cancellation or object-group release stands in
 // for accepted native enumeration completion.
 void FormNativeControl(std::shared_ptr<FormNativeSelectionWork> work, const std::string& method,
@@ -1040,7 +1040,7 @@ void FormNativeControl(std::shared_ptr<FormNativeSelectionWork> work, const std:
 }
 // All file mutations, including already-staged ordinary uploads, enter the
 // same page-local lane at the mutation boundary. This prevents another action's
-// genuine event from satisfying a retained native selection observer.
+// event from satisfying a retained native selection observer.
 void FormFileMutation(int id, uint64_t generation, const std::string& method, Dict params,
                       DevToolsCallback callback) {
   if (!FormFileCurrent(id, generation)) return;
@@ -1077,7 +1077,7 @@ void FormNativeRetirementFailed(std::shared_ptr<FormNativeSelectionWork> work,
   const bool already = work->retirement_failed;
   work->retirement_failed = true;
   if (FormFileCurrent(work->owner, work->generation)) Complete(work->owner, false, error);
-  // Only actual OnBeforeClose retires an unknown accepted backend operation.
+  // Only OnBeforeClose retires an unknown accepted backend operation.
   // Request that real retirement, rather than leaving idle waits permanently
   // blocked behind a failed lane or inventing a cleanup ACK.
   if (!already && browser_) {
@@ -1094,7 +1094,7 @@ void FormNativeRelease(std::shared_ptr<FormNativeSelectionWork> work) {
           FormNativeRetirementFailed(
               work,
               "Native file selection object-group release was not acknowledged; closing the page");
-          return;  // The retained group/lane remains owned until actual page death.
+          return;  // The retained group/lane remains owned until page death.
         }
         folder_observers_.erase(work->owner);
         if (native_file_selection_ == work) native_file_selection_.reset();

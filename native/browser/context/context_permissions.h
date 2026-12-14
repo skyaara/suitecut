@@ -14,7 +14,7 @@ struct NativePermissionDefinition {
   size_t count;
 };
 // Native CEF permission/content-setting overrides and accepted intrinsic names.
-// Aliases share the actual browser setting; overrides accumulate and deny each
+// Aliases share the browser setting; overrides accumulate and deny each
 // unlisted mapped type only inside an explicitly overridden origin scope.
 // Intrinsic names have no native override: grant/deny/reset do not control them.
 inline const auto& NativePermissionDefinitions() {

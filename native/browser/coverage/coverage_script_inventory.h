@@ -9,7 +9,7 @@
 #include "debugger/devtools_utf16.h"
 #include "debugger/debugger_script_metadata.h"
 namespace suitecut {
-// Actual Inspector metadata only, independent of whether coverage currently owns
+// Inspector metadata only, independent of whether coverage currently owns
 // a Profiler lease. No source bytes, execution counts, or protocol ACKs are made
 // by this inventory. Bytes/Scripts are diagnostics counters, never admission caps.
 class CoverageScriptInventory {
@@ -162,7 +162,7 @@ class CoverageScriptInventory {
     const auto script = target->second.scripts.find(id);
     return script != target->second.scripts.end() && script->second.context == context;
   }
-  // Actual scriptParsed association for native scoped pause classification.
+  // ScriptParsed association for native scoped pause classification.
   // Attestation is a deny-only fact, never proof of author mutation authority.
   bool ScriptContext(const std::string& session, const std::string& id, int& context,
                      bool& attested) const {
@@ -177,7 +177,7 @@ class CoverageScriptInventory {
     attested = script->second.native_owned;
     return true;
   }
-  // A breakpoint may target only this actual current script record. Attested
+  // A breakpoint may target only this current script record. Attested
   // native FunctionLocation identities are never exposed as author candidates.
   bool BreakpointCandidate(const std::string& session, int context, const std::string& id,
                            Dict& output) const {
@@ -197,7 +197,7 @@ class CoverageScriptInventory {
     size_t count = 0;
     bool more = false;
   };
-  // A revision is only an actual selected-metadata change stamp. Cursor/page
+  // A revision is only a selected-metadata change stamp. Cursor/page
   // authority still belongs to the owning debugger's exact document/session.
   bool ScriptPage(const std::string& session, int context, const std::string& after,
                   const uint64_t* expected, Page& output, std::string& error, double deadline = 0,

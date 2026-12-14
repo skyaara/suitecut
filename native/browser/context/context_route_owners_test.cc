@@ -112,7 +112,7 @@ int main() {
   assert(!controls.HandleRoute(3, 1, "actual-source", params, 99,
                                [](bool, Dict, const auto&) { assert(false); }));
   // A real Fetch observation can reserve identity before Network creation;
-  // only the later actual request packet publishes the request event.
+  // only the later request packet publishes the request event.
   Controls early([&](int, Dict, Dict event) { requests.push_back(event->Copy(false)); });
   int earlyRoutes = 0;
   std::string canonical;

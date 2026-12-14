@@ -3,7 +3,7 @@
 #include "work/accepted_stream_work.h"
 #include <cstdint>
 namespace suitecut {
-// Native attribution only. A fixture binding supplies its actual registered
+// Native attribution only. A fixture binding supplies its registered
 // process-lifetime source ticket. The independent handler tag is issued by the
 // Engine; it grants no fixture lease or reader ticket. No SDK counter/alias.
 struct NativeWorkOrigin {
@@ -11,7 +11,7 @@ struct NativeWorkOrigin {
   Kind kind = Kind::Unknown;
   uint64_t source_lease = 0;
   NativeStreamTicket command{};
-  // A genuine native handler invocation can own standalone browser work even
+  // A native handler invocation can own standalone browser work even
   // when source_lease==0 and kind remains Unknown. Zero preserves old behavior.
   uint64_t locator_handler_invocation = 0;
   bool operator==(const NativeWorkOrigin&) const = default;
@@ -21,7 +21,7 @@ struct NativeWorkOrigin {
       return {};
     return {Kind::Command, actual_source_lease, actual_reader_ticket};
   }
-  // Call only for a genuinely identified worker-owned native producer. An
+  // Call only for an identified worker-owned native producer. An
   // unclassified CEF event may finish a prior navigation/command: it is NOT
   // automatically ResidentWorker merely because it is not a CDP reply.
   static NativeWorkOrigin ResidentWorker(uint64_t actual_source_lease) noexcept {
@@ -53,7 +53,7 @@ class NativeWorkOriginFrame {
   NativeWorkOrigin previous_;
 };
 // This value can be stored on a real callback/operation record before dispatch.
-// It supplies no completion/discharge; the actual owner retains its old lease.
+// It supplies no completion/discharge; the owner retains its old lease.
 class NativeWorkContinuation {
  public:
   NativeWorkContinuation() noexcept : origin_(CurrentNativeWorkOrigin()) {}

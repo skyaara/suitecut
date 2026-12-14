@@ -234,7 +234,7 @@ void AXReadLayout(const std::shared_ptr<AXCapture>& work) {
 void AXPrepareLayout(const std::shared_ptr<AXCapture>& work) {
   if (!AXCurrent(work)) return;
   // Validate native output bounds before admitting metadata commands. The
-  // semantic roles/names/states remain exclusively actual Chromium AX data.
+  // semantic roles/names/states remain exclusively Chromium AX data.
   SuiteCutAXForest bounded;
   CefRefPtr<CefListValue> forest;
   std::vector<SuiteCutAXForest::Link> links;
@@ -280,7 +280,7 @@ void AXReadTree(const std::shared_ptr<AXCapture>& work) {
       AXError(work, "Native accessibility capture unavailable");
       return;
     }
-    // A CEF child-list view cannot outlive the response dictionary. Keep actual
+    // A CEF child-list view cannot outlive the response dictionary. Keep
     // copied AX data across the optional scope lookup and raw-link requests.
     work->nodes = nodes->Copy();
     if (SuiteCutAXForest::HasRoot(work->nodes, work->backend)) {
@@ -362,8 +362,8 @@ void CaptureAXForest(int id, Dict message,
         AXError(work, "Native accessibility scope array pin failed");
         return;
       }
-      // The planner's original lease can now expire. This distinct actual
-      // array retains the same genuine DOM nodes in the operation group.
+      // The planner's original lease can now expire. This distinct
+      // array retains the same DOM nodes in the operation group.
       work->array = array->GetString("objectId").ToString();
       auto params = CefDictionaryValue::Create();
       params->SetString("objectId", work->array);

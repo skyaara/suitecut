@@ -8,7 +8,7 @@
 #include "storage/storage_utf16.h"
 namespace suitecut {
 // Private Inspector transport representation. Only native protocol fields whose
-// genuine type is string may consume this tag. Never reinterpret author objects.
+// type is string may consume this tag. Never reinterpret author objects.
 inline constexpr char kDevToolsUTF16Tag[] = "__suitecutNativeUTF16Scalar";
 inline int DevToolsHex(char c) {
   return c >= '0' && c <= '9'   ? c - '0'

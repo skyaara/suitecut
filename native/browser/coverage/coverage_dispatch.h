@@ -11,7 +11,7 @@
 #include "coverage/coverage_controls.h"
 #include "include/cef_parser.h"
 namespace suitecut {
-// Native admission for actual target sessions. Commands are forwarded to the
+// Native admission for target sessions. Commands are forwarded to the
 // backend in order; a command still queued (only while a reply re-enters the
 // pump) retains its original deadline and is distinct from a dispatched one.
 class CoverageDispatch : public std::enable_shared_from_this<CoverageDispatch> {
@@ -56,7 +56,7 @@ class CoverageDispatch : public std::enable_shared_from_this<CoverageDispatch> {
         canceled.push_back(id);
     Drop(canceled, error);
   }
-  // These are actual transport-close boundaries, supplied by Source after an
+  // These are transport-close boundaries, supplied by Source after an
   // observed detach/OnBeforeClose. No timer may call them to invent retirement.
   void Detached(const std::string& session) {
     std::vector<uint64_t> detached;
@@ -133,7 +133,7 @@ class CoverageDispatch : public std::enable_shared_from_this<CoverageDispatch> {
       call->dispatched = true;
       ++backend_;
       const auto weak = weak_from_this();
-      // An actual late enabled-domain ACK must remain true here. Its controller
+      // A late enabled-domain ACK must remain true here. Its controller
       // records that physical ownership before applying the logical deadline.
       const bool accepted = hooks_.send(call->session, call->method, call->params, call->deadline,
                                         [weak, id](bool ok, Dict result, const std::string& error) {

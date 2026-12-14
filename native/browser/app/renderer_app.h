@@ -16,8 +16,8 @@
 #include "init/init_snapshot_message.h"
 #include "init/init_snapshot_control.h"
 
-// Runs authored context init scripts at CEF's actual document-context creation.
-// This renderer counterpart retains at most one actual initial empty main realm
+// Runs authored context init scripts at CEF's document-context creation.
+// This renderer counterpart retains at most one initial empty main realm
 // per browser until its native settings and initialization ACK.
 class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
  public:
@@ -101,7 +101,7 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     }
     const bool initial = owner->second.initial_empty && frame->IsMain();
     if (initial && owner->second.settings_bootstrap) {
-      // Only the actual initial empty main realm is retained, one per browser.
+      // Only the initial empty main realm is retained, one per browser.
       // Its native settings run while this renderer returns to its idle loop.
       if (owner->second.initial_context && !owner->second.initial_context->IsSame(context)) return;
       owner->second.initial_context = context;
@@ -158,7 +158,7 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     CefRefPtr<CefV8Value> current;
     CefRefPtr<CefV8Exception> failure;
     const auto& snapshot_script = suitecut::NativeSnapshotScriptForFrame(frame);
-    // A local child shares the native context registry with its actual parent.
+    // A local child shares the native context registry with its parent.
     // Accepted mutations already wait for that registry's renderer ACK. Select
     // its immutable installed snapshot before author code, without a second
     // web request or debugger pause (which can be recursive during a parent

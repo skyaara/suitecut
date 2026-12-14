@@ -10,7 +10,7 @@
 #include "include/cef_parser.h"
 #include "dom/element_state_sampler.h"
 namespace suitecut {
-// Native admission outlives logical cancellation until the actual synchronous
+// Native admission outlives logical cancellation until the synchronous
 // renderer sampling call and private cleanup command acknowledge completion.
 // The renderer's sampler expires by itself, so a cleanup that fails or that
 // Chromium never answers retires the state and is reported, not fatal.

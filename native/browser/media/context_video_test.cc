@@ -268,7 +268,7 @@ int main(int argc, char** argv) {
     assert(!f.video->Configure(2, p, e));
     ++controls;
   }
-  // Default fit uses actual CSS viewport, independently of the DPR capture canvas.
+  // Default fit uses CSS viewport, independently of the DPR capture canvas.
   {
     Fixture f;
     f.Configure(root / "css");
@@ -280,7 +280,7 @@ int main(int argc, char** argv) {
            !o.i420 && !o.max_content_width && !o.max_content_height);
     ++controls;
   }
-  // Explicit larger canvases cannot upscale a genuine smaller CSS viewport.
+  // Explicit larger canvases cannot upscale a smaller CSS viewport.
   {
     Fixture f;
     auto options = Options(root / "explicit-canvas");
@@ -318,7 +318,7 @@ int main(int argc, char** argv) {
     assert(f.video->Metadata(1)->id == id);
     ++controls;
   }
-  // Native per-video FIFO orders copy before delete, with actual parent creation.
+  // Native per-video FIFO orders copy before delete, with parent creation.
   {
     Fixture f;
     f.Configure(root / "fifo");
@@ -387,7 +387,7 @@ int main(int argc, char** argv) {
     assert(r.calls == 1 && !r.ok && !f.video->Physical());
     ++controls;
   }
-  // No page/video publication or backend start after the actual creation cap.
+  // No page/video publication or backend start after the creation cap.
   {
     Fixture f;
     f.Configure(root / "expired");
@@ -399,7 +399,7 @@ int main(int argc, char** argv) {
            !f.video->Error(1).empty());
     ++controls;
   }
-  // Preserve first actual native terminal cause, not ID/order-derived replacement.
+  // Preserve first native terminal cause, not ID/order-derived replacement.
   {
     Fixture f;
     f.Configure(root / "fail");

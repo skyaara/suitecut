@@ -89,7 +89,7 @@ int main(int argc, char** argv) {
         SuiteCutFitCapture(invalid, 1, dimension, 1, 1) ||
         SuiteCutFitCapture(invalid, 1, 1, dimension, 1))
       return 2;
-    // No size cap: an INT_MAX-tall canvas is now admitted (and would allocate
+    // No size cap: an INT_MAX-tall canvas is admitted (and would allocate
     // 8 GiB), so only the non-positive heights are checked here.
     if (dimension != INT_MAX && SuiteCutFitCapture(invalid, 1, 1, 1, dimension)) return 2;
   }

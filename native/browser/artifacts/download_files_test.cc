@@ -68,7 +68,7 @@ int main() {
   for (const auto& entry :
        std::filesystem::directory_iterator(std::filesystem::path(destination).parent_path()))
     assert(!entry.path().filename().string().starts_with(".suitecut-download-save-"));
-  // Accounting only: no per-file (former 256 MiB) or total (former 1 GiB) cap.
+  // Accounting only: no per-file or total cap.
   auto quota = std::make_shared<DownloadQuota>();
   {
     auto lease = std::make_shared<DownloadQuotaLease>(quota);

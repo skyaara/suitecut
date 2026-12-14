@@ -75,7 +75,7 @@ class RecordingControls : public std::enable_shared_from_this<RecordingControls>
     std::string phase = "starting";
     bool automatic = false, viewport_frames = false, close_when_started = false, audio = false;
     std::chrono::steady_clock::time_point close_deadline{};
-    // A canceled start/stop keeps its actual encoder owner until Joined.
+    // A canceled start/stop keeps its encoder owner until Joined.
     std::map<int, std::shared_ptr<NativeLocatorHandlerAsyncWork>> handler_ready, handler_stopped;
     std::map<int, Reply> ready;
     std::map<int, Reply> stopped;

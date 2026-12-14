@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Protocol 0 of the session service: the unversioned envelopes that
-// Napdock's installed helper sends (helpers/browserhost in that repository).
-// These tests pin today's behaviour, so a change to the service that breaks
-// the helper fails here first. They run the service against the session fake
-// engine; nothing here is a browser.
+// existing protocol 0 hosts send. These tests pin the current behaviour, so a
+// change to the service that breaks those hosts fails here first. They run the service against the
+// session fake engine; nothing here is a browser.
 //
 // usage: shared_session_test SERVICE FAKE_ENGINE [SERVICE_FLAGS...]
 //
-// Run with --protocol-1 off, the service behaves as the protocol 0 service
-// Napdock shipped with. The same checks passed against that program itself
-// (examples/shared_session.cpp at commit cb24c74).
+// Run with --protocol-1 off, the service behaves as a protocol 0-only service.
 #include <set>
 
 #include "session_harness.hpp"
@@ -200,7 +197,7 @@ void envelopes_and_isolation(Service& service) {
   std::set<std::string> names;
   for (const auto& entry : catalog.as_array()) names.insert(entry.at("name").as_string());
   check(names.contains("evaluate") && names.contains("navigate") && names.contains("console"),
-        "the catalogue has the tools Napdock calls");
+        "the catalogue has the tools protocol 0 hosts call");
   check(!names.contains("pages") && !names.contains("events") && !names.contains("profiles"),
         "the catalogue leaves out tabs, events and profiles");
 }
@@ -412,7 +409,7 @@ void view_ops(Service& service) {
   const int page = open(connection, owner, "human", "https://v.test/");
   const auto attached = connection.call(
       view(owner, page, "attach",
-           Json{{"port", "com.napdock.surfaces.00000000-0000-0000-0000-000000000000"}}));
+           Json{{"port", "com.example.surfaces.00000000-0000-0000-0000-000000000000"}}));
   check(ok(attached) && attached.at("result").at("enginePid").as_int() > 0,
         "attach answers with the engine's pid");
   check(code(connection.call(view(owner, page, "attach", Json{{"port", "bad port"}}))) ==
@@ -434,16 +431,15 @@ void view_ops(Service& service) {
   connection.call(tabs(owner, Json{{"op", "close"}, {"page", page}}));
 }
 
-// Every envelope shape the installed Napdock helper sends, as it builds them
-// (Helper.swift, AgentTools.swift, MCPServer.swift, Runtime.swift,
-// Session.swift), in the order a person and an agent would use them.
-void napdock_replay(Service& service) {
+// Every envelope shape a protocol 0 host sends, in the order a person and an
+// agent would use them.
+void protocol0_replay(Service& service) {
   Connection connection(service.socket());
-  const std::string owner = "session-0f2c9a3e-napdock";
-  // Runtime.swift probe.
+  const std::string owner = "session-0f2c9a3e-host";
+  // The host's startup probe.
   check(ok(connection.call(Json::parse(R"({"owner":"browserhost","tabs":{"op":"list"}})"))),
         "probe");
-  // Helper.swift: a person opens a tab with a URL.
+  // A person opens a tab with a URL.
   const auto opened = connection.call(
       Json::parse(R"({"owner":")" + owner +
                   R"(","tabs":{"op":"open","by":"human","url":"https://example.test/"}})"));
@@ -454,7 +450,7 @@ void napdock_replay(Service& service) {
       R"({"owner":")" + owner + R"(","view":{"op":"resize","page":)" + p +
           R"(,"width":1280,"height":800}})",
       R"({"owner":")" + owner + R"(","view":{"op":"attach","page":)" + p +
-          R"(,"port":"com.napdock.surfaces.6f1c2b4e-8d3a-4c1f-9e2b-7a5d0c3e1f42"}})",
+          R"(,"port":"com.example.surfaces.6f1c2b4e-8d3a-4c1f-9e2b-7a5d0c3e1f42"}})",
       R"({"owner":")" + owner + R"(","view":{"op":"input","page":)" + p +
           R"(,"event":{"action":"move","x":120.5,"y":64.25,"kind":"mouse"}}})",
       R"({"owner":")" + owner + R"(","view":{"op":"input","page":)" + p +
@@ -500,7 +496,7 @@ void napdock_replay(Service& service) {
   for (const auto* key : {"page", "url", "title", "control", "generation"})
     check(first.contains(key), std::string("a listed tab has ") + key);
 
-  // MCPServer.swift and AgentTools.swift: an agent's tools.
+  // An agent's tools.
   const auto agent = connection.call(
       Json::parse(R"({"owner":")" + owner + R"(","tabs":{"op":"open","by":"agent"}})"));
   check(ok(agent), "MCP open");
@@ -613,8 +609,8 @@ int main(int argc, char** argv) {
       popups(service);
       std::cerr << "-- view_ops\n";
       view_ops(service);
-      std::cerr << "-- napdock_replay\n";
-      napdock_replay(service);
+      std::cerr << "-- protocol0_replay\n";
+      protocol0_replay(service);
       std::cerr << "-- owners_in_parallel\n";
       owners_in_parallel(service);
     }

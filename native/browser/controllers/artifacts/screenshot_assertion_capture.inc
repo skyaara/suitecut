@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Included inside Source and its controlled host. None of these admissions are
-// decoded from a public command: Source calls them at genuine prepared input,
+// decoded from a public command: Source calls them at prepared input,
 // capture submission/receipt and native codec/comparison boundaries.
 struct ScreenshotAssertionCaptureProof {
   suitecut::ScreenshotAssertionRetirement::Identity identity;
@@ -187,7 +187,7 @@ void ScreenshotAssertionPixelsSettled(suitecut::ScreenshotAssertionRetirement::I
   ScreenshotAssertionReceiptFinished(identity);
 }
 void ScreenshotAssertionCaptureChannelClosed() {
-  // Raw capture facts are unusable after actual channel death. Native CPU jobs
+  // Raw capture facts are unusable after channel death. Native CPU jobs
   // and their admitted tickets remain until their own real completion.
   screenshot_assertion_captures_.clear();
 }

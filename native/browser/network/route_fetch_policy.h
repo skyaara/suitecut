@@ -34,7 +34,7 @@ inline std::optional<double> NativeRouteFetchDeadline(CefRefPtr<CefDictionaryVal
   if (timeout > 0) deadline = std::min(deadline, now + double(timeout));
   return deadline;
 }
-// These inputs are native snapshots of one actual paused request. The SDK
+// These inputs are native snapshots of one paused request. The SDK
 // supplies overrides, never the request identity, method or inherited body.
 inline CefRefPtr<CefDictionaryValue> NativeRouteFetchRequest(CefRefPtr<CefDictionaryValue> request,
                                                              CefRefPtr<CefDictionaryValue> options,
@@ -103,7 +103,7 @@ inline CefRefPtr<CefDictionaryValue> NativeRouteFetchRequest(CefRefPtr<CefDictio
   return result;
 }
 // Shared with the real HTTP state and outstanding native cookie callbacks.
-// Cancellation closes logical delivery; only actual callback destruction drops
+// Cancellation closes logical delivery; only callback destruction drops
 // this physical ownership, including after the NetworkControls owner is gone.
 struct NativeRouteFetchLease {
   explicit NativeRouteFetchLease(std::shared_ptr<std::atomic_size_t> count)

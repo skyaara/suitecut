@@ -7,14 +7,14 @@ body:
     id: problem
     attributes:
       label: Problem
-      description: What recording or rendering job is blocked today?
+      description: What can't you do with suitecut today?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: Proposed behavior
-      description: Show the fixture call, CLI command, manifest shape, or output behavior you expect.
+      description: Show the C++/C call, CLI command or MCP tool call, and the behavior you expect.
     validations:
       required: true
   - type: textarea

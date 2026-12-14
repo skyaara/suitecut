@@ -105,7 +105,7 @@ int main(int argc, char** argv) {
     options.width = 640;
     options.height = 480;
     options.hide_background_pages = true;
-    // Media starts with no user gesture, as Napdock's engine is launched.
+    // Media starts with no user gesture, as an embedding app launches the engine.
     options.arguments = {"--autoplay-policy=no-user-gesture-required"};
     auto browser = suitecut::Browser::launch(options);
     Pump pump(browser);

@@ -155,7 +155,7 @@ class InitStartupReadiness {
   std::shared_ptr<const Eligibility> Publish(const std::shared_ptr<Ticket>& ticket) {
     if (!Valid(ticket) || ticket->published_ || !Ready(ticket)) return {};
     auto result = std::shared_ptr<const Eligibility>(new Eligibility(ticket));
-    // Actual live registry/original expiry query at final publication, after
+    // Live registry/original expiry query at final publication, after
     // allocation. No sampled bool is substituted for this original lease.
     if (!Valid(ticket) || !Ready(ticket)) return {};
     ticket->published_ = true;

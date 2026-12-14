@@ -36,7 +36,7 @@ auto Source::ArgumentStep(std::shared_ptr<ArgumentWork> work) -> void {
     Complete(work->owner, false, "Unable to adopt element handle from a different document");
     return;
   }
-  // Resolve the actual DOM backend node in the destination world. Each
+  // Resolve the DOM backend node in the destination world. Each
   // temporary wrapper belongs to this operation's group, including failures
   // and cancellation while a later argument is being adopted.
   evaluation_groups_[work->owner].insert(operation_sessions_[work->owner]);
@@ -470,7 +470,7 @@ auto Source::Handle(int id, Dict message, bool frame_ready) -> void {
               auto metadata = CefDictionaryValue::Create();
               metadata->SetString("objectId", node_id);
               metadata->SetInt("depth", 1);
-              // Read genuine native node fields, not author properties or serialized
+              // Read native node fields, not author properties or serialized
               // descendants. The caption never supplies handle/backend identity.
               DevTools(
                   id, "DOM.describeNode", metadata,

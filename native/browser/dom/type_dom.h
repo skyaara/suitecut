@@ -11,7 +11,7 @@ inline constexpr const char* kSuiteCutTypeDom = R"JS((element) => {
   if (!wasFocused && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
     try { element.setSelectionRange(0, 0); }
     catch (error) {
-      // Number/email and other non-selection controls retain their actual
+      // Number/email and other non-selection controls retain their
       // browser focus/caret behavior. Do not fabricate a range or key event.
       if (!(error instanceof DOMException) || error.name !== 'InvalidStateError') throw error;
     }

@@ -11,14 +11,14 @@ Static checks on the kit itself:
     framework and each helper, each has the hardened runtime, and each has
     exactly the entitlements kit.json names.
 
-Then the kit is copied with `cp -R`, as Napdock installs it, the copy's
+Then the kit is copied with `cp -R`, as a host app's installer does, the copy's
 signatures are checked again, and everything that runs uses the copy:
   - suitecut-native-cef_host_events and suitecut-native-cef_embed_frames (the
     commands `ctest -L embed-host-events` and `ctest -L embed-frames` run);
   - scripts/verify-embed-sample-macos.py;
-  - a protocol 0 smoke test the way Napdock's browserhost speaks today:
+  - a protocol 0 smoke test the way an existing protocol 0 host speaks:
     `suitecut-session ... --browser KIT/suitecut-browser.app/Contents/MacOS/
-    suitecut-browser ... start` (browserhost's path for a kit engine), then
+    suitecut-browser ... start` (the path a host uses for a kit engine), then
     tabs open, list, view screenshot and tabs close on the socket, then close.
 
 usage: scripts/verify-embed-kit-macos.py --kit .suitecut/embed-kit
@@ -110,7 +110,7 @@ def static_checks(report, kit, manifest):
     odd = [str(p.relative_to(kit)) for p in kit.rglob('*') if p.is_symlink()
            or any(part.startswith('.') for part in p.relative_to(kit).parts)
            or not re.fullmatch(r'[A-Za-z0-9 ()._@+/-]+', str(p.relative_to(kit)))]
-    report.check(not odd, 'no symlinks, hidden names or unusual characters (what Napdock accepts)', odd=odd[:10])
+    report.check(not odd, 'no symlinks, hidden names or unusual characters (what a host installer accepts)', odd=odd[:10])
     report.check(all(set(entry) == {'path', 'size', 'sha256'} for entry in manifest['files']),
                  'each kit.json file entry is {path, size, sha256}')
     wrong = [path for path, entry in listed.items() if 'sha256' in entry and (kit / path).is_file()
@@ -247,8 +247,8 @@ def call(path, request, timeout=60):
     return json.loads(reply)
 
 
-def napdock_environment():
-    # What browserhost gives the session (Runtime.environment).
+def host_environment():
+    # What a host app gives the session.
     environment = {'HOME': os.environ['HOME'], 'PATH': '/usr/bin:/bin:/usr/sbin:/sbin'}
     for key in ('USER', 'LOGNAME'):
         if key in os.environ:
@@ -272,13 +272,13 @@ def protocol0_smoke(report, kit, artifacts):
     profile = Path(tempfile.mkdtemp(prefix='sc-kit-profile-', dir='/tmp'))
     tool = kit / 'suitecut-session'
     name = 'kitsmoke'
-    environment = napdock_environment()
+    environment = host_environment()
     owner = 'session-kit-smoke'
     try:
         started = subprocess.run([tool, '--session', name, '--session-dir', session_dir, '--browser',
                                   kit / 'suitecut-browser.app/Contents/MacOS/suitecut-browser', '--profile', profile, 'start'],
                                  env=environment, text=True, capture_output=True, timeout=60)
-        if not report.check(started.returncode == 0, 'protocol 0: the session starts as browserhost starts it',
+        if not report.check(started.returncode == 0, 'protocol 0: the session starts the way a protocol 0 host starts it',
                             exitCode=started.returncode, stderr=started.stderr[-500:]):
             return
         sock = session_dir / f'{name}.sock'
@@ -339,7 +339,7 @@ def main():
     report = Report()
     static_checks(report, kit, manifest)
     if not args.static_only:
-        # Napdock copies the folder; check and run the copy.
+        # A host app copies the folder; check and run the copy.
         holder = Path(tempfile.mkdtemp(prefix='suitecut-kit-copy-'))
         copy = holder / 'helpers'
         subprocess.run(['/bin/cp', '-R', str(kit), str(copy)], check=True)

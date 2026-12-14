@@ -103,7 +103,7 @@ class NetworkControls {
           if (!request) {
             // Chromium may report a failure before the request's wire headers.
             // A request already released keeps answering header queries with
-            // those actual headers, as it would have before its release.
+            // those headers, as it would have before its release.
             const auto released = released_.find(id);
             if (released != released_.end()) {
               released->second.info->SetDictionary("headers", headers->Copy(false));
@@ -444,7 +444,7 @@ class NetworkControls {
   }
   // Chromium emits a worker script request in its parent session, then its
   // real response/completion in the attached target. Preserve its logical ID
-  // while migrating physical response/body ownership using actual target ID.
+  // while migrating physical response/body ownership using target ID.
   bool WorkerScriptAttached(const std::string& target, const std::string& parent,
                             const std::string& child, const std::string& url) {
     if (disposed_ || target.empty() || child.empty() || child == parent) return false;
@@ -474,7 +474,7 @@ class NetworkControls {
     session_handoff_ = std::move(handoff);
     frame_descendant_ = std::move(descendant);
   }
-  // Only genuine iframe Target.attachedToTarget identities enter this graph.
+  // Only iframe Target.attachedToTarget identities enter this graph.
   // Network IDs are matched exactly and uniquely inside the observed frame scope.
   bool FrameSessionAttached(const std::string& child, const std::string& parent,
                             const std::string& frame) {
@@ -649,7 +649,7 @@ class NetworkControls {
   }
   // ExtraInfo FIFO metadata can await an optional late receipt after a failed
   // request. Its unchanged retention timer is resident during viewer handover;
-  // route pauses, callbacks, reads and every actual command remain fenced.
+  // route pauses, callbacks, reads and every command remain fenced.
   bool NeedsTick(bool viewer = false) const {
     return (route_fetch_physical_ && *route_fetch_physical_) || matchers_->pending() ||
            page_removals_->pending() || preflights_->NeedsTick() ||
@@ -985,7 +985,7 @@ class NetworkControls {
           const auto blocked = data->GetString("blockedReason").ToString();
           request.blocked_reason = blocked;
           if (blocked == "mixed-content") request.error = blocked;
-          // No response marker exists for this genuinely failed final hop.
+          // No response marker exists for this failed final hop.
           // All previous redirect hops are already marked, so any remaining
           // FIFO receipt belongs to this last request. Its absence is optional:
           // return observed partial headers without claiming an emitted receipt.
@@ -1234,7 +1234,7 @@ class NetworkControls {
     if (action == "response" || action == "finished" || action == "timing" ||
         action == "requestHeaders" || action == "responseHeaders") {
       const auto id = config->GetString("requestId").ToString();
-      // The actual owned Fetch pause has intercepted header metadata before
+      // The owned Fetch pause has intercepted header metadata before
       // continuing it can produce the Network ExtraInfo marker/receipt.
       if (action == "requestHeaders")
         for (const auto& [route, pause] : paused_)
@@ -2043,7 +2043,7 @@ class NetworkControls {
     const auto exact = requests_.find(fetch_session + "\n" + native_id);
     if (exact != requests_.end()) return &exact->second;
     // Fetch may be delivered by a page ancestor while worker Network events
-    // retain their genuine child session. Correlate only real request IDs and
+    // retain their child session. Correlate only real request IDs and
     // the recorded target-parent graph; URLs never establish ownership.
     for (auto& [key, request] : requests_) {
       if (request.native_id != native_id) continue;
@@ -2136,8 +2136,8 @@ class NetworkControls {
     const double deadline = now_() + 30000;
     // Only OPTIONS requires deferred initiator classification. The method
     // selects this proof obligation; it never identifies an automatic request.
-    // A times-limited registration may already be consumed by its genuine
-    // admitted parent. Preserve that request's actual policy until terminal.
+    // A times-limited registration may already be consumed by its
+    // admitted parent. Preserve that request's policy until terminal.
     if (!network.empty() && info->GetString("method") == "OPTIONS" &&
         (!actual || actual->preflight) && (!plan.candidates.empty() || HasAdmittedParentPolicy())) {
       if (!preflights_->Hold(data, session, std::move(plan), deadline)) {

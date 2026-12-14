@@ -131,7 +131,7 @@ void RecordingCommand(int id, uint64_t generation, Dict message) {
             else
               self->Complete(id, true, "", Json(RecordingResult(recording, result, "recording")));
           });
-      // The existing fitted view is a genuine held capture; a fresh OSR paint
+      // The existing fitted view is a held capture; a fresh OSR paint
       // follows. Neither path manufactures an image or changes browser FPS.
       EmitFrame();
       browser_->GetHost()->Invalidate(PET_VIEW);

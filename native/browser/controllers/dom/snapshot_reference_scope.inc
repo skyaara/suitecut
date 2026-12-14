@@ -63,8 +63,8 @@ bool PrepareSnapshotReferenceScope(int id, Dict message) {
     }
     wanted = document;
   }
-  // A frame path begins in its genuine parent. Its leaf query is checked again
-  // after actual iframe resolution; references must never skip that resolution.
+  // A frame path begins in its parent. Its leaf query is checked again
+  // after iframe resolution; references must never skip that resolution.
   if (const auto path = message->GetList("framePath"); path && path->GetSize()) return true;
   if (message->HasKey("frame") && message->GetString("frame") != wanted->frame) {
     Complete(id, false, "Native snapshot reference belongs to a different frame");
@@ -72,7 +72,7 @@ bool PrepareSnapshotReferenceScope(int id, Dict message) {
   }
   const auto query = message->GetList("query");
   const auto first = query && query->GetSize() ? query->GetDictionary(0) : nullptr;
-  // Only an actual unscoped reference-root lookup selects its frame implicitly.
+  // Only an unscoped reference-root lookup selects its frame implicitly.
   // A preceding CSS/custom/filter scope keeps its original main-frame root.
   const bool reference_root =
       first && first->GetString("engine") == "reference" && !message->HasKey("nativeRootHandle");
@@ -98,7 +98,7 @@ bool ReferencePlanCurrent(int owner, uint64_t generation,
 }
 // Persistent installation consumes the ordinary capture object. Its temporary
 // group already belongs to SelectorWaits; remove the duplicate fire-and-forget
-// evaluation tracker only after every actual session was admitted there.
+// evaluation tracker only after every session was admitted there.
 bool ReferenceTemporaryGroups(int owner) {
   if (!selector_waits_ || !selector_waits_->Contains(owner)) return false;
   const auto groups = evaluation_groups_.find(owner);

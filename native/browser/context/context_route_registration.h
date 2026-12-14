@@ -7,7 +7,7 @@
 #include "network/network_glob.h"
 #include "network/route_registration_order.h"
 namespace suitecut {
-// One UI-thread policy object belongs to one actual context. Every Source and
+// One UI-thread policy object belongs to one context. Every Source and
 // broker references this same counter; installing a target never copies uses.
 class NativeContextRouteRegistration {
  public:

@@ -364,7 +364,7 @@ int main(int argc, char** argv) {
     Fixture test;
     test.Begin(1, true);
     test.ToCapture();
-    // No job cap: owners past the former 64 are admitted and wait their turn.
+    // No job cap: any number of owners are admitted and wait their turn.
     for (int owner = 2; owner <= 65; ++owner) test.Begin(owner);
     assert(test.replies.empty() && test.controller->Size() == 65);
     for (int owner = 2; owner <= 65; ++owner) test.Cancel(owner);

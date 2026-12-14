@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Actual CEF video/audio playback, recorder pause/resume and cancellation proof.
+// CEF video/audio playback, recorder pause/resume and cancellation proof.
 #include "suitecut/browser.hpp"
 #include <chrono>
 #include <filesystem>
@@ -81,7 +81,7 @@ int main(int argc, char** argv) {
     const auto milliseconds = [](auto interval) {
       return std::chrono::duration<double, std::milli>(interval).count();
     };
-    // Bracket actual command processing. A loaded host can delay start/pause/
+    // Bracket command processing. A loaded host can delay start/pause/
     // resume receipts; four seconds of requested sleeps is not a media clock.
     const double active_min = milliseconds(stop_requested - start_acknowledged) -
                               milliseconds(resume_acknowledged - pause_requested);

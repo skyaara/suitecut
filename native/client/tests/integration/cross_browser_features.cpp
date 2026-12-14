@@ -220,7 +220,7 @@ window.attachLate=()=>{const root=document.querySelector('#late').attachShadow({
         ++slow_aborted_;
       return;
     } else if (path.starts_with("/har/disconnect")) {
-      // A genuine transport failure, not an HTTP error response or mocked
+      // A transport failure, not an HTTP error response or mocked
       // browser rejection. The worker closes this accepted socket immediately.
       return;
     } else if (path.starts_with("/har/redirect")) {

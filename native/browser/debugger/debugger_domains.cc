@@ -496,7 +496,7 @@ class DebuggerDomains::Impl : public std::enable_shared_from_this<Impl> {
     }
     if (s->capture) {
       if (s->capture->actual_resumed) {
-        // Only an actual owned breakpoint needs document capture authority.
+        // Only an owned breakpoint needs document capture authority.
         // An unowned author pause resumes under a bounded background budget.
         const auto deadline = HasOwnedHit(s, params) && hooks_.pause_deadline
                                   ? hooks_.pause_deadline(session, params)
@@ -598,7 +598,7 @@ class DebuggerDomains::Impl : public std::enable_shared_from_this<Impl> {
       Close(s, "Native Debugger pause has no valid original document budget");
       return true;
     }
-    // Count only actual Inspector pauses classified by this native arbiter.
+    // Count only Inspector pauses classified by this native arbiter.
     // Deferred replay is the same retained packet, not another browser event.
     if (!owner) {
       ObservePause(unowned_pause_events_);
@@ -750,7 +750,7 @@ class DebuggerDomains::Impl : public std::enable_shared_from_this<Impl> {
       }
       for (const auto& lease : coverage_released) Finish(lease->release_ready, true, "");
       if (!Current(s) || s->busy || s->closing || !s->capture) return;
-      // An actual enabled/skip=false state already satisfies a new Coverage
+      // An enabled/skip=false state already satisfies a new Coverage
       // consumer alongside the paused factory/developer. No new policy ACK is
       // needed and no user resume should be required to start the Profiler.
       if (s->enabled && s->skip && !*s->skip) {
@@ -832,7 +832,7 @@ class DebuggerDomains::Impl : public std::enable_shared_from_this<Impl> {
            });
       return;
     }
-    // Removal cannot race a genuine factory evaluation or release-group ACK.
+    // Removal cannot race a factory evaluation or release-group ACK.
     for (const auto& [id, l] : s->leases)
       if (l->releasing && !l->holds && !l->breakpoint.empty()) {
         auto params = CefDictionaryValue::Create();

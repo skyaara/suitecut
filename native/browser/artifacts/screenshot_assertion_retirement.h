@@ -12,7 +12,7 @@
 namespace suitecut {
 // Native-only UI actor. Tickets are issued at real native submission/CPU/IO
 // boundaries. Dropping a callback or logical owner NEVER acknowledges a ticket.
-// Source supplies actual channel death explicitly, not renderer navigation.
+// Source supplies channel death explicitly, not renderer navigation.
 class ScreenshotAssertionRetirement {
  public:
   enum class Work { Renderer, Restoration, Groups, Pixels, Files, Cleanup, View, Validation };
@@ -87,7 +87,7 @@ class ScreenshotAssertionRetirement {
     }
   }
   // A successful submission can acknowledge synchronously before submission
-  // returns. Only an actually issued native Page.captureScreenshot is marked.
+  // returns. Only an issued native Page.captureScreenshot is marked.
   bool CaptureSubmitted(Identity identity) {
     auto* entry = Find(identity);
     if (!entry || entry->frozen) return false;
@@ -184,7 +184,7 @@ class ScreenshotAssertionRetirement {
     entry->canceled = true;
     return true;
   }
-  // Actual restoration dispatch and file admission are closed only once every
+  // Restoration dispatch and file admission are closed only once every
   // native dirty resource is represented by an acknowledged/held ticket.
   bool CleanupClosed(Identity identity) {
     auto* entry = Find(identity);
@@ -217,8 +217,8 @@ class ScreenshotAssertionRetirement {
     const auto* entry = Get(identity);
     return entry && Ready(identity, now) != Outcome::Pending && entries_.erase(identity.owner);
   }
-  // Exact native OnBeforeClose: this actual transport cannot deliver any more
-  // ACKs. CPU/file jobs still require their independent actual completion.
+  // Exact native OnBeforeClose: this transport cannot deliver any more
+  // ACKs. CPU/file jobs still require their independent completion.
   // Logical Complete, timeout, navigation or dropped closures cannot call.
   void ChannelClosed(int page, double now) {
     for (auto& [owner, entry] : entries_)

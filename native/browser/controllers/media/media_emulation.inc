@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Source-owned media propagation uses actual renderer sessions. Physical calls
+// Source-owned media propagation uses renderer sessions. Physical calls
 // outlive logical cancellation and retire only on reply or target destruction.
 Dict native_media_params_;
 size_t native_media_physical_ = 0;

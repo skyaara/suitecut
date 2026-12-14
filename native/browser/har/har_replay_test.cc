@@ -268,7 +268,7 @@ int main() {
   HeaderScoringAndIndex();
   Multipart();
   // No suitecut entry, URL, method, header-count, header-byte or body cap: a
-  // value past each old bound loads and replays whole.
+  // value past the former limits loads and replays whole.
   {
     Replay large;
     std::vector<std::pair<std::string, std::string>> many;

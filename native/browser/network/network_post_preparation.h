@@ -13,7 +13,7 @@
 namespace suitecut {
 // Native post lookup and metadata publication have different lifetimes. A
 // logical timeout releases metadata honestly; its original archive receipt is
-// retained by the physical reader until a genuine ACK or channel destruction.
+// retained by the physical reader until an ACK or channel destruction.
 class NativeNetworkPostPreparation {
  public:
   using Dict = CefRefPtr<CefDictionaryValue>;
@@ -96,7 +96,7 @@ class NativeNetworkPostPreparation {
     unavailable->SetBool("postDataUnavailable", true);
     publication_.Prepared(job.gate, unavailable);
   }
-  // Call only after observing/queuing the genuine initial request. The archive
+  // Call only after observing/queuing the initial request. The archive
   // reservation then binds the already-admitted record and original trace lease.
   void Start(const std::string& logical) {
     const auto found = jobs_.find(logical);
@@ -170,7 +170,7 @@ class NativeNetworkPostPreparation {
     closed_ = true;
     *alive_ = false;
     // Admission hooks can strongly retain their owning Source. They are no
-    // longer callable after Close; actual dispatched readers independently own
+    // longer callable after Close; dispatched readers independently own
     // their callbacks and physical receipts. Retire hooks only at function exit
     // so releasing an owner cannot destroy this object mid-cleanup.
     auto read = std::exchange(read_, nullptr);

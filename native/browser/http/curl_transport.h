@@ -14,7 +14,7 @@
 
 namespace suitecut {
 // UI-thread nonblocking HTTP transport. The embedder owns deadlines, body
-// budgets and the browser cookie jar; this class owns actual libcurl handles.
+// budgets and the browser cookie jar; this class owns libcurl handles.
 class NativeHTTPExtraCA;
 class NativeCurlTransport {
  public:

@@ -22,7 +22,7 @@
 #include "debugger/devtools_utf16.h"
 
 // Controlled command/scheduling seams exercise the real owned native module.
-// Actual worker author execution, contexts and browser lifecycle need live proof.
+// Worker author execution, contexts and browser lifecycle need live proof.
 namespace {
 double clock_value = 100;
 double Now() { return clock_value; }
@@ -267,7 +267,7 @@ void Attach(CefRefPtr<Source> source, const char* kind = "worker", const char* i
 }  // namespace
 int main() {
   assert(cef_api_hash(CEF_API_VERSION, 0));
-  {  // Only the actual context broker service-worker channel enables Fetch.
+  {  // Only the context broker service-worker channel enables Fetch.
     for (bool broker : {false, true})
       for (const char* kind : {"worker", "shared_worker", "service_worker"}) {
         auto source = CefRefPtr<Source>(new Source());
@@ -295,7 +295,7 @@ int main() {
         while (!scheduled.empty()) RunOne();
       }
   }
-  {  // Actual native uint64 generation remains exact on the JSON wire.
+  {  // Native uint64 generation remains exact on the JSON wire.
     auto source = CefRefPtr<Source>(new Source());
     source->worker_generation_ = std::numeric_limits<uint64_t>::max() - 1;
     auto data = Parse(
@@ -317,7 +317,7 @@ int main() {
     scheduled.clear();
   }
 
-  {  // Genuine reattach replaces only the exact older channel snapshot.
+  {  // Reattach replaces only the exact older channel snapshot.
     auto source = CefRefPtr<Source>(new Source());
     source->worker_context_channel_ = true;
     auto first = Parse(
@@ -610,7 +610,7 @@ int main() {
     attach("actual-worker-A", "actual-session-A", "actual-iframe-session");
     attach("actual-worker-B", "actual-session-B", "actual-session-A");
     attach("actual-worker-C", "actual-session-C", "other-actual-iframe");
-    // These exact parent edges are supplied by Source's actual iframe attach
+    // These exact parent edges are supplied by Source's iframe attach
     // receipts; the worker metadata alone cannot bridge intermediate OOPIFs.
     const std::map<std::string, std::string> iframe_parents{
         {"actual-iframe-session", "actual-top-iframe"},
@@ -629,7 +629,7 @@ int main() {
     assert((closed == std::vector<std::string>{"actual-session-B", "actual-session-A",
                                                "actual-iframe-session"}));
     assert(source->WorkerSessionClosures("").empty());
-    // The browser's parent-close receipt retires only genuine descendants.
+    // The browser's parent-close receipt retires only descendants.
     // Unrelated live worker state remains usable, and the snapshot is stable.
     for (const auto& session : closed) source->WorkerDetached(session);
     assert(source->worker_targets_.size() == 1 &&
@@ -642,7 +642,7 @@ int main() {
   }
 
   {
-    // A request may disclose genuine worker metadata before its author-ready
+    // A request may disclose worker metadata before its author-ready
     // barrier. Real detach retires that observation without inventing discovery.
     auto source = CefRefPtr<Source>(new Source());
     assert(source->WorkerAttached(
@@ -764,7 +764,7 @@ int main() {
     RunOne();
     assert(source->worker_calls_.size() == 2);
     clock_value = 30101;
-    source->AckBoot("Runtime.enable", "late-real-session");  // Actual ACK before Tick.
+    source->AckBoot("Runtime.enable", "late-real-session");  // ACK before Tick.
     assert(source->worker_calls_.size() == 1 &&
            source->worker_targets_.at("late-real-ack").bootstrap_failed &&
            !source->worker_targets_.at("late-real-ack").runtime_ready);
@@ -787,7 +787,7 @@ int main() {
         R"({"targetInfo":{"targetId":"owner-page-closes","url":"http://fixture.test/actual.js"}})"));
     assert(source->events.size() == 1 && source->events.back()->GetString("event") == "updated");
     assert(!source->worker_targets_.at("owner-page-closes").published);
-    source->WorkerClear();  // Actual owning-page/renderer teardown seam.
+    source->WorkerClear();  // Owning-page/renderer teardown seam.
     assert(source->events.size() == 2 && source->events.back()->GetString("event") == "close");
     assert(source->worker_calls_.empty() && source->worker_targets_.empty());
   }
@@ -996,7 +996,7 @@ int main() {
     source->WorkerClear();
   }
   assert(scheduled.empty());
-  // The actual worker module must preserve a shared Debugger command until its
+  // The worker module must preserve a shared Debugger command until its
   // own reply/channel drain. The target-map removal is only logical here.
   {
     CefRefPtr<Source> source = new Source;

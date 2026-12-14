@@ -17,7 +17,7 @@
 
 namespace suitecut {
 
-// UI-thread-only. Source supplies actual retained protocol receipts and calls
+// UI-thread-only. Source supplies retained protocol receipts and calls
 // ChannelClosed only after the real Inspector channel has closed. This header
 // alone does not integrate native pointer dispatch or manufacture an ACK.
 class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
@@ -214,7 +214,7 @@ class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
     } catch (...) {
       // An exception is not proof of transport refusal or successful cleanup.
       // Expose failure and request real channel closure, retaining this bounded
-      // record and any already accepted callback until actual receipt/death.
+      // record and any already accepted callback until receipt/death.
       Close(record, "Native drag transport failed while establishing ownership");
       return;
     }
@@ -238,13 +238,13 @@ class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
       if (!Live(record)) return;
       // Refusal proves this command did not run; it does not identify the
       // original press widget for a replacement cleanup mouse-up. Keep the
-      // ownership reservation until actual owning-channel closure.
+      // ownership reservation until owning-channel closure.
       Close(record, "Native drag physical command failed: " + error);
       return;
     }
     // A canceled helper cannot send an old final mouse-up through a current
     // widget lookup. Public CEF has no immutable widget delivery lease here;
-    // actual owning-channel closure is the conservative settlement boundary.
+    // owning-channel closure is the conservative settlement boundary.
     if (!record->logical && record->kind == Kind::Helper) {
       Close(record, "Native canceled helper drag requires owning-channel closure");
       return;

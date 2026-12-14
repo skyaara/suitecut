@@ -22,7 +22,7 @@
 #include "har/har_cookie_expiry.h"
 #include "har/har_response_bytes.h"
 namespace suitecut {
-// Genuine metadata/body assembly shared by HAR recording and browser tracing.
+// Metadata/body assembly shared by HAR recording and browser tracing.
 // Physical owner identities are opaque and may name a page-less worker broker.
 class NativeHARCapture {
  public:
@@ -207,7 +207,7 @@ class NativeHARCapture {
     originals_.emplace(key, std::move(original));
     return true;
   }
-  // wall_ms is the actual observed request wall clock, not the monotonic CDP clock.
+  // wall_ms is the observed request wall clock, not the monotonic CDP clock.
   bool Observe(int context, const std::string& owner, Dict event, double wall_ms) {
     if (disposed_ || !captures_.contains(context)) return true;
     const auto actor = owners_.find(owner);
@@ -277,7 +277,7 @@ class NativeHARCapture {
         record->wire_coding = coding;
     }
     if (!record->header_receipt_taken && HeadersObservedReady(record->response)) {
-      // Pin once at the actual matched authoritative header observation, never
+      // Pin once at the matched authoritative header observation, never
       // at request start, provisional headers, duplicate updates or export.
       // The native clock is nonthrowing; nonfinite/unavailable time consumes
       // this receipt too, so a later callback cannot renew it.

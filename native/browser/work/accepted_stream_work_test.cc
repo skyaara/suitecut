@@ -193,7 +193,7 @@ int main() {
   for (size_t n = 0; n < 16384; ++n) assert(full->Admit(Writer::Kind::Event, 4));
   assert(full->Inspect().queued == 16384 && !full->Inspect().poisoned);
   ++controls;
-  // Actual kernel prefix/header/payload writes retain the same native receipt.
+  // Kernel prefix/header/payload writes retain the same native receipt.
   int fds[2];
   assert(socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds) == 0);
   auto kernel = std::make_shared<Writer>();

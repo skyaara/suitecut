@@ -48,7 +48,7 @@ std::map<int, WorkerWork> worker_work_;
 uint64_t worker_generation_ = 0;
 size_t worker_physical_ = 0;
 bool worker_context_channel_ = false;
-// Explicit policy set only by the actual private context broker constructor.
+// Explicit policy set only by the private context broker constructor.
 bool worker_service_fetch_ = false;
 std::function<bool(const WorkerTarget&)> worker_channel_detached_;
 std::function<bool(bool)> worker_event_available_;
@@ -178,7 +178,7 @@ void WorkerBootstrapFailed(const std::string& id, uint64_t generation, const std
       found->second.bootstrap_failed)
     return;
   // Logical setup failure is not physical session/target closure. Retain this
-  // bounded actual identity until a genuine detach or browser-close receipt.
+  // bounded identity until a detach or browser-close receipt.
   found->second.bootstrap_failed = true;
   if (WorkerTargetGone(error)) return;  // No author execution remains to resume or protect.
   if (WorkerWebSocketRequired(found->second)) {
@@ -189,7 +189,7 @@ void WorkerBootstrapFailed(const std::string& id, uint64_t generation, const std
     return;  // Never resume author execution after any protected setup failure.
   }
   const auto session = found->second.session;
-  // A failing bootstrap must release a genuinely paused author target. Report
+  // A failing bootstrap must release a paused author target. Report
   // the failure rather than leave a worker silently suspended forever.
   if (worker_coverage_lost_)
     worker_coverage_lost_(
@@ -287,7 +287,7 @@ void WorkerWebSocketBootstrap(const std::string& id, uint64_t generation) {
                              if (!ok) {
                                // Generic bootstrap failure resumes the author target. A failed
                                // inherited interception policy must instead keep it paused until
-                               // actual owning page/profile teardown; its Inspector receipts remain
+                               // owning page/profile teardown; its Inspector receipts remain
                                // owned normally.
                                actual->second.bootstrap_failed = true;
                                if (worker_websocket_failure_)
@@ -404,7 +404,7 @@ bool WorkerAttached(Dict data, const std::string& parent_session) {
                     return;
                   }
                   // The private context broker has no Page ancestor to intercept service
-                  // worker fetches. Pinned CEF exposes Fetch on that actual target session.
+                  // worker fetches. Pinned CEF exposes Fetch on that target session.
                   // Other worker kinds and public Sources retain their existing path.
                   const bool fetch_available =
                       self->worker_service_fetch_ && found->second.kind == "service_worker";
@@ -418,7 +418,7 @@ bool WorkerAttached(Dict data, const std::string& parent_session) {
         self->WorkerCoverageBootstrap(id, generation);
         // Service worker startup pauses script download before its Runtime and
         // Network agents can acknowledge setup. Submitting those observers first
-        // then releasing this genuine initial phase makes their ACKs possible.
+        // then releasing this initial phase makes their ACKs possible.
         const auto service = self->worker_targets_.find(id);
         if (service != self->worker_targets_.end() && service->second.generation == generation &&
             service->second.kind == "service_worker" && !service->second.resumed) {
@@ -485,7 +485,7 @@ void WorkerChannelClosed(const WorkerTarget& target) {
   header->SetDouble("sequence", static_cast<double>(sequence));
   SendPacket(header, std::vector<uint8_t>(json.begin(), json.end()));
 }
-// A flattened child Inspector channel closes implicitly with its actual parent.
+// A flattened child Inspector channel closes implicitly with its parent.
 // Snapshot only real observed parent/session edges, then retire leaves first.
 // Logical bootstrap failure keeps its real target/session metadata until here.
 std::vector<std::string> WorkerSessionClosures(
@@ -521,7 +521,7 @@ bool WorkerDetached(std::string session) {
   for (const auto& [owner, work] : worker_work_)
     if (work.worker == id) calls.emplace_back(owner, work.generation);
   // A dedicated target can remain alive after this Inspector channel detaches.
-  // Only actual target/context destruction or owning-document closure proves
+  // Only target/context destruction or owning-document closure proves
   // author death; the target's resource kind alone never supplies that receipt.
   const bool destroyed = target.context_destroyed;
   const bool retain_close =
@@ -555,7 +555,7 @@ bool WorkerDetached(std::string session) {
     else
       ++it;
   }
-  // Ordinary worker operations retire with their actual owner. Coverage domain
+  // Ordinary worker operations retire with their owner. Coverage domain
   // commands and shared Debugger calls also survive logical bootstrap failure:
   // Source settles them only
   // on their own real ACK or the separately observed target-close boundary.
@@ -569,7 +569,7 @@ bool WorkerDetached(std::string session) {
   }
   return true;
 }
-// Retire only an older observed-channel snapshot after a genuinely admitted
+// Retire only an older observed-channel snapshot after an admitted
 // new attachment. WorkerAttached returns handled=true even on validation error;
 // its monotonic generation plus exact map/session match is the admission proof.
 bool WorkerRetireReattachedSnapshot(Dict data, uint64_t before,
@@ -986,7 +986,7 @@ void WorkerTick() {
   for (const auto& [id, generation] : expired)
     WorkerBootstrapFailed(id, generation, "Original 30000ms bootstrap deadline expired");
   // Expiry ends logical setup, not the accepted Inspector command. Keep its
-  // one callback until an actual response or the genuine channel-close path.
+  // one callback until a response or the channel-close path.
   for (auto& [id, call] : worker_calls_)
     if (Now() >= call.deadline) call.expired = true;
 }
@@ -1003,11 +1003,11 @@ void WorkerClear() {
   for (const auto& session : sessions) {
     const auto target = worker_targets_.at(worker_sessions_.at(session));
     if (target.context_destroyed || (target.kind == "worker" && !worker_context_channel_)) {
-      // WorkerClear is called only at actual owning-page/renderer closure.
+      // WorkerClear is called only at owning-page/renderer closure.
       worker_targets_.at(target.id).context_destroyed = true;
       WorkerDetached(session);
     } else {
-      // Shared/service worker execution can outlive this page. Close the actual
+      // Shared/service worker execution can outlive this page. Close the
       // control channel explicitly, without pretending that author execution died.
       WorkerChannelClosed(target);
       WorkerInvalidateHandles(target.id);

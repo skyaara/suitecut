@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// AUTHORING ONLY / UNCOMPILED. Runs actual native owner classes, not CEF.
+// AUTHORING ONLY / UNCOMPILED. Runs native owner classes, not CEF.
 #include "work/accepted_inspector_work.h"
 #include "work/accepted_task_work.h"
 #include <cassert>
@@ -36,7 +36,7 @@ int main() {
     delayed = tasks.Constructed(AcceptedTaskWork::Kind::Work);
     assert(delayed && tasks.Origin(*delayed) == origin);
   }
-  assert(inspector.Inspect().submitted == 1);  // actual send stack is still alive
+  assert(inspector.Inspect().submitted == 1);  // send stack is still alive
   assert(inspector.SendReturned(*raw, true));
   assert(inspector.ReceiptLaneReady());
   ++controls;

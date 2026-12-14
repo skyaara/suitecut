@@ -18,7 +18,7 @@ bool AssertionDeadlineAdmit(int id, uint64_t generation, const std::string& matc
   }
   return true;
 }
-// Actual Evaluate dispatch boundary, after WithFrame has a real utility context.
+// Evaluate dispatch boundary, after WithFrame has a real utility context.
 // Context setup alone never supplies a typed no-observation assertion receipt.
 bool AssertionDeadlineDispatch(int id, uint64_t generation, const std::string& matcher,
                                const std::string& frame) {
@@ -81,7 +81,7 @@ bool AssertionDeadlineExpire(int id, uint64_t generation) {
   }
   return true;
 }
-// The ordinary Complete path may genuinely defer on network-publication ACKs.
+// The ordinary Complete path may defer on network-publication ACKs.
 // Recheck pins/original clock there; a predeadline admitted success is never
 // relabeled as a no-observed-value deadline when its later publication stalls.
 bool AssertionDeadlinePublicationCurrent(int id) {
@@ -110,7 +110,7 @@ bool AssertionDeadlineScalar(CefRefPtr<CefValue> value) const {
   const auto text = list->GetString(1).ToString();
   return text.size() % 4 == 0 && text.find_first_not_of("0123456789abcdef") == std::string::npos;
 }
-// A late response can validate its actual protocol/schema, but its DOM value
+// A late response can validate its protocol/schema, but its DOM value
 // is never admitted or converted into Received after the original clock.
 bool AssertionDeadlineObserve(int id, uint64_t generation, bool ok, const std::string& json) {
   if (!assertion_deadlines_.Get(id, generation)) return true;

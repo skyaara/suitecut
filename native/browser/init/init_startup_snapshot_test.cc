@@ -9,7 +9,7 @@
 #include <cstdlib>
 #include <new>
 
-// A genuine standard-allocation failure in the production decoder/ledger,
+// A standard-allocation failure in the production decoder/ledger,
 // enabled only around the direct method call under test (not a mirror guard).
 static bool fail_allocation = false;
 __attribute__((noinline)) void* operator new(std::size_t bytes) {
@@ -46,7 +46,7 @@ struct Memory {
   ~Memory() { ++*destroyed; }
 };
 struct Fixture {
-  // Destroy counts outlive the actual receiver/ledger mappings.
+  // Destroy counts outlive the receiver/ledger mappings.
   int destroyed = 0;
   Receiver receiver;
   Ledger ledger;

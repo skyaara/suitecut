@@ -125,7 +125,7 @@ int main() {
               "");
   assert(observed && !canceled_called);
   moved.Clear();
-  // An accepted Fetch pause's actual headers can be read before wire continuation.
+  // An accepted Fetch pause's headers can be read before wire continuation.
   events.clear();
   std::vector<std::string> sent;
   Controls paused(
@@ -182,7 +182,7 @@ int main() {
     assert(rejected);
     missing.Clear();
   }
-  // A response-less actual failure has no hasExtraInfo marker. A remaining
+  // A response-less failure has no hasExtraInfo marker. A remaining
   // receipt can only belong to this terminal hop after all marked redirects;
   // absent receipts remain optional, so no header fields or errors are invented.
   for (bool receipt_before : {false, true}) {

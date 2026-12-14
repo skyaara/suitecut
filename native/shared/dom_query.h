@@ -188,7 +188,7 @@ inline constexpr char kSuiteCutDomQuery[] =
         }
         native+=s.slice(position);if(validating){validationElement.matches(native.trim()||'*');return true;}const matched=e.matches(native.trim()||'*')&&conditions.every(condition=>condition());if(matched){let scores=layoutScores.get(e);if(!scores){scores=new Map();layoutScores.set(e,scores);}scores.set(s,score);}return matched;
     };
-    // Cache each actual element/selector-prefix result for this synchronous
+    // Cache each element/selector-prefix result for this synchronous
     // query. Descendant and general-sibling backtracking otherwise revisits
     // the same prefix exponentially on ordinary deep branching documents.
     const matchMemo=new Map();
@@ -343,7 +343,7 @@ inline constexpr char kSuiteCutDomQuery[] =
   const byId=(node,id)=>{const root=node.getRootNode();return root.getElementById?root.getElementById(id):root.querySelector('#'+CSS.escape(id));};
   const contentRoles=new Set('button cell checkbox columnheader gridcell heading link menuitem menuitemcheckbox menuitemradio option radio row rowheader switch tab tooltip treeitem'.split(' '));
   // CSS generated-content alternative text follows an unquoted slash. Read
-  // genuine computed strings, decoding CSS escapes without treating syntax as
+  // computed strings, decoding CSS escapes without treating syntax as
   // visible text. Non-string image/counter expressions need explicit alternate
   // text rather than invented text from CSS tokens.
   const pseudoContent=value=>{
@@ -635,7 +635,7 @@ inline constexpr char kSuiteCutDomQuery[] =
   };
   if(options.elementStateOnly){
     if(!(start instanceof Element))throw new Error('Native element state requires an element');
-    // State checks follow genuine browser control relationships. Visibility
+    // State checks follow browser control relationships. Visibility
     // and all direct DOM getters retain the original selected node identity.
     let target=start,control=false;
     if(!start.isContentEditable)for(let ancestor=start;ancestor;ancestor=parent(ancestor)){

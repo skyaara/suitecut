@@ -127,7 +127,7 @@ control CLI, which needs no CEF headers. Copy the engine first if its build dire
 rebuilt during a run:
 
 ```bash
-ditto .suitecut/cef-codecs-2026-11-19/build/suitecut-browser.app \
+ditto .suitecut/native-build/suitecut-browser.app \
   .suitecut/bench-engine/suitecut-browser.app
 cmake -S native/client -B .suitecut/native-client-bench -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF

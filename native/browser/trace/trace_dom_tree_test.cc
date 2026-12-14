@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
   nodes->GetList("parentIndex")->SetInt(6, 5);
   nodes->GetList("nodeName")->SetInt(6, 999);
   assert(!tree.Convert(raw->GetDictionary(), {"color"}, docs, error));
-  // These are actual Inspector string-table scalars. The native typed writer
+  // These are Inspector string-table scalars. The native typed writer
   // must preserve isolated keys/values and a literal sidecar-looking attribute.
   std::string projected, projection_error;
   const std::string input =

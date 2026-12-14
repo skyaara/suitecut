@@ -178,8 +178,8 @@ int main(int argc, char** argv) {
       auto page = work.new_page();
       page.set_timeout(15s);
       page.navigate(server.Url());
-      page.evaluate("localStorage.setItem('napdock','kept'),1");
-      check(page.evaluate("localStorage.getItem('napdock')") == Json("kept"),
+      page.evaluate("localStorage.setItem('marker','kept'),1");
+      check(page.evaluate("localStorage.getItem('marker')") == Json("kept"),
             "localStorage is set in the saved profile");
 
       for (const auto& bad : {std::string(""), std::string("../Default"), std::string("a/b"),
@@ -217,7 +217,7 @@ int main(int argc, char** argv) {
       auto page = work.new_page();
       page.set_timeout(15s);
       page.navigate(server.Url());
-      check(page.evaluate("localStorage.getItem('napdock')") == Json("kept"),
+      check(page.evaluate("localStorage.getItem('marker')") == Json("kept"),
             "and its localStorage");
       check(names(default_cookies(browser)) == std::set<std::string>{"default-only"},
             "the default profile has its own cookie and none of the saved profile's");

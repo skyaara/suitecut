@@ -10,7 +10,7 @@ int main() {
   auto frame = CefDictionaryValue::Create();
   assert(ReadInspectorFrameName(frame, name) && name.empty());
   const std::u16string exact = {u'N', 0xd800, 0, u'\\', u'"', 0xdfff, 0xd83d, 0xde00};
-  // Actual CEF scalar SetString normalizes isolated units; only the selected
+  // CEF scalar SetString normalizes isolated units; only the selected
   // transport sidecar may carry those exact units across this ABI.
   frame->SetString("name", CefString(exact));
   assert(frame->GetString("name").ToString16() != exact);

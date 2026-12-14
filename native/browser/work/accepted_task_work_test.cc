@@ -195,7 +195,7 @@ int main() {
     assert(!suitecut::NativeTaskBarrierReady());
   }
   ++controls;
-  // Only actual matching task rows block the handler-scoped observation;
+  // Only matching task rows block the handler-scoped observation;
   // the old global barrier still rejects unrelated live work.
   auto scoped = std::make_shared<Work>();
   suitecut::NativeWorkOrigin handler;
@@ -262,7 +262,7 @@ int main() {
   scoped->Unsupported();
   assert(!scoped->LocatorHandlerReady(61) && !scoped->LocatorHandlerReady(62));
   ++controls;
-  // Reader tasks are genuinely constructed before callback authentication.
+  // Reader tasks are constructed before callback authentication.
   // Late binding marks only the exact current live task, not a fresh receipt.
   auto binding = std::make_shared<Work>();
   {

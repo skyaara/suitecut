@@ -48,5 +48,5 @@ as public API changes.
 ## Review
 
 Describe the concrete problem, resulting behavior, validation and remaining
-limitations. Preserve unrelated work. Publishing, pushing, deployment and release
-require explicit authorization. Contributions retain the repository MIT license.
+limitations. Preserve unrelated work. Releases are cut by maintainers; see
+RELEASING.md. Contributions retain the repository MIT license.

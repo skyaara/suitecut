@@ -25,8 +25,8 @@ int main() {
          page->GetDictionary("pageTimings")->GetDouble("onContentLoad") == 30 &&
          page->GetDictionary("pageTimings")->GetDouble("onLoad") == 40);
   assert(page->GetString("startedDateTime") == "1700000000100.000000");
-  // Later documents update the actual live page while first recorded loader
-  // timings never mix timestamps with a different actual navigation.
+  // Later documents update the live page while first recorded loader
+  // timings never mix timestamps with a different navigation.
   assert(pages.Lifecycle(1, "page:123", "init", 200, 1700000000200, "actual-loader-2"));
   assert(pages.Lifecycle(1, "page:123", "load", 220, 1700000000220, "actual-loader-2"));
   assert(pages.Title(1, "page:123", "latest actual title"));

@@ -20,13 +20,13 @@
 #include "trace/trace_archive.h"
 
 namespace suitecut {
-// Native writer-thread staging for raw trace journals. Resources get a genuine
+// Native writer-thread staging for raw trace journals. Resources get a
 // filesystem-allocated namespace per export, so independently recorded chunks
 // cannot overwrite each other's non-content-addressed PNG/WebSocket resources.
 // Every rename is atomic; a set of multiple files is not a POSIX transaction.
 class TraceRawFiles {
  public:
-  // One actual native chunk keeps a single filesystem lease and namespace.
+  // One native chunk keeps a single filesystem lease and namespace.
   // This owner has no filesystem teardown: staging cleanup stays on its writer.
   struct Live {
     ~Live() {
@@ -145,7 +145,7 @@ class TraceRawFiles {
     if (!active()) return false;
     std::error_code code;
     if (live_) {
-      // Actual resource bytes become visible before a journal can reference them.
+      // Resource bytes become visible before a journal can reference them.
       for (const auto& [name, digest] : prepared_) {
         if (!active()) return false;
         const auto destination = directory_ / resource_name_ / name;
@@ -299,7 +299,7 @@ class TraceRawFiles {
       for (const auto& link : files) {
         const auto token = line.substr(link.begin, link.end - link.begin);
         bool found = false;
-        // Match only exact native resource tokens with actual archive bytes.
+        // Match only exact native resource tokens with archive bytes.
         // Arbitrary author DOM strings and private-tag-shaped data stay verbatim.
         for (const auto& [name, bytes] : archive.Entries())
           if (name != "trace.trace" && name != "trace.network" && name != "trace.stacks" &&

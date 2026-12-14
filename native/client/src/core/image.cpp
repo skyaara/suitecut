@@ -189,7 +189,7 @@ PngImage decode_png(const Bytes& bytes, ImageLimits limits) {
       invalid("inflated byte limit");
     inflated_size += static_cast<std::size_t>(contribution);
   }
-  // Grow toward the exact scanline size as data actually inflates, so a tiny file
+  // Grow toward the exact scanline size as data inflates, so a tiny file
   // declaring huge dimensions does not commit that memory up front.
   Bytes inflated(std::min<std::size_t>(inflated_size + 1, std::size_t(1) << 20));
   z_stream stream{};

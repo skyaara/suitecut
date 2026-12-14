@@ -29,4 +29,4 @@ Presets also provide `sanitizers` for Debug ASan/UBSan checks. CI runs both on
 Linux and macOS ([CI and releases](../docs/ci.md)). Unit checks are labeled `client;unit` and
 have hard timeouts. Browser integrations run through the isolated
 [CEF regression package](../tests/cef/README.md), with an explicitly supplied
-runtime. Build its five C++ dependencies using target `client-cef-binaries`.
+runtime. Build its ten C++ dependencies using target `client-cef-binaries`.

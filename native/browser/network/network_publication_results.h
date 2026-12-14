@@ -8,7 +8,7 @@
 #include <vector>
 namespace suitecut {
 // Author operation results wait only the publication cursor captured when their
-// actual renderer/action result arrived. Future traffic cannot extend this fence.
+// renderer/action result arrived. Future traffic cannot extend this fence.
 // Source retains the original operation deadline and owns cancellation.
 class NativeNetworkPublicationResults {
  public:

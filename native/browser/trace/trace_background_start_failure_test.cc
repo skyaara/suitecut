@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Linux executable interposition exercises genuine std::thread failures.
+// Linux executable interposition exercises std::thread failures.
 #include "trace/trace_background.h"
 #include <atomic>
 #include <cassert>

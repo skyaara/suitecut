@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <string_view>
 namespace suitecut {
-// Actual producer admission audit. It never advertises an uninstalled physical
+// Producer admission audit. It never advertises an uninstalled physical
 // lane as zero. These currently unattested native-awaited callbacks force the
-// existing fresh-host path once an actual publication invokes one. Merely
+// existing fresh-host path once a publication invokes one. Merely
 // retaining JS timers/listeners or installing a definition does not enter it.
 class AcceptedPublicationAudit {
  public:

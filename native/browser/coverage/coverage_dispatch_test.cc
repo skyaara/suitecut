@@ -51,7 +51,7 @@ int main() {
   assert(dispatch->Send("actual-session", "Runtime.evaluate", large, 110, reply) &&
          actual.size() == 1001 &&
          actual.back().params->GetString("payload").ToString().size() == 9 * 1048576);
-  // Cancellation retires only genuinely undispatched commands. It cannot turn
+  // Cancellation retires only undispatched commands. It cannot turn
   // real backend calls into physical0.
   dispatch->CancelQueued("startJS", "actual native operation canceled");
   assert(negatives == 0 && dispatch->Pending() == 1001 && dispatch->Physical() == 1001 &&
@@ -67,8 +67,8 @@ int main() {
     call.reply(true, CefDictionaryValue::Create(), "");
   }
   assert(positives == 1001 && dispatch->Pending() == 0 && dispatch->Physical() == 0);
-  // A late actual enabled-domain ACK remains true for the owning controller to
-  // record/disable that actual domain. This dispatcher invents no logical ACKs.
+  // A late enabled-domain ACK remains true for the owning controller to
+  // record/disable that domain. This dispatcher invents no logical ACKs.
   assert(dispatch->Send("actual-session", "DOM.enable", nullptr, 120, reply));
   now = 121;
   auto late = std::move(actual.front());
@@ -91,7 +91,7 @@ int main() {
   actual.front().reply(true, CefDictionaryValue::Create(), "");
   actual.pop_front();
   assert(dispatch->Pending() == 0);
-  // Detach retires that actual session's calls; their late replies are ignored.
+  // Detach retires that session's calls; their late replies are ignored.
   const auto before = negatives;
   for (size_t i = 0; i < 300; ++i)
     assert(dispatch->Send("held-session", "Debugger.enable", nullptr, 500, reply));
@@ -103,8 +103,8 @@ int main() {
     call.reply(true, CefDictionaryValue::Create(), "");
   }
   assert(dispatch->Pending() == 0 && negatives == before + 300);
-  // Transaction cancellation cannot cancel another actual target's domain
-  // teardown. That accepted cleanup must reach its actual backend ACK.
+  // Transaction cancellation cannot cancel another target's domain
+  // teardown. That accepted cleanup must reach its backend ACK.
   assert(dispatch->Send("cleanup-session", "Profiler.disable", nullptr, 500, reply));
   dispatch->CancelQueued("startJS", "logical transaction canceled");
   assert(dispatch->Pending() == 1 && actual.size() == 1 &&
@@ -112,7 +112,7 @@ int main() {
   actual.front().reply(true, CefDictionaryValue::Create(), "");
   actual.pop_front();
   assert(dispatch->Pending() == 0 && dispatch->Physical() == 0);
-  // Closing is an actual provider-supplied channel-retirement boundary.
+  // Closing is a provider-supplied channel-retirement boundary.
   for (int i = 0; i < 17; ++i) {
     assert(dispatch->Send("closing-session", "CSS.enable", nullptr, 500, reply));
   }
@@ -124,7 +124,7 @@ int main() {
     call.reply(true, CefDictionaryValue::Create(), "");
   }
   assert(!dispatch->Send("closed-session", "CSS.enable", nullptr, 500, reply));
-  // Actual synchronous replies are valid; native queue pumping stays bounded.
+  // Synchronous replies are valid; native queue pumping stays bounded.
   hooks.send = [](const auto&, const auto&, Dict, double, auto done) {
     done(true, CefDictionaryValue::Create(), "");
     return true;

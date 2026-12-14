@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included inside actual Source. Factory and coverage share this one actual
+// Included inside Source. Factory and coverage share this one
 // per-session domain owner. No callbacks retire at logical public cancellation.
 std::shared_ptr<suitecut::DebuggerDomains> native_debugger_domains_;
 struct NativeDebuggerPhysicalCall {
@@ -41,8 +41,8 @@ bool NativeDebuggerSend(const std::string& session, const std::string& method, D
       NativeTargetSessionDetached(session);
     reply(ok, data, error);
   };
-  // These actual retained callbacks survive canceled bootstrap/public owners.
-  // Typed scalar projection applies only to genuine protocol-owned metadata.
+  // These retained callbacks survive canceled bootstrap/public owners.
+  // Typed scalar projection applies only to protocol-owned metadata.
   devtools_.emplace(assigned, DevToolsCall{0, callback, session, true, true, true});
   if (!SubmitDevTools(assigned, method, params, session)) {
     const auto found = devtools_.find(assigned);
@@ -148,7 +148,7 @@ std::shared_ptr<suitecut::DebuggerDomains> NativeDebuggerDomains() {
                       double deadline, suitecut::DebuggerDomains::Reply reply) {
     return NativeDebuggerSend(session, method, params, deadline, std::move(reply));
   };
-  // An owned factory pause requires the actual document bootstrap's original
+  // An owned factory pause requires the document bootstrap's original
   // budget; no default timer or prior navigation budget may authorize capture.
   hooks.pause_deadline = [this](const std::string& session, Dict params) {
     return native_debugger_pause_deadline_ ? native_debugger_pause_deadline_(session, params) : -1;
@@ -180,7 +180,7 @@ bool NativeDebuggerCoverageAcquire(const std::string& session, double deadline,
         if (!ok) {
           // Acquire's deadline is a logical failure. Its shared Debugger command
           // can still be executing: retain coverage's physical startup receipt
-          // until the failed lease has actually drained and restored domain policy.
+          // until the failed lease has drained and restored domain policy.
           NativeDebuggerDomains()->Release(
               lease, Now() + 30000,
               [this, session, lease, error, reply = std::move(reply)](bool retired,

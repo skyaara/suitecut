@@ -22,7 +22,7 @@ int main() {
       },
       [&](const auto& id, const auto&) { missing.push_back(id); },
       [&](const auto& error) { failures.push_back(error); });
-  // The actual first receipt may precede its redirect boundary.
+  // The first receipt may precede its redirect boundary.
   assert(extras.Receive("\nreal-id", Headers("first"), 100));
   assert(seen.empty());
   assert(extras.Expect("\nreal-id", "one", true, 100));
@@ -31,7 +31,7 @@ int main() {
   assert(extras.Expect("\nreal-id", "final", false, 100));
   extras.Complete("\nreal-id");
   assert(extras.bytes() == 0 && extras.hops() == 0 && extras.receipts() == 0);
-  // Its equally genuine late arrival belongs to the earlier explicitly marked
+  // Its equally late arrival belongs to the earlier explicitly marked
   // hop, even after the next response and final completion have been observed.
   assert(extras.Expect("child\nsame", "one", true, 100));
   assert(extras.Expect("child\nsame", "two", false, 100));
@@ -58,7 +58,7 @@ int main() {
   assert(extras.Receive("\npre-response", Headers("after-finish"), 100));
   assert(seen.back() == std::make_pair(std::string("moved"), std::string("after-finish")));
   assert(extras.bytes() == 0 && extras.aliases() == 0);
-  // A later genuine merge can return to a prior observer without alias loops.
+  // A later merge can return to a prior observer without alias loops.
   assert(extras.Move("\nback", "child\nback", 100));
   assert(extras.Expect("child\nback", "back", true, 100));
   assert(extras.Move("child\nback", "\nback", 200));

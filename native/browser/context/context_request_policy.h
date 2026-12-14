@@ -6,9 +6,9 @@
 #include "include/cef_request_context_handler.h"
 #include "include/cef_request_context.h"
 
-// Actual request-context preference application precedes its public browser.
+// Request-context preference application precedes its public browser.
 // All methods and reads are browser UI-thread only. Auth callbacks separately
-// retain the immutable profile configuration through the actual CefClient.
+// retain the immutable profile configuration through the CefClient.
 class SuiteCutContextRequestPolicy : public CefRequestContextHandler {
  public:
   explicit SuiteCutContextRequestPolicy(std::shared_ptr<const suitecut::ContextSettings> config)

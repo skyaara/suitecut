@@ -77,7 +77,7 @@ std::unique_ptr<suitecut::DeveloperDebuggerControls> NativeDeveloperWorkerContro
   };
   hooks.send = [this, pin](const std::string& method, Dict params, double deadline, auto reply) {
     // Cleanup remains admissible after document invalidation, but never on a
-    // later actual attachment reusing the same CDP session text.
+    // later attachment reusing the same CDP session text.
     if (NativeWorkerDebuggerAttachment(pin.attachment.session) != pin.attachment) return false;
     return NativeDebuggerSend(pin.attachment.session, method, params, deadline, std::move(reply));
   };

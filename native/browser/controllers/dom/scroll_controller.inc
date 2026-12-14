@@ -5,7 +5,7 @@ void ScrollRetry(int id, uint64_t generation, Dict config, const std::string& re
   locator_waits_[id] = reason;
   auto params = CefDictionaryValue::Create();
   params->SetString("objectGroup", "suitecut-automation-" + std::to_string(id));
-  // Wait for actual release before another selector pass, including timeout:0.
+  // Wait for release before another selector pass, including timeout:0.
   DevTools(id, "Runtime.releaseObjectGroup", params,
            [this, id, generation, config](bool ok, const std::string&) {
              if (!ok) {

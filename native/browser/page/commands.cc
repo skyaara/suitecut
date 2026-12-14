@@ -168,7 +168,7 @@ auto Source::Command(const std::string& line) -> void {
     writer_.Reply(id, true);
     if (frame_transport_enabled_) {
       // The cached frame may itself reach Node before the ACK. Request a
-      // genuine paint after it so a static page always resumes delivery.
+      // paint after it so a static page always resumes delivery.
       browser_->GetHost()->Invalidate(PET_VIEW);
     }
     return;

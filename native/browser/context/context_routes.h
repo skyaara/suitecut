@@ -16,7 +16,7 @@
 #include "network/route_callback_leases.h"
 #include "network/route_callback_waits.h"
 namespace suitecut {
-// All calls run on the native UI actor. Owner is an actual Source/broker
+// All calls run on the native UI actor. Owner is a Source/broker
 // namespace; its monotonically admitted attachment generation pins callbacks.
 class NativeContextRoutes {
  public:
@@ -146,7 +146,7 @@ class NativeContextRoutes {
     if (*alive) Start(operation, owners);
     return true;
   }
-  // Admission and actual all-target ACK are distinct native receipts. The
+  // Admission and all-target ACK are distinct native receipts. The
   // immutable callback snapshot is reserved before any policy deactivation.
   bool RemoveAllObserved(int operation, int context, uint64_t generation, bool wait,
                          double deadline, RemovalReceipt receipt, Result reply) {
@@ -205,7 +205,7 @@ class NativeContextRoutes {
     auto state = states_.find(batch.context);
     if (state != states_.end() && state->second.operation == operation) state->second.operation = 0;
     // Cancel is logical only. A dispatched installer and its exact receipt stay
-    // alive. Rollback is ordered after it on each actual owner channel.
+    // alive. Rollback is ordered after it on each owner channel.
     if (batch.mutation == Mutation::Install) Rollback(batch.context, batch.ids);
   }
   void Tick(double now) {
@@ -430,7 +430,7 @@ class NativeContextRoutes {
     if (closed_ || found == targets_.end() || found->second.busy) return;
     auto& target = found->second;
     // An exhausted/removed installation needs no new browser command. Removal
-    // still follows any genuinely dispatched earlier installation.
+    // still follows any dispatched earlier installation.
     while (!target.queue.empty() && target.queue.front().mutation == Mutation::Install &&
            !target.queue.front().route->available()) {
       auto task = std::move(target.queue.front());

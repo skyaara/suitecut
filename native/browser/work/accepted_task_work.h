@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 namespace suitecut {
-// SuiteCut's actual C++ posted task objects only. This does not count renderer
+// SuiteCut's C++ posted task objects only. This does not count renderer
 // timers or opaque CEF internal scheduling, and is not an Engine idle predicate.
 class AcceptedTaskWork {
  public:
@@ -75,7 +75,7 @@ class AcceptedTaskWork {
     if (unwound) poisoned_ = true;
     return true;
   }
-  // Actual C++ task/captured-state destruction, not logical cancellation. The
+  // C++ task/captured-state destruction, not logical cancellation. The
   // receipt member MUST precede the callback field, so it is destroyed last.
   bool Destroyed(Ticket ticket) noexcept {
     std::lock_guard lock(mutex_);
@@ -128,7 +128,7 @@ class AcceptedTaskWork {
                                : " held") +
            (waiting > 1 ? " and " + std::to_string(waiting - 1) + " more" : "");
   }
-  // Actual queued/executing/returned-held task rows retain this scope until
+  // Queued/executing/returned-held task rows retain this scope until
   // real captured-state destruction. Unrelated tasks have no scoped discharge.
   bool LocatorHandlerReady(uint64_t invocation) const noexcept {
     std::lock_guard lock(mutex_);
@@ -137,7 +137,7 @@ class AcceptedTaskWork {
       if (row.active && row.origin.locator_handler_invocation == invocation) return false;
     return true;
   }
-  // Trusted Engine use only, after actual callback-operation authentication.
+  // Trusted Engine use only, after callback-operation authentication.
   // A reader task exists before that authentication and initially has no tag.
   bool BindLocatorHandlerInvocation(Ticket actual_current, uint64_t invocation) noexcept;
   std::optional<NativeWorkOrigin> Origin(Ticket ticket) const noexcept {
@@ -187,7 +187,7 @@ class AcceptedTaskWork {
     // timer. Executing callbacks and all ordinary Work retain their fences.
     if (viewer && row.ticket.kind == Kind::PassiveNetworkMonitor && (!row.entered || row.returned))
       return true;
-    // A genuine worker-startup monitor keeps its physical task/Source lease.
+    // A worker-startup monitor keeps its physical task/Source lease.
     // A test-created watchdog retains Command origin and cannot use this
     // exception, even after its logical command completed or it would no-op.
     return actual_worker_owner && row.ticket.kind == Kind::WorkerMonitor &&

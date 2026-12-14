@@ -13,7 +13,7 @@
 namespace suitecut {
 // Independent API contexts cannot execute author documents. Their origins are
 // the accepted constructor snapshot, while cookies come from their live jar.
-// This resource counts actual PMR allocation requests, including simultaneous
+// This resource counts PMR allocation requests, including simultaneous
 // vector/string replacements, for diagnostics. It is shared by every
 // pending/committed snapshot and never refuses an allocation.
 class APIOriginsBudget final : public std::pmr::memory_resource {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Included in Source. The existing retained DevTools lane owns the physical
-// request until its actual ACK/target retirement, including after cancellation.
+// request until its ACK/target retirement, including after cancellation.
 void NativeBringToFront(int id, uint64_t generation) {
   if (!operations_.IsCurrent(id, generation)) return;
   if (!browser_ || closing_page_) {

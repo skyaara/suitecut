@@ -106,7 +106,7 @@ bool SnapshotMessage(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, C
                                              static_cast<uint64_t>(browser->GetIdentifier()),
                                              owner.snapshot_epoch, owner.snapshot_frame_id};
   if (!view || view->pin.owner != expected) return true;
-  // Browser checks the original command clock at the actual receipt. Renderer
+  // Browser checks the original command clock at the receipt. Renderer
   // clocks do not silently replace that budget. No author code runs here.
   const auto result =
       suitecut::InitSnapshotMessage::Install(snapshot_receiver_, message, view->pin, 0, 0);

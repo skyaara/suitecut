@@ -137,7 +137,7 @@ class NativeNetworkBodyPublication {
   }
   void CancelWait(int owner) { waiters_.erase(owner); }
 
-  // A genuine asynchronous getRequestPostData starts before this publication
+  // An asynchronous getRequestPostData starts before this publication
   // cursor is queued. Its physical callback is owned separately by the native
   // reader; resolving this gate never claims that receipt has been retired.
   std::optional<uint64_t> Prepare(double deadline) {

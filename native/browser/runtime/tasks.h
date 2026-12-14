@@ -25,7 +25,7 @@ class Task : public CefTask {
 };
 
 // This dedicated wrapper owns no Source captures. Its UI-owned payload is
-// genuinely destroyed on completed creation, while CEF may retain this inert
+// destroyed on completed creation, while CEF may retain this inert
 // delayed object until the unchanged original 30-second due time.
 class CreationWatchdogTask : public CefTask {
  public:

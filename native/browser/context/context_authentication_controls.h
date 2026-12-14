@@ -39,7 +39,7 @@ class NativeContextAuthenticationSnapshot {
 };
 // UI-thread policy fanout. Cancellation/timeout retires only the reply;
 // real ClearHttpAuthCredentials and Fetch configuration receipts remain owned
-// until their actual callback or exact native target destruction.
+// until their callback or exact native target destruction.
 class NativeContextAuthenticationControls {
  public:
   using Value = std::shared_ptr<const NativeContextCredentials>;
@@ -216,7 +216,7 @@ class NativeContextAuthenticationControls {
       return;
     }
     const int owner = retained->second.owner;
-    // This entry point is called only after the actual request context and all
+    // This entry point is called only after the request context and all
     // browser actors are closed; it may retire an abandoned CEF completion.
     updates_.erase(owner);
     states_.erase(context);
@@ -350,9 +350,9 @@ class NativeContextAuthenticationControls {
     updates_.erase(found);
     const auto state = states_.find(update.context);
     if (state != states_.end() && state->second.owner == owner) state->second.owner = 0;
-    // A genuine completion may arrive between native deadline ticks. A late
+    // A completion may arrive between native deadline ticks. A late
     // successful configuration remains accepted, but cannot produce success
-    // for an expired caller. Its physical receipts have actually settled here.
+    // for an expired caller. Its physical receipts have settled here.
     const double received = now_();
     receipt_ = {owner, update.deadline, received};
     if (!update.logical_done && update.success && update.deadline > 0) {

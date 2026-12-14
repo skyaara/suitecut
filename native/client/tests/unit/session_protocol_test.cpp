@@ -1175,7 +1175,7 @@ void native_input(Service& service) {
 #endif
 }
 
-// Phase 3: loading, titles, stop, cursor, IME and edit commands, dialogs as
+// Host events: loading, titles, stop, cursor, IME and edit commands, dialogs as
 // prompts, popups with their opener, and protocol 0 unchanged.
 void host_events(Service& service) {
   const std::string owner = "hosting";
@@ -1836,9 +1836,8 @@ void crashes_on_older_engine() {
   host.call("tabs.close", Json{{"page", page}});
 }
 
-// Item 5: a person's prompts. They are held only for a host that shows
-// prompts, go only to a host, and are answered by today's policy when it
-// leaves.
+// A person's prompts. They are held only for a host that shows prompts, go only
+// to a host, and are answered by the default policy when it leaves.
 void person_prompts(Service& service) {
   const std::string owner = "people";
   Client host(service, Client::host(owner));
@@ -2105,7 +2104,7 @@ void person_prompts(Service& service) {
   check(!leaked, "an answered password is in no event, reply, status or file of the service");
 
   // The last host with prompts leaves: what is held is dismissed, and the
-  // engine answers by today's policy again.
+  // engine answers by the default policy again.
   host.call("tabs.release", Json{{"page", page}});
   evaluate(page, "permission:notifications");
   const auto left = opened_kind("permission").at("prompt").at("id").as_string();
@@ -2136,7 +2135,7 @@ void close_and_protocol0_off() {
   Client agent(service, Client::agent("closer"));
   check(code(agent.call("session.close")) == "forbidden", "an agent may not close the session");
   // Nor with protocol 0's close envelope on its protocol 1 connection, which
-  // the socket layer used to answer before the protocol saw it.
+  // the socket layer must not answer before the protocol sees it.
   for (const auto* tool : {"_session_close", "_session_status"}) {
     const auto refused = agent.raw().call(Json{{"request", Json{{"tool", tool}}}});
     check(refused.contains("v") && code(refused) == "invalid_request",

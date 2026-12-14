@@ -88,7 +88,7 @@ int main() {
       dialogs.Tick(30000);
       dialogs.Closed();
     } else if (mode == 1)
-      dialogs.Clear();  // Genuine CEF reset: no invented Continue.
+      dialogs.Clear();  // CEF reset: no invented Continue.
     else
       dialogs.Subscribe(false);
     assert(!attempt.Pending() && !attempt.Approve() && dialogs.AcceptedWorkReady());

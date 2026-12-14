@@ -6,8 +6,6 @@ Chrome/Chromium over a private CDP pipe, or Firefox through WebDriver BiDi.
 No Node.js process, npm package, CEF
 headers, or browser automation dependency is needed to build or run the client.
 
-See [measured validation and performance](VALIDATION.md) for tested scope,
-latency, memory, sanitizer results and limitations.
 See [architecture and package boundaries](ARCHITECTURE.md) for module ownership,
 source packaging, embedding, and downstream installation checks.
 
@@ -209,9 +207,10 @@ Only `open` starts an absent session. `status` reports the native worker PID;
 defaults to ten minutes and is configurable at startup with `--idle-ms`.
 Concurrent opens serialize startup, and each worker serializes browser commands
 without creating a thread per request. IPC uses a private Unix socket, 4-byte
-length-prefixed messages, peer checks on Linux, and deadlines; dispatched input is never
+length-prefixed messages, peer checks, and deadlines; dispatched input is never
 automatically replayed on timeout or disconnect. The default session directory
-is `$XDG_RUNTIME_DIR/suitecut-control` or `/tmp/suitecut-control-UID`; override it
+is `$XDG_RUNTIME_DIR/suitecut-control`, on macOS `suitecut-control` in the per-user
+temporary directory when the socket path fits, and otherwise `/tmp/suitecut-control-UID`; override it
 with a short absolute `--session-dir` owned by the user with mode 0700. Small
 startup lock files remain after close to prevent lock-file replacement races.
 Named sessions and exclusive CLI artifacts currently require POSIX.
@@ -550,7 +549,6 @@ build/native-client/suitecut-native-chromium-real-browser \
 
 It uses a self-contained data URL and needs no server or network connection.
 It is separate from the default tests because an external browser is required.
-See [validation scope](VALIDATION.md) for the evidence and limitations.
 
 ## Firefox and authenticated remote connections
 
@@ -584,6 +582,12 @@ values for restoration before disconnect. Ordinary BiDi operations remain
 available without privileged access. BiDi context UUIDs belong to a session;
 reconnecting can assign new UUIDs to the same surviving caller tab.
 
+Firefox serves WebDriver BiDi on a localhost port with no authentication, unlike
+the Chromium backend's private pipe. Any local process that finds the port can
+drive the browser, and with `-remote-allow-system-access` run privileged script
+as the browser's user. Use the Firefox backend only on machines where other
+local accounts are trusted.
+
 Firefox's native HAR collector is separate from Chromium's CDP implementation.
 Firefox does not implement Chromium CDP, WebMCP, browser tracing or Chromium
 capture helpers. Unsupported screenshot/PDF options, user-agent platform or
@@ -591,8 +595,7 @@ Accept-Language overrides, and other backend differences return explicit errors.
 The Chromium capability table does not establish Firefox parity. The new
 download/emulation/HAR workflow passed 75 checks across nine scenarios on each
 of CEF, Chromium and Firefox, in both Release and ASan/UBSan builds. Cross-frame
-drag limits are recorded separately in
-[VALIDATION.md](VALIDATION.md).
+drag has limits on some backends.
 
 Firefox158 supports same-context pointer dragging. Cross-context dragging and
 draggable HTML5 drag-and-drop are rejected before input: the tested stock
@@ -620,7 +623,7 @@ in its pages: `navigator.geolocation` and `permissions.query` answer from the
 emulated position. Otherwise geolocation is the browser's own. The fallback
 exists because DevTools permission overrides can't reach CEF request contexts
 ([CEF #4379](https://github.com/chromiumembedded/cef/issues/4379)), and it
-should be removed once that is fixed (see `native/browser/AUDIT.md`).
+should be removed once that is fixed (see [the macOS geolocation fallback](../browser/README.md#macos-geolocation-fallback)).
 
 Download directory policy applies to a browser context; individual records and
 ID-based operations remain scoped to the owning page. Local paths and save
@@ -639,10 +642,7 @@ The SDK does not cap or evict HAR entries or bodies; they are kept until the cap
 restarts or the page closes. CEF output is filtered to the capturing page and
 admits one active capture per context. Unsupported options and unavailable native body data
 must remain explicit rather than appearing as captured empty content. These
-APIs do not implement a complete archive/replay system. New three-backend live
-validation is recorded under `.suitecut/cross-browser-complete/`. The available
-shared-feature receipts and verified drag limits are listed in
-[VALIDATION.md](VALIDATION.md).
+APIs do not implement a complete archive/replay system.
 
 `Context::grant_permissions` and `clear_permissions` scope grants to a browser
 context and origin. Supply an explicit HTTP(S) origin before creating pages;
@@ -844,8 +844,7 @@ engine's command availability. This is an independently implemented native brows
 tool interface. It does not include that product's AI chat application,
 installer/updater or provider ecosystem. The vault, image and media features
 above are independent native implementations. Implemented surfaces
-and their finite validation evidence are described separately in
-[VALIDATION.md](VALIDATION.md).
+are listed in the table below.
 
 | Control family | Native surface | Scope and limits |
 | --- | --- | --- |
@@ -1164,5 +1163,5 @@ names and root build-directory executable paths remain stable.
 
 Local presets `release` and `sanitizers` configure bounded builds and labeled CTest
 checks. Build `client-unit-binaries` for unit checks or `client-cef-binaries` for the
-five C++ CEF workflows. Run browser qualification through `python3 tests/cef` from
+ten C++ CEF workflows. Run browser qualification through `python3 tests/cef` from
 the repository root. See [the regression guide](../../docs/cef-regressions.md).

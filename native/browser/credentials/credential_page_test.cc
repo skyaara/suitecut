@@ -128,7 +128,7 @@ int main() {
   assert(repaired && ready);
   assert(calls.empty());
   // Logical cancellation and a newer desired config cannot erase the identity
-  // of an already submitted physical import before its actual command reply.
+  // of an already submitted physical import before its command reply.
   auto in_flight = std::make_shared<suitecut::CredentialPage::Config>(*config);
   in_flight->version = 7;
   bool import_canceled = false, import_repaired = false;

@@ -37,7 +37,7 @@ int main() {
          Controller::Decision::Matched);
   assert(matched == "{\"text\":\"accepted\"}" && controller.Size() == 0 &&
          controller.PendingBytes() == 0);
-  // No predicate count or payload byte limit: past the old 64 predicates and
+  // No predicate count or payload byte limit: past 64 predicates and
   // 24 MiB / 96 MiB budgets every candidate is offered whole.
   for (int id = 1; id <= 256; ++id) assert(controller.Start(id, 2, "client", "console", 0));
   const std::string large(25 * 1048576, 'x');

@@ -212,7 +212,7 @@ auto Source::InputStep(std::shared_ptr<InputWork> work) -> void {
       work->widget_completing)
     return;
   // Recheck at queue head: another backend may have been admitted while the
-  // original widget's earlier press was still awaiting its actual ACK.
+  // original widget's earlier press was still awaiting its ACK.
   if (work->kind == "mouse" && native_widget_mouse_ && native_widget_mouse_->held() &&
       work->message->GetString("backend") != "widget") {
     Complete(work->owner, false, "Native mouse buttons are owned by the original-widget backend");

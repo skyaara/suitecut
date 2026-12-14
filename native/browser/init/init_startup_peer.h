@@ -8,7 +8,7 @@
 
 namespace suitecut {
 // Distinct native types on the two sides. No IPC dictionary, URL or integer can
-// construct a peer; actual native browser/main-frame objects are mandatory.
+// construct a peer; native browser/main-frame objects are mandatory.
 // The existing native controller supplies the context/receiver incarnation.
 struct InitStartupBrowserSide {};
 struct InitStartupRendererSide {};

@@ -87,7 +87,7 @@ std::unique_ptr<suitecut::DeveloperDebuggerControls> NativeDeveloperFrameControl
   };
   hooks.send = [this, pin](const std::string& method, Dict params, double deadline, auto reply) {
     // Cleanup remains admissible after document invalidation, but never on a
-    // later actual attachment reusing the same CDP session text.
+    // later attachment reusing the same CDP session text.
     if (NativeFrameDebuggerAttachment(pin.channel.session) != pin.attachment) return false;
     return NativeDebuggerSend(pin.channel.session, method, params, deadline, std::move(reply));
   };
@@ -135,7 +135,7 @@ void NativeDeveloperFrameCommand(int owner, Dict params) {
       native_frame_developer_debuggers_->Handle(owner, requested, params, deadline, reply);
   } catch (const std::bad_alloc&) {
     // Some callback/command may already have been accepted. Keep all native
-    // records and request posted actual closure rather than guessing refusal.
+    // records and request posted closure rather than guessing refusal.
     NativeDebuggerRequestClose("Native frame debugger admission allocation failed");
     if (operations_.IsCurrent(owner, generation))
       Complete(owner, false, "Native frame debugger admission allocation failed");

@@ -6,7 +6,7 @@
 #include "network/route_registration_order.h"
 
 namespace suitecut {
-// One immutable, genuinely loaded archive policy. Sources, queued installers,
+// One immutable, loaded archive policy. Sources, queued installers,
 // admitted pauses and dispatched Fetch receipts share this exact object.
 // Logical removal cannot release its archive reservation while one still owns it.
 class NativeHARRouteRegistration {

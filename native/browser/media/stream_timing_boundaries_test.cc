@@ -110,7 +110,7 @@ int main(int argc, char** argv) {
         << ",\"physicalPid\":" << result.physical_encoder_pid << "}\n";
     std::cerr << "quota=" << result.failure << " peak=" << result.peak_captured_frame_bytes
               << " end=" << result.captured_frame_bytes
-              << "\n";  // No captured-image quota: images past the old 256 MiB bound are all
+              << "\n";  // No captured-image quota: images past 256 MiB are all
                         // retained; a held encoder's timeout ends it.
     assert(result.failure.find("captured-image quota") == std::string::npos &&
            result.failure.find("Timeout:") != std::string::npos &&

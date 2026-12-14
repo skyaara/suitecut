@@ -66,7 +66,7 @@ int main() {
               << ": two admitted HAR POST preparations, synchronous rejection receipt" << std::endl;
     owner->Tick(now);
     assert(boundary_observed && failed == 1 && rejected == 1 && !weak.expired());
-    // The controlled host now supplies its real channel-close boundary before
+    // The controlled host supplies its real channel-close boundary before
     // fixture teardown. Logical Clear/destruction alone is not that receipt.
     if (owner) {
       owner->HARWorkChannelClosed();

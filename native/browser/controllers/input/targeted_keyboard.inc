@@ -46,7 +46,7 @@ void TargetedKeyboardPrepared(int id, uint64_t generation) {
   context_retries_.erase(id);
   ContinueInput(work);
 }
-// Keep potential held-key ownership until genuine keyUp ACK. The same retained
+// Keep potential held-key ownership until keyUp ACK. The same retained
 // native cleanup path used by sendKeys releases these after logical cancel.
 void TargetedKeyboardSubmitted(const std::shared_ptr<InputWork>& work, const std::string& method,
                                Dict params) {

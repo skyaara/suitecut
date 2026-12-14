@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Include inside Source. Selected and retained nodes share this utility-world
-// reader. Inspector border quads are mapped once per actual renderer ancestor;
+// reader. Inspector border quads are mapped once per renderer ancestor;
 // no author DOMRect, selector reacquisition or synthetic owner identity is used.
 struct ElementBoundsWork {
   int owner = 0;
@@ -178,7 +178,7 @@ void ElementBoundsLayout(const std::shared_ptr<ElementBoundsWork>& work,
               auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
               auto result = parsed ? parsed->GetDictionary() : nullptr;
               // A layout change within the same document can remove the node's box.
-              // Reinspect actual layout only for Chromium's specific no-model reply;
+              // Reinspect layout only for Chromium's specific no-model reply;
               // arbitrary protocol failures remain errors.
               if (!ok && result && result->GetInt("code") == -32000 &&
                   result->GetString("message") == "Could not compute box model.") {

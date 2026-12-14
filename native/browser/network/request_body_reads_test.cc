@@ -61,7 +61,7 @@ int main() {
   assert(errors == 64 && reads.physical() == 65);
   for (size_t i = 2; i < acks.size(); ++i) acks[i](true, json);
   assert(reads.physical() == 0 && received.size() == 2);
-  // The original deadline is checked on actual ACK before a periodic Tick.
+  // The original deadline is checked on ACK before a periodic Tick.
   now = 1;
   reads.Read("actual-session", "actual-post", 31, reply);
   now = 31;
@@ -93,7 +93,7 @@ int main() {
            synchronous.physical() == 0);
     synchronous.Close();
   });
-  // A synchronous genuine receipt may dispose its owning native controller.
+  // A synchronous receipt may dispose its owning native controller.
   std::unique_ptr<Reads> disposed;
   disposed = std::make_unique<Reads>(
       [](const std::string&, const std::string&, double, Reads::Result ack) {

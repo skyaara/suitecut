@@ -8,7 +8,7 @@
 namespace suitecut {
 // Metadata provenance for real initial frame-tree commands. Preparing or
 // beginning dispatch is not an Inspector ACK and never owns a physical call.
-// Source keeps its existing actual command registry and closure policy.
+// Source keeps its existing command registry and closure policy.
 class FrameDebuggerInitialTrees {
  public:
   FrameDebuggerInitialTrees() = default;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Include inside Source. Genuine Chromium chooser events; native-owned handles.
+// Include inside Source. Chromium chooser events; native-owned handles.
 void FileChooserSubscribe(int id, Dict message) {
   if (message->GetType("enabled") != VTYPE_BOOL) {
     Complete(id, false, "File chooser subscription requires a boolean");

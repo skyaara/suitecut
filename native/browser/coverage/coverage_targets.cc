@@ -11,7 +11,7 @@
 namespace suitecut {
 class CoverageTargets::Impl : public std::enable_shared_from_this<Impl> {
  public:
-  using Kind = bool;  // true is actual JS coverage, false actual CSS coverage.
+  using Kind = bool;  // true is JS coverage, false CSS coverage.
   enum class Phase { Starting, Active, Stopping, Cleaning, Failed };
   enum class State { Starting, Active, Stopping, Finalized, Absent };
   struct Payload {
@@ -285,7 +285,7 @@ class CoverageTargets::Impl : public std::enable_shared_from_this<Impl> {
         });
   }
   void Prune() {
-    // Actual domain teardown may finish between deadline ticks. Reconcile those
+    // Domain teardown may finish between deadline ticks. Reconcile those
     // completed owners before admitting the next public operation; a timer is
     // never a physical completion or a renewed cleanup budget.
     std::vector<std::shared_ptr<Record>> records;
@@ -306,7 +306,7 @@ class CoverageTargets::Impl : public std::enable_shared_from_this<Impl> {
             records_.erase(record->kind);
         }
       }
-    // Clear only genuinely completed prior cleanup markers. Pending bootstrap
+    // Clear only completed prior cleanup markers. Pending bootstrap
     // callbacks remain gated by any new startup added immediately afterwards.
     for (const auto& [session, target] : targets_)
       for (auto it = target->cleanup.begin(); it != target->cleanup.end();)
@@ -579,7 +579,7 @@ class CoverageTargets::Impl : public std::enable_shared_from_this<Impl> {
   }
 
   void Navigated() {
-    // A genuine main-document commit retires the old child document scope. Its
+    // A main-document commit retires the old child document scope. Its
     // eventual target-detach event must not turn that configured reset into
     // claimed loss from the new document, nor admit late old-document sources.
     for (const auto& [session, target] : targets_) {

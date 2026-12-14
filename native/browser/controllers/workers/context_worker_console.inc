@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Included in the actual context broker; all references are worker Runtime objects.
+// Included in the context broker; all references are worker Runtime objects.
 static double ConsoleWallTime() {
   return std::chrono::duration<double, std::milli>(
              std::chrono::system_clock::now().time_since_epoch())

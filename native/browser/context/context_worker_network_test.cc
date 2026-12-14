@@ -92,7 +92,7 @@ int main() {
     ++callbacks;
   }));
   assert(selected == "1" && callbacks == 1);
-  // A real page close removes only that physical alias, preserving actual broker body ownership.
+  // A real page close removes only that physical alias, preserving broker body ownership.
   controls.Detach("page:1");
   assert(controls.aliases() == 1);
   command->SetString("action", "body");
@@ -103,7 +103,7 @@ int main() {
   assert(controls.physical() == 1);
   physical[0](true, {0, 1, 255}, "");
   assert(controls.physical() == 0 && callbacks == 2);
-  // Duplicate observers of a genuine redirect retain one canonical predecessor.
+  // Duplicate observers of a redirect retain one canonical predecessor.
   assert(controls.Observe(1, "broker:2", worker,
                           Event("request", "2", "FC65536B5D431DC9650DFA16088B72AE", "1")));
   assert(published.size() == 4 &&

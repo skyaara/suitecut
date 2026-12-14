@@ -10,7 +10,7 @@
 #include "include/cef_parser.h"
 #include "debugger/devtools_utf16.h"
 
-// Projects only Chromium's actual AX node graph. DOM backend IDs establish the
+// Projects only Chromium's AX node graph. DOM backend IDs establish the
 // requested scope; no role, name, state, or hidden rule is inferred from HTML.
 class SuiteCutAXForest {
  public:
@@ -187,7 +187,7 @@ class SuiteCutAXForest {
                 }
               }
             }
-            // Preserve genuine AX invalid state. The actual DOM token only
+            // Preserve AX invalid state. The DOM token only
             // enriches the missing subtype; public projection may use it when
             // AX invalid is true, never to promote absent/false native state.
             if (layout && layout->HasKey("invalidToken"))
@@ -199,7 +199,7 @@ class SuiteCutAXForest {
             }
             if (states->GetSize()) node->SetDictionary("states", states);
             if (properties->GetSize()) node->SetDictionary("properties", properties);
-            // A sole actual StaticText duplicate of the accessible name or
+            // A sole StaticText duplicate of the accessible name or
             // exposed textbox value carries no additional snapshot information.
             if (frame.result.size() == 1) {
               auto child = frame.result.front();

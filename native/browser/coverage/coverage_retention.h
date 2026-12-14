@@ -5,7 +5,7 @@
 #include "include/cef_values.h"
 namespace suitecut {
 // Decodes the pinned retained-coverage protocol without consulting a live realm.
-// The caller owns attestation of the actual session/agent and author/native
+// The caller owns attestation of the session/agent and author/native
 // script inventory. No identity is inferred from equal URL or source text.
 class CoverageRetention {
  public:

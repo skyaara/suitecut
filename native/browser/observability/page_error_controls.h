@@ -12,8 +12,8 @@
 
 namespace suitecut {
 // Unsolicited Inspector exceptions have no ordinary automation owner. This
-// registry separately pins the actual raw object and a private alias group until
-// their physical release acknowledgments or actual target destruction. Logical
+// registry separately pins the raw object and a private alias group until
+// their physical release acknowledgments or target destruction. Logical
 // expiry never frees admission while a renderer call remains outstanding.
 class PageErrorControls {
  public:

@@ -316,7 +316,7 @@ void ReferenceFramesCapture(const std::shared_ptr<SnapshotReferenceFrameBatch>& 
   const auto frame = frame_states_.find(child);
   if (frame == frame_states_.end()) {
     // A real DOM owner can be observed before its target attachment is admitted.
-    // Once actual attachment was observed, absence is genuine disappearance.
+    // Once attachment was observed, absence is disappearance.
     if (attached) {
       Complete(batch->owner, false, "Native aggregate snapshot child frame detached");
       return;

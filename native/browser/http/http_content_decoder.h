@@ -18,9 +18,9 @@
 #include <zlib.h>
 #include <brotli/decode.h>
 namespace suitecut {
-// Incremental HTTP *content* decoding. The caller supplies actual transfer-
+// Incremental HTTP *content* decoding. The caller supplies transfer-
 // decoded body bytes, owns the original HTTP deadline, and retains this owner
-// until its genuine transport callback/cancel returns. Only the deflate format
+// until its transport callback/cancel returns. Only the deflate format
 // probe (bytes before the first decoded output) is retained; response bodies
 // are delivered incrementally. suitecut sets no memory, size or chain limit.
 class NativeHTTPContentDecoder {
@@ -148,7 +148,7 @@ class NativeHTTPContentDecoder {
           return false;
         }
         // Input can be exhausted while output remains pending in zlib. Drain it
-        // before accepting another body callback or testing genuine EOF.
+        // before accepting another body callback or testing EOF.
         while (!z.avail_in && !z.avail_out && !finished) {
           z.next_out = output.data();
           z.avail_out = static_cast<uInt>(output.size());
@@ -208,7 +208,7 @@ class NativeHTTPContentDecoder {
         }
       }
       if (kind == Kind::Deflate && !raw_deflate && produced == 0) {
-        // Retain the format probe until an actual wrapped decoder accepts
+        // Retain the format probe until a wrapped decoder accepts
         // output. A legal raw stream can begin with a valid CMF/FLG pair; do
         // not guess its format from those two bytes.
         prefix.append(reinterpret_cast<const char*>(input.data()), input.size());

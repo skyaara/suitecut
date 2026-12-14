@@ -91,7 +91,7 @@ const char* MediaName(CefContextMenuParams::MediaType type) {
 
 // The focused <select> of the page or a same-origin frame in it, as the
 // popup Chromium just opened for it shows it. Cross-origin frames are not
-// read ({crossOrigin: true}): their popup is drawn into the frame as before.
+// read ({crossOrigin: true}): their popup is drawn into the frame.
 constexpr char kReadSelect[] = R"JS((() => {
   let d = document, e = d.activeElement, x = 0, y = 0;
   while (e && (e.localName === 'iframe' || e.localName === 'frame')) {
@@ -286,7 +286,7 @@ auto Source::RunContextMenu(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> f
 
 // The popup Chromium opened for a <select>: read its options, close the
 // popup, and send them as a menu. A popup that is not a readable select is
-// drawn into the frame as before.
+// drawn into the frame.
 auto Source::SelectPopupOpened() -> void {
   popup_held_ = true;
   const int menu = ++menu_sequence_;

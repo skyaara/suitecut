@@ -45,7 +45,7 @@ class SuiteCutArtifactController {
     std::vector<Restoration> root;
     bool documents = false, physical_view = false;
   };
-  // A true return transfers actual dirty-resource cleanup to Source. Its done
+  // A true return transfers dirty-resource cleanup to Source. Its done
   // callback is a physical restoration barrier, not a logical cancellation ACK.
   // false means the owner is an ordinary capture and the legacy path applies.
   using AssertionCleanup = std::function<bool(int, AssertionCleanupPlan, Callback)>;
@@ -169,7 +169,7 @@ class SuiteCutArtifactController {
     const auto found = jobs_.find(owner);
     if (found == jobs_.end()) return;
     // Remove the logical record before any cleanup callback may synchronously
-    // reenter Source::Complete/Cancel. Actual capture/restoration latches below
+    // reenter Source::Complete/Cancel. Capture/restoration latches below
     // are independent and still hold the native pipeline.
     auto job = std::move(found->second);
     jobs_.erase(found);
@@ -186,7 +186,7 @@ class SuiteCutArtifactController {
               owner, std::move(plan), [this, owner, token](bool ok, const std::string&) {
                 if (restoration_owner_ != owner || restoration_token_ != token) return;
                 // A failed restore cannot hand modified resources to another
-                // capture. Source retains the failure and posts actual teardown.
+                // capture. Source retains the failure and posts teardown.
                 if (!ok) return;
                 restoration_owner_ = 0;
                 restoration_token_ = 0;
@@ -237,7 +237,7 @@ class SuiteCutArtifactController {
     // Logical reset cannot acknowledge assertion capture or restoration work.
     // Source's independent scope also retains each raw native receipt.
   }
-  // Only actual Source OnBeforeClose may supply this transport boundary.
+  // Only Source OnBeforeClose may supply this transport boundary.
   void AssertionChannelClosed() {
     physical_input_.reset();
     physical_owner_ = 0;
@@ -245,7 +245,7 @@ class SuiteCutArtifactController {
     restoration_owner_ = 0;
     restoration_token_ = 0;
   }
-  // Native trace readbacks share the actual capture pipeline with public
+  // Native trace readbacks share the capture pipeline with public
   // screenshot/PDF operations. Logical trace cancellation never releases this
   // reservation: Source calls ReleaseExternalCapture on the real reply/close.
   bool ExternalCaptureAvailable() const {
@@ -320,7 +320,7 @@ class SuiteCutArtifactController {
     Dict viewport_metrics = {};
   };
   static Dict ViewportMetrics(const Job& job) {
-    // Mobile layout innerWidth can differ from the actual device viewport.
+    // Mobile layout innerWidth can differ from the device viewport.
     // Restore the admitted native dimensions, not that renderer observation.
     if (job.viewport_metrics) return job.viewport_metrics->Copy(false);
     auto params = CefDictionaryValue::Create();
@@ -413,7 +413,7 @@ class SuiteCutArtifactController {
       return;
     }
     found->second.waiting_fonts = true;
-    // Screenshots have a paint barrier after their actual preparation. Only
+    // Screenshots have a paint barrier after their preparation. Only
     // PDF and user hooks need a rendered observation before that preparation.
     // This promise changes no DOM, even if it settles late.
     const bool wait_for_paint = found->second.config->GetString("action") == "pdf" ||
@@ -672,7 +672,7 @@ class SuiteCutArtifactController {
                   jobs_.at(owner).waiting_fonts = false;
                   jobs_.at(owner).viewport_width = width;
                   jobs_.at(owner).viewport_height = height;
-                  // Root finite-animation events have now run. Prepare actual descendants
+                  // Root finite-animation events have now run. Prepare descendants
                   // before another rendered root observation and element/mask geometry.
                   if (!jobs_.at(owner).documents_ready && prepare_documents_) {
                     PrepareDocuments(owner);
@@ -964,7 +964,7 @@ class SuiteCutArtifactController {
       physical_owner_ = 0;
       physical_token_ = 0;
     }
-    // An assertion owns the actual capture response even after logical Cancel
+    // An assertion owns the capture response even after logical Cancel
     // removed this job. It must validate late PNGs and drain native pixel work.
     if (screenshot && assertion_captured_ && assertion_captured_(owner, token, ok, json)) {
       Pump();

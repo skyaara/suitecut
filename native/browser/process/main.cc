@@ -116,7 +116,7 @@ static int RunSuiteCutBrowserMain(
   CefShutdown();
   writer.Stop();
 #if defined(__linux__)
-  // Actual process shutdown boundary, not idle, CloseReceipt or physical exit.
+  // Process shutdown boundary, not idle, CloseReceipt or physical exit.
   if (runner_process_endpoint->Enabled() && !runner_process_endpoint->WriteShutdownReached(0)) {
     std::fprintf(stderr, "Native runner process shutdown-boundary receipt write failed\n");
     return 1;

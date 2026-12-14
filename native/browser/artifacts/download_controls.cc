@@ -156,7 +156,7 @@ class DownloadResourceHandler : public CefResourceRequestHandler {
                               CefRefPtr<CefRequest> request, CefRefPtr<CefResponse> response,
                               URLRequestStatus status, int64_t received) override {
     if (std::getenv("SUITECUT_NATIVE_RESOURCE_DIAGNOSTICS")) {
-      // Actual CEF callback identity only; never associate it to a CDP record
+      // CEF callback identity only; never associate it to a CDP record
       // by URL, frame proximity or timing. Log neither headers nor body bytes.
       static std::atomic<unsigned> count{0};
       auto ordinal = count.load(std::memory_order_relaxed);
@@ -375,7 +375,7 @@ void DownloadControls::QueueFinish(std::shared_ptr<Record> record) {
   if (record->physical_settled || record->finish_queued) return;
   record->finish_queued = true;
   // DownloadItem observer delivery is still on the stack in a CEF callback.
-  // Profile destruction must wait for that actual UI callback to return.
+  // Profile destruction must wait for that UI callback to return.
   const auto weak = weak_from_this();
   CefPostTask(TID_UI, new DownloadTask([weak, record] {
                 if (const auto self = weak.lock()) {
@@ -389,7 +389,7 @@ void DownloadControls::Finish(std::shared_ptr<Record> record) {
   if (record->files && record->files->HasOpenDescriptor()) return;
   if (record->complete && record->failure.empty() && record->files) try {
       const auto size = record->files->Complete();
-      // Accounting follows the actual completed size; there is no byte limit.
+      // Accounting follows the completed size; there is no byte limit.
       if (!record->quota) {
         record->failure = "Native completed download lost its byte accounting";
         record->complete = false;

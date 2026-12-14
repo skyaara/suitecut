@@ -12,7 +12,7 @@
 #include <vector>
 #include "trace/trace_journal.h"
 namespace suitecut {
-// Logical phase scheduling only. Source retains every actual protocol callback
+// Logical phase scheduling only. Source retains every protocol callback
 // and its external screenshot lease after these original deadlines expire.
 class TracePhaseControls final : public std::enable_shared_from_this<TracePhaseControls> {
  public:
@@ -33,7 +33,7 @@ class TracePhaseControls final : public std::enable_shared_from_this<TracePhaseC
   struct Hooks {
     std::function<double()> now;
     std::function<bool(TraceJournal::Lease)> current;
-    // false means the genuine native pipeline is busy; no callback was issued.
+    // false means the native pipeline is busy; no callback was issued.
     std::function<bool(const Request&, Reply)> read;
     std::function<void(const Request&, Result)> captured;
     std::function<void(TraceJournal::Lease, const std::string&)> error;

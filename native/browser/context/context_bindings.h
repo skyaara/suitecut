@@ -8,7 +8,7 @@
 #include <utility>
 
 // Context-owned registrations are independent of pages/documents. Native Source
-// controllers borrow their identity and own actual Runtime/renderer installations.
+// controllers borrow their identity and own Runtime/renderer installations.
 class SuiteCutContextBindings {
  public:
   struct Entry {

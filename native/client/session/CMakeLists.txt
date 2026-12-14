@@ -13,8 +13,8 @@ if(NOT SUITECUT_CLIENT_BUILD_SESSION)
 endif()
 
 # suitecut-session, the product service, and suitecut-shared-session, the same
-# program under the name embedding apps already run (Napdock's helper checks
-# that exact path in its bundle). Both are built from one set of objects.
+# program under the name existing embedding apps already look for in their
+# bundle. Both are built from one set of objects.
 add_library(suitecut_session_objects OBJECT host.cpp protocol.cpp main.cpp)
 target_compile_definitions(suitecut_session_objects PRIVATE SUITECUT_SESSION_VERSION="${PROJECT_VERSION}")
 target_link_libraries(suitecut_session_objects PRIVATE suitecut_session_socket OpenSSL::Crypto)

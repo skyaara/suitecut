@@ -96,7 +96,7 @@ class InitSnapshotWire {
 
 // UI-thread physical receipt accounting. Abort/timeout is a logical event only.
 // Installation ACK settles the public registration but keeps the shared region
-// charged. Only an actual receiver region-release receipt (and installation
+// charged. Only a receiver region-release receipt (and installation
 // ACK), or real renderer-epoch death, retires those bytes. A watchdog event
 // requests teardown; it never fabricates either physical receipt.
 class InitSnapshotReceipts {
@@ -188,7 +188,7 @@ class InitSnapshotReceipts {
     return true;
   }
   // For an already accepted current region, ask the receiver to discard it.
-  // No entry is removed until Released or actual renderer death follows.
+  // No entry is removed until Released or renderer death follows.
   bool Retire(uint64_t transfer, double now) {
     auto found = receipts_.find(transfer);
     if (found == receipts_.end() || !ValidNow(now) || !found->second.acknowledged ||
@@ -197,7 +197,7 @@ class InitSnapshotReceipts {
     if (!found->second.retirement) found->second.retirement = now + kRetirementGrace;
     return true;
   }
-  // Invoke only after an actual positive install ACK establishes this owner's
+  // Invoke only after a positive install ACK establishes this owner's
   // newer version. A superseded mapping stays charged until its release ACK;
   // the watchdog only requests real teardown if that receipt never arrives.
   size_t RetireSuperseded(const InitSnapshotOwner& owner, uint64_t installed_version, double now) {
@@ -249,7 +249,7 @@ class InitSnapshotReceipts {
         return true;
     return false;
   }
-  // Actual installed current regions remain physically owned while a worker
+  // Installed current regions remain physically owned while a worker
   // page is retained. This observes existing receipt state; it retires nothing.
   struct AcceptedWorkSnapshot {
     size_t stable_mappings = 0, pending_receipts = 0;

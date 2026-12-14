@@ -93,7 +93,7 @@ inline HTTPConnectionTiming CaptureHTTPTiming(CURL* handle, double start, bool s
     result.secure_connection_start = secure ? HTTPCurlTime(handle, CURLINFO_CONNECT_TIME_T) : -1;
     result.connect_end = ready;
   }
-  // libcurl's protocol-ready boundary is the actual connection handoff to the
+  // libcurl's protocol-ready boundary is the connection handoff to the
   // request sender, and represents both connection readiness and request start.
   result.request_start = ready;
   result.response_start = HTTPCurlTime(handle, CURLINFO_STARTTRANSFER_TIME_T);

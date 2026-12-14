@@ -15,13 +15,13 @@
 // While a window that shows prompts is connected (the session subscribes the
 // page), each such request's CEF callback is held here until it is answered,
 // the page resets or closes it, or the subscription ends. There is no deadline
-// of SuiteCut's own. An unsubscribe answers every held request as today's
+// of SuiteCut's own. An unsubscribe answers every held request as the default
 // policy would have. With no subscription, nothing is held and callers apply
-// today's policy at once.
+// the default policy at once.
 //
 // Events: {"id","kind","state":"opened",...} when held, and
 // {"id","kind","state":"closed","reason":R} when it leaves, with R one of
-// "answered", "policy" (today's policy answered it), "reset" (the page or
+// "answered", "policy" (the default policy answered it), "reset" (the page or
 // Chromium dropped the request). An answer's contents are never copied into
 // an event, so a password does not leave this object.
 class SuiteCutPersonPrompts {
@@ -32,7 +32,7 @@ class SuiteCutPersonPrompts {
     // Gives |answer| to CEF and returns "", or returns why the answer does not
     // fit (the request stays held). Never names a secret.
     std::function<std::string(Dict answer)> answer;
-    std::function<void()> policy;  // today's answer
+    std::function<void()> policy;  // the default answer
     std::function<void()> cancel;  // the request is gone: release its callback
     std::string key;               // matches a dismissal (permission prompt id)
     bool document = false;         // a navigation drops it
@@ -67,7 +67,7 @@ class SuiteCutPersonPrompts {
     emit_(info);
     return true;
   }
-  // {"policy":true} answers it as today's policy would.
+  // {"policy":true} answers it as the default policy would.
   bool Answer(const std::string& id, Dict answer, std::string& error) {
     const auto found = pending_.find(id);
     if (found == pending_.end()) {

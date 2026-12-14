@@ -54,7 +54,7 @@ bool ActionNavigationEvent(const std::string& method, Dict data) {
   (void)inserted;
   if (data->GetType("url") == VTYPE_STRING) intent->second.url = data->GetString("url");
   // A child click can navigate its parent, which then removes the child's old
-  // document. Transfer cancellation ownership to the actual navigation frame.
+  // document. Transfer cancellation ownership to the navigation frame.
   operation_frames_[mouse_input_] = frame;
   return true;
 }

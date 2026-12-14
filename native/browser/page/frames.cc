@@ -299,7 +299,7 @@ auto Source::DetachFrame(const std::string& root) -> void {
   for (const int id : canceled) {
     const auto input = input_work_.find(id);
     // A synchronous click handler may remove its own frame. Once the final
-    // release has actually entered Chromium, retain the original operation
+    // release has entered Chromium, retain the original operation
     // until its input ACK and renderer barrier; detachment is not that ACK.
     if (input != input_work_.end() && input->second->final_release_submitted)
       operation_frames_.erase(id);

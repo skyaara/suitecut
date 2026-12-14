@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Included inside Source. One original registry owner/deadline spans all real
-// paint gates, ArtifactController captures and bounded CPU comparison jobs.
+// paint gates, SuiteCutArtifactController captures and bounded CPU comparison jobs.
 struct ScreenshotComparisonSample {
   uint64_t generation = 0, sample = 0;
   Dict config;

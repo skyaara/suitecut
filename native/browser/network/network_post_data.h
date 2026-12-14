@@ -13,7 +13,7 @@ struct NativePostData {
   std::vector<uint8_t> bytes;
 };
 // CDP provides UTF8 text alongside exact base64 postDataEntries. Invalid UTF8
-// binary uploads must use the genuine bytes, never reconstructed replacement text.
+// binary uploads must use the bytes, never reconstructed replacement text.
 inline NativePostData CaptureNativePostData(CefRefPtr<CefDictionaryValue> request) {
   NativePostData result;
   if (request->GetType("postDataBase64") == VTYPE_STRING) {

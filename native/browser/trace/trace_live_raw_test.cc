@@ -117,7 +117,7 @@ int main() {
   TraceArchive view;
   assert(journal.Snapshot(first, view, error));
   assert(journal.After(first, 1, "{\"type\":\"after\",\"callId\":\"call@1\"}", error));
-  // Actual final writer uses the same path lease and resource namespace.
+  // Final writer uses the same path lease and resource namespace.
   auto state = live->Take(1);
   assert(state);
   TraceArchive final;
@@ -139,7 +139,7 @@ int main() {
   assert(Read(directory / "actual.network") == network &&
          Read(directory / "actual.trace").find("\"after\"") != std::string::npos);
   // Cancellation retains a physically queued job, rejects output, then permits
-  // another actual writer only after the queued native closure really runs.
+  // another writer only after the queued native closure really runs.
   assert(journal.StartChunk(1, "{\"type\":\"context-options\"}", error));
   const auto second = journal.Current(1);
   live->Open(second, "canceled");
@@ -160,7 +160,7 @@ int main() {
   assert(failures == 1 && live->PhysicalCount() == 1);
   run();
   assert(!std::filesystem::exists(directory / "expired.trace"));
-  // An actual path error is reported once; idle retries do not allocate an
+  // A path error is reported once; idle retries do not allocate an
   // unbounded stream of duplicate snapshots, and true completion settles it.
   {
     std::ofstream file(directory / "blocker");
@@ -183,7 +183,7 @@ int main() {
   }
   assert(background.empty() && !bad->NeedsTick());
   // No suitecut writer concurrency or byte budget: every dirty owner gets its
-  // own physical snapshot (formerly four, with the fifth left waiting).
+  // own physical snapshot.
   auto limited = std::make_shared<TraceLiveRaw>(hooks);
   const auto old_snapshots = snapshots;
   for (int context = 10; context < 15; ++context) {

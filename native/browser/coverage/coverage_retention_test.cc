@@ -64,7 +64,7 @@ int main() {
   assert(ranges->GetDictionary(3)->GetInt("startOffset") == 40 &&
          ranges->GetDictionary(3)->GetInt("endOffset") == 60 &&
          ranges->GetDictionary(3)->GetDouble("count") == 3);
-  // Equal text/URL never merges different actual contexts or script identities.
+  // Equal text/URL never merges different contexts or script identities.
   last = Chunk(2, 0, 2, two, 8);
   assert(Retention::JavaScript(
       Payload(first, last), [](int, const std::string&) { return true; }, output, error));
@@ -91,7 +91,7 @@ int main() {
   const auto duplicate =
       R"([{"startOffset":0,"endOffset":100,"count":2},{"startOffset":0,"endOffset":100,"count":1}])";
   assert(!Retention::JavaScript(Payload(Chunk(1, 0, 1, duplicate)), select, output, error));
-  // Identities, URLs and sources past the former 256/8192/8M-unit caps pass through whole.
+  // Large identities, URLs and sources pass through whole.
   {
     auto big = Chunk(1, 0, 1, one, 7, std::string(300, 's'));
     auto script = big->GetList("result")->GetDictionary(0);

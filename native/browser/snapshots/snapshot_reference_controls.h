@@ -14,11 +14,11 @@
 #include <vector>
 
 namespace suitecut {
-// Source passes only actual Inspector document/backend identities. This registry
+// Source passes only Inspector document/backend identities. This registry
 // never creates DOM IDs/attributes, queries author markup, or guesses a node.
-// Active references follow the same genuine backend node across successful
+// Active references follow the same backend node across successful
 // snapshots of the exact same document. Removed nodes lose their references.
-// Group replacement/cancellation retains actual physical ownership
+// Group replacement/cancellation retains physical ownership
 // until installation and release acknowledgments (or real channel destruction).
 class SnapshotReferences {
  public:
@@ -108,7 +108,7 @@ class SnapshotReferences {
     groups_.emplace(group->ticket, group);
     return group->ticket;
   }
-  // Source calls immediately before the genuine group-install command dispatch.
+  // Source calls immediately before the group-install command dispatch.
   bool Dispatched(uint64_t ticket) {
     auto group = Find(ticket);
     if (!group || group->dispatched || group->retiring) return false;
@@ -128,7 +128,7 @@ class SnapshotReferences {
     Remove(group);
     Pump();
   }
-  // Called exactly on actual command settlement. Even a failed installation can
+  // Called exactly on command settlement. Even a failed installation can
   // have created remote values, so its real group is released before retirement.
   bool Installed(uint64_t ticket, bool success, std::string array, double now) {
     auto group = Find(ticket);
@@ -276,7 +276,7 @@ class SnapshotReferences {
     return {group, found->second.second, std::move(lease)};
   }
   // Physical reads of installed staging/active groups need a lease too. The
-  // lease outlives logical cancellation and is released by the actual sender.
+  // lease outlives logical cancellation and is released by the sender.
   std::shared_ptr<void> Use(uint64_t ticket) {
     const auto group = Find(ticket);
     if (closed_ || failed_ || !group || !group->installed || group->array.empty() ||
@@ -310,7 +310,7 @@ class SnapshotReferences {
     for (const auto& group : candidates) Retire(group, now);
     Pump();
   }
-  // Actual session/context destruction is separate from logical cancellation.
+  // Session/context destruction is separate from logical cancellation.
   void ChannelDestroyed(const std::string& session) {
     std::vector<std::shared_ptr<Group>> candidates;
     for (const auto& [id, group] : groups_)
@@ -347,7 +347,7 @@ class SnapshotReferences {
     if (!expired.empty()) fatal_("Native snapshot reference physical retirement deadline exceeded");
     Pump();
   }
-  // Only actual Source/browser destruction calls this (including the controller
+  // Only Source/browser destruction calls this (including the controller
   // destructor after its real owner dies), never logical page.close. All calls
   // are serialized on the CEF UI thread, including process-global accounting.
   void Destroyed() {

@@ -9,7 +9,7 @@
 #include "debugger/developer_debugger_frame_scopes.h"
 
 namespace suitecut {
-// Explicit developer control of one actual document. This is separate
+// Explicit developer control of one document. This is separate
 // from raw Inspector ownership and from native bootstrap breakpoint capture.
 class DeveloperDebuggerControls {
  public:
@@ -28,19 +28,19 @@ class DeveloperDebuggerControls {
     // and factories. Never derive these from author protocol identifiers.
     std::function<uint64_t()> lease;
     std::string owner_namespace;
-    // Immutable actual Inspector channel captured by the Source adapter. An
+    // Immutable Inspector channel captured by the Source adapter. An
     // empty session is the real root channel, including same-process children.
     std::string inspector_session;
     // Agent-wide pause/step requests cannot target a child realm faithfully.
     // Frame adapters disable them before any pause is consumed or command sent.
     bool agent_controls = true;
-    // A non-frame adapter captures its actual target/Runtime unique-context.
+    // A non-frame adapter captures its target/Runtime unique-context.
     std::function<DebuggerDomains::DeveloperPauseDisposition(Dict)> target_pause_eligibility;
     std::function<Document()> current;
     // Optional native channel fence. Both hooks must be supplied together.
-    // Missing actual default metadata waits under the original open deadline;
+    // Missing default metadata waits under the original open deadline;
     // no lease or scope token is invented for that interval. A successful pin
-    // must identify the same actual root document/channel as current().
+    // must identify the same root document/channel as current().
     std::shared_ptr<FrameDebuggerScopes> scopes;
     std::function<bool(const Document&, FrameDebuggerScopes::Pin&)> scope_pin;
     // Called only by the captured channel arbiter, with the exact immutable
@@ -48,22 +48,22 @@ class DeveloperDebuggerControls {
     // continuations from another context may be borrowed by this controller.
     std::function<DebuggerDomains::DeveloperPauseDisposition(FrameDebuggerScopes::Token, Dict)>
         pause_eligibility;
-    // Validate actual observed script/context ownership; no ID spelling/URL
+    // Validate observed script/context ownership; no ID spelling/URL
     // inference. Return false for child/worker or an obsolete document.
     std::function<bool(Dict, const Document&)> owns_pause;
     std::function<bool(const std::string&, const Document&)> owns_script;
     // Also excludes only attested native script identities; matching author
     // sourceURL/embedder/hash tuples never attest native ownership.
     std::function<bool(const std::string&, const Document&)> owns_breakpoint_script;
-    // Selected actual metadata only; no Inspector command or source snapshot.
+    // Selected metadata only; no Inspector command or source snapshot.
     std::function<bool(const Document&, const std::string&, const uint64_t*, double,
                        DeveloperDebuggerScripts::Page&, std::string&)>
         script_page;
-    // Reply only at actual command ACK/real transport closure. A false return
+    // Reply only at command ACK/real transport closure. A false return
     // proves that dispatch was not admitted and cannot subsequently reply.
     std::function<bool(const std::string&, Dict, double, DebuggerDomains::Reply)> send;
     std::function<void()> wake;
-    // Must post genuine channel teardown. Calling this never retires receipts.
+    // Must post channel teardown. Calling this never retires receipts.
     std::function<void(const std::string&)> close_channel;
   };
   explicit DeveloperDebuggerControls(Hooks hooks);
@@ -77,7 +77,7 @@ class DeveloperDebuggerControls {
   void Changed();
   void RealmDestroyed(uint64_t actual_source_epoch);
   void Tick(double now);
-  // Actual root Inspector channel/Source closure, after native callback drain.
+  // Root Inspector channel/Source closure, after native callback drain.
   void Closed();
   bool NeedsTick() const;
   size_t PhysicalCount() const;

@@ -15,7 +15,7 @@
 #include "har/har_route_registration.h"
 #include "network/network_glob.h"
 namespace suitecut {
-// Actual context policy shared by public Sources and private worker brokers.
+// Context policy shared by public Sources and private worker brokers.
 // Target installers call only NetworkControls BindReplay/UnbindReplay. No page
 // identity is invented for a broker and no replay file is read by the SDK.
 class NativeContextHARRoutes {

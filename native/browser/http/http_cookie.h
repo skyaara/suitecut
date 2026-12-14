@@ -27,7 +27,7 @@ inline std::string CookieLower(std::string value) {
   return value;
 }
 // Raw response cookie attributes are parsed into the real CEF cookie manager;
-// response headers always remain the actual received fields, never jar output.
+// response headers always remain the received fields, never jar output.
 inline std::optional<NativeHTTPCookie> ParseNativeHTTPCookie(const std::string& raw,
                                                              const std::string& host,
                                                              const std::string& request_path,

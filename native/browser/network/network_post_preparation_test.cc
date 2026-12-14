@@ -79,7 +79,7 @@ int main() {
   assert(publication.Taken(token));
   publication.Clear();
   // Clearing metadata does not settle a physically dispatched native read or
-  // the original capture's receipt. Actual close settles it exactly once.
+  // the original capture's receipt. Close settles it exactly once.
   int outcome = 0, closed = 0;
   Preparation clearing(
       publication,
@@ -103,7 +103,7 @@ int main() {
   assert(reads.physical() == 0 && closed == 1 && outcome == 1);
   acks.back()(true, "{}");
   assert(closed == 1);
-  // A physical Network ID can be reused by a genuine redirect hop. Its late
+  // A physical Network ID can be reused by a redirect hop. Its late
   // getRequestPostData reply must never become the previous hop's body bytes.
   int unavailable = 0, physical = 0;
   Preparation::Data late;
@@ -134,7 +134,7 @@ int main() {
   assert(physical == 1);
   publication.Clear();
   // Archive ownership is distinct from logical metadata/data delivery. A
-  // genuine read receipt (including one after Clear) alone releases its pin.
+  // read receipt (including one after Clear) alone releases its pin.
   {
     Preparation::Data actual_data;
     Preparation::Receipt actual_receipt;
@@ -161,7 +161,7 @@ int main() {
   }
 
   // Source owns its request-body preparation. A retained admission hook must
-  // not keep that closed Source alive after the actual page channel retires.
+  // not keep that closed Source alive after the page channel retires.
   // Repeat enough distinct owners to expose a per-context leak under LSan.
   for (int iteration = 0; iteration < 10000; ++iteration) {
     struct Owner {

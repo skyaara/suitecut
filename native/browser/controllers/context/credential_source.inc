@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Included inside Source. All private commands retain physical ownership until
-// the actual CDP acknowledgment, regardless of logical context cancellation.
+// the CDP acknowledgment, regardless of logical context cancellation.
 std::shared_ptr<suitecut::CredentialPage> credentials_;
 void CredentialPrepare() {
   const auto store = engine_.contexts()->CredentialReadyStore();

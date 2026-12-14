@@ -161,7 +161,7 @@ Json layer_json(const LayerView& view) {
 }
 
 // The engine command for a person's history step: the engine names each by
-// the Playwright call it is.
+// the page API call it is.
 Json history_fields(const std::string& history) {
   if (history == "back") return Json{{"command", "historyBack"}, {"api", "page.goBack"}};
   if (history == "forward") return Json{{"command", "historyForward"}, {"api", "page.goForward"}};

@@ -106,7 +106,7 @@ int main(int argc, char** argv) {
       }
       rejects([&] { transport->wait_ready(2, 2ms); }, "Closed page retained readiness cache");
       // Deterministic seeded payload fuzz, including binary-safe escaped JSON
-      // and one-byte packet fragmentation, uses actual child pipe I/O.
+      // and one-byte packet fragmentation, uses child pipe I/O.
       std::mt19937 random(17);
       for (int round = 0; round < 600; ++round) {
         std::string value;

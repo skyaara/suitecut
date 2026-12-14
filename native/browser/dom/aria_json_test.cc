@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Fixed native serializer controller, controlled Inspector receipts and genuine
+// Fixed native serializer controller, controlled Inspector receipts and
 // production SelectorWait physical/group leases; no browser parity claim.
 #include <cassert>
 #include <functional>

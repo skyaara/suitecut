@@ -144,7 +144,7 @@ int main() {
       Parse(
           R"({"requestId":"closing","hasExtraInfo":true,"response":{"url":"http://native.test/a","status":200,"headers":{}}})"),
       "child");
-  // The native command looks up the genuine generated identity, not the URL.
+  // The native command looks up the generated identity, not the URL.
   auto native = Parse(R"({"action":"responseHeaders"})");
   native->SetString("requestId", events.front()->GetDictionary("request")->GetString("id"));
   bool closed_called = false;

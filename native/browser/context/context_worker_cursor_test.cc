@@ -32,7 +32,7 @@ int main() {
   assert(book.Closed(*retry, 3));
   assert(book.ContextGone(1) && book.size() == 0);
 
-  // No context cap: cursors past the former 32 are admitted.
+  // No context cap: cursors for any number of contexts are admitted.
   for (int context = 1; context <= 40; ++context) {
     const auto lease = book.Acquire(context);
     assert(lease);

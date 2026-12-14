@@ -105,7 +105,7 @@ int main() {
   error.clear();
   assert(suitecut::NativeHARFiles::Read(path, action, read, error));
   assert(read->GetDictionary("log")->GetList("entries")->GetSize() == 1);
-  // Page close waits only the body reservations actually captured at admission.
+  // Page close waits only the body reservations captured at admission.
   // A later unrelated response cannot extend that original native close scope.
   recorder->Removed(1);
   assert(recorder->Configure(2, options, error));
@@ -149,7 +149,7 @@ int main() {
   assert(recorder->Physical() == 0 && recorder->ContextReady(3));
   assert(recorder->Error(3) == "Native HAR original context close file deadline exceeded");
   // Removal/Clear release original page/context close continuations exactly
-  // once while genuine body callbacks remain owned until their real replies.
+  // once while body callbacks remain owned until their real replies.
   now = 20;
   assert(recorder->Configure(4, options, error));
   suitecut::NativeHARCapture::BodyReply retained;

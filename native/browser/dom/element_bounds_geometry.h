@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cmath>
 namespace suitecut {
-// Project actual Inspector viewport coordinates through the real parent frame
+// Project Inspector viewport coordinates through the real parent frame
 // content quad. All four selected-node corners use one captured frame transform.
 // No DOM rectangle, browser identity or missing point is synthesized here.
 inline bool MapElementBoundsQuad(const std::array<double, 8>& points,

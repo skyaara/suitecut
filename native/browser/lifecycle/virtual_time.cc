@@ -11,7 +11,7 @@ namespace {
 // double seconds and then converted to milliseconds by Source. Below 2^50us
 // all three binary64 conversions (including reconstruction) together lose
 // less than half a microsecond, so
-// nearest-integer conversion recovers the actual native tick. The wider 2^53
+// nearest-integer conversion recovers the native tick. The wider 2^53
 // integer bound alone cannot guarantee that round trip.
 constexpr uint64_t kMaximumExactNativeMicroseconds = (uint64_t{1} << 50) - 1;
 constexpr double kMaximumRunForMilliseconds =
@@ -117,7 +117,7 @@ void NativeVirtualTime::Start(double now) {
       if (active_ || closing_) return;
       continue;
     }
-    // Idempotent pause uses a previously genuine renderer pause ACK. Only the
+    // Idempotent pause uses a previously renderer pause ACK. Only the
     // FIFO head can take this path, after the earlier physical owner retired;
     // a queued pause never bypasses an in-flight advance or cleanup fence.
     if (request.action == Action::Pause && paused_) {
@@ -169,7 +169,7 @@ void NativeVirtualTime::Retire(double now, bool success, const std::string& erro
 void NativeVirtualTime::FailClosed(const std::string& error) {
   if (closing_) return;
   closing_ = true;
-  // Retain the physical owner and queue until genuine target destruction.
+  // Retain the physical owner and queue until target destruction.
   hooks_.close(error);
 }
 void NativeVirtualTime::Acknowledge(uint64_t token, bool ok, double now,
@@ -251,7 +251,7 @@ void NativeVirtualTime::Acknowledge(uint64_t token, bool ok, double now,
         FailClosed("Native virtual-time actual performance observation failed");
         return;
       }
-      // Budget events carry no nonce. Compare reconstructed actual native
+      // Budget events carry no nonce. Compare reconstructed native
       // microsecond ticks exactly: a one-tick-early stale event cannot settle.
       const auto measured = NativeTicks(*performance);
       if (!measured) {

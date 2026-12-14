@@ -215,7 +215,7 @@ void dispatch_key(CdpRuntime& runtime, CdpPage& page, const Key& key, bool down,
   }
 #if defined(__APPLE__)
   // CDP does not run Cocoa's menu/key-binding dispatch for Command+A. Send
-  // Chromium's native editing command with the genuine key-down event.
+  // Chromium's native editing command with the key-down event.
   if (down && page.modifiers == 4 && key.code == "KeyA")
     params["commands"] = Json::array{"selectAll"};
 #endif

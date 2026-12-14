@@ -5,7 +5,7 @@
 #include <vector>
 
 // Authored scanner for selector syntax only. JSON nesting is decoded
-// solely to choose genuine native execution worlds, never to rewrite values.
+// solely to choose native execution worlds, never to rewrite values.
 class SuiteCutQueryRealms {
  public:
   static std::vector<std::string> Engines(std::string_view selector) {

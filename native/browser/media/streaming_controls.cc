@@ -83,8 +83,8 @@ void StreamingControls::QueueStarted(const std::string& id, const StreamPipeline
     if (record.startup_queued) return;
     record.startup_queued = true;
   }
-  // Repeated actual network attempts cannot accumulate owning-thread tasks
-  // while CEF is occupied. Retain one bounded latest genuine readiness record.
+  // Repeated network attempts cannot accumulate owning-thread tasks
+  // while CEF is occupied. Retain one bounded latest readiness record.
   const auto weak = weak_from_this();
   hooks_.dispatch([weak, id] {
     if (auto controls = weak.lock()) controls->Started(id);
@@ -105,7 +105,7 @@ void StreamingControls::Started(const std::string& id) {
     if (record.phase != "stopping") record.phase = "streaming";
     result = record.pipeline->Snapshot();
     // A queued physical completion may follow this UI task. The original
-    // readiness callback is tied to genuine encoded progress, not that later
+    // readiness callback is tied to encoded progress, not that later
     // result or a successful pipe write alone.
     if (!result.encoded_progress_observed) result = startup;
     page = record.owner_page;
@@ -211,7 +211,7 @@ void StreamingControls::Select(const std::string& id, int page, int context, int
       throw std::invalid_argument("Native stream source geometry or ownership is incompatible");
     if (record.selected_page == page) return;
     // Dispatch, source selection and queue clearing share the manager lock so
-    // an old frame/audio callback cannot enter after the actual page switch.
+    // an old frame/audio callback cannot enter after the page switch.
     record.pipeline->SwitchSource();
     record.selected_page = page;
     record.selected_context = context;

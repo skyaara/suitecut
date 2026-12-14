@@ -13,7 +13,7 @@
 
 namespace suitecut {
 // UI-thread-only. Logical cancellation never retires a dispatched override.
-// The sender retains its callback until actual CDP reply/target destruction.
+// The sender retains its callback until CDP reply/target destruction.
 class NativeIdleControls : public std::enable_shared_from_this<NativeIdleControls> {
  public:
   struct State {
@@ -25,7 +25,7 @@ class NativeIdleControls : public std::enable_shared_from_this<NativeIdleControl
   using Sessions = std::function<std::vector<std::string>()>;
   using Live = std::function<bool(const std::string&)>;
   // Source uses this only for a retained native callback. Its destructor is
-  // reached on actual target close, never logical operation cancellation.
+  // reached on target close, never logical operation cancellation.
   class Receipt {
    public:
     explicit Receipt(Result done) : done_(std::move(done)) {}
@@ -162,7 +162,7 @@ class NativeIdleControls : public std::enable_shared_from_this<NativeIdleControl
             [self = shared_from_this(), work, session](bool ok, const std::string& error) {
               if (self->active_ != work) return;
               self->physical_ = false;
-              // Even an expired/canceled root command can genuinely have applied.
+              // Even an expired/canceled root command can have applied.
               // Record that native fact before admitting the next serialized change.
               if (ok && session.empty() && !self->closed_) self->state_ = work->state;
               if (self->closed_) {

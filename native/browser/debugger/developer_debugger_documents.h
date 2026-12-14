@@ -30,7 +30,7 @@ class FrameDebuggerDocuments {
   FrameDebuggerDocuments& operator=(const FrameDebuggerDocuments&) = delete;
 
   // Called only after a real accepted iframe attachment and parent validation.
-  // An identical receipt for a live attachment is idempotent. A genuinely new
+  // An identical receipt for a live attachment is idempotent. A new
   // attachment after Detached receives another checked native stamp.
   bool Attached(const std::string& session, const std::string& parent, const std::string& frame,
                 std::string& error) {
@@ -51,7 +51,7 @@ class FrameDebuggerDocuments {
     }
     if (attachment_serial_ >= limits_.generations)
       return Reject(error, "Native frame debugger attachment generation exhausted");
-    // Validate ancestry from the actual accepted parent graph. Nothing follows
+    // Validate ancestry from the accepted parent graph. Nothing follows
     // frame/target ID spelling, URL or the separate network migration graph.
     auto ancestor = parent;
     for (size_t depth = 0; !ancestor.empty(); ++depth) {
@@ -75,7 +75,7 @@ class FrameDebuggerDocuments {
     observation.Complete();
     return true;
   }
-  // Actual root identity observation, not a request-supplied frame selection.
+  // Root identity observation, not a request-supplied frame selection.
   bool MainFrame(const std::string& actual_frame, std::string& error) {
     Observation observation(*this);
     if (!Available() || !Identity(actual_frame))
@@ -86,7 +86,7 @@ class FrameDebuggerDocuments {
     observation.Complete();
     return true;
   }
-  // Only a genuine default-context creation, or an explicitly restored actual
+  // Only a default-context creation, or an explicitly restored
   // Source default tuple after invalidation, may call this. Utility creation
   // and loader-only lifecycle events must not manufacture a new snapshot.
   bool DefaultCreated(const Snapshot& actual, std::string& error) {
@@ -121,7 +121,7 @@ class FrameDebuggerDocuments {
     observation.Complete();
     return true;
   }
-  // Initial frame-tree association can follow its actual context receipt.
+  // Initial frame-tree association can follow its context receipt.
   // Complete only that already-observed exact default tuple. A later loader
   // replacement invalidates it; this method never manufactures a new context.
   bool InitialFrameAssociated(const Snapshot& actual, uint64_t observed_document,
@@ -191,7 +191,7 @@ class FrameDebuggerDocuments {
                : found->second.serial;
   }
   // Logical invalidations only. Old immutable scope pins and accepted calls
-  // remain owned by FrameDebuggerScopes until their actual cleanup settles.
+  // remain owned by FrameDebuggerScopes until their cleanup settles.
   void FrameInvalidated(const std::string& frame) {
     const auto found = documents_.find(frame);
     if (found != documents_.end()) Erase(found);
@@ -256,7 +256,7 @@ class FrameDebuggerDocuments {
 
  private:
   // Marks failed/throwing accepted metadata unavailable while retaining prior
-  // storage accounting. It never purports to close the actual channel.
+  // storage accounting. It never purports to close the channel.
   class Observation {
    public:
     explicit Observation(FrameDebuggerDocuments& owner) : owner_(owner) {}

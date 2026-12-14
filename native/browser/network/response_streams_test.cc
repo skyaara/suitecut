@@ -25,7 +25,7 @@ int main() {
   assert(acks.empty());
   assert(stream.Start("child", "image", "Image", 100));
   assert(stream.physical() == 1);
-  // Genuine data events can be delivered before the enable reply; the actual
+  // Data events can be delivered before the enable reply; the
   // buffered prefix must still precede those already-observed streamed spans.
   stream.Data("child", "image", Chunk("/w=="));
   stream.Finished("child", "image", true);
@@ -46,7 +46,7 @@ int main() {
   assert(malformed.second == "{}");
   stream.Discard("parent", "image");
   assert(stream.bytes() == 0 && stream.entries() == 0);
-  // Expiry and logical ID replacement never release an actual pending ACK.
+  // Expiry and logical ID replacement never release a pending ACK.
   assert(stream.Start("old", "reuse", "Image", 10));
   stream.Tick(10);
   assert(stream.entries() == 0 && stream.physical() == 1);
@@ -92,7 +92,7 @@ int main() {
   acks[6](true, R"({"bufferedData":""})");
   assert(stream.physical() == 0);
   // Redirects sharing an already-streaming physical ID are deliberately
-  // excluded: a second buffered prefix could overlap genuine streamed spans.
+  // excluded: a second buffered prefix could overlap streamed spans.
   auto initial = CefDictionaryValue::Create();
   initial->SetString("requestId", "redirect");
   initial->SetString("type", "Image");

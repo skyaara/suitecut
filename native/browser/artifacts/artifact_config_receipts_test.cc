@@ -88,6 +88,6 @@ int main() {
     lease.reset();
     assert(!weak.expired());
     receipt = {};
-    assert(weak.expired());  // Actual channel close discards its real callbacks.
+    assert(weak.expired());  // Channel close discards its real callbacks.
   }
 }

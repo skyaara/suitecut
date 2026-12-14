@@ -127,6 +127,5 @@ RenderDocument, or from the process swap that BackForwardCache makes.
 
 ## Bot detection
 
-`.suitecut/bot-detection-custom-ui-2026-11-01/` holds the 2026-11-01 benchmark.
-It was driven through the removed TypeScript SDK and MCP server, with the same
+The 2026-11-01 benchmark was driven through the removed TypeScript SDK and MCP server, with the same
 five detectors, snapshot script and input as the 2026-10-20 runs.

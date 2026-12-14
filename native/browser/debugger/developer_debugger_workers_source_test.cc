@@ -18,7 +18,7 @@ static Dict JSON(const std::string& s) {
   assert(v);
   return v->GetDictionary();
 }
-// Actual production Source adapter + controllers and CEF graphs. Inspector
+// Production Source adapter + controllers and CEF graphs. Inspector
 // transport/worker observations are controlled, not a running browser proof.
 class Source {
  public:

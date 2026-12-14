@@ -57,7 +57,7 @@ int main() {
   changed = fields;
   changed[2].bytes[0] = 1;
   assert(!NativeHARMultipartEquivalent(left, type_a, Body(b, changed), type_b));
-  // Different quoting applies only to the actual outer boundary parameter.
+  // Different quoting applies only to the outer boundary parameter.
   const auto tiny = [](std::string_view boundary) {
     return "--" + std::string(boundary) +
            "\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\nactual\r\n--" +

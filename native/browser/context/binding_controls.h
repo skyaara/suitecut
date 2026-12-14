@@ -336,7 +336,7 @@ class BindingControls {
     const int context = data->GetInt("executionContextId");
     const auto found = contexts_.find({session, context});
     if (found == contexts_.end())
-      return;  // Only an actual default frame context can call a public binding.
+      return;  // Only a default frame context can call a public binding.
     const auto payload = data->GetString("payload").ToString();
     auto parsed = CefParseJSON(payload, JSON_PARSER_RFC);
     auto args = parsed ? parsed->GetDictionary() : nullptr;
@@ -593,7 +593,7 @@ class BindingControls {
               return;
             }
             // A failed dispatch/ack cannot assert that Chromium released its group.
-            // Retry boundedly; actual context/target destruction retires ownership.
+            // Retry boundedly; context/target destruction retires ownership.
             group->inflight = false;
             group->retry =
                 now_() + std::min<size_t>(1000, 25u << std::min<size_t>(group->attempts, 5));
@@ -630,7 +630,7 @@ class BindingControls {
               return;
             }
             // Private exceptions can allocate Inspector handles. Ownership persists
-            // through cancellation and until an actual release ack/context teardown.
+            // through cancellation and until a release ack/context teardown.
             ReleaseInstallerGroup(group);
             done(ok, json);
           });

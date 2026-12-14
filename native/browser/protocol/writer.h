@@ -33,7 +33,7 @@ class Writer {
   void Stop();
   void WorkChanged() noexcept;
   suitecut::AcceptedPublicationAudit& PublicationAudit() noexcept;
-  // Source must authenticate one actual Engine barrier before invoking this.
+  // Source must authenticate one Engine barrier before invoking this.
   // This only queues a cutoff packet on original stdout; it grants no idle.
   bool QueueWorkWatermark(std::shared_ptr<suitecut::AcceptedReaderWork> reader,
                           suitecut::NativeStreamCut reader_cut, uint64_t barrier);

@@ -9,7 +9,7 @@
 #include <utility>
 namespace suitecut {
 // Read-only positions, never a snapshot of source bytes or mutation authority.
-// The owner pins the actual debugger lease and exact current root document.
+// The owner pins the debugger lease and exact current root document.
 class DeveloperDebuggerScripts {
  public:
   struct Page {

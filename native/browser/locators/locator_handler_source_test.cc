@@ -118,7 +118,7 @@ class Source : public CefBaseRefCounted {
   }
   std::function<bool()> LocatorHandlerReferences(Dict, std::string&) {
     return [] { return true; };
-  }  // Actual snapshot identity controls live in Source.
+  }  // Snapshot identity controls live in Source.
   static bool ActionHookInteger(Dict d, const char* key, uint64_t& result) {
     const auto type = d->GetType(key);
     if (type != VTYPE_INT && type != VTYPE_DOUBLE) return false;

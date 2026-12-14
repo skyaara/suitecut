@@ -485,7 +485,7 @@ void RunScreenshotComparisonControlTests() {
     test.Empty();
   }
   {
-    // Actual initialized PNG decode above the former wire ceiling, without a
+    // Actual initialized PNG decode of a large image, without a
     // second base64 baseline copy. This proves native prepared admission only.
     auto noise = Solid(320, 240, 0, 0, 0);
     uint32_t state = 1234567;

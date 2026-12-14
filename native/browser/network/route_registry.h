@@ -138,7 +138,7 @@ class NativeRouteRegistry {
     return false;
   }
   // Looking at a native snapshot never consumes a context-global use. A host
-  // URL matcher must return its genuine result before Decide can admit it.
+  // URL matcher must return its result before Decide can admit it.
   std::optional<Candidate> Peek(Plan& plan) const {
     while (plan.next < plan.candidates.size()) {
       const auto index = plan.next;

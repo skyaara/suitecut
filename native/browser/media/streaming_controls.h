@@ -11,7 +11,7 @@
 #include <vector>
 namespace suitecut {
 // One Engine retains publisher processes even after an originating CEF page
-// logically closes. Selected pages must be actual pages in this same Engine.
+// logically closes. Selected pages must be pages in this same Engine.
 class StreamingControls : public std::enable_shared_from_this<StreamingControls> {
  public:
   using Reply = std::function<void(const std::string&, const StreamPipelineResult&)>;

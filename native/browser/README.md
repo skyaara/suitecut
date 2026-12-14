@@ -9,28 +9,19 @@ exposed remote-debugging port participates in capture.
 
 Programs drive the engine through the [C/C++ client SDK](../client/README.md).
 
-## Runtime modules and local qualification
+## Runtime modules
 
 Production code is organized into compiled `protocol/`, `runtime/`, `page/` and
 `process/` modules, with private controller fragments grouped by domain. See
 [architecture and ownership](ARCHITECTURE.md) and the
-[component build requirements](../../docs/building.md).
-
-The October 21 macOS ARM64 qualification passed the full 90-case
-[CEF regression package](../../tests/cef/README.md) with one worker, plus 30
-frame handoff repetitions under the original three-second deadline. The local
-checks cover navigation-close shutdown, frame metadata ordering and libc++
-completion ownership. All 23 module translation units also passed compiler
-checks without forced precompiled headers. These results are scoped to macOS
-27.0.1; the historical Linux checks in the [validation ledger](AUDIT.md) are
-separate evidence. CI builds the engine and runs its native checks on Linux and
-macOS ([CI and releases](../../docs/ci.md)).
-See [macOS packaging and signing](../../docs/native-full-runtime-macos.md).
+[component build requirements](../../docs/building.md). The real-browser
+[CEF regression package](../../tests/cef/README.md) exercises the engine, and CI
+builds it and runs its native checks on Linux and macOS
+([CI and releases](../../docs/ci.md)). See
+[macOS packaging and signing](../../docs/native-full-runtime-macos.md).
 
 The implementation transfers CPU BGRA or I420 buffers. It does **not** implement GPU
-texture sharing, hardware encoding, a desktop UI, or a complete browser-automation API.
-
-Build-by-build validation records are in the [validation ledger](AUDIT.md).
+texture sharing, hardware encoding or a desktop UI.
 
 ## Build
 
@@ -53,10 +44,8 @@ byte length and SHA-256; verify the archive against that checksum before extract
 Keep SDKs and outputs outside source control (for example under `.suitecut/`).
 CMake rejects an SDK whose CEF version differs from this pin.
 Builds do not silently fetch or update Chromium. Both 156.0.30 archives are
-checksum-verified, and the engine builds and runs against the macOS arm64 SDK.
-The Linux build and runtime evidence in [the validation ledger](AUDIT.md) was
-measured on the earlier 156.0.7 beta pin. See the ledger for exact scope, upstream failures, capture
-measurements, and the blocked whole-browser sanitizer experiment.
+checksum-verified.
+
 Fetch the exact [libyuv Git commit](libyuv-build.json) into `.suitecut/libyuv`.
 Gitiles-generated source archives vary in metadata between requests, so their
 compressed SHA-256 is not a stable pin. Git verifies the fetched objects; check
@@ -83,7 +72,7 @@ git -C .suitecut/libyuv checkout --detach FETCH_HEAD
 git -C .suitecut/libyuv rev-parse HEAD
 ```
 
-The pinned SDK targets this Linux x64 workspace. Build with:
+On Linux x64, build with:
 
 ```sh
 cmake -S native/browser -B .suitecut/native-build -G Ninja \
@@ -119,9 +108,8 @@ package (`libcurl4-openssl-dev` on Debian), plus libpsl headers and library
 (`libpsl-dev` on Debian; `libpsl` on macOS). CMake checks these dependencies;
 the independent API cookie policy uses curl's native URL punycode API and the
 actual public-suffix list. Associated/page request contexts use the genuine CEF
-cookie store. The current source gives independent API contexts a bounded native
-cookie jar; matching combined runtime verification is recorded separately in the
-validation ledger. Their backing CEF contexts still own actual origin storage.
+cookie store. Independent API contexts use a native cookie jar; their backing CEF
+contexts still own actual origin storage.
 Native credential generation/import additionally requires OpenSSL 3 Crypto and
 its development package (`libssl-dev` on Debian; `openssl@3` on macOS). CMake
 checks the version and links the native credential controller to Crypto.
@@ -165,48 +153,6 @@ number of active publishers. CEF
 surfaces, FFmpeg memory and separately retained SDK frames are additional.
 GPU texture sharing remains unimplemented.
 
-## Native screenshot comparison slice
-
-The ed097480 candidate adds `expectNative(page).toHaveScreenshot(pathOrPNG,
-options)` and the locator equivalent. Native C++ owns accepted-paint gates,
-consecutive decoded-RGBA stability, comparison retries, the original deadline,
-and image/job retirement. Expected baselines must be explicit PNG paths or
-Buffers; named runner baselines and update policies remain unfinished.
-
-Comparison uses SuiteCut's normalized Oklab distance with alpha composited over
-white, not an equivalence claim for another comparator's threshold or antialias
-policy. Both dimensions must agree. When both pixel and ratio limits are given,
-the stricter limit applies. Native image admission sets no PNG size, dimension,
-pixel or memory limit of suitecut's own; byte sizes must not overflow.
-Negation uses the native loop; timeout0 disables ordinary logical expiration.
-
-A changing page can time out without two equal captures. Its diagnostics retain
-the last fully admitted pre-deadline actual PNG and the difference from the
-explicit baseline, while reporting `stable:false`. Difference generation shares
-that capture's bounded native pixel job; timeout starts no additional capture or
-diagnostic job. Late CPU/UI completion cannot replace the published pair, and
-cancellation retains physical image ownership until the actual UI release. A
-difference canvas whose byte size would overflow is skipped.
-
-The d0def75c candidate accepts PNG Buffers through 24KiB chunks and
-readonly native file paths. Native preparation owns the original assertion
-deadline across configuration, chunks, actual file I/O, capture and comparison;
-client nonces permit cleanup after a lost preparation reply. Logical staging,
-file/image work and retained input have no count or byte limit of suitecut's own.
-Path workers check a genuine regular file, size and identity before/after reading, using
-O_NONBLOCK and CLOEXEC. Caller cancellation retires logical work while any real
-file/capture callback retains physical ownership until it settles.
-
-Actual public checks pass7 input and8 screenshot groups, including232989-byte
-PNG Buffer/path input and130KiB style configuration. Test-only pass-through syscall
-gates establish4 public held-file cases and shared2-worker queue/deadline behavior.
-The original authored wrong-transport counter check and its corrected checker are
-retained separately. See the hashed d0 scope index in AUDIT.md. A following SDK fix
-separates public failure publication from queued cleanup while retaining its
-canonical staging slot; controlled sender proofs are distinct from actual CEF
-admission. Ordinary screenshot/PDF large inline configuration remains separate
-work. Named baselines/update policies and offscreen OOPIF full-page capture retain
-their documented gaps.
 
 ## IPC protocol v1
 
@@ -241,7 +187,6 @@ SuiteCut's source is MIT licensed. CEF and Chromium retain their own licenses an
 third-party notices. SDK binaries are not committed.
 libyuv retains its BSD-3-Clause license. Keep `CEF-LICENSE.txt`, `CEF-CREDITS.html`,
 and `libyuv-LICENSE.txt` in any native binary distribution.
-See [AUDIT.md](AUDIT.md) for validation evidence and release limitations.
 
 The HTTP/1 surplus parser examines only raw incoming bytes actually observed
 past an agreed Content-Length, with no transfer encoding or bodyless method or
@@ -252,38 +197,48 @@ not wait for unseen bytes, log raw messages, or relabel orderly EOF as reset.
 Header continuations extend only their actual preceding field; derived cookie
 metadata commits complete field values after the real header section ends.
 
-The browser-control integration at `bf480072` built against pinned CEF156 and
-passed a bounded live scope for activation, mobile capture restoration, locator
-handlers, idle emulation, before-unload and native context video/file lifecycle.
-Ordinary MIDI overrides now reject explicitly: that content-setting type is not
-registered in this CEF build. The backlog that listed the remaining implementation and verification
-boundaries was a Node SDK document; it is on the `archive/node` branch.
-
 Default native builds leave component-check executables out of `all`. Explicit
 check targets still work; `-DSUITECUT_BUILD_BROWSER_CHECKS=ON` includes them in
 the default build.
 
-The current stock-CEF pass adds audited native handler callback I/O and native
-snapshot-reference registrations, permission-scope fixes and native-reported
-`browser.capabilities()` metadata. Custom-library candidates remain separately
-[isolated](cef-patches/README.md); ordinary builds do not apply or activate them.
-The current consolidated build/installation result remains
-`.suitecut/diagnostics/native-browser-build.json`; broad E2E/fuzz work is deferred.
+Custom-library candidates stay [isolated](cef-patches/README.md); ordinary builds do not apply or activate them. Backend-dependent features are enabled only when the actual protocol contract is present; see
+`docs/internals/cef-issues/README.md`. The stock library remains unchanged.
 
-The current implementation pass adds version-probed root-target WebSocket
-control, native file-mutation receipts/serialization, precise credential-import
-identity and retained-coverage interval/source helpers. Backend-dependent
-activation remains explicit; see
-`docs/internals/cef-issues/README.md`. Compilation is not full runtime parity.
+## macOS geolocation fallback
 
-The controller completion adds page/context WebSocket URL callbacks and target
-inheritance, WebSocket message staging, production retained-coverage lifecycle
-coordination, explicit original-widget mouse receipts, exact clock-document
-ownership, deduplicated acknowledged credential synchronization, and handler-driven
-recovery of another failed child page. Each optional backend is enabled only by
-its actual protocol contract. The stock library remains unchanged. See the current
-completion section in the active backlog for backend dependencies and the build
-receipt for the installed source revision.
+Chromium 156 on macOS (`GeolocationPermissionContextSystem`) turns a granted
+geolocation content setting into BLOCK while macOS denies location to
+suitecut-browser or Location Services is off, so `grantPermissions` plus
+`emulate_geolocation` would report "User denied Geolocation". Chrome automation
+avoids this with DevTools permission overrides, but `Browser.setPermission`
+cannot find a CEF request context's profile ("Failed to find browser context
+for id"; CEF contexts are unique off-the-record profiles that
+`DevToolsBrowserContextManager` doesn't know). This is CEF issue
+[#4379](https://github.com/chromiumembedded/cef/issues/4379), reproduced in
+cefclient 158.0.6 with `--request-context-per-browser`, so a CEF upgrade alone
+does not help.
+
+So, only in that state (a geolocation grant in the context, an emulated
+position, and CoreLocation reporting denied or restricted), each page session
+adds a JavaScript fallback with `Page.addScriptToEvaluateOnNewDocument`
+(`runImmediately`), in every frame of the page and its out-of-process frames,
+before page scripts. It answers `navigator.geolocation.getCurrentPosition`,
+`watchPosition` and `clearWatch`. The answers are `GeolocationPosition`s with
+`maximumAge`/`timeout` handling, and watchers see position updates. Clearing
+the emulation reports POSITION_UNAVAILABLE to watchers; revoking the grant
+reports PERMISSION_DENIED. `navigator.permissions.query({name:"geolocation"})`
+reports `granted` for granted top-level origins. Patched members keep their
+attributes and a native `toString`. Ungranted origins, invalid calls and every
+state without the fallback reach the native implementation. Clearing the
+emulation or the grant removes the script. When macOS allows location, or its
+answer is not yet determined (the engine answers that prompt from the grant),
+nothing is installed and the native path is unchanged. Workers have no
+`navigator.geolocation`; their `permissions.query` stays native. The decision
+and installer are `context/context_geolocation_fallback.{h,cc}`, and
+`SUITECUT_GEOLOCATION_SYSTEM_STATUS=denied` stands in for the OS answer in
+tests. Once CEF #4379 is fixed and `Browser.setPermission` reaches a context's
+profile, a per-context permission override should replace the fallback and the
+fallback should be removed.
 
 ## Automatic background workers
 

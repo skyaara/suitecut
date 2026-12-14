@@ -39,7 +39,7 @@ bool NativeDropManualCurrent(const std::shared_ptr<NativeDropPayload>& payload) 
 }
 void NativeDropRetired() {
   if (!native_drop_ || native_drop_->Busy()) return;
-  // Only actual terminal ACKs or actual ChannelClosed retire the core. Logical
+  // Only terminal ACKs or ChannelClosed retire the core. Logical
   // cancellation skips public success, but must release the same old manual
   // data after those receipts. Never clear a replacement incarnation/work/data.
   const auto payload = native_drop_payload_;

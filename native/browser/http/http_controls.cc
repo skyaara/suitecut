@@ -219,7 +219,7 @@ void SuiteCutHTTPControls::RouteFetchContext(int owner, BrowserContext browser, 
             result->SetInt("browserContextId", browser_context);
           }
           const bool owned = reply(accepted, result, error);
-          // The actual HTTP response exists, but an expired/canceled native pause
+          // The HTTP response exists, but an expired/canceled native pause
           // cannot expose or dispose it. Reclaim only this exact native cache row.
           if (accepted && result && !owned)
             if (const auto engine = weak.lock()) {
@@ -243,7 +243,7 @@ void SuiteCutHTTPControls::RouteFetchContext(int owner, BrowserContext browser, 
     return;
   }
   route_contexts_.erase(browser.id);
-  // Browser-linked creation is synchronous and uses the genuine native CEF
+  // Browser-linked creation is synchronous and uses the native CEF
   // context. No SDK setup request or separately reset fetch budget is needed.
   auto create = CefDictionaryValue::Create();
   create->SetString("action", "create");
@@ -814,7 +814,7 @@ void SuiteCutHTTPControls::CookiesReady(int owner, uint64_t generation, std::str
   const auto found = active_.find(owner);
   if (found == active_.end() || found->second->generation != generation) return;
   const auto state = found->second;
-  // This genuine cookie receipt can arrive after the owned HTTP deadline but
+  // This cookie receipt can arrive after the owned HTTP deadline but
   // before the Engine tick. Preserve HTTP timeout context in that ordering.
   if (state->deadline > 0 && hooks_.now() >= state->deadline) {
     Stop(owner, TimeoutError(owner));
@@ -1111,7 +1111,7 @@ void SuiteCutHTTPControls::Complete(int owner, uint64_t generation,
     const auto parsed = suitecut::ParseNativeHTTPCookie(raw, CefString(&parts.host).ToString(),
                                                         CefString(&parts.path).ToString(), now);
     if (!parsed) continue;
-    // There is no API top-level site to assign a genuine CHIPS key. An
+    // There is no API top-level site to assign a CHIPS key. An
     // unrecognized Partitioned response must never become an unpartitioned one.
     auto attributes = Lower(raw);
     bool partitioned = false;

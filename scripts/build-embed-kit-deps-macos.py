@@ -13,8 +13,8 @@ CURLU_PUNYCODE, libpsl for its cookie engine and GSS-API. It leaves out
 HTTP/2 and HTTP/3 (the engine accepts only HTTP/1.x answers), brotli and
 zstd (the engine decodes bodies itself), SSH and LDAP.
 
-  scripts/build-embed-kit-deps-macos.py fetch --work .suitecut/kit-deps
-  scripts/heavy.sh scripts/build-embed-kit-deps-macos.py build --work .suitecut/kit-deps
+  python3 scripts/build-embed-kit-deps-macos.py fetch --work .suitecut/kit-deps
+  python3 scripts/build-embed-kit-deps-macos.py build --work .suitecut/kit-deps
 
 `fetch` downloads and checks each archive; `build` (run it in the build
 slot) extracts each into its own folder and installs into WORK/prefix.

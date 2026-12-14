@@ -79,5 +79,5 @@ pnpm site:build
 wrangler pages deploy site/dist --project-name suitecut --branch main
 ```
 
-Cloudflare builds use the default `https://suitecut.aakashreddy.com` origin and
+Cloudflare builds use the default `https://suitecut.dev` origin and
 `/` base. Check the home page and `/docs` after publishing.

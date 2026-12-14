@@ -12,7 +12,7 @@ int main() {
   assert(!scripts.Add(std::string("a\0b", 3), error));
   assert(error.find("NUL") != std::string::npos);
   assert(scripts.Bytes() == 0 && scripts.Version() == 0);
-  // Larger than the old 64 KiB per-script cap and past the old 64 MiB total:
+  // Larger than 64 KiB per script and past 64 MiB in total:
   // there is no size or count limit, every script is kept whole.
   for (int i = 1; i <= 128; ++i) {
     assert(scripts.Add(std::string(65537, 'a'), error));

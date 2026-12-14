@@ -1067,7 +1067,7 @@ void Transport::close() {
 #ifndef _WIN32
   else if (state.pid > 0 && !state.child_exited) {
     // Thread creation can fail after a successful posix_spawn. This launch
-    // failure path still owns and reaps the actual child before removing data.
+    // failure path still owns and reaps the child before removing data.
     state.signal_group(SIGKILL);
     while (waitpid(state.pid, nullptr, 0) < 0 && errno == EINTR) {
     }

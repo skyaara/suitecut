@@ -54,7 +54,7 @@ void NativeWorkerDebuggerAttached(Dict actual, uint64_t before) {
     const auto attachment =
         NativeWorkerDebuggerAttachment(actual->GetString("sessionId").ToString());
     // WorkerAttached returns handled=true on validation failure too. Only the
-    // actually admitted map entry/new generation authenticates this receipt.
+    // admitted map entry/new generation authenticates this receipt.
     if (!attachment || attachment->generation <= before ||
         info->GetString("targetId") != attachment->target)
       return;
@@ -98,8 +98,8 @@ void NativeWorkerDebuggerRuntime(const std::string& method, Dict actual,
       }
       if (!aux->GetBool("isDefault")) return;
     }
-    // Match the existing actual worker-global context acceptance, adding the
-    // genuine uniqueId requirement. Never synthesize it from a numeric ID.
+    // Match the existing worker-global context acceptance, adding the
+    // uniqueId requirement. Never synthesize it from a numeric ID.
     if (!context || context->GetType("id") != VTYPE_INT ||
         context->GetType("uniqueId") != VTYPE_STRING) {
       NativeWorkerDebuggerMetadataUnavailable(
@@ -154,7 +154,7 @@ void NativeWorkerDebuggerChannelDrained(const std::string& session,
                                                       actual.generation);
 }
 void NativeWorkerDebuggerClosed() {
-  // Actual Source OnBeforeClose, after the shared domain/accepted callback drain.
+  // Source OnBeforeClose, after the shared domain/accepted callback drain.
   if (native_worker_debugger_documents_)
     native_worker_debugger_documents_->ObserverClosed(handle_namespace_,
                                                       native_frame_debugger_observer_);

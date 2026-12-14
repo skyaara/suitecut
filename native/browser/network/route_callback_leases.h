@@ -12,7 +12,7 @@
 #include <string>
 
 namespace suitecut {
-// UI-thread leases include transport-queued invocations and actually started
+// UI-thread leases include transport-queued invocations and started
 // host closures. Request timeout does not settle an authored asynchronous call.
 class NativeRouteCallbackLeases {
  public:
@@ -137,7 +137,7 @@ class NativeRouteCallbackLeases {
     NativePageRouteCallbackSelection result;
     if (!scope || scope > scope_serial_) return result;
     result.scope = scope;
-    // A context callback has its actual shared context registration; plain
+    // A context callback has its shared context registration; plain
     // Page handlers have no such policy. HAR replay is handled natively and
     // does not issue a language callback lease.
     for (const auto& [token, entry] : entries_)

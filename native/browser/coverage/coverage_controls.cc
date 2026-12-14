@@ -165,7 +165,7 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
           record->queue.clear();
           self->Owner(record, false, record->error);
         }
-        // A late startup ACK still describes a genuinely enabled domain. Its
+        // A late startup ACK still describes an enabled domain. Its
         // callback records those physical flags while Cleaning, then disables
         // them. Expired source reads can never admit late source bytes.
         const bool source_expired = call_expired && record->phase != Phase::Cleaning;
@@ -559,7 +559,7 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
       if (params->GetType("suitecutNativeOwned") == VTYPE_BOOL &&
           params->GetBool("suitecutNativeOwned"))
         return;
-      // Native CEF Eval carries an actual embedder resource name, no authored
+      // Native CEF Eval carries an embedder resource name, no authored
       // sourceURL directive, and the exact hash of the shared native source.
       // An author choosing a similar //# sourceURL remains author coverage.
       const auto native = native_scripts_.find(params->GetString("embedderName").ToString());
@@ -613,7 +613,7 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
     const auto source = record->second->sources.find(id);
     if (source == record->second->sources.end() || source->second.context != context) return;
     // Ownership is permanent for this recorded source epoch, even if its V8
-    // context dies before stop. Actual read callbacks remain physically held.
+    // context dies before stop. Read callbacks remain physically held.
     source->second.native_owned = true;
     const auto known = record->second->known_scripts.find({context, id});
     if (known != record->second->known_scripts.end()) known->second = false;
@@ -888,7 +888,7 @@ void CoverageControls::Impl::Cleanup(const std::shared_ptr<Record>& record) {
     return;
   if (!record->cleanup_deadline) record->cleanup_deadline = hooks_.now() + 30000;
   // Retained stop may return a sticky data error after already stopping.
-  // Domain disable is the actual idempotent retirement fence in either state.
+  // Domain disable is the idempotent retirement fence in either state.
   if (!record->reset) {
     record->precise = false;
     record->tracking = false;

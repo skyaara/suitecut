@@ -22,7 +22,7 @@ int main() {
           R"({"requestId":"exact-native-id","frameId":"actual-frame","type":"Document","request":{"url":"https://native.test/","method":"GET","headers":{}}})"),
       "");
   const auto logical = events.back()->GetDictionary("request")->GetString("id");
-  // The actual response is the first metadata to choose its renderer channel.
+  // The response is the first metadata to choose its renderer channel.
   // Its expected ExtraInfo belongs to the same physical request in the parent.
   controls.Event(
       "Network.responseReceived",

@@ -5,7 +5,7 @@
 #include "include/cef_callback.h"
 #include "include/cef_request_context.h"
 namespace suitecut {
-// This callback retains its actual request context until CEF reports completion.
+// This callback retains its request context until CEF reports completion.
 class NativeContextAuthenticationClear final : public CefCompletionCallback {
  public:
   NativeContextAuthenticationClear(CefRefPtr<CefRequestContext> context,

@@ -127,7 +127,7 @@ int main() {
                            canceled, error));
     assert(error.find("ENOTDIR") != std::string::npos);
   }
-  // A linked native resource must have actual captured bytes.
+  // A linked native resource must have captured bytes.
   TraceArchive bad;
   assert(bad.AddText("trace.trace",
                      "{\"type\":\"screenshot\",\"file\":\"screenshots/missing.png\"}\n", error));

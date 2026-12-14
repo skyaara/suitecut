@@ -13,7 +13,7 @@
 namespace suitecut {
 // Process-owned CEF UI-thread ledger. It observes real queue/send/reply/channel
 // boundaries independently of logical operation registries. Every table grows
-// with the actual work; a broken receipt poisons idle authority while existing
+// with the work; a broken receipt poisons idle authority while existing
 // backend behavior can continue normally.
 // It is one required Engine lane, never an Engine idle predicate by itself.
 class AcceptedInspectorWork {
@@ -79,7 +79,7 @@ class AcceptedInspectorWork {
     SUITECUT_GROWTH_CATCH { return PoisonTicket(); }
   }
   // Called immediately before the real CEF send, including deferred sends.
-  // A synchronous/reentrant actual reply can safely observe Submitted already.
+  // A synchronous/reentrant reply can safely observe Submitted already.
   bool Dispatch(const Ticket& ticket, std::string_view session) noexcept {
     auto* row = Find(ticket);
     if (!row || row->submitted || dispatches_ == UINT64_MAX) {
@@ -129,7 +129,7 @@ class AcceptedInspectorWork {
     return true;
   }
   // A native exception unwinds the send stack, but supplies no CEF accepted
-  // or refused receipt. Keep physical ownership until actual reply/close and
+  // or refused receipt. Keep physical ownership until reply/close and
   // poison idle authority rather than inventing a false send return.
   bool SendUnwound(const Ticket& ticket) noexcept {
     auto* row = Find(ticket);
@@ -176,7 +176,7 @@ class AcceptedInspectorWork {
       }
     return Reply::Unknown;
   }
-  // Only actual OnBeforeClose for this exact browser incarnation. A renderer
+  // Only OnBeforeClose for this exact browser incarnation. A renderer
   // termination, context clear, logical timeout or session detach is no receipt.
   bool ActualChannelClosed(Channel channel) noexcept {
     for (auto& value : channels_)
@@ -201,7 +201,7 @@ class AcceptedInspectorWork {
       }
     return false;
   }
-  // Actual Target.detachedFromTarget for one flattened child session. Chrome
+  // Target.detachedFromTarget for one flattened child session. Chrome
   // drops whatever that session was sent and never answers it, so this
   // detach is the only boundary those submitted commands will see. Commands
   // still queued are kept: sending them gets a session-not-found reply.
@@ -224,7 +224,7 @@ class AcceptedInspectorWork {
     }
     return retired;
   }
-  // Genuine CEF callback entry/stack return is a separate physical lane;
+  // CEF callback entry/stack return is a separate physical lane;
   // observing a reply cannot make its executing native callback idle.
   uint64_t BeginCallback(Channel channel) noexcept {
     if (!Current(channel) || next_callback_ == UINT64_MAX) {
@@ -337,7 +337,7 @@ class AcceptedInspectorWork {
     Channel channel;
     std::string session;
   };
-  // Every genuine child session detach, kept until its channel closes.
+  // Every child session detach, kept until its channel closes.
   bool Detached(Channel channel, std::string_view session) const noexcept {
     if (session.empty()) return false;
     for (const auto& slot : detached_)

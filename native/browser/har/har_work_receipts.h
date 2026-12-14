@@ -11,7 +11,7 @@
 #include <vector>
 #include "har/har_route_registration.h"
 namespace suitecut {
-// Native HAR work has no language callback token. Only its actual native
+// Native HAR work has no language callback token. Only its native
 // producer ACK or exact native channel-close boundary may settle this receipt.
 class NativeHARWorkReceipt {
  public:
@@ -44,7 +44,7 @@ class NativeHARWorkLeases {
   NativeHARWorkLeases() = default;
   NativeHARWorkLeases(const NativeHARWorkLeases&) = delete;
   NativeHARWorkLeases& operator=(const NativeHARWorkLeases&) = delete;
-  // Observation loss is not physical completion. Actual callback closures keep
+  // Observation loss is not physical completion. Callback closures keep
   // the state/archive alive even after the receiver object is destroyed.
   ~NativeHARWorkLeases() {
     for (const auto& [id, entry] : state_->entries) {
@@ -84,7 +84,7 @@ class NativeHARWorkLeases {
     return Admission{std::move(receipt), std::move(acknowledge), std::move(observe_failure)};
   }
   // Snapshot is exact policy identity, not URL/id/archive equality. The manager
-  // predicate must use the native context's actual admitted policy ownership.
+  // predicate must use the native context's admitted policy ownership.
   std::optional<NativeHARWorkSnapshot> Capture(
       const std::function<bool(const Policy&)>& matches) const {
     if (!matches) return {};

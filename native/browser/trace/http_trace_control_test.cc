@@ -97,7 +97,7 @@ int main() {
   now = 20;
   trace.Response(101, 55, response, all, "");
   trace.After(101, true, CefDictionaryValue::Create(), "");
-  // A genuine pending caller read must retain the same stop deadline and body
+  // A pending caller read must retain the same stop deadline and body
   // ownership until its native background callback physically retires.
   auto save = CefDictionaryValue::Create();
   save->SetString("path", (directory / "first.zip").string());
@@ -144,7 +144,7 @@ int main() {
     active.Handle(999, 1, config, 100,
                   [](bool ok, Dict, const std::string& error) { assert(ok && error.empty()); });
   }
-  // API disposal must retain actual canceled live writers until the accepted
+  // API disposal must retain canceled live writers until the accepted
   // native closure retires; another API context remains independently ready.
   {
     auto live_hooks = hooks;

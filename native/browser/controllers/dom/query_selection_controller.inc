@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Builtin selection reads genuine DOM/CSS in the isolated world in one atomic
+// Builtin selection reads DOM/CSS in the isolated world in one atomic
 // helper invocation. Author callbacks still receive wrappers for those exact
 // backend nodes in their original main world; no selector is rerun there.
 bool QueryBuiltinNodesInWorld(int id, Dict message, bool to_utility,
@@ -42,7 +42,7 @@ bool QueryBuiltinNodesInWorld(int id, Dict message, bool to_utility,
         params->SetBool("returnByValue", false);
         params->SetString("objectGroup", group);
         auto expression = QueryExpression(message);
-        // Immediate first-match handle APIs need only their actual first node.
+        // Immediate first-match handle APIs need only their first node.
         // Strict and array/user-function APIs retain their full match set.
         if (message->GetString("action") == "create" && !message->GetBool("all") &&
             !message->GetBool("strict") && message->GetType("queryFunction") != VTYPE_STRING)

@@ -255,7 +255,7 @@ class PristineDispatchFactories::Impl : public std::enable_shared_from_this<Impl
     for (const auto& [id, r] : records)
       if (r->owner.session == session && r->owner.source_epoch == epoch) selected.push_back(r);
     // Mark every affected record before invoking any reentrant waiter. This is
-    // actual V8 destruction, never synthesized session or command settlement.
+    // V8 destruction, never synthesized session or command settlement.
     for (const auto& r : selected) {
       r->realm_destroyed = true;
       r->group_possible = false;

@@ -93,8 +93,7 @@ observable author effects, coverage start and stop while paused, factory
 coexistence, default unowned behavior, and actual cancellation/close. Its cancel
 gate observes the actual pause-command ACK complete with an armed intent still
 physically reserved, then proves the reservation survives caller abort and
-retires only after a real later pause/resume. The official checker is
-`scripts/verify-native-developer-debugger.mjs` (on the `archive/node` branch).
+retires only after a real later pause/resume.
 
 The SDK forwards a later NativePage constructor abort to one
 canonical close for the exact returned native session. It retains that promise

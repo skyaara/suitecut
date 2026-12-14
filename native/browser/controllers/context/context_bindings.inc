@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Context registration owns identity/snapshot; Source owns actual CDP/renderer work.
+// Context registration owns identity/snapshot; Source owns CDP/renderer work.
 SuiteCutContextControls::Dict SuiteCutContextControls::BindingConfig(
     const SuiteCutContextBindings::Entry& entry) const {
   auto config = CefDictionaryValue::Create();
