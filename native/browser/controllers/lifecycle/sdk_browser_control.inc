@@ -133,14 +133,22 @@ bool SDKBrowserControl(int id, uint64_t generation, Dict message, const std::str
     return true;
   }
   if (command == "download") {
-    if (!SDKBrowserFields(id, message, {"path", "downloadId"})) return true;
+    // root: an agent's files root, which setDirectory and saveAs then keep to.
+    if (!SDKBrowserFields(id, message, {"path", "downloadId", "root"})) return true;
+    if (message->HasKey("root") && message->GetType("root") != VTYPE_STRING) {
+      Complete(id, false, "Native download root must be a path");
+      return true;
+    }
+    const std::string root =
+        message->HasKey("root") ? message->GetString("root").ToString() : std::string();
     if (action == "setDirectory" || action == "configure") {
       if (message->GetType("path") != VTYPE_STRING) {
         Complete(id, false, "Native download directory requires a path");
         return true;
       }
       std::string path, error;
-      if (!engine_.downloads()->SDKSetDirectory(context, message->GetString("path"), path, error)) {
+      if (!engine_.downloads()->SDKSetDirectory(context, message->GetString("path"), path, error,
+                                                root)) {
         Complete(id, false, error);
         return true;
       }

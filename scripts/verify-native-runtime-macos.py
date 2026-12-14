@@ -59,8 +59,9 @@ def main():
     checks.append('bundled media tools launch without Homebrew on PATH')
     sessions=Path(tempfile.mkdtemp(prefix='sc-mac-proof-',dir='/private/tmp'))
     # The fixture is a local file, which an agent's tools open only when the host allows it.
+    # The session's files root is the output directory, so the screenshot below may go there.
     base=[install/'bin/suitecut','--session-dir',sessions,'--session','proof','--timeout-ms','30000',
-          '--allow-schemes','http,https,about,data,file']
+          '--allow-schemes','http,https,about,data,file','--files-root',output]
     fixture=output/'control.html'
     fixture.write_text('''<!doctype html><title>Relocated runtime proof</title>
 <label>Name<input aria-label="Name"></label><button onclick="document.querySelector('output').textContent=document.querySelector('input').value">Save</button><output></output>''')

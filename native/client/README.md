@@ -294,9 +294,29 @@ directory (`--session-dir`, or the per-user default under
 `$XDG_RUNTIME_DIR` or `/tmp`), or the directory `--files-root DIR` names. Its
 `initialize` instructions name the root, and a refused call is a tool error
 saying why. `--files-root off` takes paths as given, for a client the host
-trusts with the machine's files. JSON lines and named sessions are a host's
-and check no paths unless `--files-root DIR` is given (for a named session, at
-`open`).
+trusts with the machine's files.
+
+A named command-line session is an agent's too, since an agent is what
+usually runs it: its root is `NAME.files` in the session directory, set when
+the session starts (`open --files-root DIR|off` chooses another or none).
+Every command's files are held to it, and so is `--output`, which the command
+line writes itself: a relative path is taken in the root, and a screenshot
+with no `--output` goes there. A later command cannot move or lift the root;
+naming another fails until the session is closed and opened again. This holds
+against a page that talks an agent into naming a file; an agent that may run
+`open --files-root off` itself can lift it, so a host that must hold one
+opens the session for it, or uses a shared session's agent role. JSON lines
+(no command, no `--mcp`) are a host's and check no paths unless
+`--files-root DIR` is given.
+
+The engine checks a download's save again where it writes it. An agent's
+`saveAs` and `setDirectory` reach it with the root (`root` beside `path`), and
+the engine then makes no directory, opens each one below the root with
+`O_NOFOLLOW`, and links the finished file into place, which fails if a file
+of that name is there, so a link or file that appears after the client's
+check is not followed or replaced. On Chrome and Firefox (`--backend
+chromium|firefox`) the client writes the saved file itself, just after its
+check, and that check is the guard.
 
 In the C++ API this is `FilesRoot` in `suitecut/agent.hpp`:
 `AgentDriver::set_files_root` holds a driver's calls to it, and

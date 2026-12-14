@@ -369,7 +369,8 @@ const cliCode = `suitecut-native-control --session shop snapshot
 # Choose the search box's ref from the returned controls.
 suitecut-native-control --session shop --response none fill e12 'mechanical keyboard'
 suitecut-native-control --session shop press Enter
-suitecut-native-control --session shop screenshot --output /tmp/results.png
+# Saved in the session's files root: shop.files in the session directory.
+suitecut-native-control --session shop screenshot --output results.png
 suitecut-native-control --session shop close`
 
 const mcpConfig = `{

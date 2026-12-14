@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -28,6 +29,10 @@ class DownloadDescriptor {
   DownloadDescriptor(const DownloadDescriptor&) = delete;
   DownloadDescriptor& operator=(const DownloadDescriptor&) = delete;
   int get() const { return fd_; }
+  void Reset(int fd) {
+    if (fd_ >= 0) close(fd_);
+    fd_ = fd;
+  }
 
  private:
   int fd_;
@@ -124,13 +129,64 @@ struct DownloadCopyResult {
   std::string error;
   std::uint64_t bytes = 0;
 };
+// A files root confines where an agent's download may go: the host chose the
+// root, so the root itself may be reached through a link, but nothing below it
+// may be. Opens `directory`, which must be the root or under it, one component
+// at a time with O_NOFOLLOW, and makes nothing. Returns -1 and sets `error`.
+inline int OpenDirectoryInRoot(const std::string& root, const std::string& directory,
+                               std::string& error) {
+  namespace fs = std::filesystem;
+  const auto refuse = [&](std::string why) {
+    error = std::move(why);
+    return -1;
+  };
+  if (root.empty() || root.find('\0') != std::string::npos || !fs::path(root).is_absolute() ||
+      fs::path(root).lexically_normal() == fs::path("/"))
+    return refuse("The files root must be an absolute directory other than /");
+  if (directory.empty() || directory.find('\0') != std::string::npos ||
+      !fs::path(directory).is_absolute())
+    return refuse("Not in the files root (" + root + "): " + directory);
+  for (const auto& part : fs::path(directory))
+    if (part == "..") return refuse("A path may not use ..: " + directory);
+  const auto base = fs::path(root).lexically_normal();
+  auto inside = fs::path(directory).lexically_normal().lexically_relative(base);
+  if (inside.empty() || (!inside.empty() && *inside.begin() == ".."))
+    return refuse("Not in the files root (" + root + "): " + directory);
+  int fd = open(base.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (fd < 0) return refuse("The files root is not a directory: " + root);
+  for (const auto& part : inside) {
+    if (part == "." || part.empty()) continue;
+    const int next = openat(fd, part.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    const int reason = errno;
+    close(fd);
+    if (next < 0)
+      return refuse(
+          reason == ENOENT ? "No such directory in the files root (" + root + "): " + directory
+          : reason == ELOOP || reason == ENOTDIR
+              ? "A symbolic link or file, not a directory, in the files root: " + directory
+              : "Cannot open a directory in the files root: " + directory);
+    fd = next;
+  }
+  return fd;
+}
+// Saves a finished download to `destination`. With no root the host's path is
+// taken as it is: missing directories are made and a file there is replaced.
+// With a root (an agent's save) the destination must be in it, reached
+// without a symbolic link, in a directory that exists, and must be new: the
+// file is staged beside it and linked into place, which fails if a file appeared.
 inline DownloadCopyResult CopyDownloadFile(const std::string& source,
                                            const std::string& destination,
                                            const std::atomic<bool>& canceled, double deadline,
-                                           const std::function<double()>& now) {
+                                           const std::function<double()>& now,
+                                           const std::string& root = {}) {
   std::string temporary;
+  DownloadDescriptor parent(-1);
   const auto cleanup = [&] {
-    if (!temporary.empty()) unlink(temporary.c_str());
+    if (temporary.empty()) return;
+    if (root.empty())
+      unlink(temporary.c_str());
+    else
+      unlinkat(parent.get(), temporary.c_str(), 0);
   };
   const auto interrupted = [&]() -> std::string {
     if (canceled.load()) return "canceled";
@@ -143,22 +199,50 @@ inline DownloadCopyResult CopyDownloadFile(const std::string& source,
         !std::filesystem::path(destination).is_absolute())
       throw std::invalid_argument("Native download saveAs requires an absolute destination path");
     if (const auto error = interrupted(); !error.empty()) return {false, error, 0};
-    std::filesystem::create_directories(std::filesystem::path(destination).parent_path());
+    const auto target = std::filesystem::path(destination);
+    const auto name = target.filename().string();
+    DownloadDescriptor output(-1);
+    if (root.empty()) {
+      std::filesystem::create_directories(target.parent_path());
+    } else {
+      if (name.empty() || name == "." || name == "..")
+        throw std::invalid_argument("Native download saveAs requires a file name: " + destination);
+      std::string error;
+      parent.Reset(OpenDirectoryInRoot(root, target.parent_path().string(), error));
+      if (parent.get() < 0) throw std::invalid_argument(error);
+      struct stat existing{};
+      if (!fstatat(parent.get(), name.c_str(), &existing, AT_SYMLINK_NOFOLLOW))
+        throw std::invalid_argument("Already exists; an agent's new file never replaces one: " +
+                                    destination);
+    }
     DownloadDescriptor input(open(source.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
     struct stat metadata{};
     if (input.get() < 0 || fstat(input.get(), &metadata) || !S_ISREG(metadata.st_mode) ||
         metadata.st_size < 0)
       throw std::runtime_error("Native download source is unavailable");
     const auto expected = static_cast<std::uint64_t>(metadata.st_size);
-    std::string pattern =
-        (std::filesystem::path(destination).parent_path() / ".suitecut-download-save-XXXXXX")
-            .string();
-    std::vector<char> name(pattern.begin(), pattern.end());
-    name.push_back('\0');
-    DownloadDescriptor output(mkstemp(name.data()));
+    if (root.empty()) {
+      std::string pattern = (target.parent_path() / ".suitecut-download-save-XXXXXX").string();
+      std::vector<char> staged(pattern.begin(), pattern.end());
+      staged.push_back('\0');
+      output.Reset(mkstemp(staged.data()));
+      if (output.get() >= 0) temporary = staged.data();
+    } else {
+      // mkstemp takes a path; in the opened directory the staging name is made here.
+      std::random_device random;
+      for (int attempt = 0; attempt < 16 && output.get() < 0; ++attempt) {
+        const auto staged =
+            ".suitecut-download-save-" + std::to_string(random()) + std::to_string(random());
+        output.Reset(openat(parent.get(), staged.c_str(),
+                            O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600));
+        if (output.get() >= 0)
+          temporary = staged;
+        else if (errno != EEXIST)
+          break;
+      }
+    }
     if (output.get() < 0)
       throw std::runtime_error("Cannot create native download saveAs staging file");
-    temporary = name.data();
     if (fchmod(output.get(), 0600) || fcntl(output.get(), F_SETFD, FD_CLOEXEC) < 0)
       throw std::runtime_error("Cannot secure native download saveAs staging file");
     std::vector<char> buffer(65536);
@@ -197,8 +281,19 @@ inline DownloadCopyResult CopyDownloadFile(const std::string& source,
       cleanup();
       return {false, error, written};
     }
-    if (rename(temporary.c_str(), destination.c_str()))
-      throw std::runtime_error("Cannot commit native download saveAs destination");
+    if (root.empty()) {
+      if (rename(temporary.c_str(), destination.c_str()))
+        throw std::runtime_error("Cannot commit native download saveAs destination");
+    } else {
+      // A link fails when the name is taken, so a file that appeared since the
+      // check above is never replaced.
+      if (linkat(parent.get(), temporary.c_str(), parent.get(), name.c_str(), 0))
+        throw std::runtime_error(
+            errno == EEXIST
+                ? "Already exists; an agent's new file never replaces one: " + destination
+                : std::string("Cannot commit native download saveAs destination"));
+      unlinkat(parent.get(), temporary.c_str(), 0);
+    }
     temporary.clear();
     return {true, "", written};
   } catch (const std::exception& error) {

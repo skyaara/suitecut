@@ -41,6 +41,19 @@ Security and packaging:
   hands to the renderer outside the page and sends from its own bootstrap.
   Init scripts that hold tokens were readable by any site in the context
   before this.
+- An agent's files stay in one directory, its files root: the files it
+  uploads, the downloads it saves, its recordings, traces, profiles,
+  screenshots and compared images. A relative path is taken there; a path
+  outside it, with `..`, through a symbolic link, or over an existing file is
+  refused. This holds for a shared session's agent connections (`NAME.files`
+  beside the socket), `suitecut-native-control --mcp` (`mcp.files`) and named
+  command-line sessions (`NAME.files` in the session directory, `--output`
+  included); `--files-root DIR|off` chooses another or none, for a named
+  session when it starts. **Command-line change:** a named session's commands
+  now name files in its root; a host script that passes paths elsewhere opens
+  with `--files-root off`. The engine checks a download's save again where it
+  writes it. The raw tools (the `devtools` group, `command`, `bidi`) are not
+  held to the root.
 
 ## 0.1.2 alpha (native) — 2026-12-12
 
