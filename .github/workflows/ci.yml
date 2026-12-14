@@ -1,6 +1,8 @@
-# Checks every push and pull request on Linux x64 and macOS arm64:
-# the website and tooling, the C++ client SDK (Release, and ASan/UBSan on Linux) and the
-# CEF engine with its native checks and one real-browser regression case.
+# Checks the website and tooling, the C++ client SDK (Release, and ASan/UBSan on Linux) and
+# the CEF engine with its native checks and one real-browser regression case.
+# Pull requests run on Linux x64 only. Pushes to main and native, and hand runs, add
+# macOS arm64: hosted macOS runners are scarce, and waiting for one held up every PR.
+# ci-retry.yml re-runs a run whose jobs were cancelled because no runner picked them up.
 # Nothing here signs or publishes.
 name: CI
 
@@ -50,14 +52,10 @@ jobs:
     name: Client SDK (${{ matrix.os }}, ${{ matrix.config }})
     strategy:
       fail-fast: false
+      # Linux sanitizers cover the same code with leak detection, which macOS ASan
+      # lacks, so macOS builds Release only, and not for pull requests.
       matrix:
-        os: [ubuntu-24.04, macos-26]
-        config: [release, sanitizers]
-        # Linux sanitizers cover the same code with leak detection, which
-        # macOS ASan lacks.
-        exclude:
-          - os: macos-26
-            config: sanitizers
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-24.04","config":"release"},{"os":"ubuntu-24.04","config":"sanitizers"}]' || '[{"os":"ubuntu-24.04","config":"release"},{"os":"ubuntu-24.04","config":"sanitizers"},{"os":"macos-26","config":"release"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -128,16 +126,9 @@ jobs:
     name: CEF engine (${{ matrix.name }})
     strategy:
       fail-fast: false
+      # macOS arm64 only on pushes and hand runs, not pull requests.
       matrix:
-        include:
-          - name: linux-x64
-            os: ubuntu-24.04
-            pin: linux64
-            arch: x86_64
-          - name: macos-arm64
-            os: macos-26
-            pin: macosarm64Official
-            arch: arm64
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"linux-x64","os":"ubuntu-24.04","pin":"linux64","arch":"x86_64"}]' || '[{"name":"linux-x64","os":"ubuntu-24.04","pin":"linux64","arch":"x86_64"},{"name":"macos-arm64","os":"macos-26","pin":"macosarm64Official","arch":"arm64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     env:
