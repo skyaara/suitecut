@@ -5,9 +5,6 @@
 #include <cerrno>
 #include <cstring>
 #include <filesystem>
-#include <functional>
-#include <set>
-#include <string_view>
 #ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -24,13 +21,6 @@ bool under(const fs::path& path, const fs::path& root) {
   for (auto r = root.begin(); r != root.end(); ++r, ++p)
     if (p == path.end() || *p != *r) return false;
   return true;
-}
-// Field names that name a file the engine reads or writes, which the family
-// rules below do not place: refused when an agent sends them.
-bool names_file(std::string_view key) {
-  if (key == "framePath") return false;  // selectors, not a file
-  return key == "path" || key == "file" || key == "directory" ||
-         (key.size() > 4 && key.ends_with("Path")) || key.ends_with("Directory");
 }
 }  // namespace
 
@@ -49,6 +39,8 @@ FilesRoot::FilesRoot(const std::string& directory) {
   if (::stat(directory.c_str(), &status) != 0 || !S_ISDIR(status.st_mode))
     throw std::invalid_argument("The files root is not a directory: " + directory);
   root_ = fs::canonical(directory).string();
+  if (root_ == "/")
+    throw std::invalid_argument("The files root cannot be / : it would hold nothing");
 #endif
 }
 
@@ -72,8 +64,9 @@ std::string FilesRoot::check(const std::string& supplied, FileUse use) const {
     if (!error && itself == root) return root_;
   }
   const auto parent = fs::canonical(full.parent_path(), error);
-  if (error || !under(parent, root))
-    refuse("Not in this session's files root (" + root_ + "): " + supplied);
+  if (error && under(full.parent_path(), root))
+    refuse("No such directory in the files root (" + root_ + "): " + supplied);
+  if (error || !under(parent, root)) refuse("Not in the files root (" + root_ + "): " + supplied);
   const auto target = (parent / full.filename()).string();
   if (use == FileUse::read) {
     const int fd = ::open(target.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
@@ -110,64 +103,24 @@ Json FilesRoot::check_command(const std::string& family, const Json& fields) con
   const auto action = fields.contains("action") && fields.at("action").is_string()
                           ? fields.at("action").as_string()
                           : std::string();
-  std::set<std::string> placed;
   const auto place = [&](const char* key, FileUse use) {
     if (!out.contains(key)) return;
     if (!out.at(key).is_string()) refuse(std::string(key) + " is a path string");
     out[key] = check(out.at(key).as_string(), use);
-    placed.insert(key);
   };
-  // What each family's own path field means.
   if (family == "download") {
     if (action == "setDirectory") place("path", FileUse::directory);
     if (action == "saveAs") place("path", FileUse::create);
-  } else if (family == "recording" || family == "streaming") {
+  } else if (family == "recording") {
+    // The programs a recording runs are the host's (set_media_tools).
+    for (const auto* key : {"ffmpegPath", "ffprobePath"})
+      if (out.contains(key))
+        refuse(std::string(key) + " names a program to run; only the host sets it");
     place("path", FileUse::create);
     place("outputPath", FileUse::create);
   } else if (family == "tracing" || family == "profiler") {
     place("path", FileUse::create);
-  } else if (family == "network") {
-    // harStart and exportHar write a HAR; a route replays one.
-    place("path", action == "harStart" || action == "exportHar" ? FileUse::create : FileUse::read);
   }
-  // Then every field, at any depth: uploads and DevTools' download directory
-  // are checked; programs and any other file are refused.
-  const std::function<void(Json&, bool)> walk = [&](Json& value, bool top) {
-    if (value.is_array()) {
-      for (auto& item : value.as_array()) walk(item, false);
-      return;
-    }
-    if (!value.is_object()) return;
-    for (auto& [key, item] : value.as_object()) {
-      if (top && placed.contains(key)) continue;
-      // Cookie and origin-private-file-system paths are names inside the
-      // browser, not files on this machine.
-      if (key == "cookies" || key == "opfs") continue;
-      if (key == "ffmpegPath" || key == "ffprobePath")
-        refuse(key + " names a program to run; only the host sets it");
-      if (key == "files" && item.is_array()) {
-        for (auto& file : item.as_array()) {
-          if (file.is_string())
-            file = check(file.as_string(), FileUse::read);
-          else if (file.is_object() && file.contains("path") && file.at("path").is_string()) {
-            const bool folder = file.contains("directory") && file.at("directory") == Json(true);
-            file["path"] =
-                check(file.at("path").as_string(), folder ? FileUse::directory : FileUse::read);
-          } else
-            refuse("Each file is a path string or {path}");
-        }
-        continue;
-      }
-      if (key == "downloadPath" && item.is_string()) {
-        item = check(item.as_string(), FileUse::directory);
-        continue;
-      }
-      if (names_file(key) && (item.is_string() || item.is_array()))
-        refuse(key + " names a file this command does not take from an agent; use its own tool");
-      walk(item, false);
-    }
-  };
-  walk(out, true);
   return out;
 }
 }  // namespace suitecut

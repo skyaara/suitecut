@@ -57,8 +57,8 @@ Json agent_tool_profiles() {
            {"description",
             "Raw DevTools protocol commands and raw engine commands (submit, result, cancel): "
             "everything Chromium's inspector can do, including what the network and state "
-            "groups gate. For agents that debug a site, in a session whose host trusts them "
-            "with it"}},
+            "groups gate and files outside the files root. For agents that debug a site, in a "
+            "session whose host trusts them with it"}},
       Json{{"name", "media"}, {"description", "Screenshots, PDF, recording and image comparison"}},
       Json{{"name", "all"},
            {"description", "Complete native driver plus the compact agent interface"}}};

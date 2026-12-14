@@ -132,6 +132,18 @@ enum class Surface {
   code,   // code mode: the code tool alone
   both,   // a named session: its commands, and code
 };
+// The server's instructions, with where the agent's files are when it has a files root.
+std::string instructions(Surface surface, const suitecut::FilesRoot* root) {
+  std::string out = surface == Surface::code ? code_instructions : tool_instructions;
+  if (root)
+    out +=
+        "\nFiles: every file a tool names (an upload, a download, a recording, a trace, an "
+        "image to compare) must be in " +
+        root->path() +
+        ". A relative path is taken there; a path outside it, with .. or through a symbolic "
+        "link is refused, and a new file never replaces one that is there.";
+  return out;
+}
 Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
             suitecut::CodeRunner* runner, const Json& request, bool mcp, const Json& catalog,
             bool restricted, bool modern, Surface surface = Surface::tools) {
@@ -204,15 +216,13 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
                                   protocol == "2025-06-18" || protocol == "2025-11-25"
                               ? protocol
                               : "2025-11-25";
-    return Json{
-        {"jsonrpc", "2.0"},
-        {"id", id},
-        {"result",
-         Json{{"protocolVersion", selected},
-              {"capabilities", Json{{"tools", Json{{"listChanged", false}}}}},
-              {"serverInfo",
-               Json{{"name", "suitecut-native-control"}, {"version", SUITECUT_VERSION}}},
-              {"instructions", surface == Surface::code ? code_instructions : tool_instructions}}}};
+    return Json{{"jsonrpc", "2.0"},
+                {"id", id},
+                {"result", Json{{"protocolVersion", selected},
+                                {"capabilities", Json{{"tools", Json{{"listChanged", false}}}}},
+                                {"serverInfo", Json{{"name", "suitecut-native-control"},
+                                                    {"version", SUITECUT_VERSION}}},
+                                {"instructions", instructions(surface, driver.files_root())}}}};
   }
   if (method == "ping") return Json{{"jsonrpc", "2.0"}, {"id", id}, {"result", Json::object{}}};
   if (method == "tools/list")
@@ -259,6 +269,9 @@ int main(int argc, char** argv) {
   Json observation{{"format", "outline"}};
   std::vector<std::string> words;
   std::string vault_path, vault_password_env;
+  // Where an agent's files must be: "" picks the default (a private directory
+  // for MCP, none otherwise), "off" checks none.
+  std::string files_root;
   // The recording tool's media helpers: the pair a full runtime keeps beside
   // this executable, unless --ffmpeg/--ffprobe or a call names another.
   std::string ffmpeg, ffprobe;
@@ -313,7 +326,11 @@ int main(int argc, char** argv) {
         ffprobe = value();
       else if (argument == "--profile")
         options.profile = value();
-      else if (argument == "--browser-arg")
+      else if (argument == "--files-root") {
+        files_root = value();
+        if (files_root != "off" && (files_root.empty() || files_root.front() != '/'))
+          throw std::invalid_argument("--files-root is an absolute directory, or off");
+      } else if (argument == "--browser-arg")
         options.arguments.push_back(value());
       else if (argument == "--headed")
         options.headless = false;
@@ -408,6 +425,9 @@ int main(int argc, char** argv) {
                      "  --connect PORT|ws://127.0.0.1:PORT/devtools/browser/ID attaches to "
                      "caller-owned Chrome\n"
                      "  --profile PATH --browser-arg ARG --headed --fps N\n"
+                     "  --files-root DIR|off (the one directory an agent's files may be in; "
+                     "with --mcp\n    the default is mcp.files in the private session "
+                     "directory, otherwise none)\n"
                      "  --allow-schemes LIST (URL schemes the navigate tool opens; default "
                      "http,https,about,data)\n"
                      "  --response-bodies|--no-response-bodies (off when the tools cannot read "
@@ -525,9 +545,22 @@ int main(int argc, char** argv) {
       }
       OPENSSL_cleanse(password.data(), password.size());
     }
+    // An MCP client is an agent, whatever a page it reads tells it: its files
+    // stay in one private directory unless the host names another or says off.
+    // JSON lines and named sessions are a host's, checked only with --files-root.
+    if (files_root.empty() && mcp) {
+      auto where = session;
+      where.name = "mcp";
+      files_root = suitecut::control::session_directory(where) + "/mcp.files";
+    }
+    if (files_root == "off") files_root.clear();
     auto worker = [&](int listener, int ready) {
+      // Made and checked before the browser starts: a bad one fails at once.
+      const auto root =
+          files_root.empty() ? nullptr : std::make_shared<const suitecut::FilesRoot>(files_root);
       auto browser = suitecut::Browser::launch(options);
       auto driver = std::make_unique<suitecut::AgentDriver>(browser);
+      driver->set_files_root(root);
       auto simple = std::make_unique<suitecut::SimpleAgent>(*driver);
       auto runner = std::make_unique<suitecut::CodeRunner>(browser);
       if (vault) driver->set_credential_vault(vault);

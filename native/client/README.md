@@ -255,7 +255,7 @@ example to let an agent load local files.
 A shared session keeps its agents' files in one directory, the files root:
 `NAME.files` beside the session's socket (private to the user, like the
 socket's directory), or the directory `--files-root DIR` names, made mode
-0700 if it is missing. Every file an agent's call names must be in it: the
+0700 if it is missing (not `/`). Every file an agent's call names must be in it: the
 files it uploads (`upload`, a batch's `upload`), the downloads it saves or the
 download directory it sets (`download`), its recordings, traces and profiles,
 its `image_compare` files and the file a `view.screenshot` writes. Before
@@ -267,22 +267,40 @@ anything reaches the engine the session:
   it lands outside the root, so a link in the root leads nowhere else;
 - opens a file to read with `O_NOFOLLOW`, so the file itself is never a link,
   and refuses a new file that is already there (a screenshot is created with
-  `O_EXCL`; a download, recording or trace may not replace a file).
+  `O_EXCL`; a download, recording or trace may not replace a file);
+- refuses a path whose directory is missing, rather than making it.
 
 A refusal is the typed error `path_refused`, with a message that says why; in a
 batch it is the batch's `pathRefused` error, before any action is sent. An
 agent's own programs are refused too: `ffmpegPath` and `ffprobePath` are the
-host's (`--ffmpeg`, `--ffprobe`). A raw command (`command`, `submit`,
-`devtools`, a batch's `command`) has its uploads (`files`) and DevTools'
-`downloadPath` checked the same way, and any other field that names a file
-refused. An agent's `hello` reply names the root as `files`; nothing in it is
-deleted when the session closes. A host's calls (role `host`, and protocol 0)
-name files anywhere, as before.
+host's (`--ffmpeg`, `--ffprobe`). An agent's `hello` reply names the root as
+`files`; nothing in it is deleted when the session closes. A host's calls (role
+`host`, and protocol 0) name files anywhere, as before.
+
+The raw tools are outside the root: `devtools`, `submit`, `result` and `cancel`
+(the `devtools` group), and `command`, `bidi` and a batch's `command` action,
+which only `all` has. They send any DevTools method or engine command, and
+those name files in ways no list of fields can follow: a video directory in a
+new context, a path inside a base64 config, a `file://` navigation, an answer
+to the page's file chooser. As the `devtools` group already reaches what the
+`network` and `state` groups gate, it reaches files outside the root too; grant
+it only to an agent the host trusts with the machine's files. Page data that
+looks like a path (an IndexedDB `keyPath`, a cookie's `path`) is not a file and
+is never checked.
+
+`suitecut-native-control --mcp` holds its client to a files root the same
+way, since an MCP client is an agent: `mcp.files` in the private session
+directory (`--session-dir`, or the per-user default under
+`$XDG_RUNTIME_DIR` or `/tmp`), or the directory `--files-root DIR` names. Its
+`initialize` instructions name the root, and a refused call is a tool error
+saying why. `--files-root off` takes paths as given, for a client the host
+trusts with the machine's files. JSON lines and named sessions are a host's
+and check no paths unless `--files-root DIR` is given (for a named session, at
+`open`).
 
 In the C++ API this is `FilesRoot` in `suitecut/agent.hpp`:
 `AgentDriver::set_files_root` holds a driver's calls to it, and
-`AgentBatchOptions::files_root` a batch's. `suitecut-native-control` and its
-MCP server do not set one: their caller is trusted with the machine's files.
+`AgentBatchOptions::files_root` a batch's.
 
 Groups control the advertised tool surface; they are not a security sandbox:
 capabilities such as navigation, uploads, or browser debugging still need a

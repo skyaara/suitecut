@@ -2163,8 +2163,6 @@ void grants_required() {
   check(ok(granted.hello()), "an agent with a grant is let in");
 }
 
-// Raw protocol tools (any DevTools, engine or BiDi command) go to hosts, and to an agent
-// only through a grant that names devtools. Protocol 0 has no grants and never has them.
 // An agent's files: every file its calls name must be in the session's files
 // root (relative paths are taken there), with no .., no symbolic link and no
 // existing file replaced; a host's calls name files anywhere, as before.
@@ -2198,6 +2196,10 @@ void files_root(Service& shared) {
     check(agent.hello().at("result").at("files") == Json(root),
           "an agent's hello names its files root", agent.hello());
     check(!host.hello().at("result").contains("files"), "a host's does not");
+    const auto token = host.result("session.grant").at("grant").as_string();
+    Client granted(service, Client::agent(owner, token));
+    check(granted.hello().at("result").at("files") == Json(root),
+          "nor does a granted agent's hello leave it out", granted.hello());
     const int page = page_of(agent.result("tabs.open"));
     const auto call = [&](Client& client, const char* tool, Json arguments) {
       return client.call("agent.call",
@@ -2284,13 +2286,16 @@ void files_root(Service& shared) {
         script(
             {step("upload", Json{{"target", input}, {"files", Json::array{Json("/etc/hosts")}}})}));
     check(ok(ran) && ran.at("result").at("result").at("ok") == Json(false) &&
-              ran.dump().find("files root") != std::string::npos,
+              ran.at("result").at("result").at("error").as_string().find(
+                  "Not in the files root (" + root + "): /etc/hosts") != std::string::npos,
           "a script's calls are an agent's, held to the root too", ran);
     check(uploaded() == Json(scratch + "/outside.txt"), "and its upload never reached the engine");
   }
   std::filesystem::remove_all(scratch);
 }
 
+// Raw protocol tools (any DevTools, engine or BiDi command) go to hosts, and to an agent
+// only through a grant that names devtools. Protocol 0 has no grants and never has them.
 void raw_tools() {
   Service service(binary, engine, "raw", {"--tools", "all"});
   require(ok(service.start()), "start a service with every tool");

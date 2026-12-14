@@ -1099,16 +1099,24 @@ The tools that name files: `upload` and a batch's `upload` (read); `download`
 `profiler` (new file); `image_compare` (read, and `diffPath` a new file);
 `view.screenshot` `to:{file}` (new file). `ffmpegPath` and `ffprobePath` are
 refused: the programs a recording runs are the host's (`--ffmpeg`,
-`--ffprobe`). In raw commands (`command`, `submit`, `devtools`, a batch's
-`command`) `files` and DevTools' `downloadPath` are checked, and any other
-field that names a file is refused. Scripts run by `code` make their calls as
-the agent that ran them. A refused path is `path_refused`, naming the path
-and why; a batch reports it as its `pathRefused` error before any action is
-sent. A host (role `host`, and every protocol 0 connection) names files
-anywhere, as before, and only a host answers a person's file chooser or
-download prompt (`AnswerPerson`'s `path_problem` checks those). An agent's
-`hello` reply adds `"files":"/resolved/root"`. The root is left in place when
-the session closes, for the host to collect what its agents saved.
+`--ffprobe`). Scripts run by `code` make their calls as the agent that ran
+them. A refused path is `path_refused`, naming the path and why; a batch
+reports it as its `pathRefused` error before any action is sent. A host (role
+`host`, and every protocol 0 connection) names files anywhere, as before. An
+agent's `hello` reply adds `"files":"/resolved/root"`. The root is left in
+place when the session closes, for the host to collect what its agents saved.
+
+The raw tools are not held to the root: `devtools`, `submit`, `result`,
+`cancel`, and `command`, `bidi` and a batch's `command` action (only in `all`).
+They reach every DevTools method and engine command, and files hide in them
+where no field list can follow (a context's `recordVideo.dir`, a path inside a
+base64 screenshot-comparison config, a `file://` navigation). They can also
+answer a person's prompts through the engine's own `host` command, which
+`prompt.answer` keeps to hosts (`AnswerPerson`'s `path_problem` checks a
+host's paths). So, as with the `network` and `state` groups, a `devtools`
+grant gives an agent the machine's files; a host grants it only to an agent
+it trusts with them. Page data that looks like a path (an IndexedDB
+`keyPath`, a cookie's `path`) is not a file and is never checked.
 - Napdock's panel helper and its agent process cannot talk to each other
   directly (decision record, lines 118-120). Its executor would have to mint
   the grant through the library, or run with `--grants optional`.

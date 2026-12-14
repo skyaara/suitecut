@@ -354,7 +354,7 @@ AgentBatchResult Agent::run(const Page& page, const Json& actions, AgentBatchOpt
       validating = i;
       validate(actions.at(i));
     }
-    // Every file an action names is checked against the files root, and named
+    // Every file an upload names is checked against the files root, and named
     // by its resolved path, before anything is sent.
     if (options.files_root) {
       checked = actions;
@@ -365,9 +365,6 @@ AgentBatchResult Agent::run(const Page& page, const Json& actions, AgentBatchOpt
         if (op == "upload")
           for (auto& path : action["files"].as_array())
             path = options.files_root->check(path.as_string(), FileUse::read);
-        else if (op == "command")
-          action["fields"] = options.files_root->check_command(action.at("family").as_string(),
-                                                               action.at("fields"));
       }
     }
   } catch (const PathRefused& refused) {

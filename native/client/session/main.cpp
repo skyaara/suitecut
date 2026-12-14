@@ -9,6 +9,7 @@
 #include "bundled_tools.hpp"
 #include "control_session.hpp"
 #include "protocol.hpp"
+#include "suitecut/agent.hpp"
 #include "suitecut/agent_tools.hpp"
 
 #include <iostream>
@@ -170,8 +171,8 @@ int main(int argc, char** argv) {
     if (command == "start" && host.files_root.empty())
       host.files_root =
           suitecut::control::session_directory(session) + "/" + session.name + ".files";
-    if (!host.files_root.empty() && host.files_root.front() != '/')
-      throw std::invalid_argument("--files-root is an absolute directory");
+    // Made and checked here, before any engine starts: a bad one fails start.
+    if (command == "start") (void)suitecut::FilesRoot(host.files_root);
     service.session = session.name;
     service.idle_ms = session.idle_ms;
     auto worker = [&](int listener, int ready) {

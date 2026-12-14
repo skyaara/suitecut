@@ -166,6 +166,16 @@ void files_root(suitecut::AgentDriver& driver) {
     check(base == fs::canonical(scratch + "/root").string() &&
               (fs::status(base).permissions() & fs::perms::all) == fs::perms::owner_all,
           "A missing root is made private and kept resolved");
+    const auto bad_root = [](const std::string& directory) {
+      try {
+        suitecut::FilesRoot{directory};
+        return false;
+      } catch (const std::exception&) {
+        return true;
+      }
+    };
+    check(bad_root("/") && bad_root("relative") && bad_root(scratch + "/no/such/parent"),
+          "The root is an absolute directory other than /, in a parent that exists");
     std::ofstream(base + "/inside.txt") << "in";
     std::ofstream(scratch + "/outside.txt") << "out";
     check(::symlink((scratch + "/outside.txt").c_str(), (base + "/link.txt").c_str()) == 0 &&
@@ -194,6 +204,13 @@ void files_root(suitecut::AgentDriver& driver) {
       check(refused(path, FileUse::create),
             "A new file outside the root, over a file or a link "
             "is refused");
+    try {
+      root->check("sub/new.txt", FileUse::create);
+      check(false, "A new file in a missing directory is refused");
+    } catch (const suitecut::PathRefused& refusal) {
+      check(std::string(refusal.what()).starts_with("No such directory in the files root"),
+            "A missing directory in the root is named as such");
+    }
     check(refused(scratch, FileUse::directory) && refused("out", FileUse::directory) &&
               refused("inside.txt", FileUse::directory),
           "A directory outside the root, a linked one or a file is refused");
@@ -254,24 +271,11 @@ void files_root(suitecut::AgentDriver& driver) {
               throws("image_compare",
                      Json{{"expectedPath", "inside.txt"}, {"diffPath", scratch + "/diff.png"}}),
           "An agent's image files outside the root are refused");
-    check(throws("command", Json{{"family", "download"},
-                                 {"fields", Json{{"action", "saveAs"},
-                                                 {"downloadId", "d"},
-                                                 {"path", scratch + "/saved"}}}}) &&
-              throws("command",
-                     Json{{"family", "form"},
-                          {"fields", Json{{"action", "setInputFiles"},
-                                          {"files", Json::array{Json{{"path", "/etc/hosts"},
-                                                                     {"directory", false}}}}}}}) &&
-              throws("command", Json{{"family", "anything"},
-                                     {"fields", Json{{"nested", Json{{"outputPath", "x"}}}}}}) &&
-              throws("devtools",
-                     Json{{"method", "Page.setDownloadBehavior"},
-                          {"params", Json{{"behavior", "allow"}, {"downloadPath", scratch}}}}) &&
-              throws("devtools", Json{{"method", "DOM.setFileInputFiles"},
-                                      {"params", Json{{"files", Json::array{Json("/etc/hosts")}},
-                                                      {"nodeId", 1}}}}),
-          "Raw commands that name a file outside the root are refused");
+    check(
+        throws("tracing",
+               Json{{"fields", Json{{"action", "start"}, {"path", scratch + "/trace.json"}}}}) &&
+            throws("profiler", Json{{"fields", Json{{"action", "start"}, {"path", "inside.txt"}}}}),
+        "An agent's trace or profile outside the root or over a file is refused");
     const auto batch = driver.call(
         "batch", Json{{"actions", Json::array{Json{{"action", "press"}, {"key", "Tab"}},
                                               Json{{"action", "upload"},
@@ -281,16 +285,6 @@ void files_root(suitecut::AgentDriver& driver) {
     check(batch.at("ok") == Json(false) && batch.at("error").at("code") == Json("pathRefused") &&
               batch.at("error").at("index") == Json(1),
           "A batch that uploads outside the root fails before dispatch");
-    const auto batch_command = driver.call(
-        "batch",
-        Json{{"actions",
-              Json::array{Json{
-                  {"action", "command"},
-                  {"family", "download"},
-                  {"fields", Json{{"action", "saveAs"}, {"downloadId", "d"}, {"path", "../x"}}}}}},
-             {"finalObservation", false}});
-    check(batch_command.at("error").at("code") == Json("pathRefused"),
-          "A batch command that saves outside the root fails before dispatch");
     check(mutations() == before, "No refused call reached the engine");
 
     driver.call("upload", upload("inside.txt"));
@@ -303,10 +297,30 @@ void files_root(suitecut::AgentDriver& driver) {
                      {"finalObservation", false}});
     check(last().at("files").at(0).at("path") == Json(base + "/inside.txt"),
           "A batch's upload goes by its resolved path too");
+    // Raw tools are outside the root (see FilesRoot): they go as given.
     driver.call("devtools", Json{{"method", "Page.setDownloadBehavior"},
                                  {"params", Json{{"behavior", "allow"}, {"downloadPath", "dl"}}}});
-    check(last().dump().find(base + "/dl") != std::string::npos,
-          "DevTools' download directory goes by its resolved path");
+    check(last().dump().find("\"dl\"") != std::string::npos,
+          "A raw DevTools call is not rewritten");
+    // Page data that looks like a path is not a file: a storage state with an
+    // IndexedDB key path and a record naming a file restores as it is.
+    bool storage_refused = false;
+    try {
+      Json store{{"name", "files"}, {"keyPath", "path"}};
+      store["records"] = Json::array{Json{{"value", Json{{"path", "/x"}}}}};
+      Json database{{"name", "db"}};
+      database["stores"] = Json::array{store};
+      Json origin{{"origin", "https://fixture.test"}};
+      origin["indexedDB"] = Json::array{database};
+      Json fields{{"action", "setState"}};
+      fields["state"] = Json{{"origins", Json::array{origin}}};
+      driver.call("storage", Json{{"fields", fields}});
+    } catch (const suitecut::PathRefused&) {
+      storage_refused = true;
+    } catch (const std::exception&) {
+      // The fixture engine has no storage; only a path refusal matters here.
+    }
+    check(!storage_refused, "A storage state's key paths and records are not checked as files");
 
     driver.set_files_root(nullptr);
     driver.call("upload", upload(scratch + "/outside.txt"));

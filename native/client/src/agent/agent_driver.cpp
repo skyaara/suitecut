@@ -745,15 +745,10 @@ Json AgentDriver::ConfinePaths(const std::string& name, const Json& args) const 
       if (out.contains(key)) out[key] = root.check(out.at(key).as_string(), FileUse::read);
     if (out.contains("diffPath"))
       out["diffPath"] = root.check(out.at("diffPath").as_string(), FileUse::create);
-  } else if (name == "command" || name == "submit") {
-    if (out.contains("fields"))
-      out["fields"] = root.check_command(out.at("family").as_string(), out.at("fields"));
-  } else if (name == "devtools" || name == "bidi") {
-    if (out.contains("params")) out["params"] = root.check_command(name, out.at("params"));
-  } else if (out.contains("fields")) {
-    // The feature tools: recording, download, tracing, profiler, network and the rest.
+  } else if (name == "download" || name == "recording" || name == "tracing" || name == "profiler") {
     out["fields"] = root.check_command(name, out.at("fields"));
   }
+  // The raw tools (devtools, submit, command, bidi) are not checked: see FilesRoot.
   return out;
 }
 

@@ -65,6 +65,11 @@ class PathRefused : public std::invalid_argument {
 //   O_NOFOLLOW, and a new file must not exist yet (the engine and the service
 //   create it exclusively where they can).
 // A host's own calls are not checked: hosts name files anywhere, as before.
+// Nor are the raw tools (the devtools group's devtools and submit, and command,
+// bidi and a batch's command action, which only `all` has): they reach every
+// engine command and DevTools method, files and a person's prompts included,
+// and no list of field names can hold them to a directory. A host gives them
+// only to an agent it trusts with the machine's files.
 class FilesRoot {
  public:
   // An absolute directory. One that is missing is made, mode 0700, in a parent
@@ -73,11 +78,10 @@ class FilesRoot {
   const std::string& path() const { return root_; }
   // The resolved absolute path for |supplied|, or PathRefused saying why.
   std::string check(const std::string& supplied, FileUse use) const;
-  // An engine command's (or a DevTools method's) fields with every file they
-  // name checked and replaced by its resolved path. Downloads, recordings,
-  // traces, profiles, HAR files, uploads (files) and DevTools' downloadPath are
-  // understood; a program path (ffmpegPath, ffprobePath) and any other field
-  // that names a file are refused: only a host names those.
+  // A feature tool's fields (download, recording, tracing, profiler) with
+  // every file they name checked and replaced by its resolved path; a program
+  // path (ffmpegPath, ffprobePath) is refused, being the host's to name. Other
+  // families are returned as they are: raw commands are not checked (see below).
   Json check_command(const std::string& family, const Json& fields) const;
 
  private:
@@ -88,8 +92,9 @@ struct AgentBatchOptions {
   std::size_t max_bytes = 0;    // Optional serialized-batch byte limit; 0 means no limit.
   bool final_observation = true;
   Timeout max_duration{60000};  // Whole batch, including readbacks/observation; 1..300000 ms.
-  // When set, upload files and command fields are checked against it before any
-  // dispatch; a refusal fails the batch with path_refused. Not owned.
+  // When set, upload files are checked against it before any dispatch; a
+  // refusal fails the batch with path_refused. Its command actions are raw and
+  // not checked (see FilesRoot). Not owned.
   const FilesRoot* files_root = nullptr;
 };
 struct AgentBatchResult {

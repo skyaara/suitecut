@@ -146,6 +146,17 @@ if(NOT WIN32 AND TARGET suitecut-shared-session)
   add_test(NAME embed_test COMMAND embed_test $<TARGET_FILE:suitecut-session> $<TARGET_FILE:session_fake_engine>)
   set_tests_properties(shared_session_test shared_session_protocol0_only_test session_protocol_test session_profiles_test embed_test
     PROPERTIES TIMEOUT 180 LABELS "client;unit;session")
+  # suitecut-native-control as an MCP server: its agents' files root.
+  if(TARGET suitecut-native-control)
+    add_executable(control_files_test unit/control_files_test.cpp)
+    target_include_directories(control_files_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
+    target_link_libraries(control_files_test PRIVATE SuiteCut::Client)
+    target_compile_options(control_files_test PRIVATE -UNDEBUG)
+    add_dependencies(control_files_test session_fake_engine suitecut-native-control)
+    add_test(NAME control_files_test COMMAND control_files_test
+      $<TARGET_FILE:suitecut-native-control> $<TARGET_FILE:session_fake_engine>)
+    set_tests_properties(control_files_test PROPERTIES TIMEOUT 180 LABELS "client;unit;session")
+  endif()
 endif()
 
 set(client_integration_sources
@@ -197,6 +208,9 @@ foreach(source IN LISTS client_unit_sources)
 endforeach()
 if(TARGET embed_test)
   add_dependencies(client-unit-binaries shared_session_test session_protocol_test embed_test)
+endif()
+if(TARGET control_files_test)
+  add_dependencies(client-unit-binaries control_files_test)
 endif()
 add_custom_target(client-cef-binaries DEPENDS native-client-real-browser
   suitecut-native-cross_browser_features suitecut-native-cef_artifact_workflows
