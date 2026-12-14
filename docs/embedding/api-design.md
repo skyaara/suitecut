@@ -1077,6 +1077,50 @@ connections get the stricter rules below.
 - A host whose UI process and agent process cannot talk to each other directly
   must mint the grant through the library, or run with `--grants optional`.
 
+**An agent's files.** Tool groups say what an agent may do, not which files
+it may touch, so the session also keeps every agent's files in one directory,
+the files root: `NAME.files` beside the socket, or `--files-root DIR` (made
+mode 0700 if missing). It answers a page that prompt-injects an agent into
+uploading `~/.ssh/id_rsa` or saving a download over `~/.zshrc`. For a
+connection with role `agent` (one that asked for it, or holds a grant), each
+file an `agent.call` or `view.screenshot` names is checked before the engine
+sees it:
+
+- a relative path is taken in the root; an absolute one must be in it;
+- a path with a `..` component is refused;
+- the parent directory is resolved with its symbolic links and must still be
+  in the root;
+- a file to read is opened with `O_NOFOLLOW` and must be a regular file; a
+  file to write must not exist yet (a screenshot is created with `O_EXCL`),
+  and a directory must be a real one or is made in the root.
+
+The tools that name files: `upload` and a batch's `upload` (read); `download`
+`saveAs` (new file) and `setDirectory` (directory); `recording`, `tracing`,
+`profiler` (new file); `image_compare` (read, and `diffPath` a new file);
+`view.screenshot` `to:{file}` (new file). `ffmpegPath` and `ffprobePath` are
+refused: the programs a recording runs are the host's (`--ffmpeg`,
+`--ffprobe`). Scripts run by `code` make their calls as the agent that ran
+them. A refused path is `path_refused`, naming the path and why; a batch
+reports it as its `pathRefused` error before any action is sent. A host (role
+`host`, and every protocol 0 connection) names files anywhere, as before. An
+agent's `hello` reply adds `"files":"/resolved/root"`. The root is left in
+place when the session closes, for the host to collect what its agents saved.
+
+The raw tools are not held to the root: `devtools`, `submit`, `result`,
+`cancel`, and `command`, `bidi` and a batch's `command` action (only in `all`).
+They reach every DevTools method and engine command, and files hide in them
+where no field list can follow (a context's `recordVideo.dir`, a path inside a
+base64 screenshot-comparison config, a `file://` navigation). They can also
+answer a person's prompts through the engine's own `host` command, which
+`prompt.answer` keeps to hosts (`AnswerPerson`'s `path_problem` checks a
+host's paths). So, as with the `network` and `state` groups, a `devtools`
+grant gives an agent the machine's files; a host grants it only to an agent
+it trusts with them. Page data that looks like a path (an IndexedDB
+`keyPath`, a cookie's `path`) is not a file and is never checked.
+- Napdock's panel helper and its agent process cannot talk to each other
+  directly (decision record, lines 118-120). Its executor would have to mint
+  the grant through the library, or run with `--grants optional`.
+
 **Ops.**
 
 | Op | Role | Params | Result |
@@ -1100,7 +1144,7 @@ connections get the stricter rules below.
 | `view.visible` | host | `view`, `visible` (remote layer) | `{visible}` |
 | `view.focus` | host | `view`, `focused` | `{}` |
 | `view.detach` | host | `view` | `{detached:true}` |
-| `view.screenshot` | any | `page`, `format:"png"`, `to:"inline"`\|`{"file":ABS}` | `{base64,…}` or `{path,width,height}` |
+| `view.screenshot` | any | `page`, `format:"png"`, `to:"inline"`\|`{"file":ABS}`; an agent's file is a new one in the files root, relative paths taken there | `{base64,…}` or `{path,width,height}` |
 | `input.pointer` | host | `view`, `action:move\|down\|up`, `x`, `y` (CSS px), `button`, `clickCount`, `modifiers` | `{}`; none when sent without `id` |
 | `input.wheel` | host | `view`, `x`, `y`, `deltaX`, `deltaY`, `modifiers`, `precise?`, `phase?`, `momentum?` | `{}`; none when sent without `id` |
 | `input.batch` | host | `view`, `events:[{op, …}]` (1 to 1000) | `{count}` |
@@ -1291,6 +1335,7 @@ been added. Imports run one at a time.
 | `human_in_control` | a person holds the tab |
 | `stale_generation` | `expectGeneration` does not match |
 | `prompt_gone` | already answered or expired |
+| `path_refused` | an agent named a file outside the session's files root, through `..` or a symbolic link, or a new file that already exists |
 | `reply_too_large` | over the client's `maxMessageBytes`; for screenshots use `to:{file}` |
 | `page_crashed` | the tab's renderer crashed; navigating it recovers it |
 | `navigation_failed`, `engine_exited`, `unsupported`, `busy`, `failed` | as protocol 0 |

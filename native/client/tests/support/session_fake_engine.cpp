@@ -1005,6 +1005,12 @@ int main(int argc, char** argv) {
                                              {"canGoBack", true},
                                              {"canGoForward", false}});
         }
+      } else if (command == "form") {
+        // setInputFiles takes the files as named; the log shows which.
+        if (request.at("action") != Json("setInputFiles")) {
+          ok = false;
+          error = "Unsupported native form action";
+        }
       } else if (command == "download") {
         // path says where it settled; saveAs writes the file where asked;
         // cancel succeeds.

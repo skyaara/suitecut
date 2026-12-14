@@ -809,6 +809,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
                {"tools", std::move(groups)},
                {"engine", std::move(engine)},
                {"capabilities", std::move(capabilities)}};
+      // Where an agent's files go: a relative path in a tool call is taken there.
+      if (bound.role == Role::agent && host_.Files()) result["files"] = host_.Files()->path();
       const bool prompts = bound.prompts;
       connection = std::move(bound);
       // A person's prompts (files, permissions, logins, certificates,
@@ -1038,12 +1040,22 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       auto shot = host_.Screenshot(owner, page);
       const auto& to = params.contains("to") ? params.at("to") : Json("inline");
       if (to.is_object()) {
-        const auto path = text_in(to, "file");
-        if (path.empty() || !std::filesystem::path(path).is_absolute())
+        auto path = text_in(to, "file");
+        // An agent's file is a new one in the files root, made exclusively; a
+        // host's is any absolute path, replaced if it is there.
+        const bool confined = connection.role == Role::agent && host_.Files();
+        if (confined) {
+          try {
+            path = host_.Files()->check(path, FileUse::create);
+          } catch (const PathRefused& refused) {
+            throw Refused(PathRefused::code, refused.what());
+          }
+        } else if (path.empty() || !std::filesystem::path(path).is_absolute())
           throw Refused("invalid_request", "to.file is an absolute path");
         const auto bytes = decode_base64(shot.at("base64").as_string());
-        const int fd =
-            ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
+        const int fd = ::open(
+            path.c_str(),
+            O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW | (confined ? O_EXCL : O_TRUNC), 0600);
         if (fd < 0) throw Refused("failed", "Cannot write " + path + ": " + std::strerror(errno));
         std::size_t offset = 0;
         while (offset < bytes.size()) {
@@ -1224,8 +1236,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
           throw Refused("invalid_request", "expectGeneration is a positive integer");
         expected = static_cast<std::uint64_t>(params.at("expectGeneration").as_int());
       }
-      auto called =
-          host_.Agent(owner, page, tool, arguments, Claim::before, expected, &connection.tools);
+      auto called = host_.Agent(owner, page, tool, arguments, Claim::before, expected,
+                                &connection.tools, connection.role == Role::agent);
       result = Json{{"result", std::move(called.result)},
                     {"generation", static_cast<std::int64_t>(called.generation)}};
       if (called.control_lost) result["controlLost"] = true;

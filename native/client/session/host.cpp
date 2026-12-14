@@ -102,6 +102,9 @@ bool saved_profile_name(const std::string& value) {
 Host::Host(HostOptions options)
     : options_(std::move(options)),
       browser_(std::make_unique<Browser>(Browser::launch(options_.launch))),
+      files_root_(options_.files_root.empty()
+                      ? nullptr
+                      : std::make_shared<const FilesRoot>(options_.files_root)),
       transport_(browser_->transport()) {
   // An engine that sends host events says so when it is ready; an older one
   // ignores the switch and this session offers none of them.
@@ -241,7 +244,7 @@ Host::OwnerAgent& Host::AgentOf(const std::string& owner) {
 Host::CallResult Host::Agent(const std::string& owner, int page, const std::string& tool,
                              const Json& arguments, Claim claim,
                              std::optional<std::uint64_t> expected,
-                             const std::set<std::string>* allowed) {
+                             const std::set<std::string>* allowed, bool confined) {
   auto& agent = AgentOf(owner);
   // One call at a time per owner: its driver keeps one active page and one
   // set of refs. Viewer input and navigation never wait for it.
@@ -267,12 +270,21 @@ Host::CallResult Host::Agent(const std::string& owner, int page, const std::stri
     held = tab.generation;
   }
   agent.driver->call("pages", Json{{"action", "switch"}, {"pageId", page}});
+  // An owner's host and agents share its driver; this call's role decides
+  // its files, under the owner's lock.
+  agent.driver->set_files_root(confined ? files_root_ : nullptr);
+  struct Unconfine {
+    AgentDriver& driver;
+    ~Unconfine() { driver.set_files_root(nullptr); }
+  } unconfine{*agent.driver};
   CallResult out;
   const auto seen = CrashesSeen(page);
   try {
     AgentCall(agent, page, tool, arguments, claim, held, allowed, out);
   } catch (const Refused&) {
     throw;
+  } catch (const PathRefused& refused) {
+    throw Refused(PathRefused::code, refused.what());
   } catch (const std::exception& error) {
     // Any other call on a page whose renderer died: say so plainly, and the
     // tab shows crashed even before the engine's packet arrives.

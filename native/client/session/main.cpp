@@ -9,6 +9,7 @@
 #include "bundled_tools.hpp"
 #include "control_session.hpp"
 #include "protocol.hpp"
+#include "suitecut/agent.hpp"
 #include "suitecut/agent_tools.hpp"
 
 #include <iostream>
@@ -25,7 +26,8 @@ int usage() {
                "--profile /absolute/profile [--scale 1|2] [--view-fps 1-240]\n"
                "       [--session-dir DIR] [--idle-ms N] [--tools GROUPS] [--code on|off]\n"
                "       [--allow-schemes LIST] [--grants optional|required] [--ffmpeg FILE]\n"
-               "       [--ffprobe FILE] [--protocol-0 on|off] [--protocol-1 on|off]\n"
+               "       [--ffprobe FILE] [--files-root DIR] [--protocol-0 on|off]\n"
+               "       [--protocol-1 on|off]\n"
                "       start|status|close\n"
                "       suitecut-session --version --json\n";
   return 2;
@@ -114,6 +116,8 @@ int main(int argc, char** argv) {
         host.ffmpeg = value();
       else if (argument == "--ffprobe")
         host.ffprobe = value();
+      else if (argument == "--files-root")
+        host.files_root = value();
       else if (argument == "--allow-schemes")
         host.schemes = schemes_in(value());
       else if (argument == "--grants") {
@@ -162,6 +166,13 @@ int main(int argc, char** argv) {
         host.tools.find("devtools") == std::string::npos &&
         host.tools.find("all") == std::string::npos)
       host.launch.response_bodies = false;
+    // Agents' files: NAME.files beside the session's socket, private to this
+    // user like that directory, unless --files-root names another.
+    if (command == "start" && host.files_root.empty())
+      host.files_root =
+          suitecut::control::session_directory(session) + "/" + session.name + ".files";
+    // Made and checked here, before any engine starts: a bad one fails start.
+    if (command == "start") (void)suitecut::FilesRoot(host.files_root);
     service.session = session.name;
     service.idle_ms = session.idle_ms;
     auto worker = [&](int listener, int ready) {

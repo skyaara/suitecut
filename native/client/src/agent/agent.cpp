@@ -280,6 +280,7 @@ Json error_json(const AgentError& error) {
                      : error.code == AgentErrorCode::action_failed       ? "actionFailed"
                      : error.code == AgentErrorCode::verification_failed ? "verificationFailed"
                      : error.code == AgentErrorCode::budget_exceeded     ? "budgetExceeded"
+                     : error.code == AgentErrorCode::path_refused        ? "pathRefused"
                                                                          : "observationFailed";
   Json out{{"code", code}, {"message", error.message}, {"phase", phase_name(error.phase)}};
   if (error.index) out["index"] = *error.index;
@@ -328,6 +329,7 @@ AgentBatchResult Agent::run(const Page& page, const Json& actions, AgentBatchOpt
   AgentBatchResult result;
   const auto started = Clock::now();
   std::optional<std::size_t> validating;
+  Json checked;
   try {
     require(options.max_duration.count() >= 1 && options.max_duration.count() <= 300000,
             "max_duration must be in [1, 300000] milliseconds");
@@ -352,11 +354,29 @@ AgentBatchResult Agent::run(const Page& page, const Json& actions, AgentBatchOpt
       validating = i;
       validate(actions.at(i));
     }
+    // Every file an upload names is checked against the files root, and named
+    // by its resolved path, before anything is sent.
+    if (options.files_root) {
+      checked = actions;
+      for (std::size_t i = 0; i < checked.as_array().size(); ++i) {
+        validating = i;
+        auto& action = checked.as_array()[i];
+        const auto& op = action.at("action").as_string();
+        if (op == "upload")
+          for (auto& path : action["files"].as_array())
+            path = options.files_root->check(path.as_string(), FileUse::read);
+      }
+    }
+  } catch (const PathRefused& refused) {
+    result.error = AgentError{AgentErrorCode::path_refused, refused.what(), validating,
+                              AgentPhase::validation};
+    return result;
   } catch (const std::exception& failure) {
     result.error = AgentError{AgentErrorCode::invalid_batch, failure.what(), validating,
                               AgentPhase::validation};
     return result;
   }
+  const Json& batch = options.files_root ? checked : actions;
   const auto deadline = started + options.max_duration;
   result.ok = true;
   for (std::size_t i = 0; i < result.actions.size(); ++i) {
@@ -365,13 +385,13 @@ AgentBatchResult Agent::run(const Page& page, const Json& actions, AgentBatchOpt
     try {
       auto view = capped_page(page, deadline);
       item.execution = AgentExecution::outcome_unknown;
-      item.value = execute(view, actions.at(i));
+      item.value = execute(view, batch.at(i));
       item.execution = AgentExecution::completed;
       item.status = AgentActionStatus::succeeded;
       if (Clock::now() >= deadline) throw BudgetExceeded{};
-      if (actions.at(i).contains("expect")) {
+      if (batch.at(i).contains("expect")) {
         phase = AgentPhase::verification;
-        const auto& check = actions.at(i).at("expect");
+        const auto& check = batch.at(i).at("expect");
         auto read_view = capped_page(page, deadline);
         const bool matched = verify(read_view, check);
         item.evidence = AgentEvidence{check.at("kind").as_string(), matched};
@@ -390,7 +410,7 @@ AgentBatchResult Agent::run(const Page& page, const Json& actions, AgentBatchOpt
                         : phase == AgentPhase::verification ? AgentErrorCode::verification_failed
                                                             : AgentErrorCode::action_failed;
       const std::string message =
-          budget ? (phase == AgentPhase::action ? action_budget_message(failure, actions.at(i))
+          budget ? (phase == AgentPhase::action ? action_budget_message(failure, batch.at(i))
                                                 : "Batch time budget exhausted")
           : phase == AgentPhase::verification
               ? (item.evidence ? "Postcondition did not match" : "Postcondition readback failed")

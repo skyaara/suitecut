@@ -7,6 +7,7 @@
 #include <fstream>
 #ifndef _WIN32
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 #include <algorithm>
@@ -41,9 +42,37 @@ std::string base64(const std::vector<std::uint8_t>& bytes) {
   }
   return out;
 }
-std::vector<std::uint8_t> image_file(const std::string& path) {
+std::vector<std::uint8_t> image_file(const std::string& path, bool confined) {
   if (path.empty() || path.find('\0') != std::string::npos)
     throw std::invalid_argument("Invalid PNG input path");
+#ifndef _WIN32
+  if (confined) {
+    // An agent's file: never through a symbolic link, and only a regular file.
+    const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) throw std::runtime_error("Cannot open PNG input");
+    std::vector<std::uint8_t> bytes;
+    struct stat status{};
+    if (fstat(fd, &status) != 0 || !S_ISREG(status.st_mode)) {
+      close(fd);
+      throw std::runtime_error("PNG input is not a regular file");
+    }
+    std::uint8_t buffer[65536];
+    for (;;) {
+      const auto n = read(fd, buffer, sizeof buffer);
+      if (n < 0 && errno == EINTR) continue;
+      if (n < 0) {
+        close(fd);
+        throw std::runtime_error("Cannot read PNG input");
+      }
+      if (n == 0) break;
+      bytes.insert(bytes.end(), buffer, buffer + n);
+    }
+    close(fd);
+    return bytes;
+  }
+#else
+  (void)confined;
+#endif
   std::ifstream input(path, std::ios::binary | std::ios::ate);
   if (!input) throw std::runtime_error("Cannot open PNG input");
   const auto size = input.tellg();
@@ -700,8 +729,31 @@ Json AgentDriver::call_with_timeout(const std::string& name, const Json& args, T
   }
 }
 
-Json AgentDriver::call(const std::string& name, const Json& args) {
-  if (!args.is_object()) throw std::invalid_argument("Agent tool arguments must be an object");
+void AgentDriver::set_files_root(std::shared_ptr<const FilesRoot> root) {
+  files_root_ = std::move(root);
+}
+
+// The call's arguments with every file they name checked against the files
+// root and replaced by its resolved path; PathRefused for any it refuses.
+Json AgentDriver::ConfinePaths(const std::string& name, const Json& args) const {
+  const auto& root = *files_root_;
+  Json out = args;
+  if (name == "upload") {
+    for (auto& path : out["files"].as_array()) path = root.check(path.as_string(), FileUse::read);
+  } else if (name == "image_compare") {
+    for (const auto* key : {"expectedPath", "actualPath"})
+      if (out.contains(key)) out[key] = root.check(out.at(key).as_string(), FileUse::read);
+    if (out.contains("diffPath"))
+      out["diffPath"] = root.check(out.at("diffPath").as_string(), FileUse::create);
+  } else if (name == "download" || name == "recording" || name == "tracing" || name == "profiler") {
+    out["fields"] = root.check_command(name, out.at("fields"));
+  }
+  // The raw tools (devtools, submit, command, bidi) are not checked: see FilesRoot.
+  return out;
+}
+
+Json AgentDriver::call(const std::string& name, const Json& requested) {
+  if (!requested.is_object()) throw std::invalid_argument("Agent tool arguments must be an object");
   static const auto schemas = [] {
     std::map<std::string, Json> result;
     const auto catalog = AgentDriver::tools();
@@ -711,7 +763,10 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
   }();
   const auto declared = schemas.find(name);
   if (declared == schemas.end()) throw std::invalid_argument("Unknown native agent tool: " + name);
-  validate_arguments(args, declared->second);
+  validate_arguments(requested, declared->second);
+  Json confined;
+  if (files_root_) confined = ConfinePaths(name, requested);
+  const Json& args = files_root_ ? confined : requested;
   auto& page = pages_.at(active_);
   if (name == "image_compare") {
     ImageCompareOptions options;
@@ -721,9 +776,11 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
     options.channel_tolerance = static_cast<std::uint8_t>(tolerance);
     options.include_alpha = !args.contains("includeAlpha") || args.at("includeAlpha").as_bool();
     options.make_diff = args.contains("diffPath");
-    auto expected = image_file(args.at("expectedPath").as_string());
-    auto actual = args.contains("actualPath") ? image_file(args.at("actualPath").as_string())
-                                              : page.screenshot();
+    const bool confined = files_root_ != nullptr;
+    auto expected = image_file(args.at("expectedPath").as_string(), confined);
+    auto actual = args.contains("actualPath")
+                      ? image_file(args.at("actualPath").as_string(), confined)
+                      : page.screenshot();
     auto result = compare_png(expected, actual, options);
     if (options.make_diff) write_diff(args.at("diffPath").as_string(), result.diff_png);
     return Json{{"equal", result.equal},
@@ -1018,6 +1075,7 @@ Json AgentDriver::call(const std::string& name, const Json& args) {
     options.final_observation =
         !args.contains("finalObservation") || args.at("finalObservation").as_bool();
     options.max_duration = Timeout{integer(args, "maxDurationMs", 60000)};
+    options.files_root = files_root_.get();
     return Agent::run(page, args.at("actions"), options).json();
   }
   if (name == "diff") {

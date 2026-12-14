@@ -611,4 +611,5 @@ void serve_shared_session(const SessionOptions&, int, int, int,
 void serve_shared_session(const SessionOptions&, int, int, int, const PeerCall&, const PeerClosed&,
                           const std::function<void()>&, const std::function<bool()>&) {}
 #endif
+std::string session_directory(const SessionOptions& options) { return directory(options); }
 }  // namespace suitecut::control
