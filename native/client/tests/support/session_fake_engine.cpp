@@ -816,9 +816,10 @@ int main(int argc, char** argv) {
                                     {"totalBytes", 3},
                                     {"failure", Json{}}});
         } else if (expression == "ime" && host_events) {
-          after_host.emplace_back(page, Json{{"event", "ime"},
-                                             {"range", Json::array{0, 3}},
-                                             {"bounds", Json::array{Json::array{10, 20, 30, 40}}}});
+          after_host.emplace_back(page,
+                                  Json{{"event", "ime"},
+                                       {"range", Json::array{0, 3}},
+                                       {"bounds", Json::array{Json(Json::array{10, 20, 30, 40})}}});
         }
         result = Json{{"result", Json{{"type", "number"}, {"value", 42}}}};
       } else if (command == "artifact") {

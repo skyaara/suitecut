@@ -1332,7 +1332,7 @@ void host_events(Service& service) {
   evaluate(host, page, "ime");
   const auto ime = reader.wait_for(on_page("view.ime"));
   check(ime.is_object() && ime.at("range") == Json(Json::array{0, 3}) &&
-            ime.at("bounds") == Json(Json::array{Json::array{10, 20, 30, 40}}),
+            ime.at("bounds") == Json(Json::array{Json(Json::array{10, 20, 30, 40})}),
         "a composition range is view.ime");
 
   // Dialogs: without a connection that answers prompts, the engine answers.
