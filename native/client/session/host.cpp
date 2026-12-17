@@ -1141,6 +1141,9 @@ Json Host::AnswerPrompt(const std::string& owner, bool host, const std::string& 
       // A download given a path stays open until it is saved there: a
       // cancel meanwhile stops the download, as the person asked.
       if (cancel && found->second.kind == "download" && found->second.outcome == "accepted") {
+        if (found->second.cancelling)
+          throw Refused("prompt_gone", "The download is already being cancelled");
+        found->second.cancelling = true;
         held = found->second;
       } else {
         if (!found->second.outcome.empty())
@@ -1306,21 +1309,33 @@ Json Host::AnswerPerson(const std::string& prompt, Prompt held, const Json& answ
 Json Host::CancelSaving(const std::string& prompt, const Prompt& held) {
   // The engine's cancel waits for the download to settle and answers even
   // when it had completed first: its failure says which.
-  Json failure;
+  std::string why;
   try {
     Engine(held.page,
            Json{{"command", "download"}, {"action", "cancel"}, {"downloadId", held.engine_id}});
-    failure = Engine(
+    const auto failure = Engine(
         held.page,
         Json{{"command", "download"}, {"action", "failure"}, {"downloadId", held.engine_id}});
+    if (!failure.is_object() || !failure.contains("failure") || failure.at("failure").is_null())
+      why = "The download had completed; it is being saved";
   } catch (const std::exception& error) {
-    throw Refused("prompt_gone", std::string("The download has settled: ") + error.what());
+    why = std::string("The download has settled: ") + error.what();
   }
-  if (!failure.is_object() || !failure.contains("failure") || failure.at("failure").is_null())
-    throw Refused("prompt_gone", "The download had completed; it is being saved");
-  // SaveDownload's wait now fails and finds the prompt gone.
   std::lock_guard lock(state_);
-  if (const auto found = prompts_.find(prompt); found != prompts_.end()) {
+  const auto found = prompts_.find(prompt);
+  if (!why.empty()) {
+    // Too late: the save goes on, and its end, if it came meanwhile, is sent now.
+    if (found != prompts_.end()) {
+      found->second.cancelling = false;
+      if (found->second.saved.is_object()) {
+        Emit(held.owner, std::move(found->second.saved));
+        prompts_.erase(found);
+      }
+    }
+    throw Refused("prompt_gone", why);
+  }
+  // SaveDownload saw the cancelled download fail and left the closing to this.
+  if (found != prompts_.end()) {
     Emit(held.owner, Json{{"type", "prompt.closed"},
                           {"prompt", prompt},
                           {"page", held.page},
@@ -1371,6 +1386,11 @@ void Host::SaveDownload(const std::string& prompt, int page, std::string downloa
   std::lock_guard lock(state_);
   const auto found = prompts_.find(prompt);
   if (found == prompts_.end()) return;  // its tab closed and said so
+  // A cancel under way says how it ends: dismissed, or this if it was too late.
+  if (found->second.cancelling) {
+    found->second.saved = std::move(closed);
+    return;
+  }
   Emit(found->second.owner, std::move(closed));
   prompts_.erase(found);
 }
