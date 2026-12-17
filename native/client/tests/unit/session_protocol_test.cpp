@@ -1095,6 +1095,43 @@ void native_input(Service& service) {
           "invalid_input",
       "an unknown wheel phase is invalid_input");
 
+  // A pointer leaving the view, and the modifier keys held on pointer and
+  // wheel events.
+  check(capabilities.contains("input.pointer.leave") && capabilities.contains("input.modifiers"),
+        "hello lists input.pointer.leave and input.modifiers");
+  check(ok(host.call("input.pointer", Json{{"view", page}, {"action", "leave"}})) &&
+            inputs().back().at("action") == Json("leave") && !inputs().back().contains("x"),
+        "a pointer leave reaches the engine where the pointer last was");
+  check(ok(host.call("input.pointer", Json{{"view", page},
+                                           {"action", "down"},
+                                           {"x", 5},
+                                           {"y", 6},
+                                           {"modifiers", Json::array{"Meta", "Shift"}}})) &&
+            inputs().back().at("action") == Json("down") &&
+            inputs().back().at("modifiers") == Json(12),
+        "a press's modifiers reach the engine as DevTools' bits");
+  check(ok(host.call("input.pointer", Json{{"view", page},
+                                           {"action", "up"},
+                                           {"x", 5},
+                                           {"y", 6},
+                                           {"modifiers", Json::array{}}})) &&
+            inputs().back().at("modifiers") == Json(0),
+        "no modifiers held is said too, so a lost key-up is let go");
+  check(ok(host.call("input.wheel", Json{{"view", page},
+                                         {"deltaX", 0},
+                                         {"deltaY", 3},
+                                         {"modifiers", Json::array{"Control"}}})) &&
+            inputs().back().at("modifiers") == Json(2),
+        "a wheel's modifiers reach the engine");
+  check(code(host.call("input.pointer", Json{{"view", page},
+                                             {"action", "move"},
+                                             {"x", 1},
+                                             {"y", 1},
+                                             {"modifiers", Json::array{"Hyper"}}})) ==
+            "invalid_input",
+        "an unknown modifier is invalid_input");
+  host.call("tabs.release", Json{{"page", page}});
+
   // Zoom.
   check(
       host.result("view.zoom", Json{{"view", page}, {"command", "in"}}).at("factor").as_double() ==
@@ -2085,6 +2122,20 @@ void person_prompts(Service& service) {
   check(closed_of(id).at("outcome") == Json("dismissed") &&
             commands_named(service, "download").back().at("action") == Json("cancel"),
         "a cancelled download is dismissed, and cancelled in the engine");
+  // A download given a path that is still downloading can still be cancelled.
+  host.call("tabs.navigate", Json{{"page", page}, {"url", "https://people.test/download-slow"}});
+  id = opened_kind("download").at("prompt").at("id").as_string();
+  const auto slow = dir + "/slow.pdf";
+  check(ok(host.call("prompt.answer", Json{{"prompt", id}, {"path", slow}})),
+        "a path answers a download still in progress");
+  check(ok(host.call("prompt.answer", Json{{"prompt", id}, {"cancel", true}})),
+        "cancel stops a download given a path while it is still downloading");
+  closed = closed_of(id);
+  check(closed.is_object() && closed.at("outcome") == Json("dismissed") &&
+            !std::filesystem::exists(slow),
+        "it closes dismissed and nothing is saved");
+  check(code(host.call("prompt.answer", Json{{"prompt", id}, {"cancel", true}})) == "prompt_gone",
+        "a second cancel is prompt_gone");
 
   // The password went to the engine and nowhere else: no event, reply,
   // status or file of the service carries it.

@@ -145,7 +145,15 @@ auto Source::OnFileDialog(CefRefPtr<CefBrowser> browser, FileDialogMode mode,
   // The agent's own folder pick goes first; a page's own chooser can go to a person.
   if (!folder_operation_ && FilePrompt(mode, routed_arg2, routed_arg3, routed_arg4, callback))
     return true;
-  return FormFileDialog(mode, callback);
+  if (FormFileDialog(mode, callback)) return true;
+  // With nobody to ask, a windowless page's chooser is cancelled, as the
+  // page would see a person cancel it: CEF's own dialog would open from a
+  // process that shows no windows, and the page would wait on it.
+  if (browser && browser->GetHost()->IsWindowRenderingDisabled()) {
+    callback->Cancel();
+    return true;
+  }
+  return false;
 }
 
 auto Source::OnShowPermissionPrompt(CefRefPtr<CefBrowser> browser, uint64_t routed_arg1,

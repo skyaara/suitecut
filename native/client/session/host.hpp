@@ -372,6 +372,7 @@ class Host {
   void DialogPacket(int page, const Json& dialog);
   void DownloadPacket(int page, const Json& download);
   Json AnswerPerson(const std::string& prompt, Prompt held, const Json& answer);
+  Json CancelSaving(const std::string& prompt, const Prompt& held);
   void SaveDownload(const std::string& prompt, int page, std::string download, std::string path);
   // With state_ held: the change counter, and an event for |owner|.
   void Changed();

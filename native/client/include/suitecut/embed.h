@@ -204,6 +204,13 @@ typedef struct sc_view_options {
   const sc_surface_sink* sink; /* NULL: a view for input and resizing only, with no frames */
   int css_width, css_height;   /* both 0 keep the tab's size */
   int replace;                 /* take the tab's view over from another viewer */
+  /* Added after the first release; a struct from an older header, without
+   * it, is still taken. menus != 0: the page's context menus and <select>
+   * popups come as SC_EVENT_VIEW_MENU for the app to show natively, answered
+   * with sc_view_menu_answer, instead of no context menu at all and a select
+   * popup drawn into the frames. SC_UNSUPPORTED without host events
+   * (capability "view.menus"). */
+  int menus;
 } sc_view_options;
 /* '420f': bi-planar Y'CbCr 4:2:0, full range, BT.601 */
 #define SC_PIXEL_NV12_FULL_601 0x34323066u
@@ -238,13 +245,27 @@ SC_API void sc_view_destroy(sc_view* view);
 
 /* ---- Input to a view's tab, in CSS pixels. ----
  * A press, a key or text takes the tab for the person; moving and
- * scrolling do not. Modifiers come from the keys the app holds down with
- * sc_view_key ("Shift", "Control", "Alt", "Meta"). */
+ * scrolling do not. A pointer or wheel event's modifiers are the keys the
+ * app held down with sc_view_key ("Shift", "Control", "Alt", "Meta"),
+ * unless the event names them in |modifiers| (from NSEvent.modifierFlags,
+ * say). Naming them is better: a key whose key-up the app never saw (the
+ * person switched apps with Cmd held) is then let go instead of turning
+ * every later click into a Cmd-click. */
 typedef enum sc_pointer_action {
   SC_POINTER_MOVE = 1,
   SC_POINTER_DOWN = 2,
-  SC_POINTER_UP = 3
+  SC_POINTER_UP = 3,
+  /* The pointer left the view (NSTrackingArea's mouseExited): hover ends
+   * and the page gets mouseleave. SC_UNSUPPORTED without the capability
+   * "input.pointer.leave". */
+  SC_POINTER_LEAVE = 4
 } sc_pointer_action;
+#define SC_MODIFIER_SHIFT 1u
+#define SC_MODIFIER_CONTROL 2u
+#define SC_MODIFIER_ALT 4u
+#define SC_MODIFIER_META 8u /* Command on macOS */
+/* The keys sent with sc_view_key; what the init functions set. */
+#define SC_MODIFIERS_FROM_KEYS 0xFFFFFFFFu
 typedef enum sc_button { SC_BUTTON_LEFT = 1, SC_BUTTON_RIGHT = 2, SC_BUTTON_MIDDLE = 3 } sc_button;
 typedef struct sc_pointer_event {
   size_t struct_size;
@@ -253,11 +274,32 @@ typedef struct sc_pointer_event {
   double x, y;
   sc_button button;     /* down and up; default left */
   uint32_t click_count; /* down and up; default 1 */
+  /* Added after the first release; a struct from an older header, without
+   * it, is still taken. SC_MODIFIER_* bits held down, or
+   * SC_MODIFIERS_FROM_KEYS. Sent only to a session with the capability
+   * "input.modifiers"; an older one uses the keys. */
+  uint32_t modifiers;
 } sc_pointer_event;
+/* Where a trackpad's scroll is in its gesture: NSEvent.phase and
+ * NSEvent.momentumPhase. */
+typedef enum sc_wheel_phase {
+  SC_WHEEL_PHASE_NONE = 0,
+  SC_WHEEL_PHASE_MAY_BEGIN = 1, /* phase only */
+  SC_WHEEL_PHASE_BEGAN = 2,
+  SC_WHEEL_PHASE_CHANGED = 3,
+  SC_WHEEL_PHASE_ENDED = 4,
+  SC_WHEEL_PHASE_CANCELLED = 5 /* phase only */
+} sc_wheel_phase;
 typedef struct sc_wheel_event {
   size_t struct_size;
   uint32_t abi_version;
   double x, y, delta_x, delta_y;
+  /* Added after the first release; a struct from an older header, without
+   * them, is still taken. Sent only to a session with the capability
+   * "input.wheel.phase" (precise, phase, momentum) or "input.modifiers". */
+  int precise; /* a trackpad's pixel deltas: NSEvent.hasPreciseScrollingDeltas */
+  sc_wheel_phase phase, momentum;
+  uint32_t modifiers; /* as a pointer event's */
 } sc_wheel_event;
 typedef struct sc_key_event {
   size_t struct_size;
@@ -311,6 +353,40 @@ typedef enum sc_edit_command {
 /* On the focused frame, with the engine's clipboard. Every command but copy
  * takes the tab for the person. */
 SC_API sc_status sc_view_edit(sc_view* view, sc_edit_command command, sc_error* error);
+
+/* ---- Menus, find in page and zoom ---- */
+/* Answers the SC_EVENT_VIEW_MENU |menu|: |item| is the chosen item's "id",
+ * or -1 to dismiss it. A context menu's chosen command runs in the engine
+ * (Copy, Paste, Select All...); a select's item is the option's index, and
+ * choosing it fires input and change. Refused with menu_closed once the
+ * menu was answered, replaced or closed. Needs a view attached with menus. */
+SC_API sc_status sc_view_menu_answer(sc_view* view, int32_t menu, int32_t item, sc_error* error);
+typedef enum sc_find_step {
+  SC_FIND_START = 1, /* highlights every match of |text| and selects the first */
+  SC_FIND_NEXT = 2,
+  SC_FIND_PREVIOUS = 3,
+  SC_FIND_STOP = 4 /* leaves the selection on the active match unless SC_FIND_CLEAR */
+} sc_find_step;
+#define SC_FIND_MATCH_CASE 1u /* start */
+#define SC_FIND_BACKWARD 2u   /* start: select the last match first */
+#define SC_FIND_CLEAR 4u      /* stop: clear the selection too */
+/* Find in page (Cmd-F). Results come as SC_EVENT_VIEW_FIND, several per
+ * search as matches are counted. |text| is for SC_FIND_START only.
+ * SC_UNSUPPORTED without host events (capability "find"). */
+SC_API sc_status sc_view_find(sc_view* view, sc_find_step step, const char* text, uint32_t flags,
+                              sc_error* error);
+typedef enum sc_zoom_command {
+  SC_ZOOM_GET = 0,   /* only reads it */
+  SC_ZOOM_IN = 1,    /* Chrome's next step up: Cmd-+ */
+  SC_ZOOM_OUT = 2,   /* Cmd-- */
+  SC_ZOOM_RESET = 3, /* Cmd-0 */
+  SC_ZOOM_SET = 4    /* to |factor|, 0.25 to 5: a pinch, sent as it goes */
+} sc_zoom_command;
+/* Page zoom, which lays the page out again as Chrome's does; |factor_out|
+ * (may be NULL) gets the zoom after it. SC_UNSUPPORTED without the
+ * capability "view.zoom". */
+SC_API sc_status sc_view_zoom(sc_view* view, sc_zoom_command command, double factor,
+                              double* factor_out, sc_error* error);
 
 /* ---- Prompts: dialogs a page opened, for the person or the agent ---- */
 /* Answers the dialog |prompt| (its "id" from SC_EVENT_PROMPT_OPENED).
@@ -388,8 +464,19 @@ typedef enum sc_event_kind {
           *   "validFrom","expires"}]} (ms since 1970),
           * "download" {"url","suggestedName","mimeType","totalBytes"?} */
   SC_EVENT_PROMPT_CLOSED =
-      10 /* {"prompt","page","outcome":"accepted"|"dismissed"|"timeout"|"closed"|"failed",
-          * "path"? (a saved download),"error"? (failed)} */
+      10, /* {"prompt","page","outcome":"accepted"|"dismissed"|"timeout"|"closed"|"failed",
+           * "path"? (a saved download),"error"? (failed)} */
+  /* To a view attached with menus: */
+  SC_EVENT_VIEW_MENU = 11, /* {"view","menu","state":"opened","kind":"context"|"select","x","y",
+                            * "width"?,"height"? (a select's rectangle),"items":[{"type":
+                            * "command"|"check"|"radio"|"separator"|"submenu"|"header","id"?,
+                            * "label"?,"enabled"?,"checked"?,"group"?,"items"? (submenu)}],
+                            * "context"? {"editable","selection","link","source","media",
+                            * "title","page","frame","misspelled"}}, or
+                            * {"view","menu","state":"closed","reason"}: CSS pixels */
+  /* With host events: */
+  SC_EVENT_VIEW_FIND = 12 /* {"view","text","matches","active" (1-based, 0 none),"final",
+                           * "rect":[x,y,width,height]} */
 } sc_event_kind;
 /* Long-polls; SC_TIMEOUT when nothing happened. The first event a session
  * returns is SC_EVENT_RESYNC. */

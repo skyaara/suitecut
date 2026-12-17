@@ -5,6 +5,8 @@
 // used, as an embedding app would.
 //
 // usage: embed_test SERVICE FAKE_ENGINE
+#include <algorithm>
+#include <cstddef>
 #include <atomic>
 #include <cstring>
 #include <filesystem>
@@ -531,6 +533,168 @@ void session_flow() {
           "stop, IME and edits reach the engine in order");
     sc_view_destroy(typing);
     sc_tab_release(host, loaded.page, &loaded, &error);
+
+    // Zoom, find in page, the pointer leaving the view, modifiers on pointer
+    // and wheel events, and trackpad wheel phases.
+    check(capabilities.contains("input.pointer.leave") &&
+              capabilities.contains("input.modifiers") && capabilities.contains("find"),
+          "the session lists input.pointer.leave, input.modifiers and find");
+    sc_view* viewer = nullptr;
+    require(sc_view_attach(host, &ime_options, &viewer, &error) == SC_OK, "an input view");
+    double factor = 0;
+    check(sc_view_zoom(viewer, SC_ZOOM_IN, 0, &factor, &error) == SC_OK && factor == 1.1,
+          "sc_view_zoom in takes Chrome's next step");
+    check(sc_view_zoom(viewer, SC_ZOOM_SET, 1.5, &factor, &error) == SC_OK && factor == 1.5 &&
+              sc_view_zoom(viewer, SC_ZOOM_GET, 0, &factor, &error) == SC_OK && factor == 1.5,
+          "sc_view_zoom sets and reads a factor");
+    check(sc_view_zoom(viewer, SC_ZOOM_SET, 9, &factor, &error) == SC_INVALID_ARGUMENT,
+          "a zoom factor out of range is invalid");
+    sc_view_zoom(viewer, SC_ZOOM_RESET, 0, nullptr, &error);
+    check(sc_view_find(viewer, SC_FIND_START, "needle", SC_FIND_MATCH_CASE, &error) == SC_OK,
+          std::string("sc_view_find start: ") + error.message);
+    bool found = false;
+    while (!found && sc_session_next_event(host, 3000, &event, &error) == SC_OK) {
+      if (sc_event_kind_of(event) == SC_EVENT_VIEW_FIND && sc_event_page(event) == loaded.page) {
+        size_t size = 0;
+        const char* data = sc_event_json(event, &size);  // before reading size
+        const auto body = Json::parse(std::string_view(data, size));
+        found = body.at("text") == Json("needle") && body.at("matches") == Json(3);
+      }
+      sc_event_destroy(event);
+    }
+    check(found, "find results arrive as SC_EVENT_VIEW_FIND");
+    check(sc_view_find(viewer, SC_FIND_NEXT, nullptr, 0, &error) == SC_OK &&
+              sc_view_find(viewer, SC_FIND_STOP, nullptr, SC_FIND_CLEAR, &error) == SC_OK,
+          "sc_view_find next and stop");
+    check(sc_view_find(viewer, SC_FIND_START, "", 0, &error) == SC_INVALID_ARGUMENT,
+          "a search with no text is invalid");
+    sc_pointer_event press;
+    sc_pointer_event_init(&press);
+    press.action = SC_POINTER_DOWN;
+    press.x = 5;
+    press.y = 6;
+    press.modifiers = SC_MODIFIER_META | SC_MODIFIER_SHIFT;
+    check(sc_view_pointer(viewer, &press, &error) == SC_OK, "a Cmd-Shift press");
+    press.action = SC_POINTER_UP;
+    press.modifiers = 0;
+    check(sc_view_pointer(viewer, &press, &error) == SC_OK, "a release with nothing held");
+    press.action = SC_POINTER_LEAVE;
+    press.modifiers = SC_MODIFIERS_FROM_KEYS;
+    check(sc_view_pointer(viewer, &press, &error) == SC_OK, "the pointer leaves the view");
+    sc_wheel_event swipe;
+    sc_wheel_event_init(&swipe);
+    swipe.delta_y = 2.5;
+    swipe.precise = 1;
+    swipe.phase = SC_WHEEL_PHASE_BEGAN;
+    swipe.modifiers = SC_MODIFIER_CONTROL;
+    check(sc_view_wheel(viewer, &swipe, &error) == SC_OK, "a trackpad wheel");
+    swipe.phase = SC_WHEEL_PHASE_NONE;
+    swipe.momentum = SC_WHEEL_PHASE_MAY_BEGIN;
+    check(sc_view_wheel(viewer, &swipe, &error) == SC_INVALID_ARGUMENT,
+          "a momentum phase that does not exist is invalid");
+    // An app built with the first header sends the structs without the
+    // fields added since: they are still taken, and those fields not read.
+    sc_pointer_event old_press;
+    sc_pointer_event_init(&old_press);
+    old_press.struct_size = offsetof(sc_pointer_event, modifiers);
+    old_press.modifiers = 0xDEAD;  // past the old struct: never read
+    old_press.x = 7;
+    old_press.y = 8;
+    sc_wheel_event old_wheel;
+    sc_wheel_event_init(&old_wheel);
+    old_wheel.struct_size = offsetof(sc_wheel_event, precise);
+    old_wheel.phase = static_cast<sc_wheel_phase>(77);  // past the old struct: never read
+    old_wheel.delta_y = 1;
+    check(sc_view_pointer(viewer, &old_press, &error) == SC_OK &&
+              sc_view_wheel(viewer, &old_wheel, &error) == SC_OK,
+          std::string("older pointer and wheel structs are taken: ") + error.message);
+    old_press.struct_size = offsetof(sc_pointer_event, modifiers) + 1;
+    check(sc_view_pointer(viewer, &old_press, &error) == SC_INVALID_ARGUMENT,
+          "a struct of neither size is invalid");
+    sc_view_destroy(viewer);
+    sc_tab_release(host, loaded.page, &loaded, &error);
+    Json down, up, leave, trackpad, old_move;
+    std::vector<std::string> host_ops;
+    for (const auto& command : commands(profile)) {
+      if (command.at("pageId") != Json(loaded.page)) continue;
+      if (command.at("command") == Json("host"))
+        host_ops.push_back(command.at("action").as_string());
+      if (command.at("command") != Json("input")) continue;
+      const auto action = command.at("action");
+      if (action == Json("down")) down = command;
+      if (action == Json("up")) up = command;
+      if (action == Json("leave")) leave = command;
+      if (action == Json("wheel") && command.contains("phase")) trackpad = command;
+      if (action == Json("move") && command.at("x").as_double() == 7) old_move = command;
+    }
+    check(down.is_object() && down.at("modifiers") == Json(12) && up.is_object() &&
+              up.at("modifiers") == Json(0),
+          "a press's and a release's modifiers reach the engine");
+    check(leave.is_object() && !leave.contains("x"), "the leave reaches the engine");
+    check(trackpad.is_object() && trackpad.at("precise") == Json(true) &&
+              trackpad.at("phase") == Json("began") && trackpad.at("modifiers") == Json(2) &&
+              trackpad.at("deltaY") == Json(2.5),
+          "a trackpad wheel's precision, phase and modifiers reach the engine");
+    check(old_move.is_object() && !old_move.contains("modifiers"),
+          "an older struct's event carries no modifiers");
+    check(std::count(host_ops.begin(), host_ops.end(), "zoom") >= 4 &&
+              std::count(host_ops.begin(), host_ops.end(), "find") >= 3,
+          "zoom and find reach the engine");
+
+#ifdef __APPLE__
+    // Menus: a view attached with menus gets the page's context menu as an
+    // event and answers it.
+    sc_surface_sink menu_sink;
+    sc_surface_sink_init(&menu_sink);
+    sc_view_options menu_options;
+    sc_view_options_init(&menu_options);
+    menu_options.page = loaded.page;
+    menu_options.sink = &menu_sink;
+    menu_options.menus = 1;
+    sc_view* menu_view = nullptr;
+    require(sc_view_attach(host, &menu_options, &menu_view, &error) == SC_OK,
+            std::string("a view with menus: ") + error.message);
+    sc_pointer_event right;
+    sc_pointer_event_init(&right);
+    right.action = SC_POINTER_DOWN;
+    right.button = SC_BUTTON_RIGHT;
+    right.x = 30;
+    right.y = 40;
+    require(sc_view_pointer(menu_view, &right, &error) == SC_OK, "a right press");
+    int32_t menu = 0;
+    while (!menu && sc_session_next_event(host, 3000, &event, &error) == SC_OK) {
+      if (sc_event_kind_of(event) == SC_EVENT_VIEW_MENU && sc_event_page(event) == loaded.page) {
+        size_t size = 0;
+        const char* data = sc_event_json(event, &size);  // before reading size
+        const auto body = Json::parse(std::string_view(data, size));
+        if (body.at("state") == Json("opened") && body.at("kind") == Json("context"))
+          menu = static_cast<int32_t>(body.at("menu").as_int());
+      }
+      sc_event_destroy(event);
+    }
+    check(menu > 0, "a context menu arrives as SC_EVENT_VIEW_MENU");
+    check(sc_view_menu_answer(menu_view, menu, 100, &error) == SC_OK,
+          std::string("sc_view_menu_answer: ") + error.message);
+    check(sc_view_menu_answer(menu_view, menu, -1, &error) == SC_REFUSED &&
+              refusal(error) == "menu_closed",
+          "a menu answered twice is menu_closed");
+    right.action = SC_POINTER_UP;
+    sc_view_pointer(menu_view, &right, &error);
+    sc_view_destroy(menu_view);
+    sc_tab_release(host, loaded.page, &loaded, &error);
+    // An app built with the first header attaches without the menus field.
+    menu_options.struct_size = offsetof(sc_view_options, menus);
+    menu_options.menus = 1;  // past the old struct: never read
+    require(sc_view_attach(host, &menu_options, &menu_view, &error) == SC_OK,
+            std::string("older view options are taken: ") + error.message);
+    sc_view_destroy(menu_view);
+#endif
+    sc_view_options input_only;
+    sc_view_options_init(&input_only);
+    input_only.page = loaded.page;
+    input_only.menus = 1;
+    check(sc_view_attach(host, &input_only, &viewer, &error) == SC_INVALID_ARGUMENT,
+          "menus need a view with a sink");
 
     // A dialog, held because a prompt host is connected, answered by the host.
     const char raise[] = R"({"expression":"dialog:confirm:Proceed?"})";

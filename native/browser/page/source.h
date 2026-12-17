@@ -376,6 +376,10 @@ class Source : public CefClient,
 #include "controllers/input/input_retirement.inc"
 #include "controllers/input/input_queue.inc"
   Dict MousePacket(const std::string& type, const std::string& button, int count);
+  // A host's pointer or wheel event may name the modifier keys held down
+  // ("modifiers", DevTools' bits): they are used for it, and a modifier key
+  // still held here that the host says is up (its key-up was lost) is let go.
+  void HostPointerModifiers(Dict message);
   void DispatchCefMouse(Dict params);
   void InputCall(std::shared_ptr<InputWork> work, const std::string& method, Dict params,
                  std::function<void()> done);
@@ -755,6 +759,7 @@ class Source : public CefClient,
   std::map<int, std::vector<std::string>> locator_modifiers_;
   std::deque<int> mouse_queue_, keyboard_queue_;
   int mouse_input_ = 0, keyboard_input_ = 0, mouse_buttons_ = 0, key_modifiers_ = 0;
+  int pointer_modifiers_ = -1;  // a host pointer event's own modifiers, or -1
   double mouse_x_ = 0, mouse_y_ = 0;
   std::map<std::string, SuiteCutKey> pressed_keys_;
   int next_handle_ = 0;

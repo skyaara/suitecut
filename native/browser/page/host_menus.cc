@@ -323,9 +323,11 @@ auto Source::SelectPopupOpened() -> void {
         fields->SetInt("menu", menu);
         fields->SetString("state", "opened");
         fields->SetString("kind", "select");
+        // The page's CSS pixels are the view's times the page zoom.
+        const double zoom = std::pow(1.2, self->browser_->GetHost()->GetZoomLevel());
         for (const char* key : {"x", "y", "width", "height"})
-          fields->SetDouble(
-              key, value->GetType(key) == VTYPE_INT ? value->GetInt(key) : value->GetDouble(key));
+          fields->SetDouble(key, zoom * (value->GetType(key) == VTYPE_INT ? value->GetInt(key)
+                                                                          : value->GetDouble(key)));
         fields->SetList("items", value->GetList("items")->Copy());
         self->HostEvent("menu", fields);
       },
@@ -362,9 +364,11 @@ auto Source::LayerSelectMenu(std::function<void(bool show)> show) -> void {
         fields->SetInt("menu", menu);
         fields->SetString("state", "opened");
         fields->SetString("kind", "select");
+        // The page's CSS pixels are the view's times the page zoom.
+        const double zoom = std::pow(1.2, self->browser_->GetHost()->GetZoomLevel());
         for (const char* key : {"x", "y", "width", "height"})
-          fields->SetDouble(
-              key, value->GetType(key) == VTYPE_INT ? value->GetInt(key) : value->GetDouble(key));
+          fields->SetDouble(key, zoom * (value->GetType(key) == VTYPE_INT ? value->GetInt(key)
+                                                                          : value->GetDouble(key)));
         fields->SetList("items", value->GetList("items")->Copy());
         self->HostEvent("menu", fields);
       },

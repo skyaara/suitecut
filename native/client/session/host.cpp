@@ -1137,10 +1137,18 @@ Json Host::AnswerPrompt(const std::string& owner, bool host, const std::string& 
         throw Refused("unknown_prompt", "No such prompt");
       }
       if (!host) throw Refused("forbidden", "A person's prompt is answered by a host");
-      if (!found->second.outcome.empty())
-        throw Refused("prompt_gone", "The prompt was already answered");
-      held = found->second;
+      const bool cancel = answer.contains("cancel") && answer.at("cancel") == Json(true);
+      // A download given a path stays open until it is saved there: a
+      // cancel meanwhile stops the download, as the person asked.
+      if (cancel && found->second.kind == "download" && found->second.outcome == "accepted") {
+        held = found->second;
+      } else {
+        if (!found->second.outcome.empty())
+          throw Refused("prompt_gone", "The prompt was already answered");
+        held = found->second;
+      }
     }
+    if (held.kind == "download" && held.outcome == "accepted") return CancelSaving(prompt, held);
     return AnswerPerson(prompt, std::move(held), answer);
   }
   if (!answer.contains("accept") || !answer.at("accept").is_bool())
@@ -1289,6 +1297,36 @@ Json Host::AnswerPerson(const std::string& prompt, Prompt held, const Json& answ
     throw Refused("prompt_gone", error.what());
   }
   // The engine's report that it closed carries the outcome to prompt.closed.
+  return Json{{"answered", true}};
+}
+
+// A cancel of a download whose path the host gave and which is still
+// downloading. One that has finished is being saved, or was: the cancel is
+// refused and the prompt closes with the save's outcome.
+Json Host::CancelSaving(const std::string& prompt, const Prompt& held) {
+  // The engine's cancel waits for the download to settle and answers even
+  // when it had completed first: its failure says which.
+  Json failure;
+  try {
+    Engine(held.page,
+           Json{{"command", "download"}, {"action", "cancel"}, {"downloadId", held.engine_id}});
+    failure = Engine(
+        held.page,
+        Json{{"command", "download"}, {"action", "failure"}, {"downloadId", held.engine_id}});
+  } catch (const std::exception& error) {
+    throw Refused("prompt_gone", std::string("The download has settled: ") + error.what());
+  }
+  if (!failure.is_object() || !failure.contains("failure") || failure.at("failure").is_null())
+    throw Refused("prompt_gone", "The download had completed; it is being saved");
+  // SaveDownload's wait now fails and finds the prompt gone.
+  std::lock_guard lock(state_);
+  if (const auto found = prompts_.find(prompt); found != prompts_.end()) {
+    Emit(held.owner, Json{{"type", "prompt.closed"},
+                          {"prompt", prompt},
+                          {"page", held.page},
+                          {"outcome", "dismissed"}});
+    prompts_.erase(found);
+  }
   return Json{{"answered", true}};
 }
 
