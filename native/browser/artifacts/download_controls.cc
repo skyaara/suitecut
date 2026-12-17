@@ -452,7 +452,8 @@ void DownloadControls::Handle(int owner, Dict params, double deadline, Reply rep
     }
     wait.path = params->GetString("path");
     if (params->HasKey("root")) {
-      if (params->GetType("root") != VTYPE_STRING) {
+      // A root that is present but empty would read as a host's save: refuse it.
+      if (params->GetType("root") != VTYPE_STRING || params->GetString("root").empty()) {
         wait.reply(false, nullptr, "Native download saveAs root must be a path");
         return;
       }
@@ -640,6 +641,7 @@ void DownloadControls::PageGone(int page) {
 void DownloadControls::ContextGone(int context) {
   closing_contexts_.erase(context);
   directories_.erase(context);
+  directory_roots_.erase(context);
   for (auto it = records_.begin(); it != records_.end();) {
     const auto& record = it->second;
     const bool copying = std::any_of(copies_.begin(), copies_.end(), [&](const auto& copy) {
@@ -724,6 +726,7 @@ void DownloadControls::Diagnostics(Dict result) const {
 }
 void DownloadControls::Clear() {
   directories_.clear();
+  directory_roots_.clear();
   clearing_ = true;
   waits_.clear();
   for (const auto& [owner, copy] : copies_) {

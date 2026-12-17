@@ -93,6 +93,19 @@ class DownloadControls : public std::enable_shared_from_this<DownloadControls> {
         error = "Native download destination is not a directory";
         return false;
       }
+      // The path is resolved again here, so a link swapped in after the check
+      // above could lead out of the root: the result must still be in it.
+      if (!root.empty()) {
+        const auto inside =
+            std::filesystem::path(canonical).lexically_relative(std::filesystem::canonical(root));
+        if (inside.empty() || *inside.begin() == "..") {
+          error = "Not in the files root (" + root + "): " + path;
+          return false;
+        }
+        directory_roots_[context] = root;
+      } else {
+        directory_roots_.erase(context);
+      }
       directories_[context] = canonical;
       return true;
     } catch (...) {
@@ -160,11 +173,19 @@ class DownloadControls : public std::enable_shared_from_this<DownloadControls> {
   void Cleanup(std::shared_ptr<Record> record);
   void CheckClosures();
   bool PageSettled(int page) const;
+  // An agent's directory is checked again for each download: a link put in the
+  // root after setDirectory must not carry the download out of it.
   std::filesystem::path DirectoryForContext(int context) const {
     const auto found = directories_.find(context);
-    return found != directories_.end() ? std::filesystem::path(found->second)
-           : hooks_.directory.empty()  ? std::filesystem::temp_directory_path()
-                                       : std::filesystem::path(hooks_.directory);
+    if (found == directories_.end())
+      return hooks_.directory.empty() ? std::filesystem::temp_directory_path()
+                                      : std::filesystem::path(hooks_.directory);
+    if (const auto root = directory_roots_.find(context); root != directory_roots_.end()) {
+      std::string error;
+      DownloadDescriptor opened(OpenDirectoryInRoot(root->second, found->second, error));
+      if (opened.get() < 0) throw std::runtime_error(error);
+    }
+    return std::filesystem::path(found->second);
   }
   Hooks hooks_;
   std::shared_ptr<DownloadQuota> quota_ = std::make_shared<DownloadQuota>();
@@ -178,6 +199,7 @@ class DownloadControls : public std::enable_shared_from_this<DownloadControls> {
   std::map<int, Wait> waits_;
   std::map<int, std::shared_ptr<Copy>> copies_;
   std::map<int, std::string> directories_;
+  std::map<int, std::string> directory_roots_;  // The files root a context's directory was set in.
   std::map<int, std::vector<std::function<void()>>> page_closures_;
   std::set<int> closing_pages_, closing_contexts_;
   std::string namespace_;
