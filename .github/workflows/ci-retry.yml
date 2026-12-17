@@ -46,8 +46,10 @@ jobs:
             exit 0
           fi
           for job in $bad; do
-            if ! gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' |
-                grep -q 'was not acquired by Runner'; then
+            # Read the annotations whole first: `gh … | grep -q` under pipefail fails when
+            # grep exits on the first match and gh dies writing the next line (SIGPIPE).
+            messages=$(gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message')
+            if ! grep -q 'was not acquired by Runner' <<<"$messages"; then
               echo "Job $job failed or was cancelled for another reason; not re-running."
               exit 0
             fi

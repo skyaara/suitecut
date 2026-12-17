@@ -346,29 +346,53 @@ std::vector<InputStep> input_steps(const std::string& op, const Json& params) {
     fields["backend"] = "cef";
     return fields;
   };
+
+  // The modifier keys the host says are held, by their DOM key names, as
+  // DevTools' bits; the engine then lets go of any it thought held.
+  auto with_modifiers = [&](Json fields) {
+    if (!params.contains("modifiers")) return fields;
+    if (!params.at("modifiers").is_array())
+      throw Refused("invalid_input", "modifiers lists Shift, Control, Alt and Meta");
+    std::int64_t bits = 0;
+    for (const auto& name : params.at("modifiers").as_array()) {
+      const auto key = name.is_string() ? name.as_string() : std::string();
+      const std::int64_t bit = key == "Alt"       ? 1
+                               : key == "Control" ? 2
+                               : key == "Meta"    ? 4
+                               : key == "Shift"   ? 8
+                                                  : 0;
+      if (!bit) throw Refused("invalid_input", "modifiers lists Shift, Control, Alt and Meta");
+      bits |= bit;
+    }
+    fields["modifiers"] = bits;
+    return fields;
+  };
   auto move_to = [&] {
     if (!params.contains("x") && !params.contains("y")) return;
     steps.push_back({"mouse",
-                     mouse(Json{{"action", "move"},
-                                {"x", number_in(params, "x", 0, INT_MAX)},
-                                {"y", number_in(params, "y", 0, INT_MAX)},
-                                {"steps", 1}}),
+                     with_modifiers(mouse(Json{{"action", "move"},
+                                               {"x", number_in(params, "x", 0, INT_MAX)},
+                                               {"y", number_in(params, "y", 0, INT_MAX)},
+                                               {"steps", 1}})),
                      false});
   };
   const auto action = text_in(params, "action");
   if (op == "input.pointer") {
-    if (action == "move") {
+    if (action == "leave") {
+      // The pointer left the view: hover ends where it last was.
+      steps.push_back({"mouse", with_modifiers(mouse(Json{{"action", "leave"}})), false});
+    } else if (action == "move") {
       if (!params.contains("x") || !params.contains("y"))
         throw Refused("invalid_input", "A move has x and y");
       move_to();
     } else if (action == "down" || action == "up") {
       Json button = params;
       if (!button.contains("clickCount")) button["clickCount"] = 1;
-      auto fields = mouse_button(button, mouse(Json{{"action", action}}));
+      auto fields = with_modifiers(mouse_button(button, mouse(Json{{"action", action}})));
       move_to();
       steps.push_back({"mouse", std::move(fields), action == "down"});
     } else {
-      throw Refused("invalid_input", "A pointer action is move, down or up");
+      throw Refused("invalid_input", "A pointer action is move, down, up or leave");
     }
   } else if (op == "input.wheel") {
     Json fields = mouse(Json{{"action", "wheel"},
@@ -393,7 +417,7 @@ std::vector<InputStep> input_steps(const std::string& op, const Json& params) {
       fields["momentum"] = params.at("momentum");
     }
     move_to();
-    steps.push_back({"mouse", std::move(fields), false});
+    steps.push_back({"mouse", with_modifiers(std::move(fields)), false});
   } else if (op == "input.key") {
     if (action != "down" && action != "up")
       throw Refused("invalid_input", "A key action is down or up");
@@ -779,7 +803,10 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
 #endif
       capabilities.push_back("prompts");
       // Input as notifications and batches, wheel phases, page zoom.
-      for (const auto* name : {"input.notify", "input.batch", "input.wheel.phase", "view.zoom"})
+      // input.pointer.leave and input.modifiers: a pointer leaving the view,
+      // and the modifier keys held, on pointer and wheel events.
+      for (const auto* name : {"input.notify", "input.batch", "input.wheel.phase", "view.zoom",
+                               "input.pointer.leave", "input.modifiers"})
         capabilities.push_back(name);
       if (host_.Code()) capabilities.push_back("agent.code");
       // Remote-layer views: only a host attaches one, so only a host hears of it.

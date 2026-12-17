@@ -53,8 +53,21 @@ void BeginInput(int id, uint64_t generation, Dict message, Dict keyboard_target 
   }
   if (work->kind == "mouse") {
     if (work->action != "move" && work->action != "down" && work->action != "up" &&
-        work->action != "click" && work->action != "tap" && work->action != "wheel") {
+        work->action != "click" && work->action != "tap" && work->action != "wheel" &&
+        work->action != "leave") {
       Complete(id, false, "Invalid native pointer action");
+      return;
+    }
+    // leave: CEF's own input only (DevTools has no pointer leaving the view).
+    if (work->action == "leave" && message->GetString("backend") != "cef") {
+      Complete(id, false, "A pointer leave needs the cef input backend");
+      return;
+    }
+    // modifiers: DevTools' bits (1 Alt, 2 Control, 4 Meta, 8 Shift).
+    if (message->HasKey("modifiers") &&
+        (message->GetType("modifiers") != VTYPE_INT || message->GetInt("modifiers") < 0 ||
+         message->GetInt("modifiers") > 15)) {
+      Complete(id, false, "Invalid native pointer modifiers");
       return;
     }
     if (((work->action == "move" || work->action == "click" || work->action == "tap") &&

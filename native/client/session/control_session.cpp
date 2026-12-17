@@ -599,9 +599,15 @@ void serve_shared_session(const SessionOptions& options, int listener, int ready
   finish();
   close();
 }
+std::string session_directory(const SessionOptions& options) { return directory(options); }
 #else
 Json session_request(const SessionOptions&, const Json&, bool, const Worker&) {
   throw std::runtime_error("Named CLI sessions require a POSIX platform");
+}
+// No session directory, so no default files root: an MCP client there needs
+// --files-root off (FilesRoot itself is POSIX only).
+std::string session_directory(const SessionOptions&) {
+  throw std::runtime_error("Session directories and files roots require a POSIX platform");
 }
 void serve_session(const SessionOptions&, int, int, const std::function<Json(const Json&)>&,
                    const std::function<void()>&) {}
@@ -611,5 +617,4 @@ void serve_shared_session(const SessionOptions&, int, int, int,
 void serve_shared_session(const SessionOptions&, int, int, int, const PeerCall&, const PeerClosed&,
                           const std::function<void()>&, const std::function<bool()>&) {}
 #endif
-std::string session_directory(const SessionOptions& options) { return directory(options); }
 }  // namespace suitecut::control

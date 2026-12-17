@@ -267,8 +267,9 @@ anything reaches the engine the session:
   it lands outside the root, so a link in the root leads nowhere else;
 - opens a file to read with `O_NOFOLLOW`, so the file itself is never a link,
   and refuses a new file that is already there (a screenshot is created with
-  `O_EXCL`; a download, recording or trace may not replace a file);
-- refuses a path whose directory is missing, rather than making it.
+  `O_EXCL`; a download or recording may not replace a file);
+- refuses a path whose directory is missing, rather than making it, except
+  the directory a `download` `setDirectory` names, which it makes in the root.
 
 A refusal is the typed error `path_refused`, with a message that says why; in a
 batch it is the batch's `pathRefused` error, before any action is sent. An
@@ -314,7 +315,11 @@ The engine checks a download's save again where it writes it. An agent's
 the engine then makes no directory, opens each one below the root with
 `O_NOFOLLOW`, and links the finished file into place, which fails if a file
 of that name is there, so a link or file that appears after the client's
-check is not followed or replaced. On Chrome and Firefox (`--backend
+check is not followed or replaced. A directory set with `setDirectory` is
+opened that way again for each download that lands in it. The engine also
+creates a recording exclusively, so it never replaces a file. A trace or
+profile is checked only by the client, when it is asked for: a file that
+appears at its path before the engine writes it is replaced. On Chrome and Firefox (`--backend
 chromium|firefox`) the client writes the saved file itself, just after its
 check, and that check is the guard.
 

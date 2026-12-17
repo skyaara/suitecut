@@ -135,7 +135,9 @@ bool SDKBrowserControl(int id, uint64_t generation, Dict message, const std::str
   if (command == "download") {
     // root: an agent's files root, which setDirectory and saveAs then keep to.
     if (!SDKBrowserFields(id, message, {"path", "downloadId", "root"})) return true;
-    if (message->HasKey("root") && message->GetType("root") != VTYPE_STRING) {
+    // A root that is present but empty would read as a host's call: refuse it.
+    if (message->HasKey("root") &&
+        (message->GetType("root") != VTYPE_STRING || message->GetString("root").empty())) {
       Complete(id, false, "Native download root must be a path");
       return true;
     }

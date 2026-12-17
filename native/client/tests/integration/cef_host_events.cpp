@@ -57,13 +57,15 @@ const char kPage[] =
     "#busy{position:absolute;left:20px;top:180px;width:200px;height:40px;cursor:wait}"
     "</style><input id=box autocomplete=off><a id=pop href=/page?popup target=_blank>popup</a><div "
     "id=busy></div>"
-    "<script>setTimeout(()=>{document.title='Changed'},300)</script>";
+    "<script>setTimeout(()=>{document.title='Changed'},300);window.left=0;window.downs=[];"
+    "document.documentElement.addEventListener('mouseleave',()=>{window.left++});"
+    "addEventListener('mousedown',e=>{downs.push(e.shiftKey?'shift':'plain')})</script>";
 
 const char kFiles[] =
     "<!doctype html><meta charset=utf-8><title>Files</title><style>html,body{margin:0}"
     "#f{position:absolute;left:20px;top:20px;width:300px;height:40px}</style><input id=f type=file>"
-    "<script>f.onchange=()=>{document.title='files:'+[...f.files].map(x=>x.name).join(',')}</"
-    "script>";
+    "<script>f.onchange=()=>{document.title='files:'+[...f.files].map(x=>x.name).join(',')};"
+    "f.oncancel=()=>{document.title='files:cancel'}</script>";
 const char kLogin[] = "YW5uOnB3LWJveC00NDE3LXVubG9nZ2Vk";  // ann:pw-box-4417-unlogged
 const char kPassword[] = "pw-box-4417-unlogged";
 // /auth-agent (realm Agent) takes bob:pw-agent-5521, /auth-retry (realm
@@ -566,6 +568,40 @@ int host_events_main(int argc, char** argv) {
     run.check(cursor_at(120, 200, "wait"), "over cursor:wait it is wait");
     run.check(cursor_at(600, 500, "default"), "over the page it is default");
 
+    // The pointer leaving the view ends hover: the page gets mouseleave.
+    run.check(has("input.pointer.leave") && has("input.modifiers"),
+              "hello lists input.pointer.leave and input.modifiers");
+    sc_pointer_event leave;
+    sc_pointer_event_init(&leave);
+    leave.action = SC_POINTER_LEAVE;
+    run.check(sc_view_pointer(view, &leave, &error) == SC_OK,
+              std::string("SC_POINTER_LEAVE: ") + error.message);
+    run.check(value_is("window.left", "1"), "the page gets mouseleave");
+    // A Shift whose key-up the app never saw: a press that says nothing is
+    // held is a plain press, and lets it go for the presses after it.
+    sc_key_event shift;
+    sc_key_event_init(&shift);
+    shift.key = "Shift";
+    sc_view_key(view, &shift, &error);
+    const auto press_at = [&](uint32_t modifiers) {
+      sc_pointer_event at;
+      sc_pointer_event_init(&at);
+      at.x = 600;
+      at.y = 500;
+      at.modifiers = modifiers;
+      at.action = SC_POINTER_DOWN;
+      sc_view_pointer(view, &at, &error);
+      at.action = SC_POINTER_UP;
+      sc_view_pointer(view, &at, &error);
+    };
+    press_at(SC_MODIFIERS_FROM_KEYS);
+    press_at(0);
+    press_at(SC_MODIFIERS_FROM_KEYS);
+    press_at(SC_MODIFIER_SHIFT);
+    run.check(value_is("downs.join()", "shift,plain,plain,shift"),
+              "a press's modifiers win over a held key, and a key said up is let go",
+              evaluate("downs.join()"));
+
     // 5. IME composition and edit commands in the input.
     run.stage("ime");
     sc_pointer_event press;
@@ -724,6 +760,57 @@ int host_events_main(int argc, char** argv) {
     });
     run.check(!id.empty() && dropped.is_object() && dropped.at("outcome") == Json("closed"),
               "a navigation closes a held file chooser", dropped);
+    {
+      // An owner with no prompt host: its page's chooser is cancelled, as a
+      // person cancelling it, instead of waiting on a dialog nobody sees.
+      sc_session_options plain_options;
+      sc_session_options_init(&plain_options);
+      plain_options.runtime = &runtime;
+      plain_options.name = "host-events";
+      plain_options.directory = session_dir;
+      plain_options.owner = "no-prompts";
+      plain_options.client_name = "cef_host_events";
+      plain_options.timeout_ms = 20000;
+      sc_session* plain = nullptr;
+      if (sc_session_open(&plain_options, &plain, &error) != SC_OK)
+        throw std::runtime_error(std::string("open without prompts: ") + error.message);
+      sc_tab own;
+      sc_tab_init(&own);
+      if (sc_tab_open(plain, pages.Url("/files").c_str(), 0, &own, &error) != SC_OK)
+        throw std::runtime_error(std::string("open files without prompts: ") + error.message);
+      sc_view_options own_options;
+      sc_view_options_init(&own_options);
+      own_options.page = own.page;
+      own_options.css_width = 800;
+      own_options.css_height = 600;
+      sc_view* own_view = nullptr;
+      if (sc_view_attach(plain, &own_options, &own_view, &error) != SC_OK)
+        throw std::runtime_error(std::string("attach without prompts: ") + error.message);
+      const auto title = [&] {
+        sc_json* listed = nullptr;
+        if (sc_tab_list(plain, &listed, &error) != SC_OK) return std::string();
+        for (const auto& item : Json::parse(text_of(listed)).at("tabs").as_array())
+          if (item.at("page") == Json(own.page)) return item.at("title").as_string();
+        return std::string();
+      };
+      for (int i = 0; i < 100 && title() != "Files"; ++i) std::this_thread::sleep_for(50ms);
+      sc_pointer_event at;
+      sc_pointer_event_init(&at);
+      at.x = 170;
+      at.y = 40;
+      at.action = SC_POINTER_DOWN;
+      sc_view_pointer(own_view, &at, &error);
+      at.action = SC_POINTER_UP;
+      sc_view_pointer(own_view, &at, &error);
+      std::string seen;
+      for (int i = 0; i < 100 && (seen = title()) != "files:cancel"; ++i)
+        std::this_thread::sleep_for(50ms);
+      run.check(seen == "files:cancel", "with no prompt host a file chooser is cancelled",
+                Json(seen));
+      sc_view_destroy(own_view);
+      sc_tab_close(plain, own.page, &error);
+      sc_session_destroy(plain);
+    }
 
     // Permissions: each request asks; nothing is remembered. Which requests
     // reach CEF's permission prompt is CEF's, so each kind is tried and

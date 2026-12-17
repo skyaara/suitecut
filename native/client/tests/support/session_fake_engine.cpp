@@ -63,7 +63,8 @@
 // ERR_NAME_NOT_RESOLVED) and loading again, then an engine error.
 // Navigating to a URL containing "fail" answers with an engine error; one
 // ending in /auth or /auth-agent then asks for a login (as auth, auth:agent),
-// and one ending in /download starts a download. A
+// and one ending in /download starts a download (/download-slow one that
+// stays in progress until it is cancelled). A
 // command for a page that is not open fails, as it does in the engine.
 //
 // With host events it also reports layerViews: `newPage {layer:true}` makes a
@@ -383,6 +384,8 @@ int main(int argc, char** argv) {
   };
   std::map<std::string, Held> held;  // a person's prompts: engine id -> page, opened event
   int prompt_sequence = 0, download_sequence = 0;
+  // Slow downloads still in progress, and those a cancel stopped.
+  std::set<std::string> slow_downloads, canceled_downloads;
   std::map<int, std::string> outputs;  // bootstrap name per page with a view
   std::set<int> crashed, crash_late;   // pages whose renderer died; of those, not yet reported
   std::map<int, std::string> urls;     // each page's committed URL
@@ -668,9 +671,11 @@ int main(int argc, char** argv) {
               held[engine_id] = Held{page, opened};
               after_host.emplace_back(page, std::move(opened));
             }
-          } else if (url.ends_with("/download")) {
+          } else if (url.ends_with("/download") || url.ends_with("/download-slow")) {
+            const auto download_id = "download-" + std::to_string(++download_sequence);
+            if (url.ends_with("/download-slow")) slow_downloads.insert(download_id);
             download_event(page, Json{{"event", "created"},
-                                      {"id", "download-" + std::to_string(++download_sequence)},
+                                      {"id", download_id},
                                       {"pageId", page},
                                       {"url", url},
                                       {"suggestedFilename", "report.pdf"},
@@ -811,9 +816,10 @@ int main(int argc, char** argv) {
                                     {"totalBytes", 3},
                                     {"failure", Json{}}});
         } else if (expression == "ime" && host_events) {
-          after_host.emplace_back(page, Json{{"event", "ime"},
-                                             {"range", Json::array{0, 3}},
-                                             {"bounds", Json::array{Json::array{10, 20, 30, 40}}}});
+          after_host.emplace_back(page,
+                                  Json{{"event", "ime"},
+                                       {"range", Json::array{0, 3}},
+                                       {"bounds", Json::array{Json(Json::array{10, 20, 30, 40})}}});
         }
         result = Json{{"result", Json{{"type", "number"}, {"value", 42}}}};
       } else if (command == "artifact") {
@@ -1015,8 +1021,25 @@ int main(int argc, char** argv) {
         // path says where it settled; saveAs writes the file where asked;
         // cancel succeeds.
         const auto action = request.at("action").as_string();
-        if (action == "path") {
+        const auto download_id =
+            request.contains("downloadId") ? request.at("downloadId").as_string() : "";
+        if (action == "path" && canceled_downloads.contains(download_id)) {
+          ok = false;
+          error = "canceled";
+        } else if (action == "path" && slow_downloads.contains(download_id)) {
+          // Still downloading: the engine's wait ends without it, as it does
+          // within its longest command.
+          std::this_thread::sleep_for(std::chrono::milliseconds(50));
+          ok = false;
+          error = "Native operation timed out";
+        } else if (action == "path") {
           result = Json{{"path", "/fake/download"}};
+        } else if (action == "cancel") {
+          // A download that had completed stays completed.
+          if (slow_downloads.erase(download_id)) canceled_downloads.insert(download_id);
+        } else if (action == "failure") {
+          result = Json{
+              {"failure", canceled_downloads.contains(download_id) ? Json("canceled") : Json()}};
         } else if (action == "saveAs") {
           std::ofstream saved(request.at("path").as_string(), std::ios::binary);
           saved << "pdf";

@@ -328,7 +328,9 @@ struct PrivateFiles {
           ".suitecut-media-commit-" + std::to_string(getpid()) + "-" + std::to_string(++sequence);
 #ifdef __linux__
       int result = linkat(fd, "", parent.Get(), name.c_str(), AT_EMPTY_PATH);
-      if (result != 0 && errno == EPERM) {
+      // Without CAP_DAC_READ_SEARCH, kernels before 6.10 refuse AT_EMPTY_PATH
+      // with ENOENT, later ones with EPERM; the /proc path works for both.
+      if (result != 0 && (errno == EPERM || errno == ENOENT)) {
         const auto owned = "/proc/self/fd/" + std::to_string(fd);
         result = linkat(AT_FDCWD, owned.c_str(), parent.Get(), name.c_str(), AT_SYMLINK_FOLLOW);
       }

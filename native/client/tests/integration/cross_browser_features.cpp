@@ -492,6 +492,45 @@ int main(int argc, char** argv) {
       second.close();
       return Json{{"first", info}, {"second", other}, {"savedBytes", download_body.size()}};
     });
+    if (backend == "cef")
+      scenario("an agent's download directory stays in its files root", [&] {
+        auto context = browser.new_context();
+        auto agent = context.new_page();
+        agent.set_timeout(8s);
+        agent.navigate(fixture.origin() + "/");
+        const auto root = output / "agent-root", inside = root / "in",
+                   outside = output / "agent-outside";
+        std::filesystem::create_directories(inside);
+        std::filesystem::create_directories(outside);
+        const auto root_path = std::filesystem::canonical(root).string();
+        const auto inside_path = std::filesystem::canonical(inside).string();
+        bool empty_root = false;
+        try {
+          agent.command("download",
+                        Json{{"action", "setDirectory"}, {"path", inside_path}, {"root", ""}});
+        } catch (const std::exception&) {
+          empty_root = true;
+        }
+        check(empty_root, "an empty root is refused, not taken as a host's call", checks);
+        agent.command("download",
+                      Json{{"action", "setDirectory"}, {"path", inside_path}, {"root", root_path}});
+        // A link put in the root after setDirectory leads out of it.
+        std::filesystem::remove(inside);
+        std::filesystem::create_directory_symlink(outside, inside);
+        agent.locator("#download").click();
+        const auto created = wait_download(agent, fixture.origin() + "/download");
+        Json info;
+        eventually([&] {
+          info = agent.download_status(created.at("downloadId").as_string());
+          return info.at("state") != Json("inProgress");
+        });
+        check(info.at("state") == Json("failed") && std::filesystem::is_empty(outside),
+              "a download into a directory swapped for a link out of the root fails, "
+              "and nothing is written outside",
+              checks);
+        context.close();
+        return info;
+      });
     scenario("cancel an actual in-progress download", [&] {
       auto context = browser.new_context();
       auto download_page = context.new_page();

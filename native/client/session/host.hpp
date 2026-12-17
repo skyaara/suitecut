@@ -91,6 +91,10 @@ struct Prompt {
   std::string engine_id;  // the engine's id on that page: dialog, prompt or download
   Json info;              // what prompt.opened carries
   std::string outcome;    // set once answered through the session
+  // A download given a path that a cancel is stopping: its save's own end
+  // waits in |saved| for the cancel to say which came first.
+  bool cancelling = false;
+  Json saved;
 };
 
 // How many of an import's cookies go to the engine at once. An import has
@@ -372,6 +376,7 @@ class Host {
   void DialogPacket(int page, const Json& dialog);
   void DownloadPacket(int page, const Json& download);
   Json AnswerPerson(const std::string& prompt, Prompt held, const Json& answer);
+  Json CancelSaving(const std::string& prompt, const Prompt& held);
   void SaveDownload(const std::string& prompt, int page, std::string download, std::string path);
   // With state_ held: the change counter, and an event for |owner|.
   void Changed();

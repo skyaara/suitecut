@@ -2,6 +2,7 @@
 // embed.h: protocol 1 of suitecut-session, for apps that show its tabs.
 #include "embed_internal.hpp"
 
+#include <cstddef>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -292,6 +293,15 @@ struct SessionCore {
   void Live() const {
     if (closed) throw embed::Closed("The session handle is closed");
   }
+  // Whether the service's hello listed |name|.
+  bool Can(const std::string& name) const {
+    if (!hello_reply.is_object() || !hello_reply.contains("capabilities") ||
+        !hello_reply.at("capabilities").is_array())
+      return false;
+    for (const auto& listed : hello_reply.at("capabilities").as_array())
+      if (listed == Json(name)) return true;
+    return false;
+  }
   // A new connection, already greeted.
   std::unique_ptr<embed::Wire> Connect() {
     auto wire = std::make_unique<embed::Wire>(socket_path);
@@ -425,6 +435,36 @@ template <class T>
 void check_struct(const T* value, const char* what) {
   if (!value || value->struct_size != sizeof(T) || value->abi_version != SC_EMBED_ABI_VERSION)
     throw std::invalid_argument(std::string("Invalid ") + what + " or ABI version");
+}
+// A struct that grew after the first release: |first| is its size then, which
+// an app built with that header still sends. Fields past struct_size are not
+// read (has() says which are there).
+template <class T>
+void check_grown_struct(const T* value, const char* what, std::size_t first) {
+  if (!value || (value->struct_size != sizeof(T) && value->struct_size != first) ||
+      value->abi_version != SC_EMBED_ABI_VERSION)
+    throw std::invalid_argument(std::string("Invalid ") + what + " or ABI version");
+}
+template <class T>
+bool has(const T* value, std::size_t offset, std::size_t size) {
+  return value->struct_size >= offset + size;
+}
+#define SC_HAS(value, field) \
+  has(value, offsetof(std::remove_pointer_t<decltype(value)>, field), sizeof((value)->field))
+constexpr std::size_t kFirstViewOptions = offsetof(sc_view_options, menus);
+constexpr std::size_t kFirstPointerEvent = offsetof(sc_pointer_event, modifiers);
+constexpr std::size_t kFirstWheelEvent = offsetof(sc_wheel_event, precise);
+// SC_MODIFIER_* bits as the protocol's key names, for a session that takes them.
+void put_modifiers(const SessionCore& core, uint32_t modifiers, Json& params) {
+  if (modifiers == SC_MODIFIERS_FROM_KEYS || !core.Can("input.modifiers")) return;
+  if (modifiers & ~0xFu) throw std::invalid_argument("Unknown modifier bits");
+  Json::array names;
+  for (const auto& [bit, name] : {std::pair{SC_MODIFIER_SHIFT, "Shift"},
+                                  {SC_MODIFIER_CONTROL, "Control"},
+                                  {SC_MODIFIER_ALT, "Alt"},
+                                  {SC_MODIFIER_META, "Meta"}})
+    if (modifiers & bit) names.push_back(Json(name));
+  params["modifiers"] = std::move(names);
 }
 SessionCore& core_of(sc_session* session) {
   if (!session || !session->core) throw std::invalid_argument("Session is null");
@@ -906,7 +946,8 @@ sc_status sc_view_attach(sc_session* session, const sc_view_options* options, sc
   if (out) *out = nullptr;
   return boundary(error, [&] {
     auto& core = core_of(session);
-    check_struct(options, "view options");
+    check_grown_struct(options, "view options", kFirstViewOptions);
+    const bool menus = SC_HAS(options, menus) && options->menus;
     if (options->sink) check_struct(options->sink, "surface sink");
     if (!out) throw std::invalid_argument("Nowhere to put the view");
     if ((options->css_width == 0) != (options->css_height == 0) || options->css_width < 0 ||
@@ -917,6 +958,7 @@ sc_status sc_view_attach(sc_session* session, const sc_view_options* options, sc
     view->page = options->page;
     std::string name;
     if (!options->sink) {
+      if (menus) throw std::invalid_argument("Menus come to a view with a sink");
       // Input and resize only: nothing is attached, so no frames come.
       core.TabOf(options->page);
       if (options->css_width)
@@ -949,6 +991,7 @@ sc_status sc_view_attach(sc_session* session, const sc_view_options* options, sc
     Json params{{"page", options->page},
                 {"sink", Json{{"kind", "mach-bootstrap"}, {"name", name}}}};
     if (options->replace) params["replace"] = true;
+    if (menus) params["menus"] = true;
     const auto attached = core.Request("view.attach", std::move(params));
     if (view->receiver && attached.contains("engine") && attached.at("engine").contains("pid"))
       view->receiver->ExpectSender(static_cast<int>(attached.at("engine").at("pid").as_int()));
@@ -1013,12 +1056,14 @@ void sc_pointer_event_init(sc_pointer_event* event) {
   event->action = SC_POINTER_MOVE;
   event->button = SC_BUTTON_LEFT;
   event->click_count = 1;
+  event->modifiers = SC_MODIFIERS_FROM_KEYS;
 }
 void sc_wheel_event_init(sc_wheel_event* event) {
   if (!event) return;
   *event = {};
   event->struct_size = sizeof *event;
   event->abi_version = SC_EMBED_ABI_VERSION;
+  event->modifiers = SC_MODIFIERS_FROM_KEYS;
 }
 void sc_key_event_init(sc_key_event* event) {
   if (!event) return;
@@ -1030,9 +1075,19 @@ void sc_key_event_init(sc_key_event* event) {
 
 sc_status sc_view_pointer(sc_view* view, const sc_pointer_event* event, sc_error* error) {
   return boundary(error, [&] {
-    check_struct(event, "pointer event");
+    check_grown_struct(event, "pointer event", kFirstPointerEvent);
+    if (!view || !view->core) throw std::invalid_argument("View is null");
     Json params{{"x", std::max(0.0, event->x)}, {"y", std::max(0.0, event->y)}};
+    if (SC_HAS(event, modifiers)) put_modifiers(*view->core, event->modifiers, params);
     const auto action = raw_enum(event->action), pressed = raw_enum(event->button);
+    if (action == SC_POINTER_LEAVE) {
+      if (!view->core->Can("input.pointer.leave"))
+        throw embed::Unsupported("This session takes no pointer leaving the view");
+      Json leave{{"action", "leave"}};
+      if (params.contains("modifiers")) leave["modifiers"] = params.at("modifiers");
+      input(view, "input.pointer", std::move(leave), false);
+      return;
+    }
     if (action == SC_POINTER_MOVE) {
       params["action"] = "move";
       input(view, "input.pointer", std::move(params), true);
@@ -1054,13 +1109,25 @@ sc_status sc_view_pointer(sc_view* view, const sc_pointer_event* event, sc_error
 
 sc_status sc_view_wheel(sc_view* view, const sc_wheel_event* event, sc_error* error) {
   return boundary(error, [&] {
-    check_struct(event, "wheel event");
-    input(view, "input.wheel",
-          Json{{"x", std::max(0.0, event->x)},
-               {"y", std::max(0.0, event->y)},
-               {"deltaX", event->delta_x},
-               {"deltaY", event->delta_y}},
-          false);
+    check_grown_struct(event, "wheel event", kFirstWheelEvent);
+    if (!view || !view->core) throw std::invalid_argument("View is null");
+    Json params{{"x", std::max(0.0, event->x)},
+                {"y", std::max(0.0, event->y)},
+                {"deltaX", event->delta_x},
+                {"deltaY", event->delta_y}};
+    if (SC_HAS(event, modifiers)) put_modifiers(*view->core, event->modifiers, params);
+    if (SC_HAS(event, momentum) && view->core->Can("input.wheel.phase")) {
+      static const char* const phases[] = {nullptr,   "mayBegin", "began",
+                                           "changed", "ended",    "cancelled"};
+      const auto phase = raw_enum(event->phase), momentum = raw_enum(event->momentum);
+      if (phase > SC_WHEEL_PHASE_CANCELLED || momentum > SC_WHEEL_PHASE_CANCELLED ||
+          momentum == SC_WHEEL_PHASE_MAY_BEGIN || momentum == SC_WHEEL_PHASE_CANCELLED)
+        throw std::invalid_argument("Unknown wheel phase");
+      if (event->precise) params["precise"] = true;
+      if (phase) params["phase"] = phases[phase];
+      if (momentum) params["momentum"] = phases[momentum];
+    }
+    input(view, "input.wheel", std::move(params), false);
   });
 }
 
@@ -1114,6 +1181,82 @@ sc_status sc_view_edit(sc_view* view, sc_edit_command command, sc_error* error) 
     if (kind < SC_EDIT_COPY || kind > SC_EDIT_DELETE)
       throw std::invalid_argument("Unknown edit command");
     input(view, "input.edit", Json{{"command", names[kind]}}, false);
+  });
+}
+
+// ---- Menus, find in page and zoom ----
+
+sc_status sc_view_menu_answer(sc_view* view, int32_t menu, int32_t item, sc_error* error) {
+  return boundary(error, [&] {
+    if (!view || !view->core) throw std::invalid_argument("View is null");
+    if (item < -1) throw std::invalid_argument("A menu item is its id, or -1 to dismiss");
+    Json params{{"view", view->page}, {"menu", static_cast<std::int64_t>(menu)}};
+    if (item >= 0) params["item"] = static_cast<std::int64_t>(item);
+    view->core->Request("menu.answer", std::move(params));
+  });
+}
+
+sc_status sc_view_find(sc_view* view, sc_find_step step, const char* text, uint32_t flags,
+                       sc_error* error) {
+  return boundary(error, [&] {
+    if (!view || !view->core) throw std::invalid_argument("View is null");
+    if (flags & ~(SC_FIND_MATCH_CASE | SC_FIND_BACKWARD | SC_FIND_CLEAR))
+      throw std::invalid_argument("Unknown find flags");
+    Json params{{"view", view->page}};
+    const char* op = nullptr;
+    switch (raw_enum(step)) {
+      case SC_FIND_START:
+        if (!text || !*text) throw std::invalid_argument("A search has its text");
+        op = "find.start";
+        params["text"] = text;
+        if (flags & SC_FIND_MATCH_CASE) params["matchCase"] = true;
+        if (flags & SC_FIND_BACKWARD) params["forward"] = false;
+        break;
+      case SC_FIND_NEXT:
+        op = "find.next";
+        break;
+      case SC_FIND_PREVIOUS:
+        op = "find.previous";
+        break;
+      case SC_FIND_STOP:
+        op = "find.stop";
+        if (flags & SC_FIND_CLEAR) params["clear"] = true;
+        break;
+      default:
+        throw std::invalid_argument("Unknown find step");
+    }
+    view->core->Request(op, std::move(params));
+  });
+}
+
+sc_status sc_view_zoom(sc_view* view, sc_zoom_command command, double factor, double* factor_out,
+                       sc_error* error) {
+  return boundary(error, [&] {
+    if (!view || !view->core) throw std::invalid_argument("View is null");
+    if (!view->core->Can("view.zoom")) throw embed::Unsupported("This session can't zoom");
+    Json params{{"view", view->page}};
+    switch (raw_enum(command)) {
+      case SC_ZOOM_GET:
+        break;
+      case SC_ZOOM_IN:
+        params["command"] = "in";
+        break;
+      case SC_ZOOM_OUT:
+        params["command"] = "out";
+        break;
+      case SC_ZOOM_RESET:
+        params["command"] = "reset";
+        break;
+      case SC_ZOOM_SET:
+        if (!(factor >= 0.25 && factor <= 5))
+          throw std::invalid_argument("A zoom factor is from 0.25 to 5");
+        params["factor"] = factor;
+        break;
+      default:
+        throw std::invalid_argument("Unknown zoom command");
+    }
+    const auto reply = view->core->Request("view.zoom", std::move(params));
+    if (factor_out) *factor_out = reply.at("factor").as_double();
   });
 }
 
@@ -1260,6 +1403,8 @@ sc_event_kind sc_event_kind_of(const sc_event* event) {
   if (type == "view.ime") return SC_EVENT_VIEW_IME;
   if (type == "prompt.opened") return SC_EVENT_PROMPT_OPENED;
   if (type == "prompt.closed") return SC_EVENT_PROMPT_CLOSED;
+  if (type == "view.menu") return SC_EVENT_VIEW_MENU;
+  if (type == "view.find") return SC_EVENT_VIEW_FIND;
   return SC_EVENT_OTHER;
 }
 

@@ -49,7 +49,7 @@ auto Source::MousePacket(const std::string& type, const std::string& button, int
   params->SetDouble("x", mouse_x_);
   params->SetDouble("y", mouse_y_);
   params->SetInt("buttons", mouse_buttons_);
-  params->SetInt("modifiers", key_modifiers_);
+  params->SetInt("modifiers", pointer_modifiers_ >= 0 ? pointer_modifiers_ : key_modifiers_);
   params->SetDouble("force", mouse_buttons_ ? 0.5 : 0.0);
   if (button != "none") {
     params->SetString("button", button);
@@ -59,6 +59,19 @@ auto Source::MousePacket(const std::string& type, const std::string& button, int
                                 : mouse_buttons_ & 2 ? "right"
                                                      : "middle");
   return params;
+}
+
+auto Source::HostPointerModifiers(Dict message) -> void {
+  pointer_modifiers_ = -1;
+  if (message->GetType("modifiers") != VTYPE_INT) return;
+  pointer_modifiers_ = message->GetInt("modifiers");
+  for (auto it = pressed_keys_.begin(); it != pressed_keys_.end();)
+    if (it->second.modifier && !(it->second.modifier & pointer_modifiers_))
+      it = pressed_keys_.erase(it);
+    else
+      ++it;
+  key_modifiers_ = 0;
+  for (const auto& [code, held] : pressed_keys_) key_modifiers_ |= held.modifier;
 }
 
 auto Source::DispatchCefMouse(Dict params) -> void {
@@ -75,7 +88,9 @@ auto Source::DispatchCefMouse(Dict params) -> void {
                     (buttons & 4 ? EVENTFLAG_MIDDLE_MOUSE_BUTTON : 0);
   const auto type = params->GetString("type").ToString();
   if (type == "mouseMoved")
-    browser_->GetHost()->SendMouseMoveEvent(event, false);
+    // leave: the pointer left the view, so hover ends and mouseleave fires.
+    browser_->GetHost()->SendMouseMoveEvent(
+        event, params->GetType("leave") == VTYPE_BOOL && params->GetBool("leave"));
   else if (type == "mouseWheel") {
     // A trackpad's pixel deltas say so to Chromium.
     if (params->GetType("precise") == VTYPE_BOOL && params->GetBool("precise"))
@@ -232,6 +247,13 @@ auto Source::InputStep(std::shared_ptr<InputWork> work) -> void {
   browser_->GetHost()->SetFocus(true);
   const int id = work->owner;
   if (work->kind == "mouse") {
+    HostPointerModifiers(work->message);
+    if (work->action == "leave") {
+      auto params = MousePacket("mouseMoved", "none", 0);
+      params->SetBool("leave", true);
+      InputCall(work, "Input.dispatchMouseEvent", params, [this, id] { Complete(id, true); });
+      return;
+    }
     if (work->action == "tap") {
       work->busy = true;
       BeginTouch(id, work->message);

@@ -314,6 +314,15 @@ CEF's input API has no field for a phase, so Chromium does not see them: it
 adds its own phases (a gesture ends after a pause) and does not rubber-band
 from them. That needs a CEF change.
 
+**Leaving the view and modifiers.** `input.pointer {view, action:"leave"}`
+(capability `input.pointer.leave`) says the pointer left the view: Chromium
+ends hover where it last was and the page gets `mouseleave`. `input.pointer`
+and `input.wheel` take `modifiers`, the DOM names of the modifier keys held
+(`Shift`, `Control`, `Alt`, `Meta`; capability `input.modifiers`). The event
+uses them instead of the keys sent with `input.key`, and a modifier key the
+engine holds that the event says is up is let go: its key-up was lost, as
+when the person switched apps with Cmd held.
+
 **`view.zoom`** `{view, command?:"in"|"out"|"reset"}` or `{view, factor}`
 (0.25 to 5) sets the page zoom, Chrome's ⌘+, ⌘− and ⌘0 steps or a factor (a
 pinch, sent as the gesture goes); with neither it reads it. Reply
@@ -702,13 +711,34 @@ and `embed_apple.cpp` holds the frame receiver and the signature check.
   - Off macOS, frame sinks return `SC_UNSUPPORTED`. A NULL-sink view works
     everywhere.
 - **Input.**
-  - There is no `modifiers` field and no `code`. Modifiers are keys the host
-    holds down with `sc_view_key`, as in protocol 1.
+  - There is no `code`. A pointer or wheel event's `modifiers` names the
+    keys held (`SC_MODIFIER_*`, from the app's own event); the init
+    functions set `SC_MODIFIERS_FROM_KEYS`, the keys sent with
+    `sc_view_key`. Named modifiers are better: a modifier whose key-up the
+    app never saw (Cmd held while switching apps) is let go, instead of
+    turning every later click into a Cmd-click.
+  - `SC_POINTER_LEAVE` ends hover (`mouseleave`) when the pointer leaves the
+    view.
+  - `sc_wheel_event` carries a trackpad's `precise` deltas and its `phase`
+    and `momentum` (`input.wheel.phase`).
   - There is no per-view scale. Coordinates are CSS pixels.
+- **Menus, find and zoom.** `sc_view_options.menus` attaches a view whose
+  context menus and `<select>` popups come as `SC_EVENT_VIEW_MENU`, answered
+  with `sc_view_menu_answer`. `sc_view_find` and `SC_EVENT_VIEW_FIND` are find
+  in page; `sc_view_zoom` is page zoom. They are the protocol's `view.menu`,
+  `menu.answer`, `find.*` and `view.zoom`.
+- **Structs that grew.** `sc_view_options.menus`, `sc_pointer_event.modifiers`
+  and the wheel's `precise`, `phase`, `momentum` and `modifiers` were added
+  after the first release, at the end of their structs. Their `struct_size`
+  may be the size with them or the first release's, and fields past it are not
+  read, so an app built with the first header still works; the ABI version
+  stays 1. Every other struct's size must still match exactly.
 - **Events.** The kinds are `OTHER` 0, `TAB_CHANGED` 1, `TAB_CLOSED` 2,
-  `RESYNC` 3 and `ENGINE_EXITED` 4. Types the library does not know come as
+  `RESYNC` 3 and `ENGINE_EXITED` 4, then the host events, prompts,
+  `VIEW_MENU` 11 and `VIEW_FIND` 12. Types the library does not know come as
   `OTHER`, with their JSON.
-- **Not in `embed.h`:** `sc_view_set_focus` and the C++ classes.
+- **Not in `embed.h`:** `sc_view_set_focus`, `view.visible`, `view.scale`,
+  `input.batch` and the C++ classes.
 - **Connections.**
   - Requests use a pool: a call takes an idle connection or opens one, so
     calls from several threads do not wait for each other.

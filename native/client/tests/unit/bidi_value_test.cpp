@@ -20,6 +20,8 @@ void rejects(F&& work) {
   }
   check(rejected, "Expected BiDi value rejection");
 }
+// A one-element array of arrays wraps the inner one in Json(...): since CWG 2137,
+// Json::array{Json::array{a, b}} copies the inner array instead of nesting it.
 // Assign rather than brace-initialize: an initializer list would copy the subtree at every level.
 Json remote(const char* type, Json value) {
   Json result{{"type", type}};
@@ -39,9 +41,9 @@ int main() {
                     Json::array{"set", remote("set", Json::array{remote("number", 2.5)})}}));
     check(value == Json::parse(R"({"list":[1,"two",null,null],"flag":true,"set":[2.5]})"),
           "Shallow RemoteValue decoding changed");
-    check(bidi_remote_value(remote(
-              "map",
-              Json::array{Json::array{remote("string", "k"), remote("array", Json::array{})}})) ==
+    check(bidi_remote_value(
+              remote("map", Json::array{Json(Json::array{remote("string", "k"),
+                                                         remote("array", Json::array{})})})) ==
               Json::parse(R"({"k":[]})"),
           "Map decoding changed");
     rejects([] { (void)bidi_remote_value(remote("number", "NaN")); });
@@ -56,7 +58,7 @@ int main() {
     });
     rejects([] {
       (void)bidi_remote_value(
-          remote("map", Json::array{Json::array{remote("number", 1), remote("number", 2)}}));
+          remote("map", Json::array{Json(Json::array{remote("number", 1), remote("number", 2)})}));
     });
     // A million nested arrays and objects decode without recursion: the page, not the stack,
     // chooses the depth.
