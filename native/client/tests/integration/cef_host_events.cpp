@@ -786,17 +786,33 @@ int host_events_main(int argc, char** argv) {
       sc_view* own_view = nullptr;
       if (sc_view_attach(plain, &own_options, &own_view, &error) != SC_OK)
         throw std::runtime_error(std::string("attach without prompts: ") + error.message);
-      const auto title = [&] {
+      const auto listed_tab = [&] {
         sc_json* listed = nullptr;
-        if (sc_tab_list(plain, &listed, &error) != SC_OK) return std::string();
+        if (sc_tab_list(plain, &listed, &error) != SC_OK) return Json();
         // Kept in a local: in C++20 a range-for keeps only the array alive,
         // not the parsed reply it belongs to.
         const auto reply = Json::parse(text_of(listed));
         for (const auto& item : reply.at("tabs").as_array())
-          if (item.at("page") == Json(own.page)) return item.at("title").as_string();
-        return std::string();
+          if (item.at("page") == Json(own.page)) return item;
+        return Json();
       };
-      for (int i = 0; i < 100 && title() != "Files"; ++i) std::this_thread::sleep_for(50ms);
+      const auto title = [&] {
+        const auto tab = listed_tab();
+        return tab.is_object() ? tab.at("title").as_string() : std::string();
+      };
+      // The title is parsed before the input: wait for the load to finish, so
+      // the click lands on a laid-out input.
+      Json loaded;
+      for (int i = 0; i < 100; ++i) {
+        loaded = listed_tab();
+        if (loaded.is_object() && loaded.at("title") == Json("Files") &&
+            loaded.at("loading") == Json(false))
+          break;
+        std::this_thread::sleep_for(50ms);
+      }
+      run.check(loaded.is_object() && loaded.at("title") == Json("Files") &&
+                    loaded.at("loading") == Json(false),
+                "without a prompt host the files page loads", loaded);
       sc_pointer_event at;
       sc_pointer_event_init(&at);
       at.x = 170;
