@@ -789,7 +789,10 @@ int host_events_main(int argc, char** argv) {
       const auto title = [&] {
         sc_json* listed = nullptr;
         if (sc_tab_list(plain, &listed, &error) != SC_OK) return std::string();
-        for (const auto& item : Json::parse(text_of(listed)).at("tabs").as_array())
+        // Kept in a local: in C++20 a range-for keeps only the array alive,
+        // not the parsed reply it belongs to.
+        const auto reply = Json::parse(text_of(listed));
+        for (const auto& item : reply.at("tabs").as_array())
           if (item.at("page") == Json(own.page)) return item.at("title").as_string();
         return std::string();
       };
