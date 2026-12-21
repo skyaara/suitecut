@@ -28,6 +28,9 @@ const char* const app = R"HTML(<!doctype html><meta charset="utf-8"><title>App</
 <label>Phone <input id="phone"></label><label>Code <input id="pin" type="password" maxlength="4"></label>
 <label>Note <input id="note"></label><label>Short <input id="short" maxlength="5"></label>
 <form action="/login?token=abc" method="post"><label>User <input name="user"></label><button>Sign in</button></form>
+<a href="/other" target="_blank">New tab</a><a href="/other" id="own">Handled</a>
+<a href="/other" id="route">Route</a><a href="/file">Download</a><a href="/nothing">Nothing</a>
+<a href="/late">Late</a>
 <p id="out">idle</p>
 <script>
 const say=t=>{out.textContent=t};
@@ -38,6 +41,8 @@ hang.onclick=()=>{fetch('/api/never').catch(()=>{});say('hanging')};
 look.onclick=()=>say('looked');
 beacon.onclick=()=>{navigator.sendBeacon('/api/beacon','x');say('beaconed')};
 phone.oninput=()=>{const d=phone.value.replace(/\D/g,'');phone.value=d.length>3?'('+d.slice(0,3)+') '+d.slice(3):d};
+own.onclick=e=>{e.preventDefault();say('handled')};
+route.onclick=async e=>{e.preventDefault();const r=await fetch('/api/first');history.pushState(0,'','/routed');say('routed')};
 const poll=()=>fetch('/poll?'+Math.random()).then(poll,()=>{});poll();
 </script>)HTML";
 }  // namespace
@@ -84,6 +89,14 @@ int main(int argc, char** argv) {
         reply.body =
             "<!doctype html><title>Home</title><p id=out>wait</p><script>"
             "fetch('/api/first').then(()=>{out.textContent='Welcome'})</script>";
+      if (is("/other")) reply.body = "<!doctype html><title>Other</title>other";
+      if (is("/late")) pause(2600), reply.body = "<!doctype html><title>Late</title>arrived";
+      if (is("/nothing")) reply.status = 204;
+      if (is("/file")) {
+        reply.type = "application/octet-stream";
+        reply.headers = "Content-Disposition: attachment; filename=\"file.bin\"\r\n";
+        reply.body = "data";
+      }
       if (path == "/") reply.body = app;
       return reply;
     });
@@ -187,6 +200,27 @@ int main(int argc, char** argv) {
       check("each step of a sequence reports its field",
             done.at("results").at(0).at("field") == Json{{"kept", true}}, done);
 
+      open();
+      done = click("Handled");
+      check("a link the page handles itself is not waited for as a navigation",
+            shows(done, "handled") && took < 900, Json{{"ms", took}, {"result", done}});
+      done = click("Route");
+      check("one that leads to a route waits for what it loads", shows(done, "routed"), done);
+      open();
+      done = click("Nothing");
+      check("a link that is answered without a page does not hold the action up", took < 1500,
+            Json{{"ms", took}, {"result", done}});
+      done = click("Download");
+      check("nor does a download", took < 1500, Json{{"ms", took}, {"result", done}});
+      done = click("Late");
+      check("a page that takes its time is waited for", shows(done, "arrived"),
+            Json{{"ms", took}, {"result", done}});
+      open();
+      done = click("New tab");
+      check("a link that opens a tab does not hold the action up", took < 900,
+            Json{{"ms", took}, {"result", done}});
+
+      open();
       const auto& gone = act(Json{{"action", "click"}, {"ref", "e999"}});
       check("a ref that never was is refused unsent", gone.at("execution") == Json("notSent"));
       std::cout << "an action without requests took " << plain << " ms\n";

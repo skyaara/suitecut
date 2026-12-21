@@ -174,17 +174,24 @@ Json actions_for(const Json& node, bool include_disabled = false) {
   if (select) out.emplace_back("select");
   return out;
 }
-// Run in the page before input: remembers the address and notes when the document starts to
-// unload, so the page can say afterwards whether the input began a navigation.
+// Run in the page before input: remembers the address, notes when the document starts to unload
+// and keeps the click on a link, so the page can say afterwards whether the input began a
+// navigation, and whether that link leads elsewhere (another tab, a download).
 constexpr const char* kArm =
     "(()=>{const s=window[Symbol.for('suitecut.settle')]={nav:false,href:location.href};"
-    "addEventListener('beforeunload',()=>{s.nav=true},{once:true});return true})()";
+    "addEventListener('beforeunload',()=>{s.nav=true},{once:true});"
+    "addEventListener('click',event=>{const a=event.composedPath().find(node=>"
+    "(node.localName==='a'||node.localName==='area')&&node.href);if(!a)return;"
+    "const to=(a.target||document.querySelector('base[target]')?.target||'').toLowerCase();"
+    "s.click={event,away:a.hasAttribute('download')||event.metaKey||event.ctrlKey||event.shiftKey"
+    "||!['','_self','_top','_parent'].includes(to)}},{once:true,capture:true});return true})()";
 // Run in the page after input: resolves once the page has taken the input in. That is when the
 // document has been parsed (its images may still be arriving), no navigation is under way, a
 // link that was followed has changed the address, and nothing in the document has changed for a
-// moment. LINK, QUIET, CAP and WAIT are
-// filled in: whether the input was a click on a link, the quiet moment, the longest a page that
-// never goes quiet is given, and the longest a navigation is waited for (all ms).
+// moment. LINK, OWN, NAV, QUIET, CAP and WAIT are filled in: whether the input was a click on a
+// link, how long a link the page handles by itself has to change the address, how long a started
+// navigation has to replace the document, the quiet moment, the longest a page that never goes
+// quiet is given, and the longest anything is waited for (all ms).
 constexpr const char* kSettle =
     "new Promise(resolve=>{const mark=window[Symbol.for('suitecut.settle')];"
     "const s=mark||{nav:false};const start=performance.now();let last=start,movedAt=0;"
@@ -193,9 +200,10 @@ constexpr const char* kSettle =
     "const tick=setInterval(()=>{const now=performance.now(),spent=now-start;"
     // Without the mark this is a new document: the input already navigated.
     "const moved=!!mark&&location.href!==s.href;if(moved&&!movedAt)movedAt=now;"
-    "const under=s.nav||document.readyState==='loading'||"
+    "const turn=!s.click?1500:s.click.away?0:s.click.event.defaultPrevented?OWN:1500;"
+    "const under=(s.nav&&spent<NAV)||document.readyState==='loading'||"
     "!!(globalThis.navigation&&navigation.transition)||"
-    "(LINK&&!!mark&&!moved&&spent<Math.min(WAIT,1500));"
+    "(LINK&&!!mark&&!moved&&!s.nav&&spent<Math.min(WAIT,turn));"
     // An address that changed in place is followed by its content: wait for the page to start
     // changing before waiting for it to stop.
     "const pending=moved&&last<=movedAt&&now-movedAt<CAP;"
@@ -563,7 +571,8 @@ void SimpleAgent::settle(bool link, Deadline deadline, Json& result) {
   // A page shows what an action did once its requests are answered, and one answer can lead to
   // the next request. Those the action started are waited for, but not for ever: some pages keep
   // one open. What had no answer by then is reported.
-  const auto until =
+  // Only the page's next document is given all the time the action has.
+  auto until =
       std::min(deadline, Clock::now() + std::chrono::duration_cast<Clock::duration>(Timeout{2000}));
   try {
     Json seen;
@@ -578,9 +587,16 @@ void SimpleAgent::settle(bool link, Deadline deadline, Json& result) {
       const auto pages = std::count_if(all.begin(), all.end(), [](const Json& request) {
         return text(request, "type") == "Document";
       });
+      const bool coming = std::any_of(all.begin(), all.end(), [](const Json& request) {
+        return text(request, "type") == "Document" && request.contains("pending");
+      });
+      if (coming && until < deadline) {
+        until = deadline;
+        continue;
+      }
       if (!wait || (!seen.at("waited").as_bool() && pages == documents)) break;
       documents = pages;
-      quiet(false, until);
+      quiet(false, until, true);
     }
     Json::array changed, open;
     std::map<std::string, int> counts;
@@ -614,7 +630,7 @@ void SimpleAgent::settle(bool link, Deadline deadline, Json& result) {
   }
   watch_ = 0;
 }
-void SimpleAgent::quiet(bool link, Deadline deadline) {
+void SimpleAgent::quiet(bool link, Deadline deadline, bool again) {
   // What the action did is read from the page once the page has taken the input in: a click
   // answered by a request and a re-render a moment later would otherwise read as no change.
   // The wait is the page's own: about a tenth of a second for input that changes nothing, as
@@ -623,6 +639,11 @@ void SimpleAgent::quiet(bool link, Deadline deadline) {
   if (left < 150) return;
   const auto wait = std::min<long long>(left - 100, 10000);
   auto script = filled(kSettle, "LINK", link ? "true" : "false");
+  // With the engine's watch the navigation itself is followed, and so are the requests a page's
+  // own link makes: the page need only show that they began. A download or an answer without a
+  // page never replaces the document.
+  script = filled(std::move(script), "OWN", watch_ ? "300" : "1500");
+  script = filled(std::move(script), "NAV", !watch_ ? std::to_string(wait) : again ? "0" : "300");
   script = filled(std::move(script), "QUIET", "80");
   script = filled(std::move(script), "CAP", std::to_string(std::min<long long>(800, wait)));
   script = filled(std::move(script), "WAIT", std::to_string(wait));

@@ -203,7 +203,7 @@
         },
         {
           "path": "checks",
-          "minItems": 15
+          "minItems": 21
         },
         {
           "path": "checks",

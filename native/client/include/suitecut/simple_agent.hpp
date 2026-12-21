@@ -94,7 +94,7 @@ class SimpleAgent {
   // Before and after input that an observation follows: see settle in the source.
   void arm(Deadline deadline);
   void settle(bool link, Deadline deadline, Json& result);
-  void quiet(bool link, Deadline deadline);
+  void quiet(bool link, Deadline deadline, bool again = false);
   // The arguments that observe the same part of the page as the last observation did.
   Json observed_scope() const;
   Json present(Json result, const Json& arguments);

@@ -46,6 +46,10 @@ Agents:
   out of the view keeps scrolling and selecting; it used to be moved to the edge.
 - A tab whose host disconnects without detaching its view gets its own scale
   back, and the next host can attach to it without `replace`.
+- With the SuiteCut engine a click on a link no longer waits for a navigation
+  that does not come: that took 4.4 seconds for a download or an answer without
+  a page, and 1.6 for a link that opens a tab or that the page handles itself.
+  A page that is slow to answer is still waited for.
 - `select` is offered only for a `<select>`. A combobox or list box that a page
   built itself used to be offered it too, and always refused it.
 - A failed action has an `error.code` of its own (`covered`, `disabled`,
