@@ -23,6 +23,13 @@ Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
   on every card: each keeps the text of the smallest part of the page around
   it that has any and holds no other of them. Other text is still left out.
 
+Agents:
+
+- In code mode an `act`, `wait` or `observe` that answers `ok:false` throws in
+  the script, as the documentation said every failed call does. A script used
+  to go on as if the action had worked. The error has the answer's `code`, and
+  the whole answer as `result`.
+
 Embedding (`embed.h`):
 
 - An app built with the 0.1.0 to 0.1.2 header and linked to a newer shared

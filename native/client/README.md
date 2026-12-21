@@ -374,7 +374,10 @@ the same result as the tool; `sleep(ms)` waits; `console.log`, `warn` and
 - `result` is what the script returned, as JSON (`null` when it returned
   nothing). A value that is not JSON fails the run.
 - A tool call that fails throws an `Error` with the tool's message, which the
-  script may catch. Uncaught, it ends the run with `ok:false` and `error`: the
+  script may catch. So does an `act`, `wait` or `observe` whose answer is
+  `ok:false`: the error has its `code`, and `result` is the whole answer, with
+  `execution` and the observation. Uncaught, an error ends the run with
+  `ok:false` and `error`: the
   message and the script's own frames, such as `at inner (code:2:26)`. What
   earlier calls already did on the page stays done; nothing is retried.
 - `calls` counts the tool calls made. Calls a script did not `await` still
