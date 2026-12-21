@@ -939,7 +939,7 @@ void Host::EngineRefused(const Json& header) {
                            : std::string("Engine refused the command");
   if (message.find(kRendererTerminated) != std::string::npos)
     throw Refused("page_crashed", kPageCrashed);
-  throw std::runtime_error(message);
+  throw suitecut::CommandError::from(header);
 }
 
 Json Host::ViewCommand(const std::string& owner, int page, Json fields) {
@@ -1363,9 +1363,8 @@ void Host::SaveDownload(const std::string& prompt, int page, std::string downloa
                     {"timeoutMs", 110000}},
                std::chrono::milliseconds(120000));
         break;
-      } catch (const std::runtime_error& error) {
-        if (std::string(error.what()).find("Native operation timed out") == std::string::npos)
-          throw;
+      } catch (const suitecut::CommandError& error) {
+        if (!error.timed_out) throw;
         std::lock_guard lock(state_);
         if (!prompts_.contains(prompt)) return;  // its tab closed and said so
       }

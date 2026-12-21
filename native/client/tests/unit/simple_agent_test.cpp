@@ -37,7 +37,7 @@ int engine() {
   int unsettled = 0, settles = 0;
   // Each re-render gives the page's elements new refs and makes the ones before it stale.
   int generation = 0;
-  bool extra = false;
+  bool extra = false, dialog = false;
   Json last;
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -46,6 +46,7 @@ int engine() {
     Json result;
     bool ok = true;
     std::string error;
+    Json failure = Json::object{};
     if (command == "snapshotReferences" && unsettled) {
       ++snapshots;
       ok = false;
@@ -123,9 +124,12 @@ int engine() {
                                                   : Json("Visible text")}}}};
     } else if (command == "frames")
       result = Json::array{Json{{"id", "frame_1"}}};
-    else if (command == "dialog")
-      result = Json::array{};
-    else if (command == "artifact")
+    else if (command == "dialog") {
+      if (q.at("action") == Json("handle")) dialog = false;
+      auto open = Json::array{};
+      if (dialog) open.push_back(Json{{"id", "1"}, {"type", "confirm"}, {"message", "Sure?"}});
+      result = Json{{"dialogs", std::move(open)}};
+    } else if (command == "artifact")
       result = Json{{"data", "iVBORw0KGgo="}};
     else if (command != "cancel" && generation && q.dump().find("native_") != std::string::npos &&
              q.dump().find("native_g" + std::to_string(generation) + "_") == std::string::npos) {
@@ -134,6 +138,17 @@ int engine() {
       error =
           "The element this snapshot ref named is no longer in the page; take a new "
           "snapshot\nCall log:\n - fixture";
+      failure = Json{{"code", "staleReference"}, {"input", "notSent"}};
+    } else if (q.contains("key") &&
+               (q.at("key") == Json("COVERED") || q.at("key") == Json("COVERED_DIALOG"))) {
+      // Refused after the wait, before input: another control was in the way throughout.
+      if (q.at("key") == Json("COVERED_DIALOG")) dialog = true;
+      ok = false;
+      error = "press: Native operation timed out";
+      failure = Json{{"code", "covered"},
+                     {"waitingFor", "another element covers it"},
+                     {"timedOut", true},
+                     {"input", "notSent"}};
     } else if (command != "cancel") {
       ++mutations;
       last = q;
@@ -141,9 +156,16 @@ int engine() {
         ok = false;
         error = "Fixture input failed after dispatch";
       }
+      if (q.contains("key") && q.at("key") == Json("DIALOG")) {
+        dialog = true;
+        ok = false;
+        error = "Fixture input stopped by a dialog";
+      }
       if (q.contains("key") && q.at("key") == Json("SLOW")) std::this_thread::sleep_for(150ms);
     }
-    packet(Json{{"type", "response"}, {"id", q.at("id")}, {"ok", ok}, {"error", error}}, result);
+    Json head{{"type", "response"}, {"id", q.at("id")}, {"ok", ok}, {"error", error}};
+    if (!failure.as_object().empty()) head["failure"] = failure;
+    packet(std::move(head), result);
   }
   return 0;
 }
@@ -371,6 +393,38 @@ int main(int argc, char** argv) {
               failure.at("error").at("cause") == Json("Fixture input failed after dispatch") &&
               failure.contains("observation"),
           "Original failure preserved with uncertainty and fresh observation");
+    // What the engine refused before input is not an unknown outcome.
+    const auto count = [&] {
+      return driver.call("evaluate", Json{{"expression", "report"}}).at("mutations");
+    };
+    auto held = count();
+    const auto covered = simple.call("act", Json{{"action", "press"}, {"key", "COVERED"}});
+    check(!covered.at("ok").as_bool() && covered.at("execution") == Json("notSent") &&
+              covered.at("delivered") == Json(false) && count() == held,
+          "An action refused before input says that nothing was sent");
+    // A dialog the action opened: what it did is unknown until the dialog is answered.
+    const auto opened = simple.call("act", Json{{"action", "press"}, {"key", "DIALOG"}});
+    check(opened.at("error").at("code") == Json("dialogOpen") &&
+              opened.at("execution") == Json("outcomeUnknown") &&
+              opened.at("dialogs").as_array().size() == 1,
+          "An action stopped by its own dialog names it");
+    // From then on input is refused before it is sent, and says so.
+    held = count();
+    const auto refused = simple.call("act", Json{{"action", "press"}, {"key", "Tab"}});
+    check(refused.at("error").at("code") == Json("dialogOpen") &&
+              refused.at("execution") == Json("notSent") &&
+              refused.at("delivered") == Json(false) &&
+              refused.at("dialogs").at(0).at("message") == Json("Sure?") && count() == held,
+          "No input is sent to a page a dialog has stopped");
+    check(simple.call("act", Json{{"action", "dialog"}, {"accept", true}}).at("ok").as_bool() &&
+              simple.call("act", Json{{"action", "press"}, {"key", "Tab"}}).at("ok").as_bool(),
+          "The dialog's answer lets the page take input again");
+    // One that opened by itself while the action waited: the action still sent nothing.
+    const auto overtaken = simple.call("act", Json{{"action", "press"}, {"key", "COVERED_DIALOG"}});
+    check(overtaken.at("error").at("code") == Json("dialogOpen") &&
+              overtaken.at("execution") == Json("notSent"),
+          "A dialog that overtook an unsent action does not make it delivered");
+    simple.call("act", Json{{"action", "dialog"}, {"accept", false}});
     const auto confirmed =
         simple.call("act", Json{{"action", "press"},
                                 {"key", "Tab"},

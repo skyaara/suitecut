@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -77,6 +78,24 @@ struct LaunchOptions {
 struct Packet {
   std::string header;
   std::vector<std::uint8_t> payload;
+};
+// A command the browser refused or did not finish. what() is its message, for people; the rest is
+// for the program: with the SuiteCut engine every failed action says why in one of the codes below
+// and, when it is certain, that nothing reached the page. A backend that does not know leaves
+// them empty.
+class CommandError : public std::runtime_error {
+ public:
+  explicit CommandError(const std::string& message) : std::runtime_error(message) {}
+  // From a response's header whose ok is false.
+  static CommandError from(const Json& header);
+  // The header's `failure` object; empty when there is nothing to say.
+  Json failure() const;
+  // staleReference, notFound, ambiguous, covered, hidden, disabled, offscreen, moving, readOnly,
+  // notFocusable, optionMissing, optionDisabled, notApplicable or timeout; empty for the rest.
+  std::string code;
+  std::string waiting_for;  // what the action was still waiting for, in words
+  bool timed_out = false;   // its deadline ended it
+  bool not_sent = false;    // no input was sent, so the action changed nothing
 };
 struct Request {
   int id = 0;

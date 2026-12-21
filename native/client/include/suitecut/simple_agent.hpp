@@ -49,7 +49,9 @@ namespace suitecut {
 // the native locator gesture. Mouse event:doubleclick sends clickCount:2.
 // act result: {ok,delivered:true|false|null,execution:completed|partial|notSent|outcomeUnknown,
 //              effect:unverified|confirmed|unconfirmed,completion:unverified,...}.
-// delivered=null means admission/execution cannot be inferred from an exception.
+// delivered=null means admission/execution cannot be inferred from an exception. A failure
+// before any input was sent (the engine says when that is certain) is notSent, so the action can
+// be repeated; so is one refused because a dialog is open (error.code dialogOpen, with dialogs).
 // A sequence's delivered=false means the entire sequence was not delivered;
 // consult its per-action results for already completed and skipped actions.
 // A page that re-renders builds new elements for the same controls. An element that takes the
@@ -76,6 +78,8 @@ class SimpleAgent {
               bool prepare_only = false);
   Json wait(const Json& arguments, Deadline deadline, bool observation = true);
   bool condition(const Json& arguments, Deadline deadline);
+  // The active page's dialogs that wait for an answer.
+  Json::array dialogs(Deadline deadline);
   Json resolve(const std::string& alias) const;
   void fresh(Json& result, Deadline deadline);
   // Before and after input that an observation follows: see settle in the source.

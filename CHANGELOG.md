@@ -29,6 +29,20 @@ Agents:
   the script, as the documentation said every failed call does. A script used
   to go on as if the action had worked. The error has the answer's `code`, and
   the whole answer as `result`.
+- An action that failed before any input went out says so: `act` and the C++
+  batch helper answer `notSent`, not `outcomeUnknown`, when the control stayed
+  covered, disabled, moving, hidden or read-only until the deadline, or had left
+  the page. The engine tells them: a failed command's header has a `failure`
+  with a `code`, what the action was `waitingFor`, `timedOut` and
+  `input: "notSent"`. In C++ it is a `CommandError`. The engine kept that
+  answer, but the client gave up at the same instant and never saw it; the
+  client now waits up to 100 ms longer for an answer to a command that ran out
+  of time.
+- `act` refuses at once, with `dialogOpen` and `notSent`, while a dialog is
+  open. It used to try until its deadline and then report that the action was
+  delivered, when nothing had been.
+- `sc_client_call` returns `SC_TIMEOUT` for a command that got no answer by its
+  deadline, not `SC_ERROR`.
 
 Embedding (`embed.h`):
 

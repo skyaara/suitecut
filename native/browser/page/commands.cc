@@ -1435,6 +1435,10 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       Complete(id, false, "Invalid native action hook identity");
       return;
     }
+    if (action == "click" || action == "tap" || action == "hover" || action == "fill" ||
+        action == "clear" || action == "focus" || action == "press" || action == "type" ||
+        action == "sendKeys")
+      action_outcomes_.Began(id);
     locator_logs_[id] = action + " action" + (config->GetBool("trial") ? " (trial run)" : "") +
                         "\n - resolving " + selector;
     if (action == "click" && config->HasKey("fallbackAfterMs") && !config->GetBool("trial"))

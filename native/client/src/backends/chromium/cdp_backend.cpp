@@ -56,9 +56,10 @@ Packet packet(Json header, const Json& body, std::size_t limit) {
   return result;
 }
 Packet response(int id, int page, bool ok, const Json& body, std::size_t limit,
-                const std::string& error = {}) {
+                const std::string& error = {}, const Json& failure = {}) {
   Json header{{"version", 1}, {"type", "response"}, {"id", id}, {"pageId", page}, {"ok", ok}};
   if (!ok) header["error"] = error;
+  if (failure.is_object()) header["failure"] = failure;
   return packet(std::move(header), body, limit);
 }
 Json unwrap(Json evaluated) {
@@ -844,11 +845,14 @@ struct CdpBackend::Impl {
           return;
         }
   }
-  void cancel_locked(int id, const std::string& reason) {
+  void cancel_locked(int id, const std::string& reason, bool timed_out = false) {
     const auto found = pending.find(id);
     if (found == pending.end()) return;
     found->second->canceled.store(true, std::memory_order_relaxed);
-    found->second->promise.set_exception(std::make_exception_ptr(std::runtime_error(reason)));
+    CommandError error(reason);
+    error.timed_out = timed_out;
+    if (timed_out) error.code = "timeout";
+    found->second->promise.set_exception(std::make_exception_ptr(error));
     pending.erase(found);
     remove_queued_locked(id);
     counters.pending = pending.size();
@@ -872,7 +876,7 @@ struct CdpBackend::Impl {
           lane.pop_front();
           if (!pending.contains(work->id)) continue;
           if (Clock::now() >= work->deadline) {
-            cancel_locked(work->id, "Chromium request timed out in command queue");
+            cancel_locked(work->id, "Chromium request timed out in command queue", true);
             continue;
           }
         }
@@ -910,7 +914,7 @@ struct CdpBackend::Impl {
       } catch (const std::exception& error) {
         try {
           result = response(work->id, work->page, false, Json{}, runtime.options.max_payload_bytes,
-                            error.what());
+                            error.what(), detail::failure_of(error));
         } catch (...) {
           active_cancellation = nullptr;
           std::lock_guard lock(mutex);
@@ -927,7 +931,7 @@ struct CdpBackend::Impl {
       const auto found = pending.find(work->id);
       if (found != pending.end()) {
         if (Clock::now() >= work->deadline)
-          cancel_locked(work->id, "Chromium request timed out");
+          cancel_locked(work->id, "Chromium request timed out", true);
         else {
           found->second->promise.set_value(std::move(result));
           pending.erase(found);
@@ -949,7 +953,7 @@ struct CdpBackend::Impl {
         else
           next = std::min(next, work->deadline);
       }
-      for (int id : expired) cancel_locked(id, "Chromium request timed out");
+      for (int id : expired) cancel_locked(id, "Chromium request timed out", true);
       if (closing) return;
       if (next == Deadline::max())
         changed.wait(lock);

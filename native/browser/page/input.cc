@@ -119,6 +119,10 @@ auto Source::DispatchCefMouse(Dict params) -> void {
 
 auto Source::InputCall(std::shared_ptr<InputWork> work, const std::string& method, Dict params,
                        std::function<void()> done) -> void {
+  // A click's way to its target is not the click; everything else sent is what was asked for.
+  if (method != "Input.dispatchMouseEvent" || !params || work->action != "click" ||
+      params->GetString("type") != "mouseMoved")
+    action_outcomes_.Sent(work->owner);
   TargetedKeyboardSubmitted(work, method, params);
   // The app's input (backend cef; agents' comes through DevTools): a layer
   // page's native menus open only in answer to a person's press or key.
@@ -256,6 +260,7 @@ auto Source::InputStep(std::shared_ptr<InputWork> work) -> void {
     }
     if (work->action == "tap") {
       work->busy = true;
+      action_outcomes_.Sent(id);
       BeginTouch(id, work->message);
       return;
     }

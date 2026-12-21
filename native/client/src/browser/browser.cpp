@@ -143,9 +143,7 @@ void emulation_text(const std::string& text, const char* name) {
 
 Json response_json(const Packet& packet) {
   const auto header = Json::parse(packet.header);
-  if (header.contains("ok") && !header.at("ok").as_bool())
-    throw std::runtime_error(header.contains("error") ? header.at("error").as_string()
-                                                      : "Native command failed");
+  if (header.contains("ok") && !header.at("ok").as_bool()) throw CommandError::from(header);
   if (packet.payload.empty()) return Json{};
   return Json::parse(std::string_view(reinterpret_cast<const char*>(packet.payload.data()),
                                       packet.payload.size()));

@@ -72,6 +72,20 @@ Json failure(const std::string& code, const std::string& message) {
                "Inspect the fresh observation; use its current refs. Dispatched mutations are "
                "never automatically retried."}};
 }
+// The dialogs of a `dialog` list that still wait for an answer. The SuiteCut engine lists just
+// those; the Chromium and Firefox backends list every opening and closing so far, in order.
+Json::array waiting_dialogs(const Json& list) {
+  Json::array waiting;
+  if (!list.is_object() || !list.contains("dialogs")) return waiting;
+  for (const auto& dialog : list.at("dialogs").as_array()) {
+    const auto method = dialog.contains("method") ? dialog.at("method").as_string() : "";
+    if (method.ends_with("Closed"))
+      waiting.clear();
+    else
+      waiting.push_back(dialog);
+  }
+  return waiting;
+}
 bool flag(const Json& node, const char* name) {
   if (node.contains(name) && node.at(name).is_bool()) return node.at(name).as_bool();
   return node.contains("states") && node.at("states").contains(name) &&
@@ -297,6 +311,13 @@ Json SimpleAgent::tools() {
 }
 Json SimpleAgent::invoke(const std::string& name, const Json& args, Deadline deadline) {
   return driver_.call_with_timeout(name, args, remaining(deadline));
+}
+Json::array SimpleAgent::dialogs(Deadline deadline) {
+  try {
+    return waiting_dialogs(invoke("dialog", Json{{"fields", Json{{"action", "list"}}}}, deadline));
+  } catch (const std::exception&) {
+    return {};  // A backend without a dialog list.
+  }
 }
 Json SimpleAgent::resolve(const std::string& alias) const {
   const auto found = refs_.find(alias);
@@ -668,6 +689,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
            {"completion", "unverified"}};
   if (args.contains("action") && args.at("action").is_string()) out["action"] = args.at("action");
   bool dispatched = false;
+  std::string tool;
   try {
     keys(args,
          {"action",  "ref",    "value",  "key",        "values", "x",         "y",        "event",
@@ -684,7 +706,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
     }
     const auto op = args.at("action").as_string();
     Json fields = Json::object{};
-    std::string tool = op;
+    tool = op;
     if (args.contains("options")) {
       pointer_options(args.at("options"));
       require(op == "click" || op == "doubleclick" || op == "mouse" || op == "drag",
@@ -801,6 +823,20 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
     // An action that is followed by an observation lets the page take the input in first.
     const bool settles = observation && !args.contains("expect") && op != "navigate" &&
                          op != "dialog" && op != "hover" && op != "focus" && op != "scrollIntoView";
+    // A page with a dialog open is stopped: it takes no input and answers no question about
+    // itself until the dialog is answered. Leaving it is still possible.
+    if (op != "dialog" && op != "navigate") {
+      auto open = dialogs(action_deadline);
+      if (!open.empty()) {
+        out["error"] = Json{{"code", "dialogOpen"},
+                            {"message", "A dialog is open and the page waits for its answer"},
+                            {"recovery",
+                             "Answer it with the dialog action, then do this action again: nothing "
+                             "was sent."}};
+        out["dialogs"] = std::move(open);
+        return out;
+      }
+    }
     if (settles) arm(action_deadline);
     dispatched = true;
     if (tool == "coordinate_drag") {
@@ -833,18 +869,10 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
     } else {
       try {
         out["result"] = invoke(tool, fields, action_deadline);
-      } catch (const std::exception& error) {
-        // The engine waits for a ref's element to be in the page before it sends any input, and
-        // says so when the page has replaced that element. Nothing was sent, so nothing is
-        // repeated: the control holding the same place on the page now gets the action, once.
-        // (The Chromium and Firefox backends say it in their own words, at once.)
-        const std::string_view what = error.what();
-        if (!targeted.contains(op) ||
-            (what.find("The element this snapshot ref named is no longer in the page") ==
-                 std::string_view::npos &&
-             what.find("Native snapshot reference is stale or unavailable") ==
-                 std::string_view::npos))
-          throw;
+      } catch (const CommandError& error) {
+        // The page has replaced the ref's element. When nothing was sent, nothing is repeated:
+        // the control holding the same place on the page now gets the action, once.
+        if (!targeted.contains(op) || error.code != "staleReference" || !error.not_sent) throw;
         const auto original = std::current_exception();
         const auto alias = args.at("ref").as_string();
         // Reading again gives the ref to the element that took the place of the one that left,
@@ -884,7 +912,11 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       }
     }
   } catch (const std::exception& error) {
-    if (dispatched) {
+    const auto* command = dynamic_cast<const CommandError*>(&error);
+    // A coordinate drag is several commands: what is true of the one that failed says nothing
+    // of those before it.
+    const bool sent = dispatched && !(command && command->not_sent && tool != "coordinate_drag");
+    if (sent) {
       out["execution"] = "outcomeUnknown";
       out["delivered"] = Json{};
     }
@@ -892,19 +924,18 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
     // A page that opened a dialog inside the action's own handler stays stopped until the
     // dialog is answered, so the action cannot report and an observation cannot be read.
     // Where the host has agents answer dialogs, say that this is what happened.
-    if (dispatched && text(args, "action") != "dialog") try {
-        auto open = invoke("dialog", Json{{"fields", Json{{"action", "list"}}}}, deadline);
-        if (open.contains("dialogs") && !open.at("dialogs").as_array().empty()) {
-          out["error"]["code"] = "dialogOpen";
-          out["error"]["message"] = "A dialog opened during the action and waits for an answer";
-          out["error"]["recovery"] =
-              "Answer it with the dialog action, then observe. The action itself was delivered.";
-          out["dialogs"] = std::move(open.at("dialogs"));
-          return out;
-        }
-      } catch (const std::exception&) {
-        // A backend without a dialog list reports the action's own failure.
+    if (dispatched && text(args, "action") != "dialog") {
+      auto open = dialogs(deadline);
+      if (!open.empty()) {
+        out["error"]["code"] = "dialogOpen";
+        out["error"]["message"] = "A dialog opened during the action and waits for an answer";
+        out["error"]["recovery"] =
+            sent ? "Answer it with the dialog action, then observe to see what the action did."
+                 : "Answer it with the dialog action, then do this action again: nothing was sent.";
+        out["dialogs"] = std::move(open);
+        return out;
       }
+    }
   }
   if (observation && !prepare_only) fresh(out, deadline);
   return out;

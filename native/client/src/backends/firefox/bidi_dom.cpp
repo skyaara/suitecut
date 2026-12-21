@@ -699,7 +699,8 @@ Json bidi_dom_command(BidiRuntime& rt, BidiPage& page, const Json& request, Dead
   ScopedModifiers modifiers(*frame_scope, page, request, deadline, pointer);
   for (;;) {
     bidi_check_active(deadline);
-    const auto state = operation(rt, page, "inspect", request, deadline);
+    const auto state =
+        before_input([&] { return operation(rt, page, "inspect", request, deadline); });
     if (!state.at("ready").as_bool()) {
       pause(deadline);
       continue;
@@ -739,7 +740,9 @@ Json bidi_dom_command(BidiRuntime& rt, BidiPage& page, const Json& request, Dead
     mouse(*frame_scope, "move", state.at("x").as_double(), state.at("y").as_double(), request,
           deadline);
     pause(deadline);
-    const auto after = operation(rt, page, "inspect", request, deadline);
+    const auto look = [&] { return operation(rt, page, "inspect", request, deadline); };
+    // For a hover the move was the action.
+    const auto after = action == "hover" ? look() : before_input(look);
     if (!after.at("ready").as_bool()) continue;
     if (flag(after, "done")) return after.contains("value") ? after.at("value") : Json();
     const auto final = frame_scope->map_point(after.at("x").as_double(), after.at("y").as_double(),

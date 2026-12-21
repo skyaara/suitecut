@@ -2,6 +2,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include "work/action_outcome.h"
 #include "include/cef_parser.h"
 #include "include/cef_api_hash.h"
 #include "include/base/cef_ref_counted.h"
@@ -83,6 +84,7 @@ class Source : public CefBaseRefCounted {
     std::string error;
   };
 #include "controllers/input/input_work.inc"
+  suitecut::ActionOutcomes action_outcomes_;
   double now = 0;
   double Now() const { return now; }
   bool NativeDropBusy() const { return false; }

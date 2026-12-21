@@ -148,6 +148,18 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   network_publication_operations_.erase(id);
   if (ok && !PublishReferenceFrameBatch(id)) return;
   AssertionDeadlineForget(id);
+  Dict failure;
+  if (!ok) {
+    const auto wait = locator_waits_.find(id);
+    const auto failed = action_outcomes_.Failed(
+        id, wait == locator_waits_.end() ? std::string() : wait->second,
+        artifact_operation && operations_.IsExpired(id, artifact_operation->generation, Now()));
+    failure = CefDictionaryValue::Create();
+    if (!failed.code.empty()) failure->SetString("code", failed.code);
+    if (!failed.waiting_for.empty()) failure->SetString("waitingFor", failed.waiting_for);
+    if (failed.timed_out) failure->SetBool("timedOut", true);
+    if (failed.not_sent) failure->SetString("input", "notSent");
+  }
   const bool bookkeeping = bookkeeping_operations_.erase(id) > 0;
   if (!operations_.Finish(id)) return;
   // The page may hide once the grace after its last command ends. A body
@@ -220,6 +232,7 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   locator_attempts_.erase(id);
   locator_logs_.erase(id);
   locator_waits_.erase(id);
+  action_outcomes_.Forget(id);
   click_fallback_at_.erase(id);
   stale_reference_since_.erase(id);
   expect_results_.erase(id);
@@ -278,7 +291,7 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
           ? closed_reason_
           : error;
   writer_.Reply(id, ok, failure_reason, std::vector<uint8_t>(json.begin(), json.end()),
-                committed_navigation);
+                committed_navigation, failure);
 }
 
 auto Source::WakeDeadlines() -> void {

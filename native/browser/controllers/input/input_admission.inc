@@ -2,6 +2,7 @@
 // Existing native input validation/admission; no separate target scheduler.
 void BeginInput(int id, uint64_t generation, Dict message, Dict keyboard_target = nullptr,
                 Dict pointer_target = nullptr) {
+  action_outcomes_.Began(id);
   if (NativeDropBusy()) {
     Complete(id, false, "Native pointer cleanup is physically owned by an earlier drag");
     return;

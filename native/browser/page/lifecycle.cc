@@ -829,6 +829,7 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   locator_attempts_.clear();
   locator_logs_.clear();
   locator_waits_.clear();
+  action_outcomes_.Clear();
   click_fallback_at_.clear();
   stale_reference_since_.clear();
   locator_modifiers_.clear();

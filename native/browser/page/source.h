@@ -684,6 +684,7 @@ class Source : public CefClient,
   std::map<int, uint64_t> artifact_attempts_;
   std::map<int, uint64_t> locator_attempts_;
   std::map<int, std::string> locator_logs_, locator_waits_;
+  suitecut::ActionOutcomes action_outcomes_;
   // When a click asked to fall back to element.click() stops waiting.
   std::map<int, double> click_fallback_at_;
   // When an action's snapshot ref was first seen out of the page.

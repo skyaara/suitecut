@@ -729,6 +729,9 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
   DevToolsCallback callback = [this, id, generation, selector, action, text, config, pointer_work](
                                   bool ok, const std::string& json) {
     if (!operations_.IsCurrent(id, generation)) return;
+    // An answer, an exception's included, says the script is over; one that changed the page
+    // answers done. No answer, and it may have.
+    if (ok) action_outcomes_.InPage(id, false);
     if ((action == "fill" || action == "clear") && operations_.IsExpired(id, generation, Now())) {
       Complete(id, false, action + ": Native operation timed out");
       return;
@@ -741,6 +744,11 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       std::string error = exception ? exception->GetString("description").ToString()
                                     : "Native locator evaluation failed";
       error = error.substr(0, error.find('\n'));
+      if (exception)
+        action_outcomes_.Code(
+            id, error.find("Strict locator matched multiple elements") != std::string::npos
+                    ? "ambiguous"
+                    : "notApplicable");
       Complete(id, false, action + ": " + error + "\nCall log:\n - resolving " + selector);
       return;
     }
@@ -751,6 +759,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       return;
     }
     if (state->GetType("strictError") == VTYPE_STRING) {
+      action_outcomes_.Code(id, "ambiguous");
       if (operations_.IsExpired(id, generation, Now()))
         Complete(id, false, action + ": Native operation timed out");
       else
@@ -893,6 +902,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
         Complete(id, false, action + ": Native operation timed out");
         return;
       }
+      action_outcomes_.Sent(id);
       CefKeyEvent key;
       key.type = KEYEVENT_RAWKEYDOWN;
       key.windows_key_code = 8;
@@ -979,6 +989,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
           });
     }
   };
+  if (action == "fill" || action == "clear") action_outcomes_.InPage(id, true);
   if (config->HasKey("formNode"))
     FormNodeEvaluate(id, config, expression, std::move(callback));
   else if (config->HasKey("nativeHandle"))

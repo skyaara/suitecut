@@ -21,6 +21,7 @@ void FormStart(int id, uint64_t generation, Dict message) {
     Complete(id, false, "Invalid native form action");
     return;
   }
+  if (action != "setInputFiles") action_outcomes_.Began(id);
   if (message->HasKey("force") && message->GetType("force") != VTYPE_BOOL) {
     Complete(id, false, "Invalid native form force option");
     return;
@@ -316,6 +317,7 @@ void FormAction(int id, uint64_t generation, Dict config, bool verify = false) {
           return;
         }
         if (action == "selectOption") {
+          action_outcomes_.InPage(id, true);
           FormSelectChoices(
               id, generation, config,
               [this, id, generation, config, action](bool, const std::string& json) {
@@ -328,6 +330,7 @@ void FormAction(int id, uint64_t generation, Dict config, bool verify = false) {
                   return;
                 }
                 if (!state->GetBool("ready")) {
+                  action_outcomes_.InPage(id, false);
                   locator_waits_[id] = state->GetString("reason").ToString();
                   FormReleaseNode(id, config);
                   auto retry = config->Copy(false);
@@ -586,6 +589,13 @@ void FormError(int id, const std::string& action, Dict result) {
                      ? exception->GetString("description").ToString()
                      : "Native form evaluation failed: the element's document changed or closed";
   message = message.substr(0, message.find('\n'));
+  if (exception) {
+    action_outcomes_.InPage(id, false);
+    action_outcomes_.Code(
+        id, message.find("Strict locator matched multiple elements") != std::string::npos
+                ? "ambiguous"
+                : "notApplicable");
+  }
   Complete(id, false, action + ": " + message);
 }
 

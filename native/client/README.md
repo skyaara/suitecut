@@ -1023,9 +1023,10 @@ auto structured_result = result.json();
 
 The complete action list is validated before execution. Execution stops on the
 first failure; subsequent actions are marked skipped. Acknowledged successes
-are marked completed. A failure after dispatch is conservatively marked
-`outcomeUnknown`, because the current facade does not expose whether input
-reached the page. Inspect the page before repeating a mutation. Actions are
+are marked completed. A failed action is `notSent` when the engine says that
+no input went out, for example because the control stayed covered or disabled
+until the deadline: it can be repeated. Any other failure is `outcomeUnknown`.
+Inspect the page before repeating that one. Actions are
 sequential, not an atomic transaction, and the helper does not retry them.
 These are C++ helpers; the C ABI continues to expose individual raw commands.
 
