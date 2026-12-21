@@ -9,8 +9,16 @@
  * call returns sc_status and fills sc_error, close is idempotent, destroy
  * needs no call in flight on that handle, and the library never calls the
  * app back from its own threads. Every function may be called from any
- * thread and blocks for at most its timeout. client.h and SC_ABI_VERSION are
- * unchanged. */
+ * thread and blocks for at most its timeout; starting a session is given at
+ * least 60 s. client.h and SC_ABI_VERSION are unchanged.
+ *
+ * A struct may grow at its end between releases. The library then takes every
+ * size it has had and reads only the fields the size covers. The init function
+ * of a struct that has grown is a macro over NAME_init_sized, which is told the
+ * size this header gives the struct and writes no further. The function of the
+ * plain name, which an app built with an older header calls, writes only the
+ * struct's first size; a binding that cannot use the macro, as Swift cannot,
+ * calls NAME_init_sized with the size of its own struct. */
 #ifndef SUITECUT_EMBED_H
 #define SUITECUT_EMBED_H
 #include "suitecut/client.h"
@@ -132,7 +140,8 @@ SC_API sc_status sc_session_grant(sc_session* session, const char* tools_csv, ui
 SC_API sc_status sc_session_revoke(sc_session* session, const char* token, sc_error* error);
 /* Closes this handle's connections. shutdown != 0 first asks the service to
  * close every owner's tabs and stop (host role only). Idempotent; calls on a
- * closed session return SC_CLOSED. */
+ * closed session return SC_CLOSED, and so, at once, do sc_session_next_event
+ * and sc_view_next_frame calls that were waiting. */
 SC_API sc_status sc_session_close(sc_session* session, int shutdown, sc_error* error);
 SC_API void sc_session_destroy(sc_session* session);
 
@@ -204,6 +213,7 @@ typedef struct sc_view_options {
   const sc_surface_sink* sink; /* NULL: a view for input and resizing only, with no frames */
   int css_width, css_height;   /* both 0 keep the tab's size */
   int replace;                 /* take the tab's view over from another viewer */
+  int reserved;                /* 0 */
   /* Added after the first release; a struct from an older header, without
    * it, is still taken. menus != 0: the page's context menus and <select>
    * popups come as SC_EVENT_VIEW_MENU for the app to show natively, answered
@@ -229,13 +239,17 @@ typedef struct sc_frame {
 } sc_frame;
 SC_API void sc_surface_sink_init(sc_surface_sink* sink);
 SC_API void sc_view_options_init(sc_view_options* options);
+SC_API void sc_view_options_init_sized(sc_view_options* options, size_t size);
+#define sc_view_options_init(options) sc_view_options_init_sized((options), sizeof(sc_view_options))
 SC_API void sc_frame_init(sc_frame* frame);
 /* Host role. SC_UNSUPPORTED where the sink kind does not exist. */
 SC_API sc_status sc_view_attach(sc_session* session, const sc_view_options* options, sc_view** out,
                                 sc_error* error);
 SC_API sc_status sc_view_resize(sc_view* view, int css_width, int css_height, sc_error* error);
 /* SC_SINK_LIBRARY only. Returns the newest frame; older waiting ones were
- * already released. SC_TIMEOUT when none arrived. Frames from any process
+ * already released. SC_TIMEOUT when none arrived, and SC_CLOSED when none can
+ * any more: the view was detached, the session handle closed or the engine
+ * exited. A call that is waiting then returns at once. Frames from any process
  * other than the engine are discarded. */
 SC_API sc_status sc_view_next_frame(sc_view* view, uint32_t wait_timeout_ms, sc_frame* out,
                                     sc_error* error);
@@ -308,7 +322,11 @@ typedef struct sc_key_event {
   const char* key; /* a DOM key value: "Enter", "ArrowLeft", "Shift", "a" */
 } sc_key_event;
 SC_API void sc_pointer_event_init(sc_pointer_event* event);
+SC_API void sc_pointer_event_init_sized(sc_pointer_event* event, size_t size);
+#define sc_pointer_event_init(event) sc_pointer_event_init_sized((event), sizeof(sc_pointer_event))
 SC_API void sc_wheel_event_init(sc_wheel_event* event);
+SC_API void sc_wheel_event_init_sized(sc_wheel_event* event, size_t size);
+#define sc_wheel_event_init(event) sc_wheel_event_init_sized((event), sizeof(sc_wheel_event))
 SC_API void sc_key_event_init(sc_key_event* event);
 /* Moves sent while another input of this view is on its way are coalesced:
  * only the newest waiting move is sent. */

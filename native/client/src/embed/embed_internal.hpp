@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -41,11 +42,15 @@ class Wire {
   Wire(const Wire&) = delete;
   Wire& operator=(const Wire&) = delete;
   Json Call(const Json& message, std::chrono::milliseconds timeout);
+  // From any thread: a Call that is waiting throws Closed at once, and so does every later one.
+  void Interrupt();
 
  private:
+  void Close();
   void Send(const std::string& bytes, std::chrono::steady_clock::time_point deadline);
   void Receive(char* data, std::size_t size, std::chrono::steady_clock::time_point deadline);
   int fd_ = -1;
+  std::mutex closing_;  // fd_'s closing, against Interrupt on another thread
 };
 
 struct Program {
@@ -64,9 +69,13 @@ void CheckSignature(const std::string& bundle, const std::vector<std::string>& p
 class FrameReceiver {
  public:
   virtual ~FrameReceiver() = default;
-  virtual std::string Name() const = 0;    // what the engine is told to send to
-  virtual void ExpectSender(int pid) = 0;  // frames from any other process are dropped
-  virtual bool Next(std::chrono::milliseconds wait, sc_frame& out) = 0;
+  virtual std::string Name() const = 0;  // what the engine is told to send to
+  // Frames from any other process are dropped, and its exit is the end of the frames.
+  virtual void ExpectSender(int pid) = 0;
+  enum class Got { frame, nothing, closed };
+  virtual Got Next(std::chrono::milliseconds wait, sc_frame& out) = 0;
+  // Ends the frames: a Next that is waiting, and every later one, gets closed.
+  virtual void Close() = 0;
   static std::unique_ptr<FrameReceiver> Create();  // throws Unsupported elsewhere
 };
 void ReleaseFrame(sc_frame& frame);

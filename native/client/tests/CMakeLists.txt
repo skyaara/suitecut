@@ -89,6 +89,15 @@ add_executable(embed_header_test unit/embed_header_test.c)
 target_link_libraries(embed_header_test PRIVATE SuiteCut::Client)
 add_test(NAME embed_header_test COMMAND embed_header_test)
 set_tests_properties(embed_header_test PROPERTIES TIMEOUT ${suitecut_unit_timeout} LABELS "client;unit;abi")
+add_test(NAME package_version_test COMMAND "${CMAKE_COMMAND}"
+  "-DVERSION_FILE=${PROJECT_BINARY_DIR}/SuiteCutClientConfigVersion.cmake"
+  "-DVERSION=${PROJECT_VERSION}" -P "${CMAKE_CURRENT_SOURCE_DIR}/unit/package_version_test.cmake")
+set_tests_properties(package_version_test PROPERTIES TIMEOUT 30 LABELS "client;unit;abi")
+# An app built with the first embed.h, on today's library.
+add_executable(embed_first_release_test unit/embed_first_release_test.c)
+target_link_libraries(embed_first_release_test PRIVATE SuiteCut::Client)
+add_test(NAME embed_first_release_test COMMAND embed_first_release_test)
+set_tests_properties(embed_first_release_test PROPERTIES TIMEOUT ${suitecut_unit_timeout} LABELS "client;unit;abi")
 add_executable(c_abi_test unit/c_abi_test.c)
 target_link_libraries(c_abi_test PRIVATE SuiteCut::Client)
 add_test(NAME c_abi_test COMMAND c_abi_test)

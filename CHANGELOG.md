@@ -23,6 +23,28 @@ Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
   on every card: each keeps the text of the smallest part of the page around
   it that has any and holds no other of them. Other text is still left out.
 
+Embedding (`embed.h`):
+
+- An app built with the 0.1.0 to 0.1.2 header and linked to a newer shared
+  library no longer has its stack overwritten: `sc_pointer_event_init` and
+  `sc_wheel_event_init` wrote the size `main` gives those structs, which has
+  grown. The functions now write the first size. In C and C++ the names are
+  also macros over `sc_…_init_sized`, which is told the header's own size, so
+  source code needs no change; a binding that cannot use a macro, Swift's for
+  one, calls the `_sized` function with the size of its struct.
+- A struct from any release is taken, not only the first and the newest, and
+  only the fields its size covers are read.
+- `sc_view_options` keeps its new `menus` field out of what was the first
+  struct's padding, which an older app could leave uninitialised.
+- `sc_view_next_frame` returns `SC_CLOSED` when no frame can come any more
+  (the view was detached, the session handle closed or the engine exited) and
+  returns at once if it was waiting. It used to time out for ever.
+- `sc_session_close` no longer waits for a thread in `sc_session_next_event`,
+  which could take the length of its poll. That call now returns `SC_CLOSED`.
+- `find_package(SuiteCutClient 0.1)` no longer accepts 0.2 and later, and a
+  shared library's soname has the minor version: before 1.0 a minor version may
+  change the C++ API.
+
 Security and packaging:
 
 - On macOS, a session's default directory is now `suitecut-control` in the

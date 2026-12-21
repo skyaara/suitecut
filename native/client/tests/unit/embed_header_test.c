@@ -22,6 +22,7 @@ int main(void) {
   sc_frame frame;
   sc_tab tab;
   sc_pointer_event pointer;
+  sc_wheel_event wheel;
   sc_ime_composition composition;
   sc_error error;
   char code[32];
@@ -32,7 +33,11 @@ int main(void) {
   sc_frame_init(&frame);
   sc_tab_init(&tab);
   sc_pointer_event_init(&pointer);
+  sc_wheel_event_init(&wheel);
   sc_ime_composition_init(&composition);
+  /* Structs that have grown are filled to the size this header gives them. */
+  EXPECT(pointer.struct_size == sizeof pointer && pointer.modifiers == SC_MODIFIERS_FROM_KEYS);
+  EXPECT(wheel.struct_size == sizeof wheel && wheel.modifiers == SC_MODIFIERS_FROM_KEYS);
   EXPECT(composition.struct_size == sizeof composition &&
          composition.abi_version == SC_EMBED_ABI_VERSION);
   EXPECT(composition.selection_start == -1 && composition.selection_end == -1 &&
