@@ -129,6 +129,28 @@ int engine() {
       auto open = Json::array{};
       if (dialog) open.push_back(Json{{"id", "1"}, {"type", "confirm"}, {"message", "Sure?"}});
       result = Json{{"dialogs", std::move(open)}};
+    } else if (command == "requests") {
+      // What an action set off, as the engine tells it; the page's own requests are among it.
+      if (q.at("action") == Json("watch"))
+        result = Json{{"watch", 1}};
+      else {
+        const auto row = [](const char* method, const char* url, const char* type, int status) {
+          return Json{{"method", method}, {"url", url}, {"type", type}, {"status", status}};
+        };
+        Json::array rows;
+        if (last.contains("key") && last.at("key") == Json("S")) {
+          rows = {row("POST", "https://fixture.test/api/save?token=abc", "Fetch", 200),
+                  row("POST", "https://fixture.test/api/save?token=abd", "Fetch", 200),
+                  row("GET", "https://fixture.test/list", "Fetch", 200),
+                  row("GET", "https://api.other.test/me", "XHR", 401),
+                  row("POST", "https://fixture.test/beacon", "Ping", 204)};
+          rows.push_back(Json{{"method", "GET"},
+                              {"url", "https://fixture.test/slow"},
+                              {"type", "Fetch"},
+                              {"pending", true}});
+        }
+        result = Json{{"waited", false}, {"requests", std::move(rows)}};
+      }
     } else if (command == "artifact")
       result = Json{{"data", "iVBORw0KGgo="}};
     else if (command != "cancel" && generation && q.dump().find("native_") != std::string::npos &&
@@ -425,6 +447,17 @@ int main(int argc, char** argv) {
               overtaken.at("execution") == Json("notSent"),
           "A dialog that overtook an unsent action does not make it delivered");
     simple.call("act", Json{{"action", "dialog"}, {"accept", false}});
+    const auto saved =
+        simple.call("act", Json{{"action", "press"}, {"key", "S"}, {"response", "outline"}});
+    check(
+        saved.at("ok").as_bool() &&
+            saved.at("requests") == Json(Json::array{Json("POST /api/save 200 (2 times)"),
+                                                     Json("GET https://api.other.test/me 401")}) &&
+            saved.at("unsettled") == Json(Json::array{Json("GET /slow")}),
+        "An action lists the requests that changed something, failed or are unanswered");
+    check(!simple.call("act", Json{{"action", "press"}, {"key", "A"}, {"response", "outline"}})
+               .contains("requests"),
+          "An action without such requests lists none");
     const auto confirmed =
         simple.call("act", Json{{"action", "press"},
                                 {"key", "Tab"},

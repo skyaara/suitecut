@@ -72,6 +72,53 @@ Json failure(const std::string& code, const std::string& message) {
                "Inspect the fresh observation; use its current refs. Dispatched mutations are "
                "never automatically retried."}};
 }
+// What to do about an action the page did not take, by the engine's reason for it.
+std::string remedy(const std::string& code, bool sent) {
+  static const std::map<std::string, std::string> remedies{
+      {"covered",
+       "Something is in front of it (error.waitingFor names it). Close or finish that first: a "
+       "dialog, menu, banner or loading cover. Then repeat the action."},
+      {"hidden", "It is in the page but not shown. Open what holds it (a menu, tab or section)."},
+      {"disabled",
+       "Do what enables it first, such as filling the fields it depends on, or wait for "
+       "{ref, state:\"enabled\"}."},
+      {"offscreen",
+       "It cannot be scrolled into view. Look for the part of the page that holds it."},
+      {"moving", "It keeps moving. Repeat the action when the animation is over."},
+      {"readOnly",
+       "The field takes no typing. Look for the control that sets it, such as a picker button."},
+      {"notFocusable", "It takes no keyboard input. Choose the field itself."},
+      {"optionMissing", "It has no such option. Observe it and use one of the options it lists."},
+      {"optionDisabled", "That option cannot be chosen now. Choose another."},
+      {"notApplicable",
+       "This control does not take this action. Its actions are in the observation."},
+      {"ambiguous", "More than one element matches. Use a ref."},
+      {"staleReference", "The element has left the page. Choose again from the observation."},
+      {"notFound", "The element is not in the page. Choose again from the observation."}};
+  const auto found = remedies.find(code);
+  if (sent)
+    return "Part of the action may have reached the page. Look at the observation before "
+           "repeating it.";
+  return found == remedies.end()
+             ? "Nothing was sent. Look at the observation, then choose again or repeat the action."
+             : found->second;
+}
+// "POST /api/events 200": without the page's own origin, and without the query, which can hold
+// anything.
+std::string request_line(const Json& request, const std::string& page_url) {
+  auto url = text(request, "url");
+  url = url.substr(0, url.find_first_of("?#"));
+  const auto scheme = page_url.find("://");
+  if (scheme != std::string::npos) {
+    const auto origin = page_url.substr(0, page_url.find_first_of("/?#", scheme + 3));
+    if (url.starts_with(origin) && url.size() > origin.size() && url[origin.size()] == '/')
+      url.erase(0, origin.size());
+  }
+  auto line = text(request, "method") + " " + url;
+  if (request.contains("status")) line += " " + std::to_string(request.at("status").as_int());
+  if (request.contains("error")) line += " " + text(request, "error");
+  return line;
+}
 // The dialogs of a `dialog` list that still wait for an answer. The SuiteCut engine lists just
 // those; the Chromium and Firefox backends list every opening and closing so far, in order.
 Json::array waiting_dialogs(const Json& list) {
@@ -101,19 +148,21 @@ Json actions_for(const Json& node, bool include_disabled = false) {
                        input_type != "range" && input_type != "color" && input_type != "hidden";
   const bool choice = role == "checkbox" || role == "radio" || role == "switch" ||
                       role == "menuitemcheckbox" || role == "menuitemradio";
-  const bool select = role == "combobox" || role == "listbox";
+  // Only a <select> has options to set. A combobox or list box a page built itself is opened and
+  // its option clicked.
+  const bool select = flag(node, "select"), chooser = role == "combobox" || role == "listbox";
   const bool pointer = role == "button" || role == "link" || role == "tab" || role == "menuitem" ||
                        role == "option" || role == "treeitem" ||
                        text(node, "cursor") == "pointer" || flag(node, "clickable") ||
                        flag(node, "interactive");
   Json::array out;
-  if (!(input || choice || select || pointer || flag(node, "focusable") || flag(node, "editable") ||
-        role == "slider" || role == "spinbutton"))
+  if (!(input || choice || select || chooser || pointer || flag(node, "focusable") ||
+        flag(node, "editable") || role == "slider" || role == "spinbutton"))
     return out;
   if (flag(node, "disabled") && !include_disabled) return out;
   out = {"click", "doubleclick", "hover", "focus", "press"};
-  if (((input && textual) || (!input && flag(node, "editable"))) && !flag(node, "readOnly") &&
-      !flag(node, "readonly")) {
+  if (((input && textual) || (!input && !select && flag(node, "editable"))) &&
+      !flag(node, "readOnly") && !flag(node, "readonly")) {
     out.emplace_back("fill");
     out.emplace_back("type");
     out.emplace_back("clear");
@@ -312,6 +361,16 @@ Json SimpleAgent::tools() {
 Json SimpleAgent::invoke(const std::string& name, const Json& args, Deadline deadline) {
   return driver_.call_with_timeout(name, args, remaining(deadline));
 }
+void SimpleAgent::kept(Json& out, const Json& target, const std::string& wanted, bool whole,
+                       Deadline deadline) {
+  // A field may reject, reformat or cut what it is given, which the outline does not show.
+  try {
+    out["field"] =
+        driver_.field_after(target, wanted, whole, std::min(remaining(deadline), Timeout{300}));
+  } catch (const std::exception&) {
+    // The field went with what was typed (a form that sent itself): the observation shows that.
+  }
+}
 Json::array SimpleAgent::dialogs(Deadline deadline) {
   try {
     return waiting_dialogs(invoke("dialog", Json{{"fields", Json{{"action", "list"}}}}, deadline));
@@ -485,13 +544,77 @@ Json SimpleAgent::observed_scope() const {
   return scope;
 }
 void SimpleAgent::arm(Deadline deadline) {
+  watch_ = 0;
+  try {
+    watch_ =
+        driver_.page_requests(Json{{"action", "watch"}}, remaining(deadline)).at("watch").as_int();
+  } catch (const std::exception&) {
+    // A backend that keeps no watch: the page's own quiet is all there is to go by.
+  }
   try {
     invoke("evaluate", Json{{"expression", kArm}}, deadline);
   } catch (const std::exception&) {
     // A page that cannot run it is settled by the wait alone.
   }
 }
-void SimpleAgent::settle(bool link, Deadline deadline) {
+void SimpleAgent::settle(bool link, Deadline deadline, Json& result) {
+  quiet(link, deadline);
+  if (!watch_) return;
+  // A page shows what an action did once its requests are answered, and one answer can lead to
+  // the next request. Those the action started are waited for, but not for ever: some pages keep
+  // one open. What had no answer by then is reported.
+  const auto until =
+      std::min(deadline, Clock::now() + std::chrono::duration_cast<Clock::duration>(Timeout{2000}));
+  try {
+    Json seen;
+    std::int64_t documents = 0;
+    for (;;) {
+      const auto left = std::chrono::duration_cast<Timeout>(until - Clock::now()).count();
+      const auto wait = std::max<std::int64_t>(0, left - 100);
+      seen = driver_.page_requests(Json{{"action", "settled"}, {"watch", watch_}, {"waitMs", wait}},
+                                   remaining(deadline));
+      // A page that came since the last look has yet to run its scripts.
+      const auto& all = seen.at("requests").as_array();
+      const auto pages = std::count_if(all.begin(), all.end(), [](const Json& request) {
+        return text(request, "type") == "Document";
+      });
+      if (!wait || (!seen.at("waited").as_bool() && pages == documents)) break;
+      documents = pages;
+      quiet(false, until);
+    }
+    Json::array changed, open;
+    std::map<std::string, int> counts;
+    std::vector<std::string> order;
+    for (const auto& request : seen.at("requests").as_array()) {
+      const auto method = text(request, "method"), type = text(request, "type");
+      if (request.contains("pending")) {
+        open.emplace_back(request_line(request, observed_url_));
+        continue;
+      }
+      if (type == "Ping" || type == "Preflight" || text(request, "error") == "net::ERR_ABORTED")
+        continue;
+      const bool writes = method != "GET" && method != "HEAD" && method != "OPTIONS";
+      const bool failed = (type == "XHR" || type == "Fetch" || type == "Document") &&
+                          (request.contains("error") ||
+                           (request.contains("status") && request.at("status").as_int() >= 400));
+      if (!writes && !failed) continue;
+      auto line = request_line(request, observed_url_);
+      if (!counts[line]++) order.push_back(std::move(line));
+    }
+    for (const auto& line : order)
+      changed.emplace_back(counts[line] > 1 ? line + " (" + std::to_string(counts[line]) + " times)"
+                                            : line);
+    if (!changed.empty()) result["requests"] = std::move(changed);
+    if (!open.empty()) result["unsettled"] = std::move(open);
+    driver_.page_requests(
+        Json{{"action", "settled"}, {"watch", watch_}, {"waitMs", 0}, {"end", true}},
+        remaining(deadline));
+  } catch (const std::exception&) {
+    // The page went, or the time did: the observation says what there is to say.
+  }
+  watch_ = 0;
+}
+void SimpleAgent::quiet(bool link, Deadline deadline) {
   // What the action did is read from the page once the page has taken the input in: a click
   // answered by a request and a re-render a moment later would otherwise read as no change.
   // The wait is the page's own: about a tenth of a second for input that changes nothing, as
@@ -520,6 +643,15 @@ void SimpleAgent::settle(bool link, Deadline deadline) {
   }
 }
 void SimpleAgent::fresh(Json& out, Deadline deadline) {
+  // A page a dialog has stopped cannot be read either: say so instead of waiting for it.
+  if (auto open = dialogs(deadline); !open.empty()) {
+    out["observationError"] =
+        Json{{"code", "dialogOpen"},
+             {"message", "A dialog is open and the page waits for its answer"},
+             {"recovery", "Answer it with the dialog action, then observe."}};
+    out["dialogs"] = std::move(open);
+    return;
+  }
   try {
     out["observation"] = observe(observed_scope(), deadline);
     if (out.contains("error")) {
@@ -652,7 +784,12 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       bool ok = true, uncertain = false;
       std::size_t completed = 0;
       const auto execution_deadline = observation ? reserve_observation(deadline) : deadline;
+      if (observation) arm(execution_deadline);
+      bool link = false;
       for (std::size_t i = 0; i < sequence.size(); ++i) {
+        link = (sequence[i].at("action") == Json("click") ||
+                sequence[i].at("action") == Json("doubleclick")) &&
+               links_.contains(text(sequence[i], "ref"));
         results[i] = action(sequence[i], execution_deadline, false);
         results[i]["status"] = results[i].at("ok").as_bool() ? "succeeded" : "failed";
         if (results[i].at("execution") == Json("completed")) ++completed;
@@ -662,6 +799,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
           out["error"] = results[i].at("error");
           out["error"]["index"] = i;
           if (results[i].contains("action")) out["action"] = results[i].at("action");
+          if (results[i].contains("dialogs")) out["dialogs"] = results[i].at("dialogs");
           results[i]["error"] = Json{{"code", out.at("error").at("code")},
                                      {"message", out.at("error").at("message")},
                                      {"detail", "See the sequence error"}};
@@ -675,7 +813,8 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
                          : completed                    ? "partial"
                                                         : "notSent";
       out["results"] = std::move(results);
-      if (observation && completed) settle(false, execution_deadline);
+      if (!ok && out.at("error").at("code") == Json("dialogOpen")) return out;
+      if (observation && (completed || uncertain)) settle(ok && link, execution_deadline, out);
     } catch (const std::exception& error) {
       out["error"] = failure("invalidAction", error.what());
     }
@@ -891,10 +1030,12 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
     out["ok"] = true;
     out["delivered"] = true;
     out["execution"] = "completed";
+    if (op == "fill" || op == "type")
+      kept(out, fields.at("target"), text(args, "value"), op == "fill", action_deadline);
     if (settles)
       settle((op == "click" || op == "doubleclick") && args.contains("ref") &&
                  links_.contains(args.at("ref").as_string()),
-             action_deadline);
+             action_deadline, out);
     if (args.contains("expect")) {
       try {
         const auto checking = observation ? reserve_observation(deadline) : deadline;
@@ -921,6 +1062,11 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       out["delivered"] = Json{};
     }
     out["error"] = failure(dispatched ? "actionFailed" : "invalidAction", error.what());
+    if (command && !command->code.empty()) {
+      out["error"]["code"] = command->code;
+      if (!command->waiting_for.empty()) out["error"]["waitingFor"] = command->waiting_for;
+      out["error"]["recovery"] = remedy(command->code, sent);
+    }
     // A page that opened a dialog inside the action's own handler stays stopped until the
     // dialog is answered, so the action cannot report and an observation cannot be read.
     // Where the host has agents answer dialogs, say that this is what happened.

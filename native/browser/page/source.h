@@ -308,6 +308,7 @@ class Source : public CefClient,
     double started;
     // The document that made the request; empty when DevTools names none.
     std::string loader;
+    std::string request;  // "METHOD url"
     // A frame's own document request. The browser process ends one that never commits; one
     // whose document committed ends with that document (FrameDocument).
     bool navigation = false;
@@ -685,6 +686,12 @@ class Source : public CefClient,
   std::map<int, uint64_t> locator_attempts_;
   std::map<int, std::string> locator_logs_, locator_waits_;
   suitecut::ActionOutcomes action_outcomes_;
+  // What an action set off (command "requests"), and the commands that wait for it to be answered.
+  suitecut::ActionRequests action_requests_;
+  std::map<int, double> action_request_waits_;
+  std::map<int, Dict> action_request_messages_;
+  void ActionRequestsCommand(int id, Dict message);
+  void CheckActionRequests();
   // When a click asked to fall back to element.click() stops waiting.
   std::map<int, double> click_fallback_at_;
   // When an action's snapshot ref was first seen out of the page.

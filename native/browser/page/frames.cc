@@ -234,6 +234,7 @@ auto Source::MaybeReady() -> void {
 }
 
 auto Source::EndRequestWithoutEvent(const std::string& key, const char* reason) -> void {
+  action_requests_.Ended(key, "net::ERR_ABORTED");
   const auto document = documents_.find(key);
   if (document == documents_.end() || document->second.finished) return;
   document->second.finished = true;

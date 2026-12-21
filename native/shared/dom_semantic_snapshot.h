@@ -81,6 +81,7 @@ inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query
         if(options.ai===true&&style(e).cursor==='pointer')node.cursor='pointer';
         if(ai&&(e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement||e instanceof HTMLSelectElement)){
           if(e instanceof HTMLInputElement)node.inputType=e.type;
+          if(e instanceof HTMLSelectElement)node.select=true;
           node.readOnly=!!e.readOnly||e.getAttribute('aria-readonly')==='true';
           node.editable=query([],e,{elementStateOnly:true},undefined,closedRoots).editable===true;
         }

@@ -554,6 +554,8 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     auto response = CefDictionaryValue::Create();
     response->SetDictionary("frameTree", tree(main_frame_id_));
     Complete(id, true, "", Json(response));
+  } else if (command == "requests") {
+    ActionRequestsCommand(id, message);
   } else if (command == "dialog") {
     const auto action = message->GetString("action").ToString();
     if (action == "subscribe" && message->GetType("enabled") == VTYPE_BOOL) {

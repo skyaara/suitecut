@@ -36,6 +36,7 @@ const char* const fixture = R"HTML(<!doctype html><meta charset="utf-8"><title>A
 <label>Fixed <input id="fixed" readonly value="set"></label>
 <label>Name <input id="name"></label>
 <label>Size <select id="size"><option>Small<option>Large<option disabled>Huge</select></label>
+<div id="custom" role="combobox" aria-label="Colour" aria-expanded="false" tabindex="0">Red</div>
 <button id="ask">Ask</button>
 <button id="later">Later</button>
 <button id="gone">Gone</button>
@@ -87,6 +88,18 @@ int main(int argc, char** argv) {
       const auto observed = [&] {
         return agent.call("observe", Json{{"format", "outline"}}).at("outline").as_string();
       };
+      const auto compact = agent.call("observe", Json{{"format", "compact"}});
+      const auto offers = [&](const char* name, const char* action) {
+        for (const auto& control : compact.at("controls").as_array())
+          if (control.contains("name") && control.at("name") == Json(name))
+            for (const auto& each : control.at("actions").as_array())
+              if (each == Json(action)) return true;
+        return false;
+      };
+      check("select is offered for a <select>, which takes no typing",
+            offers("Size", "select") && !offers("Size", "fill"), compact.at("controls"));
+      check("and not for a combobox the page built",
+            offers("Colour", "click") && !offers("Colour", "select"), compact.at("controls"));
       auto outline = observed();
       const auto ref = [&](const std::string& name) {
         const auto at = outline.find('"' + name + '"');
@@ -109,21 +122,38 @@ int main(int argc, char** argv) {
 
       // An action that could not begin.
       seen();
-      const auto refused = [&](const char* what, const Json& result) {
+      const auto refused = [&](const char* what, const Json& result, const char* code) {
         const auto events = seen();
         check(std::string(what) + ": notSent, and the page saw no input",
               unsent(result) && events.empty(), Json{{"result", result}, {"events", events}});
+        check(
+            std::string(what) + ": says " + code,
+            // One that never holds still can also run out of time between two looks at it.
+            (result.at("error").at("code") == Json(code) ||
+             (code == std::string("moving") && result.at("error").at("code") == Json("timeout"))) &&
+                !result.at("error").at("recovery").as_string().empty(),
+            result);
       };
       if (engine) {
-        refused("a click on a disabled button", act("click", "Off"));
-        refused("a click on a covered button", act("click", "Under"));
-        refused("a click on a moving button", act("click", "Mover"));
-        refused("filling a read-only field", act("fill", "Fixed", Json{{"value", "x"}}));
+        refused("a click on a disabled button", act("click", "Off"), "disabled");
+        const auto covered = act("click", "Under");
+        refused("a click on a covered button", covered, "covered");
+        check("what covers it is named",
+              covered.at("error").contains("waitingFor") &&
+                  covered.at("error").at("waitingFor").as_string().find("lid") != std::string::npos,
+              covered);
+        refused("a click on a moving button", act("click", "Mover"), "moving");
+        refused("filling a read-only field", act("fill", "Fixed", Json{{"value", "x"}}),
+                "readOnly");
         refused("choosing an option that is not there",
-                act("select", "Size", Json{{"values", Json::array{Json("Giant")}}}));
+                act("select", "Size", Json{{"values", Json::array{Json("Giant")}}}),
+                "optionMissing");
+        refused("choosing an option that is disabled",
+                act("select", "Size", Json{{"values", Json::array{Json("Huge")}}}),
+                "optionDisabled");
       }
       page.evaluate("gone.remove()");
-      refused("a click on an element that left the page", act("click", "Gone"));
+      refused("a click on an element that left the page", act("click", "Gone"), "staleReference");
 
       // One that happened still says so.
       auto done = act("click", "Plain", Json::object{}, 5000);

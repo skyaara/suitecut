@@ -35,6 +35,18 @@ Agents:
   (3,000 rows in about 6 seconds), `find` stops at a row and leaves it in view, and
   `complete:false` says that rows may be missing. The CLI has
   `read table|list [REF] [scroll] [find TEXT | match TEXT]`.
+- After an action `act` waits for the answers to the requests it started, up to
+  two seconds, before it reads the page. The result lists the `requests` that
+  changed something or failed (`POST /api/events 200`), those still `unsettled`,
+  and whether a filled `field` kept its value, with the value it has now if not
+  (only the length of a password, card number or code). A sequence is waited for
+  in the same way; one that ended in a click on a link or in Enter used to be
+  read before the page it led to.
+- `select` is offered only for a `<select>`. A combobox or list box that a page
+  built itself used to be offered it too, and always refused it.
+- A failed action has an `error.code` of its own (`covered`, `disabled`,
+  `readOnly` and so on, listed in the README), what it was `waitingFor`, and
+  advice for that case, in place of `actionFailed` and one fixed text.
 - An action that failed before any input went out says so: `act` and the C++
   batch helper answer `notSent`, not `outcomeUnknown`, when the control stayed
   covered, disabled, moving, hidden or read-only until the deadline, or had left

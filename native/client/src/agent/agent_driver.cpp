@@ -162,20 +162,21 @@ Json read_page(const Page& page, const Json& args) {
     if (!targeted)
       return detail::read_current_document(
           page, "({url:location.href,title:document.title,text:document.body?.innerText||''})");
-    return target(page, args).evaluate(
-        "e=>({url:location.href,title:document.title,text:e.innerText??e.textContent})");
+    return target(page, args)
+        .evaluate("e=>({url:location.href,title:document.title,text:e.innerText??e.textContent})");
   }
   const auto lowered = [&](const char* key) {
     auto value = text(args, key);
-    std::transform(value.begin(), value.end(), value.begin(),
-                   [](unsigned char c) { return static_cast<char>(c < 128 ? std::tolower(c) : c); });
+    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
+      return static_cast<char>(c < 128 ? std::tolower(c) : c);
+    });
     return value;
   };
   if (args.contains("find") && args.contains("match"))
     throw std::invalid_argument("Choose find or match");
-  const Timeout budget{
-      std::clamp(integer(args, "timeoutMs", page.timeout().count()), std::int64_t{1},
-                 static_cast<std::int64_t>(page.timeout().count()))};
+  const Timeout budget{std::clamp(integer(args, "timeoutMs", page.timeout().count()),
+                                  std::int64_t{1},
+                                  static_cast<std::int64_t>(page.timeout().count()))};
   // What the page has read by then is worth more than a timeout.
   const auto reading = budget - std::min(Timeout{500}, budget / 5);
   Json options{{"as", as},
@@ -191,10 +192,10 @@ Json read_page(const Page& page, const Json& args) {
   const auto view = page.with_timeout(budget);
   auto out = (targeted ? target(view, args) : view.locator("html")).evaluate(script);
   if (out.at("groups").as_array().empty())
-    throw std::runtime_error(as == "table"
-                                 ? "No table is shown there; as:\"list\" reads repeated items that "
-                                   "are not in a table"
-                                 : "No list of like items is shown there; as:\"table\" reads tables");
+    throw std::runtime_error(
+        as == "table" ? "No table is shown there; as:\"list\" reads repeated items that "
+                        "are not in a table"
+                      : "No list of like items is shown there; as:\"table\" reads tables");
   auto groups = std::move(out.at("groups"));
   out.as_object().erase("groups");
   if (as == "table")
@@ -796,6 +797,24 @@ Json AgentDriver::call_with_timeout(const std::string& name, const Json& args, T
     restore();
     throw;
   }
+}
+
+Json AgentDriver::page_requests(const Json& fields, Timeout timeout) const {
+  return pages_.at(active_).with_timeout(timeout).command("requests", fields);
+}
+
+Json AgentDriver::field_after(const Json& where, const std::string& wanted, bool whole,
+                              Timeout timeout) const {
+  std::string script = R"JS(e => {
+  const wanted = WANTED.replace(/\r\n?/g, '\n'), whole = WHOLE;
+  const secret = e.type === 'password' || /(^|\s)(cc-|current-password|new-password|one-time-code)/.test(e.autocomplete || '');
+  const held = String('value' in e ? e.value : e.isContentEditable ? e.innerText : '').replace(/\r\n?/g, '\n');
+  const kept = whole ? held === wanted || (!('value' in e) && held.trim() === wanted.trim()) : held.includes(wanted);
+  return kept ? {kept} : secret ? {kept, length: held.length} : {kept, value: held};
+})JS";
+  script.replace(script.find("WHOLE"), 5, whole ? "true" : "false");
+  script.replace(script.find("WANTED"), 6, Json(wanted).dump());
+  return target(pages_.at(active_).with_timeout(timeout), Json{{"target", where}}).evaluate(script);
 }
 
 void AgentDriver::set_files_root(std::shared_ptr<const FilesRoot> root) {

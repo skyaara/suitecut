@@ -48,6 +48,7 @@
 #include "work/packet_write.h"
 #include "work/accepted_task_work.h"
 #include "work/action_outcome.h"
+#include "work/action_requests.h"
 #include "locators/locator_handler_callback_commands.h"
 #include "locators/locator_handler_async_work.h"
 #include "work/creation_watchdog.h"

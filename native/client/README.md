@@ -137,6 +137,28 @@ changes nothing and as long as the navigation takes when one began, within the
 action's deadline. `response:"none"` skips both the wait and the outline, and
 `expect` replaces the wait with the caller's own condition.
 
+With the SuiteCut engine `act` then waits, for up to two seconds, for the
+answers to the requests the action started, and to those their answers led to,
+since what a page shows often depends on them. It waits for calls and scripts,
+not for pictures, beacons, streams or a request the page keeps repeating. With
+`response:"none"` nothing is read, so nothing is waited for. The result says
+what the action did beside the outline:
+
+- `requests`: those that changed something or failed, such as
+  `["POST /api/events 200"]`, without their query. A press on "Save" with no
+  request in the list saved nothing on a server.
+- `unsettled`: those still without an answer. Observe again before relying on
+  the outline.
+- `field`: after `fill` and `type`, `{"kept":true}`, or `kept:false` with the
+  `value` the field has now, when the page reformatted, refused or cut the
+  text. A password, card number or one-time code gives only its `length`.
+
+An action the page did not take has an `error.code` (`covered`, `hidden`,
+`disabled`, `offscreen`, `moving`, `readOnly`, `notFocusable`, `optionMissing`,
+`optionDisabled`, `notApplicable`, `staleReference`, `dialogOpen`),
+`error.waitingFor` with what was in the way, and `error.recovery` with what to
+do about it. `execution:"notSent"` means that the page got no input.
+
 `observe` reads the page and every frame in it as one snapshot. While the
 document or one of its frames is loading or being replaced the engine refuses
 the read; `observe` reads again until it settles or the deadline comes.

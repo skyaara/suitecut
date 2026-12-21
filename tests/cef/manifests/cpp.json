@@ -180,6 +180,29 @@
         },
         {
           "path": "checks",
+          "minItems": 26
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cpp.agent-effects",
+    "binary": "suitecut-native-agent_effects",
+    "timeout": 60,
+    "tags": ["agent", "network", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
           "minItems": 15
         },
         {

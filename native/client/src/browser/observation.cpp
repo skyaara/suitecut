@@ -145,9 +145,9 @@ Json make_node(const Json& source, std::size_t index, bool hidden, bool descenda
   }
   if (source.is_string() && !hidden) budget.copy(result, "text", source.as_string());
   for (const auto key :
-       {"checked",  "disabled", "expanded",  "active",   "invalid",     "level",     "pressed",
-        "selected", "focused",  "focusable", "editable", "interactive", "clickable", "required",
-        "readonly", "readOnly", "multiline", "valuemin", "valuemax",    "valuenow"}) {
+       {"checked",  "disabled", "expanded",  "active",    "invalid",     "level",     "pressed",
+        "selected", "focused",  "focusable", "editable",  "interactive", "clickable", "required",
+        "readonly", "readOnly", "select",    "multiline", "valuemin",    "valuemax",  "valuenow"}) {
     if (hidden && std::string_view(key) == "valuenow") continue;
     auto value = field(source, key);
     if (!value) {
@@ -537,7 +537,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     bool prose = false;    // A line of page text, which the text that follows it joins.
     bool keep = true;
     std::size_t node = kNone;  // The page node it was made from, an index into `up`.
-    std::size_t lines = 0;  // Kept lines directly inside it.
+    std::size_t lines = 0;     // Kept lines directly inside it.
   };
   struct Frame {
     const Json::array* nodes;
@@ -546,7 +546,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     const std::string* said = nullptr;  // The name of the control, heading or container above.
     bool pointer = false;
     bool draft = false;
-    bool block = false;  // Leaving it ends a passage of text.
+    bool block = false;        // Leaving it ends a passage of text.
     std::size_t node = kNone;  // The page node the nodes sit in, an index into `up`.
   };
   // Each page node's parent node, in the order the walk meets them: a parent comes before its

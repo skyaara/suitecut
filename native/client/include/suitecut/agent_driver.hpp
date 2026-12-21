@@ -45,6 +45,12 @@ class AgentDriver {
   // Serialized, page-scoped calls only. Caps the native operation and nested
   // wait/batch budget; never changes the caller's persistent page timeout.
   Json call_with_timeout(const std::string& tool, const Json& arguments, Timeout timeout);
+  // The active page's watch of the requests an action starts (the engine's "requests" command);
+  // throws on a backend that keeps none.
+  Json page_requests(const Json& fields, Timeout timeout) const;
+  // What a field holds after input: {kept} when it is `wanted` (or contains it, when not `whole`),
+  // else also its value, or only the length of a password, card number or code.
+  Json field_after(const Json& target, const std::string& wanted, bool whole, Timeout) const;
   // `pages new` for an embedding app's remote-layer view: the engine makes
   // the page a native window it shares as a Core Animation layer (macOS).
   // Not part of the tool's published schema, so agents can't ask for one.

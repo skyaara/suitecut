@@ -49,6 +49,12 @@ namespace suitecut {
 // the native locator gesture. Mouse event:doubleclick sends clickCount:2.
 // act result: {ok,delivered:true|false|null,execution:completed|partial|notSent|outcomeUnknown,
 //              effect:unverified|confirmed|unconfirmed,completion:unverified,...}.
+// What the page did with an action is reported beside it: requests, those the action started that
+// changed something or failed ("POST /api/events 200"); unsettled, those still without an answer
+// when the observation was taken; and field, whether a filled field kept its value or what it has
+// now (only the length for a password, card number or code).
+// error.code says why an action failed (covered, disabled, staleReference, ...), error.waitingFor
+// what it waited for, and error.recovery what to do about it.
 // delivered=null means admission/execution cannot be inferred from an exception. A failure
 // before any input was sent (the engine says when that is certain) is notSent, so the action can
 // be repeated; so is one refused because a dialog is open (error.code dialogOpen, with dialogs).
@@ -78,13 +84,17 @@ class SimpleAgent {
               bool prepare_only = false);
   Json wait(const Json& arguments, Deadline deadline, bool observation = true);
   bool condition(const Json& arguments, Deadline deadline);
+  // Reports in `out` whether a filled field kept what it was given.
+  void kept(Json& out, const Json& target, const std::string& wanted, bool whole,
+            Deadline deadline);
   // The active page's dialogs that wait for an answer.
   Json::array dialogs(Deadline deadline);
   Json resolve(const std::string& alias) const;
   void fresh(Json& result, Deadline deadline);
   // Before and after input that an observation follows: see settle in the source.
   void arm(Deadline deadline);
-  void settle(bool link, Deadline deadline);
+  void settle(bool link, Deadline deadline, Json& result);
+  void quiet(bool link, Deadline deadline);
   // The arguments that observe the same part of the page as the last observation did.
   Json observed_scope() const;
   Json present(Json result, const Json& arguments);
@@ -111,5 +121,7 @@ class SimpleAgent {
   Json compact_scope_;
   std::uint64_t revision_ = 0;
   int observed_page_ = 0;
+  // The engine's watch of the requests an action starts; 0 when there is none.
+  std::int64_t watch_ = 0;
 };
 }  // namespace suitecut
