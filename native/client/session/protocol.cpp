@@ -187,8 +187,8 @@ std::pair<Json, bool> input_fields0(const Json& event) {
   if (kind == "mouse") {
     Json fields{{"command", "input"}, {"kind", "mouse"}, {"action", action}};
     if (action == "move") {
-      fields["x"] = number_in(event, "x", 0, INT_MAX);
-      fields["y"] = number_in(event, "y", 0, INT_MAX);
+      fields["x"] = number_in(event, "x", -INT_MAX, INT_MAX);
+      fields["y"] = number_in(event, "y", -INT_MAX, INT_MAX);
       fields["steps"] = 1;
       return {fields, false};
     }
@@ -371,8 +371,8 @@ std::vector<InputStep> input_steps(const std::string& op, const Json& params) {
     if (!params.contains("x") && !params.contains("y")) return;
     steps.push_back({"mouse",
                      with_modifiers(mouse(Json{{"action", "move"},
-                                               {"x", number_in(params, "x", 0, INT_MAX)},
-                                               {"y", number_in(params, "y", 0, INT_MAX)},
+                                               {"x", number_in(params, "x", -INT_MAX, INT_MAX)},
+                                               {"y", number_in(params, "y", -INT_MAX, INT_MAX)},
                                                {"steps", 1}})),
                      false});
   };

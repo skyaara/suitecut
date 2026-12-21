@@ -42,6 +42,10 @@ Agents:
   (only the length of a password, card number or code). A sequence is waited for
   in the same way; one that ended in a click on a link or in Enter used to be
   read before the page it led to.
+- A pointer position left of or above a view is sent as it is, so that a drag
+  out of the view keeps scrolling and selecting; it used to be moved to the edge.
+- A tab whose host disconnects without detaching its view gets its own scale
+  back, and the next host can attach to it without `replace`.
 - `select` is offered only for a `<select>`. A combobox or list box that a page
   built itself used to be offered it too, and always refused it.
 - A failed action has an `error.code` of its own (`covered`, `disabled`,

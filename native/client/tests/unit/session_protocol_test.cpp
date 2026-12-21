@@ -716,6 +716,32 @@ void view_options(Service& service) {
             "invalid_input",
         "view.resize refuses a scale over 8");
   host.call("tabs.close", Json{{"page", page}});
+
+  // A host that goes without detaching leaves the tab as a detach does.
+  double unwatched = 0;
+  {
+    Client second(service, Client::host("view-left"));
+    page = page_of(second.result("tabs.open"));
+    second.result("view.resize", Json{{"view", page}, {"width", 80}, {"height", 60}});
+    const Json view{{"page", page}, {"sink", sink}, {"scale", 1.5}};
+    second.result("view.attach", view);
+    second.result("view.detach", Json{{"view", page}});
+    unwatched = last_command(service, "viewport").at("scale").as_double();
+    second.result("view.attach", view);
+    check(unwatched != 1.5 && last_command(service, "viewport").at("scale").as_double() == 1.5,
+          "a view's scale is the tab's while it is attached");
+  }
+  bool restored = false;
+  for (int tries = 0; tries < 100 && !restored; ++tries) {
+    const auto viewport = last_command(service, "viewport");
+    restored = viewport.contains("scale") && viewport.at("scale").as_double() == unwatched;
+    if (!restored) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+  check(restored, "a tab whose host went gets its own scale back");
+  Client third(service, Client::host("view-left"));
+  check(ok(third.call("view.attach", Json{{"page", page}, {"sink", sink}})),
+        "and the next host attaches to it");
+  third.call("tabs.close", Json{{"page", page}});
 }
 #endif
 
@@ -878,6 +904,11 @@ void views_and_input(Service& service) {
                      Json{{"view", page}, {"action", "move"}, {"x", 10.5}, {"y", 20}})) &&
             control(tab_of(host, page)) == "unclaimed",
         "a pointer move does not take the tab");
+  check(ok(host.call("input.pointer",
+                     Json{{"view", page}, {"action", "move"}, {"x", -12.5}, {"y", -3}})) &&
+            last_command(service, "input").at("x") == Json(-12.5) &&
+            last_command(service, "input").at("y").as_double() == -3,
+        "a drag that leaves the view at its left or top keeps its position");
   check(ok(host.call("input.wheel",
                      Json{{"view", page}, {"x", 5}, {"y", 5}, {"deltaX", 0}, {"deltaY", 30}})) &&
             control(tab_of(host, page)) == "unclaimed",

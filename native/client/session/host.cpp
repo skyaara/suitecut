@@ -1024,6 +1024,7 @@ Json Host::NextEvents(std::uint64_t reader, const std::string& owner, std::uint6
 
 void Host::ReaderGone(std::uint64_t reader) {
   std::vector<int> dialogs, person;
+  std::vector<std::pair<std::string, int>> unseen;
   {
     std::lock_guard lock(state_);
     for (auto& [owner, events] : events_) {
@@ -1051,6 +1052,8 @@ void Host::ReaderGone(std::uint64_t reader) {
       // The owner's last host went: sharing lasts no longer than the hosts
       // that know it, so a later one, which may not, starts without it.
       sharing_.erase(open->first);
+      for (const auto& [id, tab] : tabs_)
+        if (tab.owner == open->first && views_.contains(id)) unseen.emplace_back(tab.owner, id);
       open = hosts_.erase(open);
     }
     for (auto& [owner, connections] : person_hosts_) {
@@ -1065,6 +1068,12 @@ void Host::ReaderGone(std::uint64_t reader) {
   }
   if (!dialogs.empty()) Hold(dialogs, 0, -1);
   if (!person.empty()) Hold(person, -1, 0);
+  // A host that went without detaching leaves no view behind: the tab gets its own scale back.
+  for (const auto& [owner, page] : unseen) try {
+      Detach(owner, page);
+    } catch (const std::exception&) {
+      // The tab went in between.
+    }
 }
 
 void Host::PromptHost(std::uint64_t connection, const std::string& owner, bool person) {

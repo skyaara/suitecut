@@ -1130,7 +1130,7 @@ sc_status sc_view_pointer(sc_view* view, const sc_pointer_event* event, sc_error
   return boundary(error, [&] {
     check_grown_struct(event, "pointer event", kFirstPointerEvent);
     if (!view || !view->core) throw std::invalid_argument("View is null");
-    Json params{{"x", std::max(0.0, event->x)}, {"y", std::max(0.0, event->y)}};
+    Json params{{"x", event->x}, {"y", event->y}};
     if (SC_HAS(event, modifiers)) put_modifiers(*view->core, event->modifiers, params);
     const auto action = raw_enum(event->action), pressed = raw_enum(event->button);
     if (action == SC_POINTER_LEAVE) {
@@ -1164,8 +1164,8 @@ sc_status sc_view_wheel(sc_view* view, const sc_wheel_event* event, sc_error* er
   return boundary(error, [&] {
     check_grown_struct(event, "wheel event", kFirstWheelEvent);
     if (!view || !view->core) throw std::invalid_argument("View is null");
-    Json params{{"x", std::max(0.0, event->x)},
-                {"y", std::max(0.0, event->y)},
+    Json params{{"x", event->x},
+                {"y", event->y},
                 {"deltaX", event->delta_x},
                 {"deltaY", event->delta_y}};
     if (SC_HAS(event, modifiers)) put_modifiers(*view->core, event->modifiers, params);
