@@ -107,6 +107,9 @@ const char* const tool_instructions =
     "gives the same controls as JSON; format full "
     "gives the whole tree. mode screenshot returns an image. An action that was "
     "delivered is not proof the page did what you wanted: look at the new outline. "
+    "For data, read with as:table or as:list returns rows; with scroll:true it reads all of a "
+    "list that shows only a part of itself, and with find it stops at a row and leaves it in "
+    "view for the next observe. "
     "relocated:true on a result means the page had rebuilt the control and the action went to "
     "the one in the same place.";
 const char* const code_instructions =
@@ -121,9 +124,9 @@ const char* const code_instructions =
     "'click', ref: 'e35'}). A ref names the same element until it leaves the page. act and wait "
     "return what changed in the outline (+ new lines, - gone lines, under the unmarked lines "
     "they sit inside), or the whole outline with reset:true after a navigation. For data rather "
-    "than reading, use "
-    "browser.get, browser.read or browser.observe({format: 'compact'}), which returns controls "
-    "as JSON.\n"
+    "than reading, use browser.read({as: 'table'}) or {as: 'list'}, which return rows (scroll: "
+    "true reads all of a list that shows only a part of itself), browser.get, or "
+    "browser.observe({format: 'compact'}), which returns controls as JSON.\n"
     "A tool call that fails throws. An action that was delivered is not proof the page did what "
     "you wanted: check in the script, or return the new outline. After a run that failed or "
     "timed out, observe before repeating anything: its earlier calls stay done.";
@@ -346,9 +349,8 @@ int main(int argc, char** argv) {
           const auto end = list.find(',', begin);
           const auto scheme =
               list.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
-          if (scheme.empty() ||
-              scheme.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789+.-") !=
-                  std::string::npos)
+          if (scheme.empty() || scheme.find_first_not_of(
+                                    "abcdefghijklmnopqrstuvwxyz0123456789+.-") != std::string::npos)
             throw std::invalid_argument(
                 "--allow-schemes lists lower-case URL schemes, comma-separated");
           schemes.insert(scheme);
@@ -375,8 +377,7 @@ int main(int argc, char** argv) {
       else if (argument == "--tools") {
         profiles = value();
         if (profiles.empty()) throw std::invalid_argument("--tools names at least one group");
-      }
-      else if (argument == "--session")
+      } else if (argument == "--session")
         session.name = value();
       else if (argument == "--session-dir")
         session.directory = value();
@@ -490,7 +491,8 @@ int main(int argc, char** argv) {
     const bool restricted = simple_only || !profiles.empty(), modern = !profiles.empty();
     // The engine keeps every response body readable through a second network agent, which costs
     // every page load a few seconds of CPU over a session. Only the network and devtools groups
-    // read bodies, so a host whose tools are fixed and leave those out (MCP, JSON lines with --tools,
+    // read bodies, so a host whose tools are fixed and leave those out (MCP, JSON lines with
+    // --tools,
     // --simple) goes without. A named session picks its tools per command, so it keeps them
     // unless told.
     const bool reads_network =

@@ -190,6 +190,29 @@
     }
   },
   {
+    "id": "cpp.agent-reads",
+    "binary": "suitecut-native-agent_reads",
+    "timeout": 60,
+    "tags": ["agent", "read", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 23
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
+  },
+  {
     "id": "cpp.code-mode",
     "binary": "suitecut-native-code_mode_workflows",
     "timeout": 120,

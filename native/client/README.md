@@ -141,6 +141,18 @@ action's deadline. `response:"none"` skips both the wait and the outline, and
 document or one of its frames is loading or being replaced the engine refuses
 the read; `observe` reads again until it settles or the deadline comes.
 
+`read` returns the page's text. For data, `read({"as":"table"})` returns every
+table shown (or the one a `target` or `ref` is in) as `name`, `columns` and
+`rows`, and `read({"as":"list"})` the page's main list of like items, whatever
+its markup. Grouped headers are joined, spans filled in, and fields give their
+value, except passwords, card numbers and one-time codes. `match` keeps the
+rows with a text, `columns` some columns, `urls` adds each row's link.
+`scroll:true` moves through a list that holds only the rows in view, or loads
+more at its end, reads every row once and puts the list back; `find` stops at
+the first row with a text and leaves it in view, so that the next `observe` has
+its controls. When rows may be missing (the time ran out, or the page says it
+has more) the answer has `complete:false`.
+
 `observe({"format":"compact"})` returns the same controls as JSON, for a
 program rather than a model: interactive controls with
 their supported actions and separate text context. Inert layout nodes are not

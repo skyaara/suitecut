@@ -83,6 +83,16 @@ int main() {
     check(request.at("tool") == Json("wait") &&
               request.at("arguments").at("state") == Json("enabled"),
           "Wait condition parsed incorrectly");
+    check(suitecut::control::cli_request({"read"}, compact).at("arguments") == Json(Json::object{}),
+          "read alone is the page's text");
+    request =
+        suitecut::control::cli_request({"read", "list", "@e3", "scroll", "find", "Ada"}, compact);
+    check(request.at("tool") == Json("read") &&
+              request.at("arguments") ==
+                  Json{{"as", "list"}, {"ref", "e3"}, {"scroll", true}, {"find", "Ada"}},
+          "read takes a list, where it is, and what to look for");
+    rejects([&] { suitecut::control::cli_request({"read", "rows"}, compact); });
+    rejects([&] { suitecut::control::cli_request({"read", "table", "find"}, compact); });
     request = suitecut::control::cli_request({"code", "return await browser.read()"}, compact);
     check(request.at("tool") == Json("code") &&
               request.at("arguments") == Json{{"code", "return await browser.read()"}},

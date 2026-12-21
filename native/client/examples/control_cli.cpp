@@ -51,7 +51,8 @@ std::string cli_help() {
          "  wait REF STATE | wait text TEXT | wait url URL | wait changed\n"
          "  batch JSON_ARRAY | dialog accept [TEXT] | dialog dismiss\n"
          "  screenshot [--output FILE] | frames | tabs [new|switch|close [ARG]]\n"
-         "  viewport WIDTH HEIGHT | read | get KIND [REF] | status | close\n"
+         "  viewport WIDTH HEIGHT | get KIND [REF] | status | close\n"
+         "  read | read table|list [REF] [scroll] [find TEXT | match TEXT]\n"
          "  code SCRIPT | code -   run JavaScript that calls the tools; - reads standard input\n"
          "Discovery: help [core|network|state|debug|media|all], tools [GROUP], profiles,\n"
          "  api [GROUP]   the tools as the TypeScript API that code scripts call\n"
@@ -206,7 +207,19 @@ Json cli_request(const std::vector<std::string>& words, Json observation,
     args = Json{{"width", integer(words[1])}, {"height", integer(words[2])}};
   } else if (command == "read") {
     tool = "read";
-    arity(0, 0);
+    if (size > 1) {
+      need(words[1] == "table" || words[1] == "list", "read takes table or list; see help");
+      args["as"] = words[1];
+      for (std::size_t i = 2; i < size; ++i) {
+        if (words[i] == "scroll")
+          args["scroll"] = true;
+        else if ((words[i] == "find" || words[i] == "match") && i + 1 < size) {
+          args[words[i]] = words[i + 1];
+          ++i;
+        } else
+          args["ref"] = ref(words[i]);
+      }
+    }
   } else if (command == "get") {
     tool = "get";
     arity(1, 2);

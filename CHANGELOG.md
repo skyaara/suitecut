@@ -29,6 +29,12 @@ Agents:
   the script, as the documentation said every failed call does. A script used
   to go on as if the action had worked. The error has the answer's `code`, and
   the whole answer as `result`.
+- `read` takes `as:"table"` and `as:"list"` and returns rows: tables and ARIA
+  grids with their column names, and a page's repeated items whatever their
+  markup. `scroll:true` reads all of a virtual or endless list in one call
+  (3,000 rows in about 6 seconds), `find` stops at a row and leaves it in view, and
+  `complete:false` says that rows may be missing. The CLI has
+  `read table|list [REF] [scroll] [find TEXT | match TEXT]`.
 - An action that failed before any input went out says so: `act` and the C++
   batch helper answer `notSent`, not `outcomeUnknown`, when the control stayed
   covered, disabled, moving, hidden or read-only until the deadline, or had left

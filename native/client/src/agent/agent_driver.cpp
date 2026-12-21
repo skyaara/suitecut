@@ -3,6 +3,7 @@
 #include "suitecut/image.hpp"
 #include "credential_login.hpp"
 #include "document_reads.hpp"
+#include "page_rows.hpp"
 #include <filesystem>
 #include <fstream>
 #ifndef _WIN32
@@ -148,6 +149,59 @@ Locator target(const Page& page, const Json& a) {
   }
   if (a.contains("ref")) return page.get_by_ref(a.at("ref").as_string());
   return page.locator(a.at("selector").as_string());
+}
+// read: the page's text, or the rows of its tables and lists (page_rows.hpp).
+Json read_page(const Page& page, const Json& args) {
+  const auto as = text(args, "as", "text");
+  const bool targeted =
+      args.contains("target") || args.contains("ref") || args.contains("selector");
+  if (as == "text") {
+    for (const auto* rows_only : {"scroll", "match", "find", "columns", "urls"})
+      if (args.contains(rows_only))
+        throw std::invalid_argument(std::string(rows_only) + " needs as:\"table\" or as:\"list\"");
+    if (!targeted)
+      return detail::read_current_document(
+          page, "({url:location.href,title:document.title,text:document.body?.innerText||''})");
+    return target(page, args).evaluate(
+        "e=>({url:location.href,title:document.title,text:e.innerText??e.textContent})");
+  }
+  const auto lowered = [&](const char* key) {
+    auto value = text(args, key);
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char c) { return static_cast<char>(c < 128 ? std::tolower(c) : c); });
+    return value;
+  };
+  if (args.contains("find") && args.contains("match"))
+    throw std::invalid_argument("Choose find or match");
+  const Timeout budget{
+      std::clamp(integer(args, "timeoutMs", page.timeout().count()), std::int64_t{1},
+                 static_cast<std::int64_t>(page.timeout().count()))};
+  // What the page has read by then is worth more than a timeout.
+  const auto reading = budget - std::min(Timeout{500}, budget / 5);
+  Json options{{"as", as},
+               {"targeted", targeted},
+               {"budget", static_cast<std::int64_t>(reading.count())},
+               {"scroll", args.contains("scroll") && args.at("scroll").as_bool()},
+               {"urls", args.contains("urls") && args.at("urls").as_bool()},
+               {"match", lowered("match")},
+               {"find", lowered("find")}};
+  if (args.contains("columns")) options["columns"] = args.at("columns");
+  std::string script = detail::kPageRows;
+  script.replace(script.find("OPTIONS"), 7, options.dump());
+  const auto view = page.with_timeout(budget);
+  auto out = (targeted ? target(view, args) : view.locator("html")).evaluate(script);
+  if (out.at("groups").as_array().empty())
+    throw std::runtime_error(as == "table"
+                                 ? "No table is shown there; as:\"list\" reads repeated items that "
+                                   "are not in a table"
+                                 : "No list of like items is shown there; as:\"table\" reads tables");
+  auto groups = std::move(out.at("groups"));
+  out.as_object().erase("groups");
+  if (as == "table")
+    out["tables"] = std::move(groups);
+  else
+    for (auto& [key, value] : groups.as_array().front().as_object()) out[key] = std::move(value);
+  return out;
 }
 Json schema(const std::string& type) { return Json{{"type", type}}; }
 Json tool(std::string name, std::string description, Json properties, Json::array required = {}) {
@@ -427,8 +481,23 @@ Json AgentDriver::tools() {
                      {"action"}));
   out.push_back(tool(
       "read",
-      "Read rendered page text with its actual URL and title; no separate fetch or navigation.",
-      Json::object{}));
+      "Read rendered page text with its actual URL and title; no separate fetch or navigation. "
+      "as:\"table\" gives every table (or the one target/ref is in) as {name, columns, rows}, "
+      "as:\"list\" the page's main list, or the one target/ref is in, as rows of text lines; "
+      "both with field values. scroll:true moves through a virtual or endless list to read rows "
+      "the page does not hold yet, then puts it back. match keeps rows with that text, columns "
+      "those columns, urls adds each row's link. find stops at the first row with that text and "
+      "leaves it in view, so observe then has its controls. complete:false means there may be "
+      "more rows than were read.",
+      Json{{"as", Json{{"type", "string"}, {"enum", Json::array{"text", "table", "list"}}}},
+           {"target", target_schema},
+           {"ref", str},
+           {"scroll", Json{{"type", "boolean"}}},
+           {"match", str},
+           {"find", str},
+           {"columns", Json{{"type", "array"}, {"items", str}}},
+           {"urls", Json{{"type", "boolean"}}},
+           {"timeoutMs", number}}));
   out.push_back(tool("upload",
                      "Set actual local files on a file input; an empty files array clears it.",
                      Json{{"target", target_schema},
@@ -988,9 +1057,7 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
       throw std::invalid_argument("Unknown mouse action");
     return Json{};
   }
-  if (name == "read")
-    return detail::read_current_document(
-        page, "({url:location.href,title:document.title,text:document.body?.innerText||''})");
+  if (name == "read") return read_page(page, args);
   if (name == "upload") {
     const auto& paths = args.at("files").as_array();
     std::vector<std::string> files;
