@@ -664,8 +664,12 @@ std::string Key(const World& w, bool count_moves) {
   const auto put = [&](const std::string& s) { raw += s + ' '; };
   put("\ntold");
   for (const auto& [child, id] : w.told.open) put(child + " " + id);
+  // By number: as text, the tenth context comes before the ninth.
+  std::map<std::pair<std::string, int>, std::string> contexts_told;
   for (const auto& [id, of] : w.told.contexts)
-    put(id + " " + of.frame + " " + of.session + (of.main ? " m" : " d"));
+    contexts_told[{of.session, std::stoi(id.substr(id.find('#') + 1))}] =
+        id + " " + of.frame + " " + of.session + (of.main ? " m" : " d");
+  for (const auto& [number, text] : contexts_told) put(text);
   put("\nopen");
   for (const auto& id : w.live) put(id);
   for (const auto& [child, parent] : w.parents) put(child + " " + parent);
