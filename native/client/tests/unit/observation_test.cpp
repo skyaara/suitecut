@@ -907,6 +907,79 @@ int main() {
             "Default outline was limited");
       rejects([] { (void)outline_observation(Json{{"role", "button"}}); });
     }
+    {
+      // Which control a name points at. `where` is the refs it leaves.
+      const auto text = [](const char* say) { return Json{{"role", "text"}, {"text", say}}; };
+      const auto heading = [](const char* name, int level) {
+        return Json{{"role", "heading"}, {"name", name}, {"level", level}};
+      };
+      const auto holder = [](const char* role, const char* name, Json::array children) {
+        Json node{{"role", role}, {"children", std::move(children)}};
+        if (*name) node["name"] = name;
+        return node;
+      };
+      const Json page = Json::array{holder(
+          "main", "",
+          Json::array{
+              heading("Bills", 2), control("Pay", "a"), heading("Due", 3), control("Pay", "b"),
+              heading("Refunds", 2), control("Pay", "c"),
+              holder("list", "",
+                     Json::array{
+                         holder("listitem", "", Json::array{text("EX-2"), control("Open", "d")}),
+                         holder("listitem", "", Json::array{text("EX-21"), control("Open", "e")})}),
+              holder("dialog", "Leave?", Json::array{text("Sure?"), control("Leave", "f")}),
+              control("Sign in Google", "g"), control("Save as draft", "h"), control("Save", "i"),
+              Json{{"role", "textbox"}, {"ref", "j"}, {"placeholder", "Find"}, {"text", "typed"}},
+              Json{{"role", "listitem"}, {"ref", "l"}, {"text", "Card A"}},
+              Json{{"role", "button"}, {"name", "Gone"}, {"ref", "k"}, {"hidden", true}}})};
+      const auto refs = [&](const char* name) {
+        std::string out;
+        for (const auto& match : suitecut::controls_named(page, name).found) out += match.ref;
+        return out;
+      };
+      const std::pair<const char*, const char*> cases[]{
+          {"button \"Save\"", "i"},
+          {"'Save'", "i"},
+          {"button save", "i"},
+          {"Save as", "h"},
+          {"Sign in Google", "g"},
+          {"button \"Pay\"", "abc"},
+          {"button \"Pay\" in \"Bills\"", "ab"},
+          {"button \"Pay\" in \"Due\"", "b"},
+          {"Pay in heading Refunds", "c"},
+          {"button \"Open\" in \"EX-2\"", "d"},
+          {"Open in EX-21", "e"},
+          {"button \"Open\" in listitem \"EX-2\"", "d"},
+          {"button in dialog", "f"},
+          {"button \"Leave\" in \"Sure?\"", "f"},
+          {"button \"Pay\" in e99", ""},
+          {"button \"Open\" in \"Refunds\" in \"EX-21\"", "e"},
+          {"\"Find\"", "j"},
+          {"\"typed\"", ""},
+          {"\"Card A\"", "l"},
+          {"text \"Card A\"", "l"},
+          {"button \"Card A\"", ""},
+          {"\"Card\"", ""},
+          {"link \"Save\"", ""},
+          {"\"Gone\"", ""}};
+      for (const auto& [name, wanted] : cases)
+        check(refs(name) == wanted, (std::string(name) + " chose " + refs(name)).c_str());
+      const auto two = suitecut::controls_named(page, "button \"Open\"");
+      check(two.exact && two.found.size() == 2 &&
+                two.found[0].line == "button \"Open\" [ref=d] in listitem \"EX-2\"",
+            two.found.empty() ? "none" : two.found[0].line.c_str());
+      check(!suitecut::controls_named(page, "Save as").exact,
+            "Part of a name passed for all of it");
+      const auto none = suitecut::controls_named(page, "button \"Pay\" in \"EX-2\"");
+      check(none.found.empty() && none.elsewhere.size() == 3,
+            "A name in the wrong place does not say where it is");
+      const auto buttons = suitecut::controls_named(
+          page, "Save", [](const Json& node) { return node.at("role") == Json("textbox"); });
+      check(buttons.found.empty() && buttons.elsewhere.size() == 1, "A filter was not asked");
+      for (const auto* bad :
+           {"", " ", "button \"Open", "button \"Open\" by \"EX-2\"", "\"Open\" in ", "\"\""})
+        rejects([&] { suitecut::check_control_name(bad); });
+    }
     std::cout << "Compact and outline observation bounds, UTF8, privacy, filtering and semantic "
                  "differences passed\n";
     return 0;

@@ -190,6 +190,29 @@
     }
   },
   {
+    "id": "cpp.agent-names",
+    "binary": "suitecut-native-agent_names",
+    "timeout": 60,
+    "tags": ["agent", "input", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 27
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
+  },
+  {
     "id": "cpp.agent-effects",
     "binary": "suitecut-native-agent_effects",
     "timeout": 60,

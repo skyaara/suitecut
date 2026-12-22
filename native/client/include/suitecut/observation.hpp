@@ -3,6 +3,7 @@
 #include "suitecut/json.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -72,6 +73,38 @@ Json outline_observation(const Json& forest, const OutlineOptions& options = {})
 // {"outline": text, "added", "removed", "unchanged"}, the last the number of lines that stayed;
 // the text is empty when nothing changed.
 Json outline_changes(std::string_view before, std::string_view after);
+
+// The controls of a forest from Page::observe that a name points at, for acting on one without
+// having read its ref. The name is written as the outline prints it, with where it is when that is
+// needed:
+//   button "Save"          "Save"               a role and a name, or a name alone
+//   button "Open" in "EX-2"                     in the row, list item, article or dialog that says
+//                                               EX-2, under the heading EX-2, or in what is named
+//                                               so
+//   button "Approve" in region "Refunds"        in a container by its role, its name or both
+//   button "Edit" in e12                        in the element with that ref
+// Without quotes the whole of it is tried as a name, then as a role and a name. Names compare
+// without regard to ASCII case. A name that is the whole of a control's name goes before one that
+// is part of it: `exact` says which `found` holds. When no control is called that, `found` is what
+// only says it, by the whole of its text (a card to drag, a cell to read), and `plain` is set. More
+// than one entry means the name does not choose, and the caller must not either.
+struct NamedControls {
+  struct Match {
+    std::string ref;
+    std::string line;  // button "Approve" [ref=e4] in region "Refunds"
+  };
+  std::vector<Match> found;
+  bool exact = false, plain = false;
+  // When nothing was found: the controls of that name somewhere else on the page, or of a kind that
+  // `fits` turned down.
+  std::vector<Match> elsewhere;
+};
+NamedControls controls_named(const Json& forest, std::string_view name,
+                             const std::function<bool(const Json&)>& fits = {});
+// Throws std::invalid_argument when a name is not written like that.
+void check_control_name(std::string_view name);
+// Whether a word is a role an outline prints.
+bool outline_role(std::string_view word);
 
 // The place a node holds on a page, for finding it again after the page replaced its element: a
 // re-render builds new elements for the same controls. `key` combines the node's role, its name

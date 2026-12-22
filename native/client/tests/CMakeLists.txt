@@ -171,6 +171,7 @@ endif()
 set(client_integration_sources
   integration/agent_actions.cpp
   integration/agent_effects.cpp
+  integration/agent_names.cpp
   integration/element_waits.cpp
   integration/popup_and_screen.cpp
   integration/agent_reads.cpp
@@ -233,6 +234,7 @@ add_custom_target(client-cef-binaries DEPENDS native-client-real-browser
   suitecut-native-cef_hidden_pages suitecut-native-cef_hidden_media
   suitecut-native-cef_tracking_contract suitecut-native-agent_actions
   suitecut-native-agent_reads suitecut-native-agent_effects
+  suitecut-native-agent_names
   suitecut-native-element_waits
   suitecut-native-popup_and_screen)
 # Real-engine tests through embed.h. They need a SuiteCut runtime (an .app or

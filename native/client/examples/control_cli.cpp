@@ -2,6 +2,7 @@
 #include "control_cli.hpp"
 #include "suitecut/agent.hpp"
 #include "suitecut/agent_tools.hpp"
+#include "suitecut/observation.hpp"
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
@@ -32,10 +33,33 @@ Json integer(const std::string& input) {
 }
 std::string ref(std::string value) {
   if (value.starts_with('@')) value.erase(0, 1);
-  need(value.size() > 1 && value[0] == 'e' &&
-           value.find_first_not_of("0123456789", 1) == std::string::npos,
-       "Use an eN ref from the latest observation");
+  // Anything but eN is a control's name.
+  if (!(value.size() > 1 && value[0] == 'e' &&
+        value.find_first_not_of("0123456789", 1) == std::string::npos))
+    suitecut::check_control_name(value);
   return value;
+}
+// The control words[from..to) say. A shell takes the quotes out of  click button "Save as draft",
+// which leaves a role and a name as two words.
+std::string control(const std::vector<std::string>& words, std::size_t from, std::size_t to) {
+  need(from < to, "Name a control: its ref (e12), or its role and name (button \"Save\")");
+  if (to - from == 1) return ref(words[from]);
+  std::string out;
+  bool role = true;  // Where a role can stand: first, and after "in".
+  for (auto at = from; at < to; ++at) {
+    const auto& word = words[at];
+    if (!out.empty()) out += ' ';
+    const bool plain = (role && suitecut::outline_role(word)) || (at > from && word == "in") ||
+                       (role && at > from && word[0] == 'e' && word.size() > 1 &&
+                        word.find_first_not_of("0123456789", 1) == std::string::npos) ||
+                       word.find('"') != std::string::npos;
+    out += plain ? word : Json(word).dump();
+    role = at > from && word == "in";
+  }
+  return ref(std::move(out));
+}
+bool numeric(const std::string& word) {
+  return !word.empty() && word.find_first_not_of("0123456789.-") == std::string::npos;
 }
 // A batch step written as a command, ["fill","e5","text"], becomes the action it stands for.
 Json batch_step(const Json& step) {
@@ -232,9 +256,18 @@ std::string cli_help() {
          "  viewport WIDTH HEIGHT | get KIND [REF] | status | close\n"
          "  read | read table|list [REF] [scroll] [find TEXT | match TEXT]\n"
          "  code SCRIPT | code -   run JavaScript that calls the tools; - reads standard input\n"
+         "REF is a ref from a snapshot (e12) or a control's role and name as a snapshot prints\n"
+         "  them, with where it is when several are called that:\n"
+         "  click 'button \"Save\"' | fill 'textbox \"Email\"' ada@x.org\n"
+         "  click 'button \"Open\" in \"EX-2\"'   in the row, card, dialog or region that says "
+         "EX-2,\n"
+         "                                    or under that heading\n"
+         "  A name is looked up when its step comes, so a batch can go on to pages you have not\n"
+         "  read. One that fits several controls clicks nothing and lists them with their refs.\n"
          "Batch: steps in one call, each written as its command:\n"
          "  batch "
-         "'[[\"fill\",\"e5\",\"Ada\"],[\"click\",\"e7\"],[\"wait\",\"text\",\"Saved\"],["
+         "'[[\"fill\",\"e5\",\"Ada\"],[\"click\",\"button "
+         "\\\"Save\\\"\"],[\"wait\",\"text\",\"Saved\"],["
          "\"snapshot\"]]'\n"
          "  or as act's fields, {\"action\":\"fill\",\"ref\":\"e5\",\"value\":\"Ada\"}. It stops "
          "at a failure.\n"
@@ -301,30 +334,38 @@ Json cli_request(const std::vector<std::string>& words, Json observation,
     } else
       args = Json{{"action", "navigate"}, {"url", words[1]}};
   } else if (command == "click" || command == "dblclick") {
-    arity(1, 2);
-    if (size == 2)
-      args = Json{{"action", command == "click" ? "click" : "doubleclick"}, {"ref", ref(words[1])}};
+    need(size >= 2, "Incorrect command arguments; see help");
+    if (size != 3 || !numeric(words[1]) || !numeric(words[2]))
+      args = Json{{"action", command == "click" ? "click" : "doubleclick"},
+                  {"ref", control(words, 1, size)}};
     else
       args = Json{{"action", "mouse"},
                   {"event", command == "click" ? "click" : "doubleclick"},
                   {"x", number(words[1])},
                   {"y", number(words[2])}};
   } else if (command == "fill" || command == "type") {
-    arity(2, 2);
-    args = Json{{"action", command}, {"ref", ref(words[1])}, {"value", words[2]}};
+    need(size >= 3, "Incorrect command arguments; see help");
+    args =
+        Json{{"action", command}, {"ref", control(words, 1, size - 1)}, {"value", words[size - 1]}};
   } else if (command == "clear" || command == "hover" || command == "focus" || command == "check" ||
              command == "uncheck") {
-    arity(1, 1);
-    args = Json{{"action", command}, {"ref", ref(words[1])}};
+    args = Json{{"action", command}, {"ref", control(words, 1, size)}};
   } else if (command == "select") {
     need(size >= 3, "Incorrect command arguments; see help");
+    // select combobox "Size" in "EX-2" "Large": a role, a name and a place before the values.
+    const auto one = [&](std::size_t at) {
+      return at + (at + 2 < size && suitecut::outline_role(words[at]) ? 2 : 1);
+    };
+    auto first = one(1);
+    while (first + 2 < size && words[first] == "in") first = one(first + 1);
     Json::array values;
-    for (std::size_t i = 2; i < size; ++i) values.emplace_back(words[i]);
-    args = Json{{"action", "select"}, {"ref", ref(words[1])}, {"values", std::move(values)}};
+    for (auto i = first; i < size; ++i) values.emplace_back(words[i]);
+    args = Json{
+        {"action", "select"}, {"ref", control(words, 1, first)}, {"values", std::move(values)}};
   } else if (command == "press") {
-    arity(1, 2);
+    need(size >= 2, "Incorrect command arguments; see help");
     args = Json{{"action", "press"}, {"key", words[1]}};
-    if (size == 3) args["ref"] = ref(words[2]);
+    if (size > 2) args["ref"] = control(words, 2, size);
   } else if (command == "scroll") {
     arity(1, 2);
     args = Json{{"action", "mouse"},
@@ -353,17 +394,18 @@ Json cli_request(const std::vector<std::string>& words, Json observation,
     }
   } else if (command == "wait") {
     tool = "wait";
-    arity(1, 2);
+    need(size >= 2, "Incorrect command arguments; see help");
     if (words[1] == "changed") {
       arity(1, 1);
       args["changed"] = true;
     } else {
-      arity(2, 2);
-      if (words[1] == "text" || words[1] == "url")
+      need(size >= 3, "Incorrect command arguments; see help");
+      if (words[1] == "text" || words[1] == "url") {
+        arity(2, 2);
         args[words[1]] = words[2];
-      else {
-        args["ref"] = ref(words[1]);
-        args["state"] = words[2];
+      } else {
+        args["ref"] = control(words, 1, size - 1);
+        args["state"] = words[size - 1];
       }
     }
   } else if (command == "dialog") {
@@ -408,15 +450,22 @@ Json cli_request(const std::vector<std::string>& words, Json observation,
         else if ((words[i] == "find" || words[i] == "match") && i + 1 < size) {
           args[words[i]] = words[i + 1];
           ++i;
-        } else
-          args["ref"] = ref(words[i]);
+        } else {
+          need(words[i] != "find" && words[i] != "match", "read find and match take a TEXT");
+          auto end = i + 1;
+          while (end < size && words[end] != "scroll" && words[end] != "find" &&
+                 words[end] != "match")
+            ++end;
+          args["ref"] = control(words, i, end);
+          i = end - 1;
+        }
       }
     }
   } else if (command == "get") {
     tool = "get";
-    arity(1, 2);
+    need(size >= 2, "Incorrect command arguments; see help");
     args["kind"] = words[1];
-    if (size == 3) args["ref"] = ref(words[2]);
+    if (size > 2) args["ref"] = control(words, 2, size);
   } else if (command == "call") {
     arity(2, 2);
     tool = words[1];

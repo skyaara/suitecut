@@ -24,8 +24,7 @@ using Clock = std::chrono::steady_clock;
 constexpr const char* kRendererTerminated = "Browser renderer terminated";
 constexpr const char* kRecoveryNotNeeded = "requires a failed, open page";
 // What a host or agent is told for a command on a crashed tab.
-constexpr const char* kPageCrashed =
-    "The page crashed. Navigate or reload the tab to recover it.";
+constexpr const char* kPageCrashed = "The page crashed. Navigate or reload the tab to recover it.";
 // How long a recovery waits for the engine's pagerecovered to reach Pump,
 // once the engine has answered; it is sent before the answer.
 constexpr auto kRecoveredWait = std::chrono::seconds(5);
@@ -369,12 +368,11 @@ void Host::AgentCall(OwnerAgent& agent, int page, const std::string& tool, const
 }
 
 std::optional<std::pair<Json, std::string>> Host::AgentRecovery(const std::string& tool,
-                                                               const Json& arguments) const {
+                                                                const Json& arguments) const {
   if (!arguments.is_object()) return std::nullopt;
   auto text = [&](const char* key, const char* fallback) {
-    return arguments.contains(key) && arguments.at(key).is_string()
-               ? arguments.at(key).as_string()
-               : std::string(fallback);
+    return arguments.contains(key) && arguments.at(key).is_string() ? arguments.at(key).as_string()
+                                                                    : std::string(fallback);
   };
   const auto wait = text("waitUntil", "load");
   if (tool == "navigate" && arguments.contains("url") && arguments.at("url").is_string()) {
@@ -401,7 +399,7 @@ Json Host::Run(OwnerAgent& agent, const std::string& name, const Json& arguments
   // Refs from a compact observation (e12) name the same targets in the
   // driver's own tools.
   if (prepared.contains("ref") && prepared.at("ref").is_string() &&
-      prepared.at("ref").as_string().starts_with('e')) {
+      SimpleAgent::short_target(prepared.at("ref").as_string())) {
     prepared["target"] = agent.simple->target_ref(prepared.at("ref").as_string());
     prepared.as_object().erase("ref");
   }
@@ -410,7 +408,7 @@ Json Host::Run(OwnerAgent& agent, const std::string& name, const Json& arguments
       const auto& target = prepared.at(key);
       if (target.is_object() && target.contains("kind") && target.at("kind") == Json("ref") &&
           target.contains("value") && target.at("value").is_string() &&
-          target.at("value").as_string().starts_with('e'))
+          SimpleAgent::short_target(target.at("value").as_string()))
         prepared[key] = agent.simple->target_ref(target.at("value").as_string());
     }
   return agent.driver->call(name, prepared);
@@ -722,10 +720,9 @@ AttachedView Host::Attach(const std::string& owner, int page, const std::string&
   const double scale = Rescale(
       page, Json{{"command", "viewport"}, {"scale", view.scale.value_or(options_.view_scale)}});
   try {
-    Engine(page, Json{{"command", "surfaceOutput"},
-                      {"port", port},
-                      {"format", view.format},
-                      {"fps", fps}});
+    Engine(
+        page,
+        Json{{"command", "surfaceOutput"}, {"port", port}, {"format", view.format}, {"fps", fps}});
   } catch (...) {
     // No view came of it: the tab goes back to the scale of one nobody watches.
     if (scale != options_.launch.scale) try {

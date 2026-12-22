@@ -222,6 +222,19 @@ A sequence of `act` can also read: `{"action":"get","kind":"value","ref"}`,
 `{"action":"read",...}` and `{"action":"tabs","do":"switch","pageId"}` answer in
 that step's result what the `get`, `read` and `pages` tools do.
 
+Wherever `act`, `wait`, `get`, `read` or a driver tool takes a short ref, it also
+takes a control's name as the outline prints it: `button "Save"`, `"Save"`, or
+`button "Open" in "EX-2"` for the one in the row, list item, article or dialog
+that says EX-2, under the heading EX-2, or in the region called so. `in` also takes a
+role (`in dialog`), a role and a name (`in region "Refunds"`) or a ref (`in e12`),
+and can be repeated. The name is looked up on the whole page when its step comes,
+and the page is given a moment to bring the control, so a sequence can go on to
+pages it has not read. A name that is the whole of a control's goes before one that is
+a part; a part is taken only when it fits one control, and `matched` then says which. A
+name that fits several fails with `ambiguous`, one that fits none with `notFound`; both
+list the candidates with their refs and send nothing. Only controls that take the
+action count: `fill` passes over a button of the same name.
+
 Over MCP, and in the CLI with `--text`, these replies are shortened for a model:
 fields that say an action went as asked (`delivered`, `execution`, `effect`,
 `completion`, a kept `field`) and program counters are left out, a sequence's

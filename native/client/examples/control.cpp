@@ -181,7 +181,7 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
     }
     if (modern) {
       if (prepared.contains("ref") && prepared.at("ref").is_string() &&
-          prepared.at("ref").as_string().starts_with('e')) {
+          suitecut::SimpleAgent::short_target(prepared.at("ref").as_string())) {
         prepared["target"] = simple.target_ref(prepared.at("ref").as_string());
         prepared.as_object().erase("ref");
       }
@@ -189,7 +189,7 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
         if (prepared.contains(key)) {
           const auto& t = prepared.at(key);
           if (t.is_object() && t.contains("kind") && t.at("kind") == Json("ref") &&
-              t.contains("value") && t.at("value").as_string().starts_with('e'))
+              t.contains("value") && suitecut::SimpleAgent::short_target(t.at("value").as_string()))
             prepared[key] = simple.target_ref(t.at("value").as_string());
         }
     }

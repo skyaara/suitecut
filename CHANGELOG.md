@@ -25,6 +25,16 @@ Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
 
 Agents:
 
+- Wherever a ref goes, a control's role and name do too, as the outline prints
+  them: `click 'button "Save"'`. `button "Open" in "EX-2"` is the one in the
+  row, card, dialog or region that says EX-2, or under that heading. A name is
+  looked up when its step comes, so one sequence or script can go on to pages
+  and dialogs not read yet. The whole name goes before a part of one, and a
+  name that fits several controls sends nothing: the error (`ambiguous`) lists
+  each with its ref and where it is. When the name was only a part, the
+  reply's `matched` says which control it was.
+- Refs stay good after a look at one part of the page (`scope`) or at another
+  tab. The engine and the agent each forgot the refs of the rest.
 - Replies are shorter. Of the text 52 benchmark tasks read, a quarter said that
   things had gone as asked:
   - Over MCP, and in the CLI with `--text`, a reply holds only what did not go

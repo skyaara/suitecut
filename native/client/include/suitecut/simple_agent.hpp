@@ -15,7 +15,14 @@ namespace suitecut {
 // host serializes calls and destroys this wrapper before its driver/browser.
 // A ref names one element for as long as it is in the page: the same element has the same
 // ref in every observation, a new element gets a new ref (the counter only goes up), and a
-// ref whose element is gone is retired. Only refs in the latest observation are accepted.
+// ref whose element is gone is retired. Looking at one part of the page, or at another tab, retires
+// no ref of the rest.
+// Wherever a ref goes, a control's name does too, as the outline prints it: button "Save", or
+// button "Open" in "EX-2" (see controls_named). It is looked for on the whole page as the page then
+// is, so a sequence can act on what its earlier steps bring. The one control so named is taken, or
+// the one whose name holds the given one, and then the result's matched says which it was. Several
+// fail with the code ambiguous and none with notFound, each naming the candidates with their refs;
+// nothing is sent.
 // Browser acknowledgements and optional UI predicates are not task grades.
 // observe({boxes?,depth?,frame?|framePath?,mode?:snapshot|frames|dialogs|screenshot,
 //          options?:screenshotOptions,scope?:CSS,format?:full|outline|compact,query?,delta?,
@@ -82,7 +89,10 @@ class SimpleAgent {
   static Timeout default_timeout(const std::string& tool, const Json& arguments);
   // Resolve a current short ref for another native driver operation. Borrowed
   // page identity is checked; callers must still serialize driver calls.
-  Json target_ref(const std::string& alias) const;
+  Json target_ref(const std::string& alias);
+  // Whether a ref given to a driver tool is one for target_ref: a short ref or a control's name,
+  // and not the engine's own name for an element (native_g1_doc_0).
+  static bool short_target(const std::string& ref);
   // Whose reading the changes in a reply are measured against. A script that calls the tools reads
   // the page itself, and the agent that wrote it never sees what it read: a host switches before
   // the script and again after it, so each is told what changed since its own last look.
@@ -97,7 +107,7 @@ class SimpleAgent {
   Json invoke(const std::string& tool, const Json& arguments, Deadline deadline);
   Json observe(const Json& arguments, Deadline deadline);
   Json action(const Json& arguments, Deadline deadline, bool observation = true,
-              bool prepare_only = false);
+              bool prepare_only = false, bool later = false);
   Json wait(const Json& arguments, Deadline deadline, bool observation = true);
   bool condition(const Json& arguments, Deadline deadline);
   // Reports in `out` whether a filled field kept what it was given.
@@ -109,12 +119,18 @@ class SimpleAgent {
   // the dialog goes into |out|.
   Json unread(Json& out, const std::string& code, const std::string& message, Deadline deadline);
   Json resolve(const std::string& alias) const;
+  // The same for a ref or a name that may not be on the page yet: only a wrong form is refused.
+  void vet(const std::string& ref, bool later = false) const;
+  // The ref of the one control a name points at for `action`, once the page has it. Throws Unfound.
+  std::string choose(const std::string& name, const std::string& action, Deadline deadline);
+  // Reads the whole page for its refs, leaving what the reader last looked at as it is.
+  Json survey(Deadline deadline);
   void on_page(int page);
   void look(const Json& form);
   void fresh(Json& result, Deadline deadline);
   void fresh(Json& result, Deadline deadline, const Json& scope);
   // A sequence's snapshot or wait.
-  Json step(const Json& arguments, Deadline deadline, bool prepare_only);
+  Json step(const Json& arguments, Deadline deadline, bool prepare_only, bool later = false);
   // Takes out of observe's arguments what only shapes the reply, and returns it for present.
   Json observation_form(Json& arguments, bool remember);
   // Before and after input that an observation follows: see settle in the source.
@@ -131,14 +147,23 @@ class SimpleAgent {
   Json present(Json result, const Json& arguments);
   AgentDriver& driver_;
   std::uint64_t next_alias_ = 1;
-  std::map<std::string, Json> refs_;
-  // From the latest snapshot: the ref given to each element the engine named, and each ref's
-  // place on the page.
-  std::map<std::string, std::string> bound_;
-  std::map<std::string, NodeIdentity> placed_;
-  std::string observed_url_;
-  // Refs of links that lead to another address: a click on one is given time to get there.
-  std::set<std::string> links_;
+  // What is known of one page's elements.
+  struct Refs {
+    std::map<std::string, Json> targets;
+    // The ref given to each element the engine named, each ref's place on the page, and the part of
+    // the page it was last read in.
+    std::map<std::string, std::string> bound;
+    std::map<std::string, NodeIdentity> placed;
+    std::map<std::string, std::string> part;
+    // Refs of links that lead to another address: a click on one is given time to get there.
+    std::set<std::string> links;
+    std::string url;
+  };
+  Refs refs_;
+  std::map<int, Refs> other_pages_;
+  // What the last named control was, when its name was not the whole of what was asked for.
+  std::string matched_;
+  std::string clicked_;  // The ref the last action was given or chose.
   // What a reader of the page has read so far.
   struct Reader {
     std::map<std::string, std::string> shown;  // The outline last read in each form.

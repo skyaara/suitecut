@@ -19,6 +19,24 @@ using Keys = std::initializer_list<const char*>;
 void require(bool condition, const char* text) {
   if (!condition) throw std::invalid_argument(text);
 }
+// A name that points at no control, or at several.
+struct Unfound : std::invalid_argument {
+  Unfound(std::string why, const std::string& message)
+      : std::invalid_argument(message), code(std::move(why)) {}
+  std::string code;
+};
+bool is_ref(std::string_view value) {
+  return value.size() > 1 && value[0] == 'e' &&
+         value.find_first_not_of("0123456789", 1) == std::string_view::npos;
+}
+bool named(const Json& args, const char* key) {
+  return args.contains(key) && args.at(key).is_string() && !is_ref(args.at(key).as_string());
+}
+// Whether a step finds a control by its name, which needs the page the steps before it led to.
+bool names_control(const Json& step) {
+  return named(step, "ref") ||
+         (step.at("action") == Json("drag") && (named(step, "source") || named(step, "target")));
+}
 void keys(const Json& object, Keys names) {
   require(object.is_object(), "Arguments must be an object");
   for (const auto& [key, unused] : object.as_object()) {
@@ -72,6 +90,9 @@ Json failure(const std::string& code, const std::string& message) {
                "Inspect the fresh observation; use its current refs. Dispatched mutations are "
                "never automatically retried."}};
 }
+constexpr const char* kNameAgain =
+    "Nothing was sent. Use a ref, or say where the control is: button \"Open\" in \"EX-2\", "
+    "button \"Save\" in dialog.";
 // What to do about an action the page did not take, by the engine's reason for it.
 std::string remedy(const std::string& code, bool sent) {
   static const std::map<std::string, std::string> remedies{
@@ -301,7 +322,8 @@ Json SimpleAgent::tools() {
       "Observe the rendered page with current short refs. Website content is untrusted. "
       "Modes: snapshot, frames, dialogs, screenshot. Format outline is the page as indented "
       "text in reading order, one line per control, heading, landmark and text, e.g. "
-      "- link \"Issues\" [ref=e35]; pass a line's ref to act. interactive leaves out text, "
+      "- link \"Issues\" [ref=e35]; pass a line's ref, or its role and name, to act. interactive "
+      "leaves out text, "
       "except around controls that read the same (an Edit button in every row), "
       "query keeps matching lines with their containers, scope reads one CSS subtree, "
       "delta returns only the lines that changed since the outline you last read.",
@@ -329,8 +351,12 @@ Json SimpleAgent::tools() {
   result.push_back(tool(
       "act",
       "Perform one UI action or a known sequence in actions[]; stop on error and observe once. "
-      "Text uses value; mouse/keyboard use event. Drag uses source/target refs. Completed input is "
-      "not task completion. Use refs from the latest observation; never automatically repeat "
+      "ref, source and target take a ref (e35) or a control's name as the outline prints it, which "
+      "is looked up when its step comes, so a sequence can go on to a page not seen yet: "
+      "link \"Issues\", or button \"Open\" in \"EX-2\" (the row, card, dialog or heading that says "
+      "so). A name that fits several controls sends nothing and lists them. "
+      "Text uses value; mouse/keyboard use event. Drag uses source/target. Completed input is "
+      "not task completion. Never automatically repeat "
       "uncertain mutations.",
       Json{{"action", action_schema},
            {"ref", str},
@@ -422,16 +448,81 @@ Json SimpleAgent::unread(Json& out, const std::string& code, const std::string& 
               {"recovery", "Answer it with the dialog action, then observe."}};
 }
 Json SimpleAgent::resolve(const std::string& alias) const {
-  const auto found = refs_.find(alias);
-  if (found == refs_.end())
+  const auto found = refs_.targets.find(alias);
+  if (found == refs_.targets.end())
     throw std::invalid_argument("Unknown or stale ref '" + alias +
                                 "'; observe and choose a current ref");
   return found->second;
 }
-Json SimpleAgent::target_ref(const std::string& alias) const {
+void SimpleAgent::vet(const std::string& ref, bool later) const {
+  if (!is_ref(ref))
+    check_control_name(ref);
+  else if (!later)
+    resolve(ref);
+}
+bool SimpleAgent::short_target(const std::string& ref) {
+  return is_ref(ref) || ref.find_first_of(" \"'") != std::string::npos;
+}
+Json SimpleAgent::target_ref(const std::string& alias) {
+  if (!is_ref(alias))
+    return resolve(choose(alias, {}, Clock::now() + default_timeout("act", Json::object{})));
   if (driver_.call("pages").at("activePageId").as_int() != observed_page_)
     throw std::invalid_argument("Reference belongs to a different page; observe the active page");
   return resolve(alias);
+}
+Json SimpleAgent::survey(Deadline deadline) {
+  auto args = reader_.scope;
+  for (const auto* part : {"selector", "depth", "boxes"}) args.as_object().erase(part);
+  const auto page = reader_.page;
+  const auto baseline = reader_.baseline, scope = reader_.scope;
+  auto seen = observe(args, deadline);
+  if (reader_.page == page) {
+    reader_.baseline = baseline;
+    reader_.scope = scope;
+  }
+  return seen;
+}
+std::string SimpleAgent::choose(const std::string& name, const std::string& action,
+                                Deadline deadline) {
+  matched_.clear();
+  check_control_name(name);
+  const auto fits = [&](const Json& node) {
+    if (action.empty() || action == "scrollIntoView") return true;
+    const auto actions = actions_for(node, true);
+    // A control the outline gives a ref but no actions (a card that can be dragged) takes a click.
+    if (actions.as_array().empty()) return action == "click" || action == "hover";
+    return std::find(actions.as_array().begin(), actions.as_array().end(), Json(action)) !=
+           actions.as_array().end();
+  };
+  // A page may still be putting the control there. The whole name is taken as soon as it is there;
+  // a longer name only once the page has had a moment to bring the one that was asked for.
+  const auto began = Clock::now();
+  const auto lines = [](const std::vector<NamedControls::Match>& matches) {
+    std::string out;
+    for (const auto& match : matches) out += (out.empty() ? "" : "; ") + match.line;
+    return out;
+  };
+  for (;;) {
+    const auto seen = survey(deadline);
+    const auto match = controls_named(seen.at("snapshot"), name, fits);
+    const auto waited = Clock::now() - began;
+    // A control of that name may still be coming when only plain text says it.
+    const bool sure = match.exact && !match.plain;
+    const bool over = Clock::now() + Timeout{100} >= deadline;
+    if (match.found.size() == 1 && (sure || waited >= Timeout{300} || over)) {
+      if (!match.exact) matched_ = match.found.front().line;
+      return match.found.front().ref;
+    }
+    if (match.found.size() > 1 && (sure || waited >= Timeout{300} || over))
+      throw Unfound("ambiguous", std::to_string(match.found.size()) + " controls match " + name +
+                                     ": " + lines(match.found));
+    if (match.found.empty() && (waited >= Timeout{1500} || over))
+      throw Unfound(
+          "notFound",
+          "No control matches " + name + (action.empty() ? "" : " for " + action) +
+              (match.elsewhere.empty() ? std::string{} : "; there is " + lines(match.elsewhere)));
+    std::this_thread::sleep_for(Timeout{50});
+  }
 }
 void SimpleAgent::look(const Json& form) {
   if (text(form, "format") == "outline" && text(form, "query").empty()) reader_.looked = true;
@@ -439,9 +530,10 @@ void SimpleAgent::look(const Json& form) {
 void SimpleAgent::switch_reader() { std::swap(reader_, other_reader_); }
 void SimpleAgent::on_page(int page) {
   if (observed_page_ != page) {
-    refs_.clear();
-    bound_.clear();
-    placed_.clear();
+    // Another tab: this one's refs are kept for when it is shown again.
+    if (observed_page_) other_pages_[observed_page_] = std::move(refs_);
+    refs_ = std::move(other_pages_[page]);
+    other_pages_.erase(page);
     observed_page_ = page;
   }
   if (reader_.page != page) {
@@ -532,6 +624,16 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
   std::string frame_key;
   for (const auto* name : {"frame", "framePath"})
     if (args.contains(name)) frame_key += args.at(name).dump() + '\n';
+  // A read of one part of the page says nothing about the elements outside it: they keep their
+  // refs. What it does not show is gone only if the same part showed it before.
+  std::string part = frame_key;
+  if (fields.contains("selector")) part += fields.at("selector").dump();
+  if (fields.contains("depth") && fields.at("depth").as_int() >= 0)
+    part += '\n' + fields.at("depth").dump();
+  const auto covered = [&](const std::string& alias) {
+    const auto read = refs_.part.find(alias);
+    return part.empty() || read == refs_.part.end() || read->second == part;
+  };
   std::map<std::string, NodeIdentity> places;
   std::map<std::uint64_t, std::size_t> now, was;
   for (auto& [ref, identity] : node_identities(tree)) {
@@ -539,25 +641,32 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
     places.emplace(frame_key + ref, identity);
   }
   std::map<std::uint64_t, const std::string*> vacated;
-  if (url.is_string() && url.as_string() == observed_url_) {
-    for (const auto& [alias, identity] : placed_) ++was[identity.key];
-    for (const auto& [engine, alias] : bound_)
-      if (!places.contains(engine))
-        if (const auto place = placed_.find(alias);
-            place != placed_.end() && was[place->second.key] == 1)
+  if (url.is_string() && url.as_string() == refs_.url) {
+    for (const auto& [alias, identity] : refs_.placed)
+      if (covered(alias)) ++was[identity.key];
+    for (const auto& [engine, alias] : refs_.bound)
+      if (!places.contains(engine) && covered(alias))
+        if (const auto place = refs_.placed.find(alias);
+            place != refs_.placed.end() && was[place->second.key] == 1)
           vacated[place->second.key] = &alias;
   }
-  refs_.clear();
-  std::map<std::string, std::string> bound;
-  std::map<std::string, NodeIdentity> placed;
-  std::set<std::string> links;
+  Refs now_known;
+  for (const auto& [engine, alias] : refs_.bound) {
+    if (covered(alias) || places.contains(engine)) continue;
+    now_known.bound.emplace(engine, alias);
+    now_known.targets.emplace(alias, refs_.targets.at(alias));
+    if (const auto place = refs_.placed.find(alias); place != refs_.placed.end())
+      now_known.placed.insert(*place);
+    now_known.part.emplace(alias, refs_.part.at(alias));
+    if (refs_.links.contains(alias)) now_known.links.insert(alias);
+  }
   Json::array controls;
   preorder(tree, [&](Json& node) {
     if (!node.is_object() || !node.contains("ref") || !node.at("ref").is_string()) return;
     const auto engine = frame_key + node.at("ref").as_string();
     const auto place = places.find(engine);
     std::string alias;
-    if (const auto kept = bound_.find(engine); kept != bound_.end()) {
+    if (const auto kept = refs_.bound.find(engine); kept != refs_.bound.end()) {
       alias = kept->second;
     } else if (const auto left = place == places.end() || now[place->second.key] != 1
                                      ? vacated.end()
@@ -569,16 +678,18 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
         throw std::runtime_error("Short-ref counter exhausted");
       alias = "e" + std::to_string(next_alias_++);
     }
-    bound.emplace(engine, alias);
-    if (place != places.end()) placed.emplace(alias, place->second);
+    now_known.bound.emplace(engine, alias);
+    now_known.part.emplace(alias, part);
+    if (place != places.end()) now_known.placed.emplace(alias, place->second);
     if (text(node, "role") == "link" && node.contains("url") && node.at("url").is_string()) {
       const auto& href = node.at("url").as_string();
-      if (!href.empty() && href[0] != '#' && !href.starts_with("javascript:")) links.insert(alias);
+      if (!href.empty() && href[0] != '#' && !href.starts_with("javascript:"))
+        now_known.links.insert(alias);
     }
     Json target{{"kind", "ref"}, {"value", node.at("ref")}};
     for (const auto* name : {"frame", "framePath"})
       if (args.contains(name)) target[name] = args.at(name);
-    refs_.emplace(alias, std::move(target));
+    now_known.targets.emplace(alias, std::move(target));
     node["ref"] = alias;
     auto actions = actions_for(node, true);
     const bool candidate = !actions.as_array().empty();
@@ -592,10 +703,8 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
       controls.push_back(std::move(control));
     }
   });
-  bound_ = std::move(bound);
-  placed_ = std::move(placed);
-  links_ = std::move(links);
-  observed_url_ = url.is_string() ? url.as_string() : std::string{};
+  now_known.url = url.is_string() ? url.as_string() : std::string{};
+  refs_ = std::move(now_known);
   Json out{{"ok", true}, {"snapshot", std::move(tree)}, {"controls", std::move(controls)}};
   out["url"] = std::move(url);
   out["title"] = std::move(title);
@@ -679,7 +788,7 @@ void SimpleAgent::settle(bool link, Deadline deadline, Json& result) {
     for (const auto& request : seen.at("requests").as_array()) {
       const auto method = text(request, "method"), type = text(request, "type");
       if (request.contains("pending")) {
-        open.emplace_back(request_line(request, observed_url_));
+        open.emplace_back(request_line(request, refs_.url));
         continue;
       }
       if (type == "Ping" || type == "Preflight" || text(request, "error") == "net::ERR_ABORTED")
@@ -689,7 +798,7 @@ void SimpleAgent::settle(bool link, Deadline deadline, Json& result) {
                           (request.contains("error") ||
                            (request.contains("status") && request.at("status").as_int() >= 400));
       if (!writes && !failed) continue;
-      auto line = request_line(request, observed_url_);
+      auto line = request_line(request, refs_.url);
       if (!counts[line]++) order.push_back(std::move(line));
     }
     for (const auto& line : order)
@@ -753,7 +862,9 @@ void SimpleAgent::fresh(Json& out, Deadline deadline, const Json& scope) {
   }
   try {
     out["observation"] = observe(scope, deadline);
-    if (out.contains("error")) {
+    // A name that did not choose has said which controls there are.
+    if (out.contains("error") && !(out.at("error").contains("recovery") &&
+                                   out.at("error").at("recovery") == Json(kNameAgain))) {
       Json::array alternatives;
       const auto& controls = out.at("observation").at("controls").as_array();
       for (const auto& control : controls) {
@@ -774,8 +885,21 @@ bool SimpleAgent::condition(const Json& args, Deadline deadline) {
   if (args.contains("url") && invoke("get", Json{{"kind", "url"}}, deadline) != args.at("url"))
     return false;
   if (args.contains("ref")) {
-    const auto target = resolve(args.at("ref").as_string());
+    auto ref = args.at("ref").as_string();
     const auto state = text(args, "state", "visible");
+    if (!is_ref(ref)) {
+      // Only the whole name counts here: a longer one may be what the page shows meanwhile.
+      const auto match = controls_named(survey(deadline).at("snapshot"), ref);
+      const bool there = match.exact && !match.found.empty();
+      if (!there || state == "detached" || state == "hidden")
+        return !there && (state == "detached" || state == "hidden");
+      if (match.found.size() > 1) {
+        if (state == "visible" || state == "attached") return !args.contains("text");
+        throw Unfound("ambiguous", std::to_string(match.found.size()) + " controls match " + ref);
+      }
+      ref = match.found.front().ref;
+    }
+    const auto target = resolve(ref);
     auto read = [&](const char* kind) {
       return invoke("get", Json{{"kind", kind}, {"target", target}}, deadline);
     };
@@ -822,7 +946,7 @@ Json SimpleAgent::wait(const Json& args, Deadline deadline, bool observation) {
     condition_keys(args);
     const auto page = driver_.call("pages").at("activePageId").as_int();
     on_page(static_cast<int>(page));
-    if (args.contains("ref")) resolve(args.at("ref").as_string());
+    if (args.contains("ref")) vet(args.at("ref").as_string());
   } catch (const std::exception& error) {
     out["error"] = failure("invalidCondition", error.what());
     if (observation) fresh(out, deadline);
@@ -839,6 +963,8 @@ Json SimpleAgent::wait(const Json& args, Deadline deadline, bool observation) {
       const auto left = remaining(polling);
       std::this_thread::sleep_for(std::min(Timeout{50}, left));
     }
+  } catch (const Unfound& error) {
+    out["error"] = failure(error.code, error.what());
   } catch (const std::exception& error) {
     out["error"] = unread(out, "conditionUnconfirmed", error.what(), deadline);
     if (out.contains("dialogs")) return out;
@@ -846,14 +972,14 @@ Json SimpleAgent::wait(const Json& args, Deadline deadline, bool observation) {
   if (observation) fresh(out, deadline);
   return out;
 }
-Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only) {
+Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only, bool later) {
   auto prepared = args;
   prepared.as_object().erase("action");
   Json out{
       {"ok", false}, {"delivered", false}, {"execution", "notSent"}, {"action", args.at("action")}};
   if (waits(args)) {
     condition_keys(prepared);
-    if (prepared.contains("ref")) resolve(prepared.at("ref").as_string());
+    if (prepared.contains("ref")) vet(prepared.at("ref").as_string(), later);
     if (prepare_only) return Json{{"ok", true}};
     const auto waited = wait(prepared, deadline, false);
     for (const auto& [key, value] : waited.as_object()) out[key] = value;
@@ -867,18 +993,25 @@ Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only) {
       if (prepared.contains("do")) prepared["action"] = prepared.at("do");
       prepared.as_object().erase("do");
     }
-    if (prepared.contains("ref")) {
-      prepared["target"] = resolve(prepared.at("ref").as_string());
-      prepared.as_object().erase("ref");
-    }
+    if (prepared.contains("ref")) vet(prepared.at("ref").as_string(), later);
     if (prepare_only) return Json{{"ok", true}};
     try {
+      if (prepared.contains("ref")) {
+        on_page(static_cast<int>(driver_.call("pages").at("activePageId").as_int()));
+        const auto& ref = prepared.at("ref").as_string();
+        prepared["target"] = resolve(is_ref(ref) ? ref : choose(ref, {}, deadline));
+        prepared.as_object().erase("ref");
+        if (!matched_.empty()) out["matched"] = std::exchange(matched_, {});
+      }
       // The tabs are the browser's, not one page's, so the page's time does not bound them.
       out["result"] =
           name == "tabs" ? driver_.call("pages", prepared) : invoke(name, prepared, deadline);
       out["ok"] = true;
       out["delivered"] = true;
       out["execution"] = "completed";
+    } catch (const Unfound& error) {
+      out["error"] = failure(error.code, error.what());
+      out["error"]["recovery"] = kNameAgain;
     } catch (const std::exception& error) {
       out["error"] = unread(out, "readFailed", error.what(), deadline);
     }
@@ -902,7 +1035,8 @@ Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only) {
   out["execution"] = "completed";
   return out;
 }
-Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, bool prepare_only) {
+Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, bool prepare_only,
+                         bool later) {
   if (args.contains("actions")) {
     Json out{{"ok", false},
              {"delivered", false},
@@ -918,6 +1052,8 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
                                                 {"status", "skipped"},
                                                 {"delivered", false},
                                                 {"execution", "notSent"}});
+      // After a step that shows another tab, the refs are that tab's.
+      bool elsewhere = false;
       for (std::size_t i = 0; i < sequence.size(); ++i) {
         auto validated = Json{{"ok", false}};
         try {
@@ -928,8 +1064,9 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
           require(!sequence[i].contains("timeoutMs"),
                   "A step has no timeoutMs of its own: give the sequence one");
           validated = looks(sequence[i]) || waits(sequence[i]) || asks(sequence[i])
-                          ? step(sequence[i], deadline, true)
-                          : action(sequence[i], deadline, false, true);
+                          ? step(sequence[i], deadline, true, elsewhere)
+                          : action(sequence[i], deadline, false, true, elsewhere);
+          elsewhere = elsewhere || sequence[i].at("action") == Json("tabs");
         } catch (const std::exception& error) {
           validated["error"] = failure("invalidAction", error.what());
         }
@@ -947,19 +1084,28 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       const auto execution_deadline = observation ? reserve_observation(deadline) : deadline;
       // Input is followed by a look at the page when the sequence ends, or at the next snapshot.
       const auto looked = [&](std::size_t from) {
-        return observation || std::any_of(sequence.begin() + static_cast<std::ptrdiff_t>(from),
-                                          sequence.end(), looks);
+        return observation ||
+               std::any_of(sequence.begin() + static_cast<std::ptrdiff_t>(from), sequence.end(),
+                           [](const Json& step) { return looks(step) || names_control(step); });
       };
       bool armed = looked(0);
       if (armed) arm(execution_deadline);
-      bool link = false, input = false;
+      // `turned`: the input since the last look may have brought another page or part of one, where
+      // a control of the same name is another control.
+      bool link = false, input = false, turned = false;
       for (std::size_t i = 0; i < sequence.size(); ++i) {
         const bool look = looks(sequence[i]), last = i + 1 == sequence.size();
+        Json came = Json::object{};
+        if (turned && names_control(sequence[i])) {
+          settle(link, execution_deadline, came);
+          input = turned = false;
+          if ((armed = looked(i + 1) || observation)) arm(execution_deadline);
+        }
         if (look || waits(sequence[i]) || asks(sequence[i])) {
           Json seen = Json::object{};
           if (look && input) {
             settle(link, execution_deadline, seen);
-            input = false;
+            input = turned = false;
           }
           results[i] = step(sequence[i], execution_deadline, false);
           for (auto& [key, value] : seen.as_object()) (last ? out : results[i])[key] = value;
@@ -973,10 +1119,15 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
         } else {
           results[i] = action(sequence[i], execution_deadline, false);
           input = true;
-          link = (sequence[i].at("action") == Json("click") ||
-                  sequence[i].at("action") == Json("doubleclick")) &&
-                 links_.contains(text(sequence[i], "ref"));
+          const auto& op = sequence[i].at("action");
+          const bool click = op == Json("click") || op == Json("doubleclick");
+          link = click && refs_.links.contains(clicked_);
+          turned = turned || click || op == Json("press") || op == Json("keyboard") ||
+                   op == Json("mouse") || op == Json("navigate") || op == Json("dialog") ||
+                   op == Json("select") || op == Json("check") || op == Json("uncheck");
         }
+        for (auto& [key, value] : came.as_object())
+          if (!results[i].contains(key)) results[i][key] = value;
         results[i]["status"] = results[i].at("ok").as_bool() ? "succeeded" : "failed";
         if (results[i].at("execution") == Json("completed")) ++completed;
         if (results[i].at("execution") == Json("outcomeUnknown")) uncertain = true;
@@ -1015,6 +1166,35 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
            {"effect", "unverified"},
            {"completion", "unverified"}};
   if (args.contains("action") && args.at("action").is_string()) out["action"] = args.at("action");
+  clicked_ = text(args, "ref");
+  if (!prepare_only && args.contains("action") && names_control(args)) {
+    auto chosen = args;
+    std::string matched;
+    try {
+      const auto looking = observation ? reserve_observation(deadline) : deadline;
+      for (const auto* key : {"ref", "source", "target"})
+        if (named(args, key)) {
+          chosen[key] = choose(args.at(key).as_string(),
+                               std::string_view(key) == "ref" ? text(args, "action") : "", looking);
+          if (!matched_.empty()) matched += (matched.empty() ? "" : "; ") + matched_;
+          matched_.clear();
+        }
+    } catch (const Unfound& error) {
+      out["error"] = failure(error.code, error.what());
+      out["error"]["recovery"] = kNameAgain;
+    } catch (const std::invalid_argument& error) {
+      out["error"] = failure("invalidAction", error.what());
+    } catch (const std::exception& error) {
+      out["error"] = unread(out, "observationFailed", error.what(), deadline);
+    }
+    if (out.contains("error")) {
+      if (observation && !out.contains("dialogs")) fresh(out, deadline);
+      return out;
+    }
+    out = action(chosen, deadline, observation);
+    if (!matched.empty()) out["matched"] = std::move(matched);
+    return out;
+  }
   bool dispatched = false;
   std::string tool;
   try {
@@ -1036,14 +1216,21 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
     }
     if (args.contains("expect")) {
       condition_keys(args.at("expect"));
-      if (args.at("expect").contains("ref")) resolve(args.at("expect").at("ref").as_string());
+      if (args.at("expect").contains("ref")) vet(args.at("expect").at("ref").as_string(), later);
     }
-    if (args.contains("ref")) fields["target"] = resolve(args.at("ref").as_string());
+    // A sequence is checked before it starts: a name, or a ref of another tab, is looked up when
+    // its step comes.
+    const auto target = [&](const char* key) {
+      const auto& ref = args.at(key).as_string();
+      vet(ref, later);
+      return prepare_only ? Json{} : resolve(ref);
+    };
+    if (args.contains("ref")) fields["target"] = target("ref");
     const std::set<std::string> targeted{"click",   "doubleclick", "fill",          "type",
                                          "clear",   "hover",       "focus",         "check",
                                          "uncheck", "select",      "scrollIntoView"};
     if (targeted.contains(op)) {
-      require(args.contains("ref"), "This action requires a current ref");
+      require(args.contains("ref"), "This action requires a ref or a control's name");
       if (op == "doubleclick") tool = "double_click";
       if (op == "scrollIntoView") tool = "scroll_into_view";
       if (op == "fill" || op == "type") fields["text"] = args.at("value").as_string();
@@ -1117,8 +1304,8 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
         fields = Json{{"from", args.at("from")}, {"to", args.at("to")}, {"steps", steps}};
         tool = "coordinate_drag";
       } else {
-        fields["source"] = resolve(args.at("source").as_string());
-        fields["target"] = resolve(args.at("target").as_string());
+        fields["source"] = target("source");
+        fields["target"] = target("target");
       }
     } else if (op == "dialog") {
       if (args.contains("accept")) args.at("accept").as_bool();
@@ -1140,7 +1327,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       return out;
     }
     if (op == "navigate") {
-      refs_.clear();
+      refs_ = Refs{};
       reader_.baseline = Json{};
       reader_.scope = Json::object{};
     }
@@ -1202,11 +1389,11 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
         // Reading again gives the ref to the element that took the place of the one that left,
         // if exactly one did.
         try {
-          observe(observed_scope(action_deadline), action_deadline);
+          survey(action_deadline);
         } catch (const std::exception&) {
           std::rethrow_exception(original);
         }
-        if (!refs_.contains(alias)) std::rethrow_exception(original);
+        if (!refs_.targets.contains(alias)) std::rethrow_exception(original);
         fields["target"] = resolve(alias);
         out["result"] = invoke(tool, fields, action_deadline);
         out["relocated"] = true;
@@ -1219,7 +1406,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       kept(out, fields.at("target"), text(args, "value"), op == "fill", action_deadline);
     if (settles)
       settle((op == "click" || op == "doubleclick") && args.contains("ref") &&
-                 links_.contains(args.at("ref").as_string()),
+                 refs_.links.contains(args.at("ref").as_string()),
              action_deadline, out);
     if (args.contains("expect")) {
       try {

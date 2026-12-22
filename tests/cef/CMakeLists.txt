@@ -25,6 +25,7 @@ if(BUILD_TESTING)
         suitecut-native-cef_saved_profiles suitecut-native-code_mode_workflows
         suitecut-native-cef_hidden_pages suitecut-native-cef_hidden_media
         suitecut-native-cef_tracking_contract suitecut-native-agent_actions
+        suitecut-native-agent_names
         suitecut-native-agent_reads suitecut-native-agent_effects
         suitecut-native-element_waits
         suitecut-native-popup_and_screen)

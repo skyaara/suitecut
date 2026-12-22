@@ -117,7 +117,26 @@ int main() {
           "Tab command parsed incorrectly");
     rejects([&] { suitecut::control::cli_request({"click", "e2", "junk"}, compact); });
     rejects([&] { suitecut::control::cli_request({"drag", "1", "2", "3"}, compact); });
-    rejects([&] { suitecut::control::cli_request({"click", "../bad"}, compact); });
+    // Anything but eN names a control. The shell takes the quotes out of a name typed as words.
+    const auto named = [&](const std::vector<std::string>& words) {
+      return suitecut::control::cli_request(words, compact).at("arguments").at("ref").as_string();
+    };
+    check(named({"click", "button \"Save\""}) == "button \"Save\"" &&
+              named({"click", "button", "Save as draft"}) == "button \"Save as draft\"" &&
+              named({"click", "button", "Open", "in", "row", "EX-2"}) ==
+                  "button \"Open\" in row \"EX-2\"" &&
+              named({"click", "Open", "in", "e12"}) == "\"Open\" in e12" &&
+              named({"fill", "textbox", "Email", "ada"}) == "textbox \"Email\"" &&
+              named({"fill", "Email", "ada"}) == "Email" &&
+              named({"select", "combobox", "Size", "Large"}) == "combobox \"Size\"" &&
+              named({"select", "e4", "Large", "Small"}) == "e4" &&
+              named({"select", "combobox", "Size", "in", "row", "EX-2", "L"}) ==
+                  "combobox \"Size\" in row \"EX-2\"" &&
+              named({"read", "table", "table", "Orders", "find", "Ada"}) == "table \"Orders\"" &&
+              named({"wait", "button", "Save", "enabled"}) == "button \"Save\"",
+          "A control named in words lost its role, name or place");
+    rejects([&] { suitecut::control::cli_request({"click", "button \"Open"}, compact); });
+    rejects([&] { suitecut::control::cli_request({"click"}, compact); });
     rejects([&] { suitecut::control::cli_request({"batch", "{}"}, compact); });
     // A batch's steps are written as commands or as act's fields.
     request = suitecut::control::cli_request(
