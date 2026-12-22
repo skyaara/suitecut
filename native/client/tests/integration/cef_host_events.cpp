@@ -366,13 +366,21 @@ int host_events_main(int argc, char** argv) {
                                 (event.contains("view") && event.at("view") == Json(page)));
       };
     };
+    // The end of this tab's load that started since the last mark. A progress
+    // report that comes before the load starts says "not loading" too.
+    const auto load_ends = [&] {
+      bool loading = false;  // the wait sees each event once, in order
+      return events->wait([&](sc_event_kind kind, const Json& event) {
+        if (!on(SC_EVENT_TAB_LOADING)(kind, event)) return false;
+        if (event.at("loading") == Json(true)) loading = true;
+        return loading && event.at("loading") == Json(false);
+      });
+    };
     const auto started = events->wait([&](sc_event_kind kind, const Json& event) {
       return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("loading") == Json(true);
     });
     run.check(started.is_object(), "a load start is SC_EVENT_TAB_LOADING", started);
-    const auto finished = events->wait([&](sc_event_kind kind, const Json& event) {
-      return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("loading") == Json(false);
-    });
+    const auto finished = load_ends();
     // The first navigation replaces the new tab's about:blank, so whether
     // anything is behind it is the engine's; nothing is ahead.
     run.check(finished.is_object() && finished.at("canGoForward") == Json(false),
@@ -535,9 +543,8 @@ int host_events_main(int argc, char** argv) {
     run.check(reset.is_object() && reset.at("outcome") == Json("closed"),
               "a navigation closes an open dialog", reset);
     run.check(navigated == SC_OK, "and the navigation completes", navigate_error);
-    events->wait([&](sc_event_kind kind, const Json& event) {
-      return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("loading") == Json(false);
-    });
+    // The cursor checks next move over this page, so they wait for it.
+    load_ends();
 
     // 4. The cursor over different elements, through an input-only view.
     run.stage("cursor");
@@ -708,16 +715,13 @@ int host_events_main(int argc, char** argv) {
       at.action = SC_POINTER_UP;
       sc_view_pointer(view, &at, &error);
     };
-    // A file chooser, from the person's click on a file input. The click waits for this
-    // tab's own load: the popup's finished load is still among the events since the last
-    // mark, and a click sent at the commit can arrive before the page has a layout.
+    // A file chooser, from the person's click on a file input. The click waits for the end
+    // of this tab's own load: the popup's finished load is still among the events since the
+    // last mark, and a click sent at the commit can arrive before the page has a layout.
     events->mark();
     if (sc_tab_navigate(session, page, pages.Url("/files").c_str(), &tab, &error) != SC_OK)
       throw std::runtime_error(std::string("navigate to files: ") + error.message);
-    events->wait([&](sc_event_kind kind, const Json& event) {
-      return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("page") == Json(page) &&
-             event.at("loading") == Json(false);
-    });
+    load_ends();
     events->mark();
     click(170, 40);
     auto opened = person_opened("file");
@@ -776,40 +780,74 @@ int host_events_main(int argc, char** argv) {
         throw std::runtime_error(std::string("open without prompts: ") + error.message);
       sc_tab own;
       sc_tab_init(&own);
+      bool own_open = false;
+      sc_view* own_view = nullptr;
+      // Closed on every way out, a failed check included, so a failure here
+      // leaves no second session or engine running.
+      struct Closer {
+        sc_session*& session;
+        sc_view*& view;
+        sc_tab& tab;
+        bool& open;
+        ~Closer() {
+          sc_error ignored;
+          if (view) sc_view_destroy(view);
+          if (open) sc_tab_close(session, tab.page, &ignored);
+          sc_session_destroy(session);
+        }
+      } closer{plain, own_view, own, own_open};
       if (sc_tab_open(plain, pages.Url("/files").c_str(), 0, &own, &error) != SC_OK)
         throw std::runtime_error(std::string("open files without prompts: ") + error.message);
+      own_open = true;
       sc_view_options own_options;
       sc_view_options_init(&own_options);
       own_options.page = own.page;
       own_options.css_width = 800;
       own_options.css_height = 600;
-      sc_view* own_view = nullptr;
       if (sc_view_attach(plain, &own_options, &own_view, &error) != SC_OK)
         throw std::runtime_error(std::string("attach without prompts: ") + error.message);
-      const auto title = [&] {
+      // The tab as the session lists it, or {"error": ...} when it cannot be
+      // listed or is missing, so a failed check says which.
+      const auto listed_tab = [&] {
         sc_json* listed = nullptr;
-        if (sc_tab_list(plain, &listed, &error) != SC_OK) return std::string();
-        for (const auto& item : Json::parse(text_of(listed)).at("tabs").as_array())
-          if (item.at("page") == Json(own.page)) return item.at("title").as_string();
-        return std::string();
+        if (sc_tab_list(plain, &listed, &error) != SC_OK)
+          return Json{{"error", std::string("sc_tab_list: ") + error.message}};
+        // Kept in a local: in C++20 a range-for extends the life of no
+        // temporary in its range expression, so iterating the parsed reply's
+        // array directly would read a destroyed reply.
+        const auto reply = Json::parse(text_of(listed));
+        for (const auto& item : reply.at("tabs").as_array())
+          if (item.at("page") == Json(own.page)) return item;
+        return Json{{"error", "the tab is not listed"}, {"listed", reply}};
       };
-      for (int i = 0; i < 100 && title() != "Files"; ++i) std::this_thread::sleep_for(50ms);
+      const auto titled = [](const Json& tab, const char* title) {
+        return tab.contains("title") && tab.at("title") == Json(title);
+      };
+      // The title is parsed before the input: wait for the load to finish, so
+      // the click lands on a laid-out input.
+      Json loaded;
+      for (int i = 0; i < 100; ++i) {
+        loaded = listed_tab();
+        if (titled(loaded, "Files") && loaded.at("loading") == Json(false)) break;
+        std::this_thread::sleep_for(50ms);
+      }
+      run.check(titled(loaded, "Files") && loaded.at("loading") == Json(false),
+                "without a prompt host the files page loads", loaded);
       sc_pointer_event at;
       sc_pointer_event_init(&at);
       at.x = 170;
       at.y = 40;
       at.action = SC_POINTER_DOWN;
-      sc_view_pointer(own_view, &at, &error);
+      const bool down = sc_view_pointer(own_view, &at, &error) == SC_OK;
       at.action = SC_POINTER_UP;
-      sc_view_pointer(own_view, &at, &error);
-      std::string seen;
-      for (int i = 0; i < 100 && (seen = title()) != "files:cancel"; ++i)
+      const bool up = down && sc_view_pointer(own_view, &at, &error) == SC_OK;
+      run.check(up, "without a prompt host the click reaches the page",
+                up ? Json() : Json(error.message));
+      Json seen;
+      for (int i = 0; i < 100 && !titled(seen = listed_tab(), "files:cancel"); ++i)
         std::this_thread::sleep_for(50ms);
-      run.check(seen == "files:cancel", "with no prompt host a file chooser is cancelled",
-                Json(seen));
-      sc_view_destroy(own_view);
-      sc_tab_close(plain, own.page, &error);
-      sc_session_destroy(plain);
+      run.check(titled(seen, "files:cancel"), "with no prompt host a file chooser is cancelled",
+                seen);
     }
 
     // Permissions: each request asks; nothing is remembered. Which requests
