@@ -24,7 +24,38 @@ auto Source::ToolEventWanted(const std::string& method) -> bool {
          method == "Network.responseReceivedExtraInfo" || method == "Fetch.requestPaused";
 }
 
+// The events that decide which session speaks for a frame.
+static bool FrameReport(const std::string& method) {
+  return method == "Target.attachedToTarget" || method == "Target.detachedFromTarget" ||
+         method == "Page.frameAttached" || method == "Page.frameNavigated" ||
+         method == "Page.frameDetached" || method.starts_with("Runtime.executionContext") ||
+         method == "Inspector.targetCrashed";
+}
+
+auto Source::LogFrameOwners() const -> void {
+  if (!std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS")) return;
+  auto rows = CefListValue::Create();
+  for (const auto& [id, frame] : frame_states_) {
+    auto row = CefListValue::Create();
+    for (const auto& value : {id, frame.parent, frame.session, frame.context_identity,
+                              frame.utility_identity, std::string(frame.crashed ? "crashed" : "")})
+      row->SetString(row->GetSize(), value);
+    rows->SetList(rows->GetSize(), row);
+  }
+  auto value = CefValue::Create();
+  value->SetList(rows);
+  std::fprintf(stderr, "native owners %s\n",
+               CefWriteJSON(value, JSON_WRITER_DEFAULT).ToString().c_str());
+}
+
 auto Source::ToolEvent(const std::string& reported, Dict data, const std::string& session) -> void {
+  struct Owners {
+    const Source& source;
+    bool changed;
+    ~Owners() {
+      if (changed) source.LogFrameOwners();
+    }
+  } owners{*this, FrameReport(reported)};
   if (reported == "Emulation.virtualTimeBudgetExpired") {
     if (session.empty() && native_virtual_time_) native_virtual_time_->BudgetExpired(Now());
     return;
@@ -210,7 +241,8 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
     native_target_parents_[child] = session;
     if (const auto known = frame_states_.find(frame_id); known != frame_states_.end())
       NativeFrameDebuggerFrameInvalidated(frame_id, known->second.session);
-    if (auto* frame = ownership_.SessionOpened(child, frame_id, session))
+    if (auto* frame = ownership_.SessionOpened(child, frame_id, session,
+                                               info->GetString("parentFrameId").ToString()))
       FrameContextChanged(*frame);
     native_pristine_child_waiting_[child] =
         data->GetType("waitingForDebugger") == VTYPE_BOOL && data->GetBool("waitingForDebugger");
@@ -265,7 +297,7 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
       // The document the session had there takes its frames with it.
       for (const auto& child : ownership_.Children(id, session)) DetachFrame(child);
     } else
-      DetachFrame(id);
+      DetachFrame(id, true);
   } else if (method == "Runtime.executionContextCreated") {
     FrameContextCreated(data, session);
   } else if (method == "Runtime.executionContextDestroyed") {

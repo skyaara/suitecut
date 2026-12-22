@@ -25,6 +25,9 @@ Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
 
 Iframes that move between processes:
 
+- Going back or forward to a page that Chromium kept brings its iframes back. Chromium
+  does not report them again, and the ones from the page's own site were missing from
+  the frame list and from every snapshot. The engine now asks for them.
 - A page stays readable when the process of an iframe in it dies. DevTools leaves
   such an iframe's session open and answers nothing on it, and a snapshot waited up
   to two seconds for each, so five of them used up the default deadline and every

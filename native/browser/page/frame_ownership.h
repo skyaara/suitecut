@@ -17,8 +17,11 @@
 //   - What a session says of a frame's contexts is kept for that session. A frame that started
 //     to move and did not still has the contexts it had.
 //   - A frame belongs to the document it is in, and goes when that document's session says the
-//     document is replaced, swapped out or closed. No session brings its own frame into being:
-//     once the frame is removed, what its session still reports is about nothing.
+//     document is replaced, swapped out or closed. Once it is removed, what its session still
+//     reports is about nothing.
+//   - The frames of a page that comes back from the back/forward cache are not reported again.
+//     Every session there is asked for its frame tree, and only there can a session bring its own
+//     frame into being.
 //   - When a session's process dies its contexts and the frames inside its document go. The
 //     session stays open: it still speaks for the frame, which has no document until the next.
 //
@@ -34,6 +37,10 @@ struct FrameOwner : FrameContexts {
   std::string session;   // Speaks for the frame.
   std::string holder;    // Speaks for the document the frame is in.
   bool crashed = false;  // Its process died, and it has had no document since.
+  bool placed = false;   // The holder has reported the frame, not only its own session.
+  // It has a document that came back from the back/forward cache. The frames in it are not
+  // reported again: their sessions open, and all have to be asked for their frame trees.
+  bool restored = false;
 };
 struct FrameContext {
   std::string frame;
@@ -57,10 +64,13 @@ class FrameOwnership {
   // The number of frames with contexts kept for a session that does not speak for them.
   size_t aside() const { return aside_.size(); }
 
-  // A child session opened for a frame of the opener's. Returns the frame, now the child's.
-  Frame* SessionOpened(const std::string& child, const std::string& id, const std::string& opener) {
+  // A child session opened for a frame of the opener's. Returns the frame, now the child's. The
+  // frames of a page that is being restored are not known yet: they are reported by their own
+  // sessions, which do not know where they are, so parent is what the browser process says.
+  Frame* SessionOpened(const std::string& child, const std::string& id, const std::string& opener,
+                       const std::string& parent) {
     sessions_[child] = id;
-    openers_[child] = opener;
+    openings_[child] = {opener, parent};
     auto* frame = Find(id);
     if (frame) Give(*frame, child);
     return frame;
@@ -71,14 +81,19 @@ class FrameOwnership {
   Frame* SessionClosed(const std::string& child) {
     const auto opened = sessions_.find(child);
     if (opened == sessions_.end()) return nullptr;
-    const auto id = opened->second, opener = openers_.at(child);
+    const auto id = opened->second, opener = openings_.at(child).opener;
     sessions_.erase(opened);
-    openers_.erase(child);
+    openings_.erase(child);
     for (auto& [name, frame] : frames_)
       if (frame.session == child) EndContexts(frame);
     Forget(child);
     auto* frame = Find(id);
     if (!frame || frame->session != child) return nullptr;
+    if (!frame->placed) {
+      // Known from this session alone, as part of a restored page. It ends with it: see Held.
+      frame->holder = child;
+      return nullptr;
+    }
     Give(*frame, opener);
     return frame;
   }
@@ -86,35 +101,60 @@ class FrameOwnership {
   // Returns the frame if the report is to be believed, null if it is out of date.
   Frame* Reported(Report report, const std::string& id, const std::string& parent,
                   const std::string& session) {
+    const auto opened = sessions_.find(session);
+    auto* own =
+        opened != sessions_.end() && opened->second == id ? &openings_.at(session) : nullptr;
+    if (report == Report::Navigated) {
+      // The contexts kept for the session are those of the document it replaces.
+      Drop(id, session);
+      if (own) own->crashed = false;
+    }
     auto* frame = Find(id);
     if (!frame) {
-      if (!MayCreate(id, session)) return nullptr;
+      if (!MayCreate(id, parent, session)) {
+        if (own) own->asked = false;
+        return nullptr;
+      }
       frame = &frames_[id];
       frame->id = id;
-      frame->session = frame->holder = session;
+      frame->session = session;
+      frame->holder = own ? own->opener : session;
+      frame->placed = !own;
+      frame->parent = own ? own->parent : parent;
+      const auto* in = Find(frame->parent);
+      frame->restored = in && in->restored;
+      // Its session can have opened before it was reported.
+      for (const auto& [child, of] : sessions_)
+        if (of == id) frame->session = child;
+      const auto speaks = openings_.find(frame->session);
+      frame->crashed = speaks != openings_.end() && speaks->second.crashed;
       Take(*frame);
+      // What the page says of a frame that is leaving is the latest there is until its session
+      // speaks.
+      if (frame->session != session) return report == Report::Tree ? frame : nullptr;
     } else if (frame->session != session) {
-      // The contexts kept for the session are those of the document it replaces.
-      if (report == Report::Navigated) Drop(id, session);
+      if (frame->holder == session) frame->placed = true;
       return nullptr;
     }
     // A child session does not know its own frame's parent.
     if (session.empty() || !parent.empty()) frame->parent = parent;
     if (report == Report::Navigated) {
       EndContexts(*frame);
-      frame->crashed = false;
+      frame->crashed = frame->restored = false;
     }
+    if (report == Report::Restored) frame->restored = true;
     return frame;
   }
 
   // Returns the frame if the context is one to use now.
   Frame* ContextCreated(const FrameContext& context, const std::string& session) {
     auto* frame = Find(context.frame);
-    // The page's contexts are reported before its frame tree is. A child session's context for
-    // an unknown frame is kept until the frame is reported.
-    if (!frame && session.empty()) {
+    // The page's first contexts are reported before its frame tree is. Any other context of an
+    // unknown frame is kept until the frame is reported.
+    if (!frame && session.empty() && frames_.empty()) {
       frame = &frames_[context.frame];
       frame->id = context.frame;
+      frame->placed = true;
     }
     if (!Open(session)) return nullptr;
     const bool owner = frame && frame->session == session;
@@ -187,8 +227,24 @@ class FrameOwnership {
   // The child session's process died. Call after ContextsCleared.
   void Crashed(const std::string& session) {
     const auto opened = sessions_.find(session);
-    auto* frame = opened == sessions_.end() ? nullptr : Find(opened->second);
-    if (frame && frame->session == session) frame->crashed = true;
+    if (opened == sessions_.end()) return;
+    openings_.at(session).crashed = true;
+    auto* frame = Find(opened->second);
+    if (!frame || frame->session != session) return;
+    frame->crashed = true;
+  }
+
+  // The open sessions of a restored page whose frames are not known yet, each once. They can have
+  // answered before the page was reported restored: ask them for their frame trees.
+  std::vector<std::string> Unreported() {
+    std::vector<std::string> found;
+    for (auto& [child, opening] : openings_) {
+      const auto& id = sessions_.at(child);
+      if (opening.asked || Find(id) || !MayCreate(id, "", child)) continue;
+      opening.asked = true;
+      found.push_back(child);
+    }
+    return found;
   }
 
   std::set<std::string> Subtree(const std::string& root) const {
@@ -214,8 +270,20 @@ class FrameOwnership {
       if (frame.holder == holder) found.push_back(id);
     return found;
   }
-  void Removed(const std::string& id) {
-    aside_.erase(id);
+  // for_good: the frame was taken out of its page. Otherwise its page is gone, which can come back
+  // with it.
+  void Removed(const std::string& id, bool for_good) {
+    for (const auto& [child, of] : sessions_)
+      if (of == id) {
+        // What the frame's own session still reports is about nothing.
+        if (for_good) openings_.at(child).over = true;
+        openings_.at(child).asked = false;
+      }
+    // Contexts are for the sessions that reported them to end, while the frame can come back.
+    if (for_good)
+      aside_.erase(id);
+    else if (auto* frame = Find(id); frame && !frame->session.empty())
+      Keep(*frame);
     frames_.erase(id);
   }
   // All that decides what happens next, for comparing two histories.
@@ -228,10 +296,16 @@ class FrameOwnership {
     };
     for (const auto& [id, frame] : frames_) {
       put(id + ' ' + frame.parent + ' ' + frame.session + ' ' + frame.holder +
-          (frame.crashed ? " crashed" : ""));
+          (frame.crashed ? " crashed" : "") + (frame.placed ? "" : " unplaced") +
+          (frame.restored ? " restored" : ""));
       contexts(frame);
     }
-    for (const auto& [child, id] : sessions_) put(child + " for " + id);
+    for (const auto& [child, id] : sessions_) {
+      const auto& opening = openings_.at(child);
+      put(child + " for " + id + " from " + opening.opener + " in " + opening.parent +
+          (opening.over ? " over" : "") + (opening.asked ? " asked" : "") +
+          (opening.crashed ? " crashed" : ""));
+    }
     for (const auto& [id, kept] : aside_)
       for (const auto& [session, c] : kept) {
         put(id + " in " + session);
@@ -242,7 +316,7 @@ class FrameOwnership {
   void Clear() {
     frames_.clear();
     sessions_.clear();
-    openers_.clear();
+    openings_.clear();
     aside_.clear();
   }
 
@@ -259,19 +333,35 @@ class FrameOwnership {
   bool Open(const std::string& session) const {
     return session.empty() || sessions_.contains(session);
   }
-  // A child session can add frames inside its own frame, while that exists.
-  bool MayCreate(const std::string& id, const std::string& session) const {
-    if (session.empty()) return true;
+  struct Opened {
+    std::string opener, parent;
+    bool over = false;     // The frame it was opened for is gone.
+    bool asked = false;    // Unreported has returned it.
+    bool crashed = false;  // Its process died, and it has reported no document since.
+  };
+  // A frame comes into being in one that is known. If that is not known yet, its page is being
+  // restored, and the frame tree that the session was asked for has both. A child session brings
+  // its own frame into being only in a restored page.
+  bool MayCreate(const std::string& id, const std::string& parent,
+                 const std::string& session) const {
+    if (session.empty()) return parent.empty() || frames_.contains(parent);
     const auto opened = sessions_.find(session);
-    return opened != sessions_.end() && opened->second != id && frames_.contains(opened->second);
+    if (opened == sessions_.end()) return false;
+    if (opened->second != id) return frames_.contains(opened->second) && frames_.contains(parent);
+    const auto& opening = openings_.at(session);
+    const auto in = frames_.find(opening.parent);
+    return !opening.over && in != frames_.end() && in->second.restored;
   }
   // Hands the frame to a session, with the contexts that session has reported for it.
   void Give(Frame& frame, const std::string& session) {
-    if (frame.context || frame.utility_context) aside_[frame.id][frame.session] = Contexts(frame);
+    Keep(frame);
     frame.session = session;
     frame.crashed = false;
     EndContexts(frame);
     Take(frame);
+  }
+  void Keep(FrameOwner& frame) {
+    if (frame.context || frame.utility_context) aside_[frame.id][frame.session] = Contexts(frame);
   }
   // Puts the contexts kept for the frame's session to use.
   void Take(Frame& frame) {
@@ -297,8 +387,8 @@ class FrameOwnership {
 
   std::map<std::string, Frame> frames_;
   std::map<std::string, std::string> sessions_;
-  // The session that each child session was opened from.
-  std::map<std::string, std::string> openers_;
+  // What each child session was opened from.
+  std::map<std::string, Opened> openings_;
   // Contexts that sessions other than a frame's own reported for it: frame, session.
   std::map<std::string, std::map<std::string, FrameContexts>> aside_;
 };

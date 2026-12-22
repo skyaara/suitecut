@@ -120,15 +120,32 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
   }
   CheckNavigations();
   if (!ready_ && id == main_frame_id_ && PopupDocumentCommitted()) MaybeReady();
+  // Chromium does not report the frames in a restored page again.
+  if (restored) RequestFrameTree(session);
+  for (const auto& child : ownership_.Unreported()) RequestFrameTree(child);
   return true;
+}
+
+auto Source::RequestFrameTree(const std::string& session) -> void {
+  const int id = AllocateDevToolsId();
+  if (!id) return;
+  session_trees_[id] = session;
+  if (!SubmitDevTools(id, "Page.getFrameTree", nullptr, session)) session_trees_.erase(id);
 }
 
 auto Source::ImportFrameTree(Dict tree, const std::string& session, int observed_tree) -> void {
   auto info = tree->GetDictionary("frame");
   if (!info) return;
+  const auto id = info->GetString("id").ToString();
+  const bool known = frame_states_.contains(id);
   // The reply can be older than what the engine knows by now.
   if (!StoreFrame(info, "", session)) return;
-  NativeFrameDebuggerInitialAssociated(observed_tree, info->GetString("id").ToString(), session);
+  if (ready_ && !known && id != main_frame_id_) {
+    // It came back with a restored page. This is the first anyone hears of it.
+    FrameEvent("frameattached", frame_states_.at(id));
+    ObserveRestoredDocument(id);
+  }
+  NativeFrameDebuggerInitialAssociated(observed_tree, id, session);
   auto children = tree->GetList("childFrames");
   if (children)
     for (size_t i = 0; i < children->GetSize(); ++i) {
@@ -259,7 +276,7 @@ auto Source::FrameDocument(FrameState& frame, const std::string& loader) -> void
   if (ended) CheckBodies();
 }
 
-auto Source::DetachFrame(const std::string& root) -> void {
+auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
   const auto detached = ownership_.Subtree(root);
   for (const auto& frame : detached) {
     const auto known = frame_states_.find(frame);
@@ -318,7 +335,7 @@ auto Source::DetachFrame(const std::string& root) -> void {
       NetworkActivity(found->second.parent);
       FrameEvent("framedetached", found->second);
     }
-    ownership_.Removed(id);
+    ownership_.Removed(id, for_good);
   }
 }
 
