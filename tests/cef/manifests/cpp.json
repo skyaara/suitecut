@@ -203,7 +203,30 @@
         },
         {
           "path": "checks",
-          "minItems": 21
+          "minItems": 22
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cpp.element-waits",
+    "binary": "suitecut-native-element_waits",
+    "timeout": 60,
+    "tags": ["agent", "network", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 30
         },
         {
           "path": "checks",

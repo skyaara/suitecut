@@ -417,9 +417,16 @@ auto Source::Deadlines() -> void {
     }
     const auto nav = navigations_.find(id);
     if (nav != navigations_.end()) {
-      const auto error = nav->second.api + ": Timeout " + std::to_string(nav->second.timeout) +
-                         "ms exceeded.\nnavigating to \"" + nav->second.url +
-                         "\", waiting until \"" + nav->second.wait + "\"";
+      const auto frame = frame_states_.find(nav->second.frame);
+      const auto error =
+          nav->second.wanted_url.empty()
+              ? nav->second.api + ": Timeout " + std::to_string(nav->second.timeout) +
+                    "ms exceeded.\nnavigating to \"" + nav->second.url + "\", waiting until \"" +
+                    nav->second.wait + "\""
+              : "Native operation timed out after " + std::to_string(nav->second.timeout) +
+                    "ms: waiting for the address \"" + nav->second.wanted_url +
+                    "\", loaded until \"" + nav->second.wait + "\"; the frame is at \"" +
+                    (frame == frame_states_.end() ? std::string() : frame->second.url) + "\"";
       Complete(id, false, error);
     } else if (!ArtifactTimeoutMessage(id).empty()) {
       Complete(id, false, ArtifactTimeoutMessage(id));

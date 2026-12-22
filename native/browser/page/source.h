@@ -286,6 +286,7 @@ class Source : public CefClient,
   void RestoreDisplacedContexts(const std::string& frame);
   struct Navigation {
     std::string frame, url, wait, loader, previous_loader, api;
+    std::string wanted_url;  // waitForURL: the address the frame must have as well
     int timeout = 30000;
     uint64_t after = 0, history_candidate = 0, native_download_after = 0;
     std::string download_abort, download_abort_url;

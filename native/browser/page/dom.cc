@@ -1242,6 +1242,16 @@ auto Source::QueryEvaluate(int id, uint64_t generation, Dict message) -> void {
     auto value = remote ? remote->GetDictionary("value") : nullptr;
     first_observations_.erase(id);
     if (!result || result->HasKey("exceptionDetails") || !value) {
+      // A caller reads an exception out of the value it asked for; a wait has no value.
+      if (message->GetBool("elementWait")) {
+        const auto details = result ? result->GetDictionary("exceptionDetails") : nullptr;
+        const auto thrown = details ? details->GetDictionary("exception") : nullptr;
+        const auto text = thrown ? thrown->GetString("description").ToString() : std::string();
+        Complete(
+            id, false,
+            text.empty() ? "Native element state is unavailable" : text.substr(0, text.find('\n')));
+        return;
+      }
       Complete(id, true, "", json);
       return;
     }
@@ -1282,7 +1292,8 @@ auto Source::QueryEvaluate(int id, uint64_t generation, Dict message) -> void {
       if (observation->GetBool("matches") == message->GetBool("isNot")) {
         auto snapshot = Json(result);
         if (AssertionDeadlineExpire(id, generation)) return;
-        expect_results_[id] = std::move(snapshot);
+        // At its deadline an assertion answers with what it last saw; a wait has failed.
+        if (!message->GetBool("elementWait")) expect_results_[id] = std::move(snapshot);
         if (selector_waits_ && selector_waits_->Contains(id)) {
           RetryContext(id);
           return;

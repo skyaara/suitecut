@@ -238,6 +238,15 @@ auto Source::BeginNavigation(int id, Dict message, const std::string& command, i
   nav.timeout = timeout;
   nav.native_download_after = engine_.downloads()->NavigationSequence();
   nav.api = message->GetString("api").ToString();
+  if (command == "waitForURL") {
+    nav.api = "page.waitForLoadState";
+    nav.wanted_url = message->GetString("url").ToString();
+    if (nav.wanted_url.empty() ||
+        (message->HasKey("match") && message->GetString("match") != "exact")) {
+      Complete(id, false, "A native URL wait takes one exact URL");
+      return;
+    }
+  }
   if (nav.api != "page.goto" && nav.api != "frame.goto" && nav.api != "page.reload" &&
       nav.api != "page.goBack" && nav.api != "page.goForward" &&
       nav.api != "page.waitForNavigation" && nav.api != "frame.waitForNavigation" &&
@@ -327,7 +336,7 @@ auto Source::BeginNavigation(int id, Dict message, const std::string& command, i
     return;
   }
   if (command != "navigateFrame") {
-    nav.wait_only = command == "waitLoadState";
+    nav.wait_only = command == "waitLoadState" || command == "waitForURL";
     nav.next = !nav.wait_only;
     nav.dispatched = true;
     if (message->GetType("afterNavigation") == VTYPE_INT)
@@ -381,6 +390,7 @@ auto Source::CheckNavigations() -> void {
       continue;
     const auto frame = frame_states_.find(nav.frame);
     if (frame == frame_states_.end()) continue;
+    if (!nav.wanted_url.empty() && frame->second.url != nav.wanted_url) continue;
     if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS") && diagnostic_messages_++ < 2000)
       std::fprintf(stderr,
                    "native navigation id=%d loader=%s frameLoader=%s sameDocument=%d after=%llu "

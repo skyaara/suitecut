@@ -18,6 +18,25 @@ bool ReadsNoDomWorld(const std::string& command) {
   return commands.contains(command);
 }
 
+bool ElementState(const std::string& state) {
+  static const std::set<std::string_view> states{"attached", "detached", "visible", "hidden",
+                                                 "enabled",  "disabled", "checked", "editable"};
+  return states.contains(state);
+}
+
+// Whether the element a selector names is in a state. One that is not there is detached, hidden
+// and disabled. |state| is the element's own, as the queries read it (dom_query.h).
+std::string ElementStateFunction(const std::string& name) {
+  return "function(nodes,state){const name='" + name + "',e=nodes[0];" + R"JS(
+if(!e)return ['detached','hidden','disabled'].includes(name);
+if(name==='attached')return true;if(name==='detached')return false;
+if(name==='hidden')return !state.visible;if(name==='disabled')return !state.enabled;
+if(name!=='checked')return state[name]===true;
+const c=e.localName==='label'&&e.control?e.control:e;if('checked' in c)return c.checked;
+const v=c.getAttribute('aria-checked');if(v==='true'||v==='false')return v==='true';
+throw new Error('Element is not a checkbox or radio button');})JS";
+}
+
 // Every command a page answers. Diagnostics count commands by name, and a name the page does
 // not know is not counted, so a host cannot grow that table with names of its own.
 bool KnownCommand(const std::string& command) {
@@ -75,6 +94,8 @@ bool KnownCommand(const std::string& command) {
       "viewport",
       "waitEvent",
       "waitEventPredicate",
+      "waitFor",
+      "waitForURL",
       "waitFrameNavigation",
       "waitLoadState",
       "waitNavigation",
@@ -414,6 +435,31 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     Complete(id, false, "Invalid native scoped selector request");
     return;
   }
+  // A wait for an element's state is a read of it that is taken again until it holds.
+  if (command == "waitFor") {
+    const auto state = message->GetType("state") == VTYPE_STRING
+                           ? message->GetString("state").ToString()
+                           : std::string("visible");
+    if (state != "attached" && state != "detached" && state != "visible" && state != "hidden") {
+      Complete(id, false, "Invalid native locator wait state");
+      return;
+    }
+    locator_logs_[id] = "waiting until " + state + "\n - resolving " +
+                        suitecut::InboundDisplay(suitecut::InboundString(message, "selector"));
+    auto read = message->Copy(false);
+    read->SetString("command", "queryEvaluate");
+    read->SetBool("dom", true);
+    read->SetBool("all", true);
+    read->SetBool("elementState", true);
+    read->SetBool("elementWait", true);
+    read->SetBool("expectation", true);
+    read->SetBool("strictDiagnostics", true);
+    read->SetBool("isNot", false);
+    read->SetString("function", "function(nodes,state){return {matches:(" +
+                                    ElementStateFunction(state) + ")(nodes,state)};}");
+    DispatchCommand(id, read, "queryEvaluate", timeout);
+    return;
+  }
   if (command == "queryEvaluate") {
     if (message->HasKey("nativeAssertionKind") &&
         (message->GetType("nativeAssertionKind") != VTYPE_STRING ||
@@ -479,7 +525,12 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       return;
     }
     const bool count = message->GetBool("count");
-    if (!count && message->GetType("function") != VTYPE_STRING) {
+    const bool state = message->GetBool("elementState") && !message->HasKey("function");
+    if (state && !ElementState(message->GetString("state").ToString())) {
+      Complete(id, false, "Invalid native element state");
+      return;
+    }
+    if (!count && !state && message->GetType("function") != VTYPE_STRING) {
       Complete(id, false, "Native locator evaluation requires a function");
       return;
     }
@@ -492,6 +543,11 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       // This native mode has a fixed boolean result; arbitrary author
       // callbacks cannot be run against a replacement or absent document.
       config->SetString("function", "function(element,state){return !!state?.visible;}");
+    }
+    if (state) {
+      config->SetBool("dom", true);
+      config->SetBool("all", true);
+      config->SetString("function", ElementStateFunction(message->GetString("state").ToString()));
     }
     if (count) {
       if (message->GetBool("expectation") || message->HasKey("handles")) {
@@ -828,7 +884,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     }
     BeginInput(id, operation->generation, message);
   } else if (command == "navigateFrame" || command == "reload" || command == "historyBack" ||
-             command == "historyForward" || command == "waitLoadState" ||
+             command == "historyForward" || command == "waitLoadState" || command == "waitForURL" ||
              command == "waitFrameNavigation") {
     BeginNavigation(id, message, command, static_cast<int>(timeout));
   } else if (command == "responseBody") {

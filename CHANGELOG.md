@@ -50,6 +50,11 @@ Agents:
   that does not come: that took 4.4 seconds for a download or an answer without
   a page, and 1.6 for a link that opens a tab or that the page handles itself.
   A page that is slow to answer is still waited for.
+- `wait_for` works on the SuiteCut engine for text, a selector and a URL, as it
+  did on Chrome. The engine did not know these waits and answered `Unknown
+  native command`. The same holds for the C++ API's `wait_for`,
+  `wait_for_selector`, `wait_for_text`, `wait_for_url`, and for `is_visible`,
+  `is_checked` and the other element states, which `get` with `visible` reads.
 - `select` is offered only for a `<select>`. A combobox or list box that a page
   built itself used to be offered it too, and always refused it.
 - A failed action has an `error.code` of its own (`covered`, `disabled`,
