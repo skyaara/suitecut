@@ -664,9 +664,18 @@ struct CdpBackend::Impl {
     }
     if (action == "pages") {
       reject_unknown(params, {"contextId"});
+      const auto targets =
+          runtime.wire->call("Target.getTargets", Json::object{}, "", deadline).at("targetInfos");
       Json::array pages;
-      for (const auto& [page_id, page] : runtime.pages)
-        if (page.context == id) pages.emplace_back(Json{{"contextId", id}, {"pageId", page_id}});
+      for (const auto& [page_id, page] : runtime.pages) {
+        if (page.context != id) continue;
+        Json row{{"contextId", id}, {"pageId", page_id}};
+        for (const auto& target : targets.as_array())
+          if (target.at("targetId") == Json(page.target))
+            for (const auto* key : {"title", "url"})
+              if (target.contains(key)) row[key] = target.at(key);
+        pages.emplace_back(std::move(row));
+      }
       return Json{{"contextId", id}, {"pages", std::move(pages)}};
     }
     if (action == "newPage") {

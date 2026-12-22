@@ -834,9 +834,19 @@ struct BidiBackend::Impl {
       return Json{};
     }
     if (action == "pages") {
+      // BiDi's tree has a page's address but not its title, which only a script on the page can
+      // read: a page a prompt has stopped would not answer.
+      const auto tree =
+          runtime.call("browsingContext.getTree", Json{{"maxDepth", 0}}, deadline).at("contexts");
       Json::array out;
-      for (const auto& [key, page] : runtime.pages)
-        if (page.context == id) out.emplace_back(Json{{"pageId", key}, {"contextId", id}});
+      for (const auto& [key, page] : runtime.pages) {
+        if (page.context != id) continue;
+        Json row{{"pageId", key}, {"contextId", id}};
+        for (const auto& item : tree.as_array())
+          if (item.at("context") == Json(page.browsing_context) && item.contains("url"))
+            row["url"] = item.at("url");
+        out.emplace_back(std::move(row));
+      }
       return Json{{"pages", std::move(out)}};
     }
     if (action == "cookies") return cookies(user, deadline);

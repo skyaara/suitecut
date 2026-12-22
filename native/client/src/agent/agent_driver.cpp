@@ -564,7 +564,8 @@ Json AgentDriver::tools() {
                 {"maxDurationMs", number}},
            {"actions"}));
   out.push_back(tool("pages",
-                     "List, create, switch or close pages. Launched Chrome shares its default "
+                     "List, create, switch or close pages; a list gives each page's title and "
+                     "url. Launched Chrome shares its default "
                      "context; attached Chrome creates SDK-owned isolated contexts to preserve "
                      "caller ownership. On SuiteCut's engine a new page can open in a saved "
                      "profile (profile) or incognito. Page IDs remain stable within this driver.",
@@ -1364,20 +1365,35 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
     // driver's until it is listed: an explicit list asks the browser for the pages of the
     // default context and takes the ones it does not have. A shared session's host adopts
     // such pages itself, to the driver of the tab that opened them, and never asks here.
-    if (!attached_ && action == "list" && args.contains("action")) try {
-        const auto open = browser_.pages();
+    // The same answer says what each page shows; the pages of other contexts are asked for too.
+    std::map<int, Json> shown;
+    const auto ask = [&](const auto& owner, bool adopt) {
+      try {
+        const auto open = owner.pages();
         for (const auto& entry : (open.is_array() ? open : open.at("pages")).as_array()) {
           const auto raw = entry.is_integer() ? entry.as_int() : entry.at("pageId").as_int();
           const int id = static_cast<int>(raw);
-          if (id > 1 && !pages_.contains(id)) pages_.emplace(id, browser_.page(id));
+          if (adopt && id > 1 && !pages_.contains(id)) pages_.emplace(id, browser_.page(id));
+          if (entry.is_object()) shown[id] = entry;
         }
       } catch (const std::exception&) {
         // A backend that cannot list pages keeps the ones the driver made.
       }
+    };
+    if (action == "list" && args.contains("action")) {
+      ask(browser_, !attached_);
+      for (const auto& [id, context] : contexts_) ask(context, false);
+      for (const auto& [profile, context] : profiles_) ask(context, false);
+      if (incognito_) ask(*incognito_, false);
+    }
     Json::array listed;
     for (const auto& [id, unused] : pages_) {
       (void)unused;
-      listed.emplace_back(Json{{"pageId", id}, {"active", id == active_}});
+      Json row{{"pageId", id}, {"active", id == active_}};
+      if (const auto found = shown.find(id); found != shown.end())
+        for (const auto* key : {"title", "url"})
+          if (found->second.contains(key)) row[key] = found->second.at(key);
+      listed.emplace_back(std::move(row));
     }
     return Json{{"pages", std::move(listed)}, {"activePageId", active_}};
   }
