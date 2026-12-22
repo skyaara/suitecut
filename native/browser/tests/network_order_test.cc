@@ -413,6 +413,7 @@ struct World {
   struct Told {
     int request, hop, responses = 0, ends = 0;
     std::string error = {};
+    bool sent = false, got = false;  // Its real headers were reported before the engine ended it.
   };
   std::map<std::string, Told> told;
   struct Held {
@@ -979,6 +980,8 @@ struct World {
     const auto& a = asked[request];
     if (name == "requestfailed") {
       t.error = event->GetString("errorText").ToString();
+      t.sent = a.hops[hop].sent;
+      t.got = a.hops[hop].got;
       // The report of its real end can be lost with its session, so that only its own error
       // text has to be true. Any other says that the request is over, and it has to be.
       const bool lost = a.end != 'f' || !open.contains(a.session) || dying.contains(a.session);
@@ -1427,15 +1430,17 @@ struct World {
                        (a.end == 'g' ? " (Chromium does not say so)" : ""));
         if (!over && t->ends) return Wrong(of + " is not over and the host is told so");
         if (!over) continue;
-        if (abandoned) continue;
-        // The headers that were really sent and received, if Chromium reported them.
+        // The headers that were really sent and received, if Chromium reported them. Once the
+        // engine has ended a request it hears no more of it, but for a worker's: the parent goes
+        // on and brings what is left.
+        const bool rest = !abandoned || (a.owner == 'w' && t->error == "Target closed");
         std::string sent, got;
         Inquire(id, "requestHeaders", &sent);
         Inquire(id, "responseHeaders", &got);
-        if (a.hops[hop].sent &&
+        if ((rest ? a.hops[hop].sent : t->sent) &&
             sent.find("\"w" + Set(int(r), hop, a.turn) + '"') == std::string::npos)
           return Wrong(of + " loses the headers that were really sent: " + sent);
-        if (a.hops[hop].got && a.hops[hop].wire && t->responses &&
+        if ((rest ? a.hops[hop].got : t->got) && a.hops[hop].wire && t->responses &&
             got.find("\"W" + Set(int(r), hop, a.turn) + '"') == std::string::npos)
           return Wrong(of + " loses the headers that really came: " + got);
       }
@@ -1886,6 +1891,13 @@ const std::vector<Scene> kScenes = {
      .same = 0,
      .whole = true},
     {.name = "a frame navigates on", .asks = "nn", .start = "F", .whole = true},
+    {.name = "a frame leaves after a redirect",
+     .asks = "n",
+     .start = "i",
+     .hops = 1,
+     .leaves = true,
+     .same = 0,
+     .whole = true},
     {.name = "a routed frame navigates on",
      .asks = "nn",
      .start = "rF",

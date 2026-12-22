@@ -1516,6 +1516,8 @@ class NetworkControls {
   void EndRequest(Request& request, const std::string& reason) {
     request.finished = request.given_up = true;
     request.error = reason;
+    // As for one that Chromium ends: what was really sent can be here already.
+    if (!request.response) request_extras_->Expect(request.native_id, request.logical_id);
     CompleteExtras(request);
     auto event = BaseEvent("requestfailed", request);
     event->SetString("errorText", reason);

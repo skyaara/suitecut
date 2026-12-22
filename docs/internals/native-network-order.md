@@ -168,7 +168,7 @@ Chromium's replies come late; and half a minute passes.
 
 | Scene                             | States searched | Walks | Steps  | Failures |
 | --------------------------------- | --------------- | ----- | ------ | -------- |
-| one fetch                         | 938             | 1500  | 15218  | 0        |
+| one fetch                         | 937             | 1500  | 15215  | 0        |
 | two fetches                       | 620             | 1500  | 20852  | 0        |
 | the page navigates                | 539             | 1500  | 27528  | 0        |
 | the page navigates twice          | 704             | 1500  | 27765  | 0        |
@@ -184,30 +184,31 @@ Chromium's replies come late; and half a minute passes.
 | a fetch that needs a login        | 820             | 1500  | 20061  | 0        |
 | a routed fetch without logins     | 632             | 1500  | 24930  | 0        |
 | a preflight without logins        | 711             | 1500  | 25041  | 0        |
-| a page comes back                 | 513             | 1500  | 32894  | 0        |
+| a page comes back                 | 514             | 1500  | 32896  | 0        |
 | a routed page comes back          | 759             | 1500  | 43110  | 0        |
 | a redirect to itself              | 933             | 1500  | 23610  | 0        |
 | a route is set during redirects   | 4679, all       | none  | 10827  | 0        |
 | a frame navigates on              | 8262, all       | none  | 24112  | 0        |
+| a frame leaves after a redirect   | 1345, all       | none  | 3020   | 0        |
 | a routed frame navigates on       | 641             | 1500  | 27934  | 0        |
 | a frame leaves the page's process | 891             | 1500  | 36521  | 0        |
-| a frame asks before its document  | 565             | 1500  | 24132  | 0        |
+| a frame asks before its document  | 566             | 1500  | 24133  | 0        |
 | a frame's document is late        | 807             | 1500  | 31296  | 0        |
-| a post                            | 516             | 1500  | 24878  | 0        |
+| a post                            | 515             | 1500  | 24869  | 0        |
 | two posts                         | 556             | 1500  | 30615  | 0        |
 | a routed post                     | 510             | 1500  | 30528  | 0        |
 | a worker's post                   | 642             | 1500  | 18266  | 0        |
 | a frame's post                    | 515             | 1500  | 16694  | 0        |
-| a frame posts and navigates       | 511             | 1500  | 19075  | 0        |
-| a preflight                       | 1089            | 1500  | 16755  | 0        |
+| a frame posts and navigates       | 510             | 1500  | 19071  | 0        |
+| a preflight                       | 1065            | 1500  | 16653  | 0        |
 | a routed preflight                | 777             | 1500  | 29558  | 0        |
-| a worker                          | 916             | 1500  | 18765  | 0        |
+| a worker                          | 917             | 1500  | 18762  | 0        |
 | a routed worker                   | 665             | 1500  | 20654  | 0        |
-| a worker's preflight              | 5484, all       | none  | 10803  | 0        |
+| a worker's preflight              | 7032, all       | none  | 13399  | 0        |
 | a frame                           | 580             | 1500  | 17460  | 0        |
 | a frame with a process            | 628             | 1500  | 15030  | 0        |
 | a routed frame                    | 590             | 1500  | 18897  | 0        |
-| a frame navigates                 | 757             | 1500  | 16199  | 0        |
+| a frame navigates                 | 758             | 1500  | 16195  | 0        |
 | a frame navigates twice           | 604             | 1500  | 23798  | 0        |
 | a frame comes back                | 498             | 1500  | 20177  | 0        |
 | a routed frame navigates          | 470             | 1500  | 24890  | 0        |
@@ -224,11 +225,11 @@ Chromium's replies come late; and half a minute passes.
 
 ## What Chromium was seen to do
 
-From 100 recordings of real pages, 24137 lines, made with
+From 109 recordings of real pages, 26157 lines, made with
 `scripts/record-network-events.py`. The test gives each to the class again, and it has to
 say and send the same as the engine did after every line.
 
-The recordings have 1372 requests, reported in 126 different orders. One that no
+The recordings have 1536 requests, reported in 135 different orders. One that no
 search above came upon is sought: the test fails if the model of Chromium cannot show a
 request in that order, or if a rule is broken on the way.
 

@@ -56,6 +56,10 @@ Network requests:
 - Requests made by a worker show the headers that were really sent and received.
 - A request that takes longer than 30 seconds keeps those headers, and after a slow
   redirect one hop no longer shows the headers of another.
+- A request that ends with its page, iframe or worker shows the headers that were
+  really sent, if they were known by then. A redirect keeps those of its earlier hops.
+- An iframe that is sent on again while it changes its process no longer has the newer
+  navigation reported as failed after 30 seconds.
 - The page is no longer closed when a request is called off while its CORS preflight
   is held for a route, 30 seconds after a worker ends in the same situation, or when
   an iframe or worker goes away while a command about its requests is on its way.
