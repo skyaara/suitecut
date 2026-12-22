@@ -237,14 +237,14 @@ same are: whatever can happen next has to lead to the same ones.
 
 | Frames              | Moves                             | Orders                       | States | Failures |
 | ------------------- | --------------------------------- | ---------------------------- | ------ | -------- |
-| 1                   | any number, up to 1 still unheard | as Chromium was seen to send | 8636   | 0        |
-| 1                   | any number, up to 1 still unheard | any its channels allow       | 29807  | 0        |
-| 1                   | up to 5                           | as Chromium was seen to send | 24396  | 0        |
-| 1                   | up to 5                           | any its channels allow       | 31288  | 0        |
-| 2, one in the other | up to 5                           | as Chromium was seen to send | 37159  | 0        |
-| 2, one in the other | up to 5                           | any its channels allow       | 47833  | 0        |
-| 2, side by side     | up to 4                           | as Chromium was seen to send | 7730   | 0        |
-| 2, side by side     | up to 4                           | any its channels allow       | 9133   | 0        |
+| 1                   | any number, up to 1 still unheard | as Chromium was seen to send | 8575   | 0        |
+| 1                   | any number, up to 1 still unheard | any its channels allow       | 29744  | 0        |
+| 1                   | up to 5                           | as Chromium was seen to send | 24445  | 0        |
+| 1                   | up to 5                           | any its channels allow       | 31349  | 0        |
+| 2, one in the other | up to 5                           | as Chromium was seen to send | 37210  | 0        |
+| 2, one in the other | up to 5                           | any its channels allow       | 47896  | 0        |
+| 2, side by side     | up to 4                           | as Chromium was seen to send | 7732   | 0        |
+| 2, side by side     | up to 4                           | any its channels allow       | 9135   | 0        |
 
 To show that it can fail, the test also explores an engine that lets the last session
 to report a context have the frame, the cause of iframes lost before 0.1.2, and

@@ -168,6 +168,7 @@ class FrameOwnership {
     auto* frame = Find(id);
     if (!frame || frame->session != session) return nullptr;
     EndContexts(*frame);
+    frame->restored = false;
     return frame;
   }
 
@@ -228,6 +229,7 @@ class FrameOwnership {
     auto* frame = Find(opened->second);
     if (!frame || frame->session != session) return;
     frame->crashed = true;
+    frame->restored = false;
   }
 
   // The open sessions of a restored page whose frames are not known yet, each once. They can have

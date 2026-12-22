@@ -1145,6 +1145,35 @@ struct Run {
   }
 };
 
+// Orders that only searches too long to run each time have found to go wrong.
+std::string Found() {
+  const auto inside = [](Event event) {
+    event.parent = "A";
+    return event;
+  };
+  auto nested = inside(Opens("S2", "B"));
+  const auto tree = inside(Of(Kind::Tree, "S2", "B"));
+  auto deeper = nested;
+  deeper.session = "S1";
+  const std::vector<std::pair<std::string, std::vector<Event>>> orders{
+      {"a frame of a restored page leaves, and the session of one inside it answers late",
+       {Of(Kind::FrameAttached, "", "A"), PageNavigates(false), PageNavigates(true),
+        Of(Kind::Tree, "", "A"), nested, tree, Of(Kind::Swap, "", "A"), tree}},
+      {"a frame of a restored page crashes, and the session of one inside it answers late",
+       {PageNavigates(false), Opens("S1", "A"), deeper, PageNavigates(true),
+        Of(Kind::Tree, "S1", "A"), tree, Of(Kind::Crashed, "S1", "A"), tree}}};
+  for (const auto& [name, events] : orders) {
+    Run run;
+    for (const auto& event : events) {
+      run.Take(event);
+      if (const auto why = Broken(run.engine, run.told); !why.empty())
+        return name + ": " + event.Text() + ": " + why;
+    }
+    if (run.engine.frames().contains("B")) return name + ": B is still known";
+  }
+  return "";
+}
+
 void Require(const Run& run, const Event& e) {
   const auto why = Broken(run.engine, run.told);
   if (why.empty()) return;
@@ -1458,6 +1487,8 @@ int main(int argc, char** argv) {
     std::printf("Chromium was recorded in an order the test takes to be impossible\n");
     ++failed;
   }
+
+  if (const auto why = Found(); !why.empty()) std::printf("%s\n", why.c_str()), ++failed;
 
   std::vector<std::future<Result>> runs;
   for (const auto& size : kSizes)
