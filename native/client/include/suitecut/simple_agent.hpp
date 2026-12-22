@@ -66,12 +66,15 @@ namespace suitecut {
 // engine reports that a ref's element is no longer in the page, which it does before sending
 // any input, act reads the page again and, if the ref was taken over, acts on that element
 // once and marks the result relocated:true. Otherwise it fails and the agent chooses again.
-// All tools default to 5000 ms, accept 1..30000 ms, and use one shared budget.
+// All tools default to 5000 ms, accept 1..300000 ms, and use one shared budget. Typing goes a key
+// at a time, so an act that types gets more by default, for the length of its text.
 class SimpleAgent {
  public:
   explicit SimpleAgent(AgentDriver& driver) : driver_(driver) {}
   static Json tools();
   Json call(const std::string& tool, const Json& arguments = Json::object{});
+  // The time a call without a timeoutMs gets.
+  static Timeout default_timeout(const std::string& tool, const Json& arguments);
   // Resolve a current short ref for another native driver operation. Borrowed
   // page identity is checked; callers must still serialize driver calls.
   Json target_ref(const std::string& alias) const;

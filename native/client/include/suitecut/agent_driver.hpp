@@ -13,6 +13,9 @@ namespace suitecut {
 // Persistent, synchronous tool surface for an agent supplied by the host.
 // Calls are serialized by the host. This object borrows Browser; destroy it first.
 // No model, Node runtime, daemon, or callback thread is created here.
+// How long a call that types its text a key at a time may need for that text; 0 for any other.
+Timeout typing_time(const std::string& tool, const Json& arguments);
+
 class AgentDriver {
  public:
   explicit AgentDriver(Browser& browser);

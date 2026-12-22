@@ -748,6 +748,14 @@ Json AgentDriver::tools() {
   return out;
 }
 
+Timeout typing_time(const std::string& name, const Json& args) {
+  if (name != "type" && !(name == "keyboard" && text(args, "action") == "type")) return Timeout{0};
+  // Each key waits for the page to take it: about 2 ms on a page that does little with it.
+  constexpr std::int64_t per_byte = 10;
+  const auto bytes = static_cast<std::int64_t>(text(args, "text").size());
+  return Timeout{std::min<std::int64_t>(bytes, 300000 / per_byte) * per_byte};
+}
+
 Json AgentDriver::call_with_timeout(const std::string& name, const Json& args, Timeout timeout) {
   if (timeout.count() < 1 || timeout.count() > 300000)
     throw std::invalid_argument("Tool timeout must be within 1..300000 milliseconds");
@@ -775,7 +783,8 @@ Json AgentDriver::call_with_timeout(const std::string& name, const Json& args, T
   const auto remaining = std::chrono::ceil<Timeout>(deadline - std::chrono::steady_clock::now());
   if (remaining.count() < 1)
     throw std::runtime_error("Agent tool time budget exhausted before dispatch");
-  const auto capped = std::min(saved, remaining);
+  // Typing is a key at a time, so a long text may take longer than the page's own timeout.
+  const auto capped = std::min(std::max(saved, typing_time(name, args)), remaining);
   Json adjusted = args;
   const auto cap_argument = [&](const char* key, std::int64_t fallback) {
     const auto requested = integer(args, key, fallback);

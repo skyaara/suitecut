@@ -1305,11 +1305,27 @@ Json SimpleAgent::present(Json result, const Json& args) {
   compact_scope_ = scope;
   return out;
 }
+Timeout SimpleAgent::default_timeout(const std::string& tool, const Json& args) {
+  Timeout budget{5000};
+  const auto add = [&](const Json& step) {
+    if (!step.is_object() || !step.contains("action") || !step.contains("value") ||
+        !step.at("action").is_string() || !step.at("value").is_string())
+      return;
+    budget += typing_time(step.at("action").as_string(),
+                          Json{{"action", text(step, "event")}, {"text", step.at("value")}});
+  };
+  if (tool == "act" && args.contains("actions") && args.at("actions").is_array())
+    for (const auto& step : args.at("actions").as_array()) add(step);
+  else if (tool == "act")
+    add(args);
+  return std::min(budget, Timeout{300000});
+}
 Json SimpleAgent::call(const std::string& tool, const Json& args) {
   try {
     require(args.is_object(), "Arguments must be an object");
-    const auto timeout = args.contains("timeoutMs") ? args.at("timeoutMs").as_int() : 5000;
-    require(timeout >= 1 && timeout <= 30000, "timeoutMs must be in [1,30000]");
+    const auto timeout = args.contains("timeoutMs") ? args.at("timeoutMs").as_int()
+                                                    : default_timeout(tool, args).count();
+    require(timeout >= 1 && timeout <= 300000, "timeoutMs must be in [1,300000]");
     auto prepared = args;
     const auto response = text(args, "response", "full");
     require(response == "full" || response == "compact" || response == "outline" ||

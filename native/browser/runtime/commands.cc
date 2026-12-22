@@ -118,7 +118,7 @@ void Engine::Route(const std::string& line) {
     double timeout = 30000;
     if (message->HasKey("timeoutMs")) {
       if (message->GetType("timeoutMs") != VTYPE_INT || message->GetInt("timeoutMs") < 0 ||
-          message->GetInt("timeoutMs") > 120000) {
+          message->GetInt("timeoutMs") > 300000) {
         writer_.Reply(id, false, "Invalid native timeout");
         return;
       }

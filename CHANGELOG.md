@@ -60,6 +60,11 @@ Agents:
   it. In C++ it is `Page::mouse_wheel(dx, dy, x, y)`.
 - `pages` with `action:"list"`, and the CLI's `tabs`, give each page's `title`
   and `url`; they gave only ids. On Firefox it is the `url` alone.
+- Typing a long text gets time for its length: 10 ms a byte on top of the usual
+  5 seconds, when the call sets no `timeoutMs`. Typing goes a key at a time, and
+  20,000 characters failed at 5 seconds. `timeoutMs` goes up to 300000 for
+  `act`, `wait` and `observe`, and the engine takes as much; they stopped at
+  30000 and 120000.
 - `select` is offered only for a `<select>`. A combobox or list box that a page
   built itself used to be offered it too, and always refused it.
 - A failed action has an `error.code` of its own (`covered`, `disabled`,

@@ -650,8 +650,21 @@ int main(int argc, char** argv) {
       // The whole run ends before the session's own command timeout does.
       if (tool == "code")
         request["arguments"]["timeoutMs"] = std::max(1000, session.timeout_ms - 5000);
-      if ((tool == "act" || tool == "wait" || tool == "observe") && session.timeout_ms != 35000)
-        request["arguments"]["timeoutMs"] = std::min(session.timeout_ms, 30000);
+      if (tool == "act" || tool == "wait" || tool == "observe") {
+        // The tool's own time ends before the command's, so that its reply arrives. Unless
+        // --timeout-ms says otherwise, both grow with a long text to type.
+        const auto wanted =
+            suitecut::SimpleAgent::default_timeout(tool, request.at("arguments")).count();
+        const bool set = session.timeout_ms != 35000;
+        if (!set && wanted > 5000)
+          session.timeout_ms = static_cast<int>(std::min<std::int64_t>(300000, wanted + 30000));
+        if (set)
+          request["arguments"]["timeoutMs"] =
+              std::max(std::min(session.timeout_ms, 30000), session.timeout_ms - 5000);
+        else if (wanted > 5000)
+          request["arguments"]["timeoutMs"] =
+              std::min<std::int64_t>(wanted, session.timeout_ms - 5000);
+      }
       Json envelope{{"request", request}, {"profiles", profiles}};
       if (files_root_given) envelope["filesRoot"] = files_root_asked;
       auto reply =
