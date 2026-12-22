@@ -424,6 +424,9 @@ Json SimpleAgent::target_ref(const std::string& alias) const {
     throw std::invalid_argument("Reference belongs to a different page; observe the active page");
   return resolve(alias);
 }
+void SimpleAgent::look(const Json& form) {
+  if (text(form, "format") == "outline" && text(form, "query").empty()) reader_.looked = true;
+}
 void SimpleAgent::switch_reader() { std::swap(reader_, other_reader_); }
 void SimpleAgent::on_page(int page) {
   if (observed_page_ != page) {
@@ -849,6 +852,7 @@ Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only) {
     return out;
   }
   out["observation"] = present(std::move(out["observation"]), form);
+  look(form);
   out["ok"] = true;
   out["delivered"] = true;
   out["execution"] = "completed";
@@ -1498,7 +1502,11 @@ Json SimpleAgent::call(const std::string& tool, const Json& args) {
         }
     }
     const auto deadline = Clock::now() + Timeout{timeout};
-    if (tool == "observe") return present(observe(prepared, deadline), presentation);
+    if (tool == "observe") {
+      auto seen = present(observe(prepared, deadline), presentation);
+      if (seen.contains("outline")) look(presentation);
+      return seen;
+    }
     Json result;
     step_form_ = Json{{"format", response == "full"                             ? "full"
                                  : response == "compact" || response == "delta" ? "compact"

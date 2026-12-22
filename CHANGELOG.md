@@ -31,14 +31,15 @@ Agents:
     as asked and what the page did. A sequence lists only the steps with
     something to say. Without `--text`, and in the C++ and C APIs, nothing is
     left out.
-  - `observe` over MCP, and the CLI's `snapshot`, return what changed since the
-    agent last read the page in that form, and `notShown` counts the lines left
+  - `observe` over MCP, and the CLI's `snapshot`, return the whole page the first
+    time, and then what changed since the agent last read it in that form, and `notShown` counts the lines left
     out. **Changed default:** `delta:false`, or `snapshot --outline`, reads the
     whole page again. A search in between no longer makes the next reply whole,
     and what a code script reads does not count as read by its agent.
   - A `<select>` has its options on one line, without refs, and says what is
     `selected` itself. `type` and `editable` are left out where the role says
     as much. This changes the outline in every API.
+  - A line break inside a JSON string is `\n`, not `\u000a`.
   - `help GROUP` prints the tools as TypeScript, half as long as their schemas,
     which `tools GROUP` still prints.
 - A sequence takes `get`, `read` and `tabs` steps, and so does `batch`.

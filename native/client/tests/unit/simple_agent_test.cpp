@@ -794,7 +794,12 @@ int main(int argc, char** argv) {
             "A search between two readings made the second one whole");
       // What a script read, its agent did not: each is told what changed since its own last look.
       simple.switch_reader();
-      check(again().at("reset") == Json(true), "A script was told its agent's changes");
+      check(!simple.looked(), "A script counts as having looked at what its agent read");
+      simple.call("act", Json{{"action", "press"}, {"key", "Tab"}, {"response", "none"}});
+      simple.call("observe", Json{{"format", "outline"}, {"query", "run"}});
+      check(!simple.looked(), "An action or a search counts as a look at the page");
+      check(again().at("reset") == Json(true) && simple.looked(),
+            "A script was told its agent's changes");
       driver.call("evaluate", Json{{"expression", "extra"}});
       check(again().at("added") == Json(1), "A script's second reading was not its changes");
       simple.switch_reader();

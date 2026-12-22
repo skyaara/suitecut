@@ -213,7 +213,8 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
       throw std::invalid_argument("In code mode the one tool is code; call " + name +
                                   " from its script as browser." + name + "(...)");
     // An agent's own calls. A script's, and a host program's JSON lines, get what they ask for.
-    return call(name, mcp || surface == Surface::both
+    // The first look at a page is always the whole of it.
+    return call(name, (mcp || surface == Surface::both) && simple.looked()
                           ? suitecut::control::changes_by_default(name, args)
                           : args);
   };

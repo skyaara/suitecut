@@ -16,7 +16,7 @@ std::string cli_help();
 // how to read the whole page. A field left out means: delivered, completed, kept; the page has yet
 // to show that the task is done.
 Json brief_reply(Json result, const std::string& whole);
-// An agent that reads a page it has read before gets what changed in it, unless it says otherwise
+// An agent that has looked at a page before gets what changed in it, unless it says otherwise
 // (delta:false) or looks something up (query).
 Json changes_by_default(const std::string& tool, Json arguments);
 // Explicit, exclusive output. Screenshots are decoded; other results are JSON.

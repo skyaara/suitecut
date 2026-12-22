@@ -21,16 +21,16 @@ host supplies reasoning; the executable performs native browser operations.
    outline: lines marked `+` are new, lines marked `-` are gone, and the
    unmarked lines above them show where; `notShown` counts the lines that are
    as you last read them. After a navigation the reply is the whole outline
-   with `reset`. `snapshot` works the same way on a page you have read, so take
-   one whenever you want to check; `snapshot --outline` prints the whole page
-   again. A ref names the same element until it leaves the page, so the refs
-   you hold stay good; do not invent refs or use one whose line was removed.
+   with `reset`. The first `snapshot` is the whole page and later ones what
+   changed since you last read it, so nothing you have read is sent twice. A
+   ref names the same element until it leaves the page, so the refs you hold
+   stay good; do not invent refs or use one whose line was removed.
 5. For already-known steps, use `batch JSON_ARRAY` to observe once, each step
    written as its command: `batch '[["fill","e5","Ada"],["click","e7"],
    ["wait","text","Saved"],["snapshot","--find","Total"]]'`. A `snapshot` step
    reads the page at that point; `get`, `read` and `tabs` can be steps too. The
-   reply already ends with what changed, so a last `snapshot` step adds
-   nothing. Use `--response none` to skip the wait for the page and the
+   reply already ends with what the steps changed, so do not add a last
+   `snapshot`. Use `--response none` to skip the wait for the page and the
    observation. Batches stop on failure; consult per-action results before
    continuing. Do not retry dispatched mutations automatically after an
    uncertain result.

@@ -87,6 +87,10 @@ class SimpleAgent {
   // the page itself, and the agent that wrote it never sees what it read: a host switches before
   // the script and again after it, so each is told what changed since its own last look.
   void switch_reader();
+  // Whether the current reader has asked to see the page (observe, or a sequence's snapshot) and
+  // was given its outline. A page only ever shown after an action may have been read by nobody: a
+  // host's own open, or a session another agent began.
+  bool looked() const { return reader_.looked; }
 
  private:
   using Deadline = std::chrono::steady_clock::time_point;
@@ -103,6 +107,7 @@ class SimpleAgent {
   Json::array dialogs(Deadline deadline);
   Json resolve(const std::string& alias) const;
   void on_page(int page);
+  void look(const Json& form);
   void fresh(Json& result, Deadline deadline);
   void fresh(Json& result, Deadline deadline, const Json& scope);
   // A sequence's snapshot or wait.
@@ -137,6 +142,7 @@ class SimpleAgent {
     Json baseline;
     Json scope = Json::object{};
     int page = 0;
+    bool looked = false;
   };
   Reader reader_, other_reader_;
   Json step_form_ = Json::object{};  // How a sequence's snapshot reads unless it says.

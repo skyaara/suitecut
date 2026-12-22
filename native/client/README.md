@@ -108,8 +108,9 @@ again from a new observation.
 
 After an action an agent needs to know what the action did, not to read the
 page again. `act` and `wait` with `response:"changes"`, and `observe` with
-`delta:true`, return only that. Both are the default in the CLI and over MCP,
-where `snapshot --outline` and `delta:false` read the whole page again; a
+`delta:true`, return only that. Both are the default in the CLI and over MCP
+once the agent has looked at the page a first time, which is always the whole of it;
+`snapshot --outline` and `delta:false` read it whole again. A
 `query` always returns its matches, and a code script's `observe` the whole
 page:
 
