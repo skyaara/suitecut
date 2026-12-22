@@ -297,6 +297,7 @@ int main(int argc, char** argv) {
     const auto c_connected =
         sc_client_connect_chromium(caller.port.c_str(), nullptr, &c_handle, &c_error);
     std::unique_ptr<sc_client, decltype(&sc_client_destroy)> c_client(c_handle, &sc_client_destroy);
+    if (c_connected != SC_OK) std::cerr << "C ABI connect: " << c_error.message << "\n";
     check(c_connected == SC_OK, "C ABI attaches to caller Chrome with default null options",
           report);
     check(sc_client_close(c_client.get(), &c_error) == SC_OK &&

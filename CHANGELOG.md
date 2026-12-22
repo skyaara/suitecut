@@ -73,6 +73,9 @@ Agents:
   one behind another, such as after `tabs switch`, waited until its deadline
   and failed. Such a tab now counts as visible, as on the SuiteCut engine, so
   its animations keep running.
+- `--connect PORT` attaches to a running Chrome again. The request for its
+  WebSocket address had an empty path, which Chrome answers with nothing; a
+  full `http://` or `ws://` address worked.
 - `select` is offered only for a `<select>`. A combobox or list box that a page
   built itself used to be offered it too, and always refused it.
 - A failed action has an `error.code` of its own (`covered`, `disabled`,
