@@ -417,7 +417,7 @@ auto Source::ScreenCommand(int id, Dict message) -> void {
                     value->GetInt("height"));
       return out.width > 0 && out.height > 0;
     };
-    next.emplace();
+    next.emplace(Screen{});
     bool valid = rect("screen", next->whole);
     next->available = next->whole;
     if (message->HasKey("available")) valid = rect("available", next->available) && valid;
