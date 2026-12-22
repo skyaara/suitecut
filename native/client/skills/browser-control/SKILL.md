@@ -38,7 +38,11 @@ host supplies reasoning; the executable performs native browser operations.
    ["click","button \"Open\" in \"EX-2\""],["fill","textbox \"Note\"","ok"]`.
    When you know what the controls there are called, or an error listed them,
    write the whole way as one batch. A step that opens a dialog is answered by
-   the next one, `["click","e9"],["dialog","accept"]`. A `snapshot` step
+   the next one, `["click","e9"],["dialog","accept"]`. Right before a step
+   that cannot be undone (pay, send, delete, confirm), wait for the text that
+   says it is the right one: `["wait","text","Total £42.50"],["click","button
+   \"Pay\""]`. The batch stops there if the page says otherwise; a page opened
+   again need not start where you left it. A `snapshot` step
    reads the page at that point; `get`, `read` and `tabs` can be steps too. The
    reply already ends with what the steps changed, so do not add a last
    `snapshot`. Use `--response none` to skip the wait for the page and the
