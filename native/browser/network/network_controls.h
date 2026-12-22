@@ -1516,8 +1516,10 @@ class NetworkControls {
   void EndRequest(Request& request, const std::string& reason) {
     request.finished = request.given_up = true;
     request.error = reason;
-    // As for one that Chromium ends: what was really sent can be here already.
-    if (!request.response) request_extras_->Expect(request.native_id, request.logical_id);
+    // As for one that Chromium ends: what was really sent can be here already. They can be of its
+    // next hop when the redirect to it is not reported, so that this has to be the last one held.
+    if (!request.response && request.held && !early_.contains(request.native_id))
+      request_extras_->Expect(request.native_id, request.logical_id);
     CompleteExtras(request);
     auto event = BaseEvent("requestfailed", request);
     event->SetString("errorText", reason);

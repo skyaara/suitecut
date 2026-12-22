@@ -980,8 +980,10 @@ struct World {
     const auto& a = asked[request];
     if (name == "requestfailed") {
       t.error = event->GetString("errorText").ToString();
-      t.sent = a.hops[hop].sent;
-      t.got = a.hops[hop].got;
+      // Unless it was redirected already. The engine cannot know whether it was if it does not
+      // intercept.
+      t.sent = scene.answers_logins && hop == a.hop && a.hops[hop].sent;
+      t.got = hop == a.hop && a.hops[hop].got;
       // The report of its real end can be lost with its session, so that only its own error
       // text has to be true. Any other says that the request is over, and it has to be.
       const bool lost = a.end != 'f' || !open.contains(a.session) || dying.contains(a.session);
@@ -1433,7 +1435,8 @@ struct World {
         // The headers that were really sent and received, if Chromium reported them. Once the
         // engine has ended a request it hears no more of it, but for a worker's: the parent goes
         // on and brings what is left.
-        const bool rest = !abandoned || (a.owner == 'w' && t->error == "Target closed");
+        const bool rest = !abandoned || (scene.answers_logins && hop == a.hop && a.owner == 'w' &&
+                                         t->error == "Target closed");
         std::string sent, got;
         Inquire(id, "requestHeaders", &sent);
         Inquire(id, "responseHeaders", &got);
@@ -1891,6 +1894,28 @@ const std::vector<Scene> kScenes = {
      .same = 0,
      .whole = true},
     {.name = "a frame navigates on", .asks = "nn", .start = "F", .whole = true},
+    {.name = "a frame goes during a cached redirect",
+     .asks = "n",
+     .start = "i",
+     .hops = 1,
+     .plain = true,
+     .leaves = true,
+     .whole = true},
+    {.name = "a worker ends during a cached redirect",
+     .asks = "w",
+     .start = "W",
+     .hops = 1,
+     .plain = true,
+     .ends = true,
+     .whole = true},
+    {.name = "a cached redirect without logins",
+     .asks = "w",
+     .start = "W",
+     .hops = 1,
+     .plain = true,
+     .ends = true,
+     .answers_logins = false,
+     .whole = true},
     {.name = "a frame leaves after a redirect",
      .asks = "n",
      .start = "i",
