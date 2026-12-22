@@ -486,6 +486,11 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
                                     double deadline) {
     NativeNetworkSend(session, method, params, std::move(done), deadline);
   });
+  if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS"))
+    network_->SetTrace([page = page_id_](const char* what, const std::string& session, Dict data) {
+      std::fprintf(stderr, "native network page=%d %s session=%s: %s\n", page, what,
+                   session.c_str(), data ? Json(data).c_str() : "{}");
+    });
   network_->SetRouteFetch(
       [http = engine_.http(), page = page_id_](
           int owner, const std::string&, const std::string&, Dict request, Dict options,
@@ -498,9 +503,10 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
   network_->SetSessionHandoff(
       [this](const std::string& request, const std::string& previous, const std::string& session) {
         NativeFrameRequestSession(request, previous, session);
-      },
-      [this](const std::string& frame, const std::string& root) {
-        return Descendant(frame, root);
+      });
+  network_->SetEnded(
+      [this](const std::string& request, const std::string& session, const std::string& reason) {
+        RequestEndedWithoutEvent(request, session, reason);
       });
   const int archive_context = engine_.contexts()->ContextId(page_id_);
   network_context_id_ = archive_context;

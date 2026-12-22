@@ -10,7 +10,6 @@
 #endif
 #include "dom/closed_shadow_roots.h"
 #include "input/person_prompts.h"
-#include "network/network_request_rows.h"
 #include "page/frame_ownership.h"
 #include "page/window_mode.h"
 #include "runtime/engine.h"
@@ -346,10 +345,12 @@ class Source : public CefClient,
   void LogFrameOwners() const;
   // A frame now shows the document `loader`: its load milestones start over and the requests
   // its previous document left unanswered end. Nothing changes when it already showed it.
-  void FrameDocument(FrameState& frame, const std::string& loader);
+  void FrameDocument(FrameState& frame, const std::string& loader, const std::string& session);
   // Ends a request that Chromium will report no end for: it stops counting as network
-  // activity (the caller drops its active row) and a body read of it fails with `reason`.
-  void EndRequestWithoutEvent(const std::string& key, const char* reason);
+  // activity and a body read of it fails with `reason`.
+  void RequestEndedWithoutEvent(const std::string& request, const std::string& session,
+                                const std::string& reason);
+  void SharedWorkerScriptEnded(const std::string& method, Dict params);
   void InvalidateFrameHandles(const std::string& frame);
   std::string FrameId(Dict message);
   void EnsureUtilityWorld(const std::string& id);

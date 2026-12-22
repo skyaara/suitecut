@@ -70,6 +70,7 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
   // stays open. The page's own process and workers have paths of their own.
   const bool crashed = reported == "Inspector.targetCrashed";
   if (crashed && !sessions_.contains(session)) return;
+  if (crashed && network_) network_->SessionCrashed(session);
   const std::string method = crashed ? "Runtime.executionContextsCleared" : reported;
   // Passive diagnostics only: never route chunk observations through request
   // migration, archive publication, native cursors or SDK event consumers.
@@ -105,6 +106,7 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
   WorkerAttributeNetwork(method, data, session);
   if (method == "Network.requestWillBeSent") AttributeInitialPopupRequest(data);
   if (method == "Target.targetDestroyed") {
+    if (network_) network_->WorkerDestroyed(data->GetString("targetId").ToString());
     NativeWorkerTargetDestroyed(data);
     return;
   }
@@ -144,7 +146,7 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
     const auto frame = frame_states_.find(id);
     if (frame != frame_states_.end()) {
       const auto loader = data->GetString("loaderId").ToString();
-      if (data->GetString("name") == "init") FrameDocument(frame->second, loader);
+      if (data->GetString("name") == "init") FrameDocument(frame->second, loader, session);
       if (loader == frame->second.loader)
         frame->second.milestones.insert(data->GetString("name").ToString());
       if (ready_ && session.empty() && id == main_frame_id_ && loader == frame->second.loader) {
@@ -234,10 +236,9 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
       FailChildBootstrap("Invalid native child target parent identity");
       return;
     }
-    if (network_ && !network_->FrameSessionAttached(child, session, frame_id)) return;
+    if (network_) network_->FrameSessionAttached(child, frame_id);
     if (!NativeFrameDebuggerAttached(child, session, frame_id)) return;
-    // Only observed live Inspector edges belong here. NetworkControls
-    // separately retains its migration graph while detached request bodies drain.
+    // Only observed live Inspector edges belong here.
     native_target_parents_[child] = session;
     if (const auto known = frame_states_.find(frame_id); known != frame_states_.end())
       NativeFrameDebuggerFrameInvalidated(frame_id, known->second.session);
@@ -294,6 +295,7 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
         CompleteVisibilityInFrame(id);
       }
       if (auto* frame = ownership_.Swapped(id, session)) FrameContextChanged(*frame);
+      if (network_) network_->FrameLeft(id, session);
       // The document the session had there takes its frames with it.
       for (const auto& child : ownership_.Children(id, session)) DetachFrame(child);
     } else

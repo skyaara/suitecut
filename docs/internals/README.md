@@ -16,4 +16,5 @@ in [`native/browser`](../../native/browser/).
 | [Native startup cache preparation](native-init-startup-cache.md)                              |
 | [Page route callback removal](native-page-route-removal-contract.md)                          |
 | [Native worker debugger ownership contract](native-worker-debugger-ownership.md)              |
+| [The order of network reports](native-network-order.md)                                       |
 | [Upstream CEF reports and feature ownership](cef-issues/README.md)                            |

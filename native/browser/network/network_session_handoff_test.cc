@@ -22,6 +22,7 @@ int main() {
   auto request = [](const char* id, const char* frame) {
     auto d = Dict(CefDictionaryValue::Create());
     d->SetString("requestId", id);
+    d->SetString("loaderId", id);
     d->SetString("frameId", frame);
     d->SetString("type", "Document");
     auto r = CefDictionaryValue::Create();
@@ -41,7 +42,7 @@ int main() {
   child->SetDictionary("response", r->Copy(false));
   child->SetBool("hasExtraInfo", false);
   controls.Event("Network.responseReceived", child, "");
-  assert(controls.FrameSessionAttached("actual-child", "", "real-child-frame"));
+  controls.FrameSessionAttached("actual-child", "real-child-frame");
   controls.Event("Network.dataReceived", child, "actual-child");
   assert(moves.size() == 1 && moves.back() == "first-native-id||actual-child");
   controls.Event("Network.loadingFinished", child, "actual-child");
@@ -75,15 +76,14 @@ int main() {
              ->GetDictionary("response")
              ->GetDictionary("headers")
              ->GetString("Actual-Wire") == "yes");
-  // A matching URL/ID in an unrelated frame cannot steal a request.
-  assert(controls.FrameSessionAttached("unrelated", "", "different-frame"));
-  auto scoped = request("scoped-id", "real-child-frame");
-  controls.Event("Network.requestWillBeSent", scoped, "");
-  const auto scoped_count = events.size();
-  controls.Event("Network.loadingFinished", scoped, "unrelated");
-  assert(events.size() == scoped_count);
-  controls.Event("Network.loadingFinished", scoped, "");
-  assert(events.back()->GetString("event") == "requestfinished");
+  // A subresource goes with its frame's session: nothing else would report its end.
+  controls.FrameSessionAttached("left-child", "real-child-frame");
+  auto picture = request("picture-id", "real-child-frame");
+  picture->SetString("type", "Image");
+  picture->SetString("loaderId", "first-native-id");
+  controls.Event("Network.requestWillBeSent", picture, "left-child");
+  controls.SessionDetached("left-child");
+  assert(events.back()->GetString("event") == "requestfailed");
   // An ordinary worker/channel detach retains existing failure behavior.
   auto worker = request("worker-id", "worker-frame");
   controls.Event("Network.requestWillBeSent", worker, "worker-session");

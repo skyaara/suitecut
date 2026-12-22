@@ -90,7 +90,7 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
   if (info->GetType("securityOrigin") == VTYPE_STRING)
     frame.origin = info->GetString("securityOrigin").ToString();
   const auto loader = info->GetString("loaderId").ToString();
-  if (!loader.empty()) FrameDocument(frame, loader);
+  if (!loader.empty()) FrameDocument(frame, loader, session);
   if (navigated) {
     FrameContextChanged(frame);
     frame.milestones.insert("commit");
@@ -247,33 +247,34 @@ auto Source::MaybeReady() -> void {
   EmitFrame();
 }
 
-auto Source::EndRequestWithoutEvent(const std::string& key, const char* reason) -> void {
+// NetworkControls found out that a request is over that Chromium reports no end for. Left active,
+// it would keep its frame from ever being network-idle again.
+auto Source::RequestEndedWithoutEvent(const std::string& request, const std::string& session,
+                                      const std::string& reason) -> void {
+  const auto key = session + "\n" + request;
   const auto document = documents_.find(key);
-  if (document == documents_.end() || document->second.finished) return;
-  document->second.finished = true;
-  if (document->second.error.empty()) document->second.error = reason;
+  if (document != documents_.end() && !document->second.finished) {
+    document->second.finished = true;
+    if (document->second.error.empty()) document->second.error = reason;
+  }
+  if (const auto active = active_requests_.extract(key); !active.empty())
+    NetworkActivity(active.mapped().frame);
 }
 
-auto Source::FrameDocument(FrameState& frame, const std::string& loader) -> void {
+auto Source::SharedWorkerScriptEnded(const std::string& method, Dict params) -> void {
+  if (!closing_page_ && network_ && network_->Going(params->GetString("requestId").ToString()))
+    ToolEvent(method, params->Copy(false), "");
+}
+
+auto Source::FrameDocument(FrameState& frame, const std::string& loader, const std::string& session)
+    -> void {
   if (loader == frame.loader) return;
-  const auto previous = std::exchange(frame.loader, loader);
+  frame.loader = loader;
   frame.milestones.clear();
-  // A request the previous document left unanswered ends with that document, and so does that
-  // document's own request if it was still arriving. Chromium is not relied on to report an
-  // end for either, and each would otherwise keep this frame from ever being network-idle
-  // again. A navigation that has not committed stays: the browser process reports its end.
-  bool ended = false;
-  std::erase_if(active_requests_, [&](const auto& row) {
-    const auto& request = row.second;
-    if (request.frame != frame.id || request.loader.empty() || request.loader == loader ||
-        (request.navigation && request.loader != previous))
-      return false;
-    EndRequestWithoutEvent(row.first, "Document replaced");
-    ended = true;
-    return true;
-  });
-  // A body read waiting on one of them fails now instead of at its timeout.
-  if (ended) CheckBodies();
+  // The requests the previous document left unanswered end with it, and a body read waiting on one
+  // of them fails now instead of at its timeout.
+  if (network_) network_->FrameDocument(frame.id, loader, session);
+  CheckBodies();
 }
 
 auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
@@ -292,13 +293,6 @@ auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
   }
   if (network_)
     for (const auto& frame : detached) network_->FrameRemoved(frame);
-  // The requests of a detached frame end with it, with no event: a body read waiting on one
-  // fails now instead of at its timeout.
-  std::erase_if(active_requests_, [&](const auto& row) {
-    if (!detached.contains(row.second.frame)) return false;
-    EndRequestWithoutEvent(row.first, "Frame detached");
-    return true;
-  });
   CheckBodies();
   std::vector<int> canceled;
   for (const auto& [id, frame] : operation_frames_)

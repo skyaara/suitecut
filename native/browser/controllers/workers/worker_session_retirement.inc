@@ -47,8 +47,6 @@ void NativeTargetSessionDetached(const std::string& root) {
     if (sockets_) sockets_->SessionDetached(child, Now());
     GeolocationDetach(child);
     if (network_) network_->SessionDetached(child);
-    for (const auto& frame : suitecut::RetireSessionRequests(active_requests_, documents_, child))
-      NetworkActivity(frame);
     for (auto it = session_trees_.begin(); it != session_trees_.end();) {
       if (it->second == child)
         it = session_trees_.erase(it);

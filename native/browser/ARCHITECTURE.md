@@ -65,6 +65,9 @@ parallel service registry or a second set of lifecycle state.
   those in other processes. It alone changes which session speaks for a frame and
   which contexts the frame has; the rest of Source reads them. See the
   [generated spec](../../docs/internals/native-frame-ownership.md).
+- `network/network_controls.h` puts together what Chromium reports of a request from
+  several places, holds and routes it, and decides when it is over. See the
+  [generated spec](../../docs/internals/native-network-order.md).
 - CEF callback and control state remains on the UI thread. Existing explicit
   physical continuations, generation checks, deadlines and completion receipts
   retain their original owners.

@@ -39,6 +39,21 @@ suitecut-frame-ownership-test explore 2 6 any
 suitecut-frame-ownership-test explore 2 1 behind progress
 ```
 
+`native-network-order` does the same for requests: it is given every order in which the
+page, the network service, the interceptor and the browser can report them, with the
+host's answers and the page's own moves in between. It uses CEF's values, so that only
+the Linux build has it. `network-events/` holds the recordings, and the
+[spec](../../../docs/internals/native-network-order.md) is generated too. After a change
+to `network/network_controls.h` or what it is made of, rewrite the spec and search
+further than CTest does. Scenes that are too large to search are walked at random, and a
+walk that fails is shortened to the steps that matter:
+
+```sh
+suitecut-network-order-test native/browser/tests/network-events docs/internals/native-network-order.md --write
+suitecut-network-order-test explore --limit 25000 --walks 40000 --seed 7
+suitecut-network-order-test explore --only "a routed post"
+```
+
 `native-audio-failure` exercises the canonical audio-error callback with
 controlled UI/capture-thread scheduling. It verifies that active errors retain
 their Source until delivery, cancelable beforeunload does not hide failures,

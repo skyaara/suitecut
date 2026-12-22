@@ -562,6 +562,12 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       Degraded("Native worker archive original request rejected");
     if (*alive && network_archive_->NeedsTick()) WakeTrace();
   };
+  worker_hooks.script_ended = [this, alive = alive_](int context, const std::string& method,
+                                                     Dict params) {
+    if (!*alive) return;
+    for (const auto& [page, source] : sources_)
+      if (contexts_->ContextId(page) == context) source->SharedWorkerScriptEnded(method, params);
+  };
   worker_hooks.resource_event = [this, alive = alive_](int context, const std::string& owner,
                                                        Dict event) {
     const auto kind = event->GetString("event");

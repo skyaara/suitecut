@@ -47,6 +47,28 @@ Iframes that move between processes:
   tries every order the reports can come in, and writes the
   [spec](docs/internals/native-frame-ownership.md).
 
+Network requests:
+
+- A request that Chromium stops reporting on now ends for the host, with the reason:
+  one of a document that was replaced, of an iframe whose process died, or a shared
+  worker's own script. Waits for it hung until their timeout, a wait for the network
+  to be idle among them, and the page's cache could stay off.
+- Requests made by a worker show the headers that were really sent and received.
+- A request that takes longer than 30 seconds keeps those headers, and after a slow
+  redirect one hop no longer shows the headers of another.
+- The page is no longer closed when a request is called off while its CORS preflight
+  is held for a route, 30 seconds after a worker ends in the same situation, or when
+  an iframe or worker goes away while a command about its requests is on its way.
+- A route callback is not asked about a request that is already over, nor about a
+  redirect by the id of the request before it.
+- Removing the last route turns the cache on again also when a preflight was held at
+  that time.
+- A server that asks for a login twice in a row is answered both times. The request
+  waited for good when the second question came before Chromium had confirmed the
+  first answer.
+- `tests/network_order_test.cc` tries the orders in which all this can be reported,
+  and writes the [spec](docs/internals/native-network-order.md).
+
 Security and packaging:
 
 - On macOS, a session's default directory is now `suitecut-control` in the

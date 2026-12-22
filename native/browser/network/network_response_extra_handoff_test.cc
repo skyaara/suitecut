@@ -15,7 +15,7 @@ int main() {
       [](const std::string&, const std::string&, Dict, Controls::Result done) { done(true, ""); },
       [&](Dict event) { events.push_back(event->Copy(false)); },
       [](const std::string&) { assert(false); }, [] {}, [] { return 1; });
-  assert(controls.FrameSessionAttached("child", "", "actual-frame"));
+  controls.FrameSessionAttached("child", "actual-frame");
   controls.Event(
       "Network.requestWillBeSent",
       Parse(
@@ -45,6 +45,6 @@ int main() {
   assert(events.back()->GetDictionary("response")->GetString("session") == "child");
   auto diagnostics = CefDictionaryValue::Create();
   controls.Diagnostics(diagnostics);
-  assert(diagnostics->GetDouble("networkResponseHeaderBytes") == 0);
+  assert(diagnostics->GetDouble("networkResponseHeaderChains") == 0);
   controls.Clear();
 }

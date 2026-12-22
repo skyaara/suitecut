@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <algorithm>
 #include <set>
 #include <limits>
 #include <cmath>
@@ -33,6 +34,8 @@ class NativeNetworkAuthentication {
   // Reports a challenge or correlation this control gives up on. A request it
   // can't own is answered with CancelAuth, so Chromium never waits on it.
   std::function<void(const std::string&)> degraded;
+  // Whether a request is known and not over.
+  std::function<bool(const std::string&)> going;
   bool enabled() const { return bool(provider_) && !failed_; }
   void Paused(const std::string& fetch_session, const std::string& fetch,
               const std::string& network_session, const std::string& network, double now) {
@@ -74,10 +77,8 @@ class NativeNetworkAuthentication {
     const auto key = session + "\n" + id;
     auto found = attempts_.find(key);
     if (found == attempts_.end()) found = attempts_.emplace(key, Attempt{0, now + 30000}).first;
-    if (pending_.contains(key)) {
-      Drop("Native authentication challenge is already pending");
-      return;
-    }
+    // Asked again: the answer before was taken, whether or not Chromium has said so yet.
+    pending_.erase(key);
     auto input = CefDictionaryValue::Create();
     auto actual_request = CefDictionaryValue::Create();
     actual_request->SetString("url", request->GetString("url"));
@@ -173,9 +174,14 @@ class NativeNetworkAuthentication {
   void Tick(double now) {
     if (disposed_ || failed_) return;
     for (auto it = links_.begin(); it != links_.end();)
-      if (now >= it->second.deadline && !pending_.contains(it->first))
-        it = links_.erase(it);
-      else
+      if (now >= it->second.deadline && !pending_.contains(it->first)) {
+        // The server can still ask on a request that takes long. Its end is told here.
+        if (going && going(it->second.network)) {
+          it->second.deadline = std::numeric_limits<double>::infinity();
+          ++it;
+        } else
+          it = links_.erase(it);
+      } else
         ++it;
     size_t expired = 0;
     for (auto it = pending_.begin(); it != pending_.end();)
@@ -194,7 +200,10 @@ class NativeNetworkAuthentication {
   // A link only correlates a request in case a challenge arrives; it expires on
   // its own. A viewer handover treats links as resident, not as pending work.
   bool NeedsTick(bool viewer = false) const {
-    return !pending_.empty() || !attempts_.empty() || (!viewer && !links_.empty());
+    return !pending_.empty() || !attempts_.empty() ||
+           (!viewer && std::any_of(links_.begin(), links_.end(), [](const auto& link) {
+             return std::isfinite(link.second.deadline);
+           }));
   }
   bool failed() const { return failed_; }
   size_t pending() const { return pending_.size(); }

@@ -151,7 +151,7 @@ int main() {
   });
   assert(read && std::find(sent.begin(), sent.end(), "Fetch.continueRequest") == sent.end());
   paused.Clear();
-  // A still missing exact receipt fails on real owner close or original retention deadline.
+  // A still missing exact receipt fails on real owner close or 30 s after its request ended.
   for (bool close : {false, true}) {
     events.clear();
     now = 1;
@@ -176,7 +176,15 @@ int main() {
     if (close)
       missing.SessionDetached("child");
     else {
-      now = 30001;
+      // As long as the request is going its receipt may come.
+      now = 90000;
+      missing.Tick(now);
+      assert(!rejected);
+      missing.Event("Network.loadingFinished", Parse(R"({"requestId":"missing"})"), "child");
+      now += 29999;
+      missing.Tick(now);
+      assert(!rejected);
+      now += 1;
       missing.Tick(now);
     }
     assert(rejected);

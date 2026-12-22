@@ -371,6 +371,14 @@ else()
   target_link_libraries(suitecut-network-ownership-test libcef_lib libcef_dll_wrapper ${CEF_STANDARD_LIBS})
   set_target_properties(suitecut-network-ownership-test PROPERTIES BUILD_RPATH "$ORIGIN")
   add_test(NAME native-network-ownership COMMAND suitecut-network-ownership-test)
+  add_executable(suitecut-network-order-test tests/network_order_test.cc)
+  SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-network-order-test)
+  target_compile_options(suitecut-network-order-test PRIVATE -UNDEBUG)
+  target_include_directories(suitecut-network-order-test SYSTEM PRIVATE "${CEF_ROOT}")
+  target_link_libraries(suitecut-network-order-test libcef_lib libcef_dll_wrapper ${CEF_STANDARD_LIBS} OpenSSL::Crypto)
+  set_target_properties(suitecut-network-order-test PROPERTIES BUILD_RPATH "$ORIGIN")
+  add_test(NAME native-network-order COMMAND suitecut-network-order-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/network-events" "${suitecut_repository}/docs/internals/native-network-order.md")
   foreach(native_check IN ITEMS api-cookie-jar-cef cookie-filter http-header-text har-pages har-metadata har-response-provenance har-cookies har-cookie-expiry har-response-bytes har-byte-source har-post-mime context-har-routes context-har-routing http-cookie-projection http-request-policy response-body-reads response-streams private-response-session request-body-reads network-post-preparation network-post-controls network-post-routes route-fetch-policy worker-route-fetch har-post-receipt har-capture har-replay network-archives context-network-headers network-headers-merge context-settings network-authentication network-authentication-configuration http-storage-visitor network-fallback network-metadata network-response-details network-redirect-headers network-request-extra-order network-response-extras network-response-extra-order network-response-extra-handoff network-post-data network-body-controls network-body-publication network-body-transfers network-body-integration network-route-removals network-route-matchers network-worker-handoff network-session-handoff network-preflight-scope network-preflights network-preflight-routing network-preflight-parent-policy context-network-controls context-worker-network context-worker-network-nonce context-route-owners context-network-cursor context-worker-event-cursor websocket-controls websocket-predicates websocket-routing-lifecycle websocket-routes devtools-utf16 visibility-snapshot-reply page-error-controls element-state-controls selector-wait-controls handle-disposal-controls frame-element-controls query-selection-controls query-transfer-metadata owner-frame-controls owner-frame-document frame-metadata owner-frame-origin network-har-chronology network-har-reentrancy)
     string(REPLACE "-" "_" native_check_source "${native_check}")
     suitecut_engine_source(native_check_file ${native_check_source}_test.cc)
@@ -992,7 +1000,6 @@ foreach(unroute_check har_work_receipts context_unroute_waits context_unroute_al
 endforeach()
 
 # Requests of detached targets retire; a full response table evicts instead of failing.
-suitecut_check(network-request-rows CXX20 ASSERTS EXCEPTIONS STRICT SOURCES network/network_request_rows_test.cc)
 
 # Actual native C++ task/captured-state lifetime; no Engine idle capability.
 suitecut_check(accepted-task-work CXX20 ASSERTS EXCEPTIONS STRICT SOURCES work/accepted_task_work_test.cc)

@@ -1,274 +1,135 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include <cmath>
 #include <algorithm>
 #include <deque>
 #include <functional>
 #include <map>
 #include <memory>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
-#include "include/cef_parser.h"
+#include "include/cef_values.h"
 
 namespace suitecut {
-// ExtraInfo has a physical ID shared by every redirect hop and no URL/hop ID.
-// Match its receipt FIFO only to hops explicitly marked by protocol
-// redirectHasExtraInfo/hasExtraInfo. A late receipt can never become the next
-// hop's headers merely because that request is currently in the map. Request
-// and response receipts each use their own instance and native stream.
+// ExtraInfo names a request but not which of its redirect hops it is about, and no session that
+// could be relied on: a worker's come from the page, a moved iframe's from either side. Hand
+// receipts out in order to the hops that Chromium promised one for (redirectHasExtraInfo,
+// hasExtraInfo), so that a late one never becomes the next hop's headers. Request ids are unique
+// in the browser. Request and response receipts each use their own instance.
+//
+// What waits for a request that is still going has no deadline: a slow server answers when it
+// answers. Only what is left once it is over, or came for a request nobody reported, expires.
 class NativeNetworkResponseExtras {
  public:
   using Dict = CefRefPtr<CefDictionaryValue>;
   using Apply = std::function<void(const std::string&, Dict)>;
   using Missing = std::function<void(const std::string&, const std::string&)>;
-  NativeNetworkResponseExtras(Apply apply, Missing missing,
-                              std::function<void(const std::string&)> failure,
-                              std::string kind = "response")
-      : kind_(std::move(kind)),
-        apply_(std::move(apply)),
-        missing_(std::move(missing)),
-        failure_(std::move(failure)) {}
+  NativeNetworkResponseExtras(Apply apply, Missing missing, std::string kind = "response")
+      : kind_(std::move(kind)), apply_(std::move(apply)), missing_(std::move(missing)) {}
   ~NativeNetworkResponseExtras() { Clear(); }
-  bool Expect(const std::string& key, const std::string& logical, bool expected, double deadline) {
-    if (!Valid(key) || logical.empty())
-      return Fail("Invalid native " + kind_ + " ExtraInfo hop identity");
-    const auto canonical = Resolve(key);
-    if (canonical != key) return Expect(canonical, logical, expected, deadline);
-    if (!expected) return true;
-    auto found = chains_.find(key);
-    if (found != chains_.end() && found->second.seen.contains(logical)) return true;
-    const size_t cost = logical.size() * (expected ? 2 : 1);
-    if (!Ensure(key, deadline)) return false;
-    auto& chain = chains_.at(key);
-    chain.seen.insert(logical);
-    ++hops_;
-    chain.bytes += cost;
-    bytes_ += cost;
-    if (expected) chain.expected.push_back(logical);
-    Drain(key);
-    return true;
+  // The request was reported: what came before it waits as long as it lives.
+  void Live(const std::string& request) {
+    if (const auto found = chains_.find(request); found != chains_.end())
+      found->second.deadline = 0;
   }
-  bool Receive(const std::string& key, Dict headers, double deadline) {
-    if (!Valid(key) || !headers) return Fail("Invalid native " + kind_ + " ExtraInfo receipt");
-    const auto canonical = Resolve(key);
-    if (canonical != key) return Receive(canonical, headers, deadline);
-    auto wrapper = CefValue::Create();
-    wrapper->SetDictionary(headers->Copy(false));
-    const auto cost = CefWriteJSON(wrapper, JSON_WRITER_DEFAULT).ToString().size();
-    if (!Ensure(key, deadline)) return false;
-    auto& chain = chains_.at(key);
-    chain.receipts.push_back({headers->Copy(false), cost});
-    ++receipts_;
-    chain.bytes += cost;
-    bytes_ += cost;
-    Drain(key);
-    return true;
+  // Chromium promised a receipt for this hop.
+  void Expect(const std::string& request, const std::string& logical) {
+    if (closed_ || request.empty() || logical.empty()) return;
+    chains_[request].expected.push_back(logical);
+    Drain(request);
   }
-  void Complete(const std::string& key) {
-    const auto canonical = Resolve(key);
-    const auto found = chains_.find(canonical);
-    if (found == chains_.end()) {
-      DropAliases(canonical);
-      return;
-    }
-    found->second.complete = true;
-    Retire(canonical);
+  // A deadline of 0 is for a request that is still going.
+  void Receive(const std::string& request, Dict headers, double deadline) {
+    if (closed_ || request.empty() || !headers) return;
+    const auto [found, added] = chains_.try_emplace(request);
+    if (added) found->second.deadline = deadline;
+    found->second.receipts.push_back(headers->Copy(false));
+    Drain(request);
   }
-  // Only the existing native exact-ID handoff can create these aliases.
-  // ExtraInfo can stay on the original network observer after response/body
-  // ownership has migrated, including after the active request has finished.
-  bool Move(const std::string& old_key, const std::string& new_key, double deadline = 0) {
-    if (closed_) return false;
-    if (old_key == new_key) return true;
-    if (!Valid(old_key) || !Valid(new_key) || Resolve(old_key) != old_key ||
-        chains_.contains(new_key))
-      return Fail("Conflicting native " + kind_ + " ExtraInfo session handoff");
-    const auto chain = chains_.find(old_key);
-    const auto previous = aliases_.find(new_key);
-    if (previous != aliases_.end() && previous->second.target != old_key)
-      return Fail("Conflicting native " + kind_ + " ExtraInfo alias destination");
-    for (const auto& [key, alias] : aliases_)
-      if (alias.target == new_key)
-        return Fail("Conflicting native " + kind_ + " ExtraInfo canonical destination");
-    if (chain != chains_.end()) deadline = chain->second.deadline;
-    for (const auto& [key, alias] : aliases_)
-      if (alias.target == old_key)
-        deadline = deadline ? std::min(deadline, alias.deadline) : alias.deadline;
-    if (!std::isfinite(deadline) || deadline <= 0)
-      return Fail("Invalid native " + kind_ + " ExtraInfo handoff deadline");
-    size_t next = bytes_;
-    if (chain != chains_.end()) next = next - old_key.size() + new_key.size();
-    for (const auto& [key, alias] : aliases_)
-      if (alias.target == old_key && key != new_key)
-        next = next - alias.target.size() + new_key.size();
-    if (previous != aliases_.end()) next -= previous->first.size() + previous->second.target.size();
-    next += old_key.size() + new_key.size();
-    if (previous != aliases_.end()) aliases_.erase(previous);
-    for (auto& [key, alias] : aliases_)
-      if (alias.target == old_key) {
-        std::string target(new_key);
-        alias.target.swap(target);
-      }
-    aliases_.emplace(old_key, Alias{new_key, deadline});
-    if (chain != chains_.end()) {
-      auto moved = chains_.extract(chain);
-      std::string actual(new_key);
-      moved.key().swap(actual);
-      moved.mapped().bytes = moved.mapped().bytes - old_key.size() + new_key.size();
-      chains_.insert(std::move(moved));
-    }
-    bytes_ = next;
-    return true;
+  void Complete(const std::string& request, double deadline) {
+    if (const auto found = chains_.find(request); found != chains_.end())
+      found->second.deadline = deadline;
   }
-  void SessionClosed(const std::string& session) {
-    std::vector<std::string> keys;
-    for (const auto& [key, chain] : chains_)
-      if (key.starts_with(session + "\n")) keys.push_back(key);
+  // The session that would have brought them is closed.
+  void Abandon(const std::string& request) {
+    const auto chain = chains_.extract(request);
+    if (chain.empty()) return;
     const auto alive = alive_;
-    for (const auto& key : keys) {
-      Drop(key, "Actual " + kind_ + " ExtraInfo target closed");
+    for (const auto& logical : chain.mapped().expected) {
+      missing_(logical, "Native " + kind_ + " ExtraInfo session closed");
       if (!*alive) return;
     }
-    keys.clear();
-    for (const auto& [key, alias] : aliases_)
-      if (alias.target.starts_with(session + "\n")) keys.push_back(key);
-    for (const auto& key : keys) EraseAlias(key);
   }
   void Tick(double now) {
     std::vector<std::string> expired;
-    for (const auto& [key, chain] : chains_)
-      if (now >= chain.deadline) expired.push_back(key);
+    for (const auto& [request, chain] : chains_)
+      if (chain.deadline && now >= chain.deadline) expired.push_back(request);
     const auto alive = alive_;
-    for (const auto& key : expired) {
-      Drop(key, "Native " + kind_ + " ExtraInfo retention deadline exceeded");
-      if (!*alive) return;
+    for (const auto& request : expired) {
+      const auto found = chains_.find(request);
+      if (found == chains_.end()) continue;
+      const auto expected = std::move(found->second.expected);
+      chains_.erase(found);
+      for (const auto& logical : expected) {
+        missing_(logical, "Native " + kind_ + " ExtraInfo retention deadline exceeded");
+        if (!*alive) return;
+      }
     }
-    expired.clear();
-    for (const auto& [key, alias] : aliases_)
-      if (now >= alias.deadline) expired.push_back(key);
-    for (const auto& key : expired) EraseAlias(key);
   }
   void Clear() {
-    if (closed_) return;
     closed_ = true;
     *alive_ = false;
     chains_.clear();
-    aliases_.clear();
-    bytes_ = hops_ = receipts_ = 0;
   }
-  bool NeedsTick() const { return !chains_.empty() || !aliases_.empty(); }
-  size_t bytes() const { return bytes_; }
-  size_t hops() const { return hops_; }
-  size_t receipts() const { return receipts_; }
-  size_t aliases() const { return aliases_.size(); }
+  bool NeedsTick() const {
+    return std::any_of(chains_.begin(), chains_.end(),
+                       [](const auto& row) { return row.second.deadline != 0; });
+  }
+  size_t requests() const { return chains_.size(); }
+  size_t receipts() const {
+    size_t count = 0;
+    for (const auto& [request, chain] : chains_) count += chain.receipts.size();
+    return count;
+  }
+  // The whole state, for network_order_test.
+  std::string Text() const {
+    std::string out;
+    for (const auto& [request, chain] : chains_) {
+      out += request + (chain.deadline ? "!" : ":");
+      for (const auto& id : chain.expected) out += id + "?";
+      out += std::to_string(chain.receipts.size()) + ";";
+    }
+    return out;
+  }
 
  private:
-  struct Receipt {
-    Dict headers;
-    size_t cost;
-  };
+  // One of the two is always empty: they are matched as they come.
   struct Chain {
     std::deque<std::string> expected;
-    std::deque<Receipt> receipts;
-    std::set<std::string> seen;
-    size_t bytes = 0;
+    std::deque<Dict> receipts;
     double deadline = 0;
-    bool complete = false;
   };
-  struct Alias {
-    std::string target;
-    double deadline;
-  };
-  std::string Resolve(const std::string& key) const {
-    const auto found = aliases_.find(key);
-    return found == aliases_.end() ? key : found->second.target;
-  }
-  void EraseAlias(const std::string& key) {
-    const auto found = aliases_.find(key);
-    if (found == aliases_.end()) return;
-    bytes_ -= found->first.size() + found->second.target.size();
-    aliases_.erase(found);
-  }
-  void DropAliases(const std::string& target) {
-    std::vector<std::string> keys;
-    for (const auto& [key, alias] : aliases_)
-      if (alias.target == target) keys.push_back(key);
-    for (const auto& key : keys) EraseAlias(key);
-  }
-  static bool Valid(const std::string& key) { return !key.empty(); }
-  bool Fail(const std::string& error) {
-    auto failure = failure_;
-    failure(error);
-    return false;
-  }
-  bool Ensure(const std::string& key, double deadline) {
-    if (closed_) return false;
-    if (!std::isfinite(deadline) || deadline <= 0)
-      return Fail("Invalid native " + kind_ + " ExtraInfo retention deadline");
-    if (chains_.contains(key)) return true;
-    Chain chain;
-    chain.deadline = deadline;
-    chain.bytes = key.size();
-    bytes_ += key.size();
-    chains_.emplace(key, std::move(chain));
-    return true;
-  }
-  void Drain(const std::string& key) {
+  void Drain(const std::string& request) {
     const auto alive = alive_;
     while (*alive) {
-      const auto found = chains_.find(key);
-      if (found == chains_.end() || found->second.expected.empty() ||
-          found->second.receipts.empty())
-        break;
+      const auto found = chains_.find(request);
+      if (found == chains_.end()) return;
       auto& chain = found->second;
-      auto logical = std::move(chain.expected.front());
+      if (chain.expected.empty() || chain.receipts.empty()) {
+        if (chain.expected.empty() && chain.receipts.empty()) chains_.erase(found);
+        return;
+      }
+      const auto logical = std::move(chain.expected.front());
       chain.expected.pop_front();
-      auto receipt = std::move(chain.receipts.front());
+      const auto headers = std::move(chain.receipts.front());
       chain.receipts.pop_front();
-      const auto cost = logical.size() + receipt.cost;
-      chain.bytes -= cost;
-      bytes_ -= cost;
-      --receipts_;
-      auto apply = apply_;
-      apply(logical, receipt.headers);
-    }
-    if (*alive) Retire(key);
-  }
-  void Retire(const std::string& key) {
-    const auto found = chains_.find(key);
-    if (found == chains_.end() || !found->second.complete || !found->second.expected.empty() ||
-        !found->second.receipts.empty())
-      return;
-    bytes_ -= found->second.bytes;
-    hops_ -= found->second.seen.size();
-    chains_.erase(found);
-    DropAliases(key);
-  }
-  void Drop(const std::string& key, const std::string& error) {
-    const auto found = chains_.find(key);
-    if (found == chains_.end()) return;
-    auto expected = std::move(found->second.expected);
-    bytes_ -= found->second.bytes;
-    hops_ -= found->second.seen.size();
-    receipts_ -= found->second.receipts.size();
-    chains_.erase(found);
-    DropAliases(key);
-    const auto alive = alive_;
-    auto missing = missing_;
-    for (const auto& logical : expected) {
-      missing(logical, error);
-      if (!*alive) return;
+      apply_(logical, headers);
     }
   }
   const std::string kind_;
   Apply apply_;
   Missing missing_;
-  std::function<void(const std::string&)> failure_;
   std::map<std::string, Chain> chains_;
-  std::map<std::string, Alias> aliases_;
-  size_t bytes_ = 0, hops_ = 0, receipts_ = 0;
   bool closed_ = false;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };

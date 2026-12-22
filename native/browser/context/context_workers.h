@@ -66,6 +66,9 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
     std::function<PostReservation(int, const std::string&, const std::string&)> resource_post;
     std::function<void(const std::string&)> resource_closed;
     std::function<void(int, const std::string&, const std::string&, Dict)> resource_request;
+    // The end of a shared worker's own script. Only the worker's session is told of it, and only
+    // the page that asked for the script knows the request.
+    std::function<void(int, const std::string&, Dict)> script_ended;
     std::function<void(int, const std::string&, Dict)> resource_event;
     std::function<bool(int, const std::string&, HeaderApply, NetworkResult)> attach_headers;
     std::function<void(const std::string&)> detach_headers;

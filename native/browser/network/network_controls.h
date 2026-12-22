@@ -88,7 +88,11 @@ class NetworkControls {
     matchers_ = std::make_unique<NativeRouteMatcherSelections>(
         routes_, GlobalRouteCallbackLeases(), callback_scope_,
         [this](const auto&) { failure_("Native URL matcher has no actual pause projection"); });
-    authentication_ = std::make_unique<NativeNetworkAuthentication>(send_, failure_, wake_);
+    authentication_ = std::make_unique<NativeNetworkAuthentication>(
+        [this](const std::string& session, const std::string& method, Dict params, Result done) {
+          send_(session, method, params, std::move(done));
+        },
+        failure_, wake_);
     preflights_ = std::make_unique<NativeNetworkPreflights>(
         [this](const std::string& session, const std::string& method, Dict params, Result done,
                double deadline) {
@@ -96,7 +100,7 @@ class NetworkControls {
         },
         [this](Dict data, const std::string& session, NativeRouteRegistry::Plan plan,
                double deadline) { PauseReady(data, session, std::move(plan), deadline); },
-        failure_, wake_, now_, [this] { MaybeReleaseAdmittedPolicy(); });
+        wake_, now_, [this] { MaybeReleaseAdmittedPolicy(); });
     request_extras_ = std::make_unique<NativeNetworkResponseExtras>(
         [this](const std::string& id, Dict headers) {
           auto request = FindLogical(id);
@@ -125,7 +129,7 @@ class NetworkControls {
           FinishWaiters(*request);
           Settle(id);
         },
-        failure_, "request");
+        "request");
     response_extras_ = std::make_unique<NativeNetworkResponseExtras>(
         [this](const std::string& id, Dict headers) {
           auto request = FindLogical(id);
@@ -144,17 +148,54 @@ class NetworkControls {
           Publish(BaseEvent("requestupdated", *request));
           FinishWaiters(*request);
           Settle(id);
-        },
-        failure_);
+        });
 
     if (body_emit)
       bodies_ = std::make_unique<NativeNetworkBodyControls>(
           std::move(body_emit), [this](Dict event) { PublishReady(event); },
           [this](const std::string& error) { failure_(error); });
+    authentication_->going = [this](const std::string& native) { return Going(native); };
     authentication_->degraded = [this](const std::string& error) {
       if (degraded) degraded(error);
     };
     if (bodies_) bodies_->publication().degraded = authentication_->degraded;
+  }
+  // Everything this is told, in order, and everything it says, for a recording that
+  // network_order_test replays (scripts/record-network-events.py). Unset unless one is made.
+  using Trace = std::function<void(const char* what, const std::string& session, Dict data)>;
+  void SetTrace(Trace trace) {
+    trace_ = std::move(trace);
+    const auto traced = [this](const std::string& session, const std::string& method, Dict params,
+                               Result done) {
+      const auto number = std::to_string(++traced_);
+      auto data = CefDictionaryValue::Create();
+      data->SetString("number", number);
+      data->SetString("method", method);
+      if (params) {
+        params = params->Copy(false);
+        params->Remove("authChallengeResponse");  // It has the password.
+        data->SetDictionary("params", params);
+      }
+      trace_("sends", session, data);
+      return Result([this, session, number, done = std::move(done)](bool ok,
+                                                                    const std::string& error) {
+        Told("replied", session, {{"number", number}, {"ok", ok ? "1" : "0"}, {"error", error}});
+        done(ok, error);
+      });
+    };
+    send_ = [traced, send = std::move(send_)](const std::string& session, const std::string& method,
+                                              Dict params, Result done) {
+      done = traced(session, method, params, std::move(done));
+      send(session, method, params, std::move(done));
+    };
+    if (bounded_send_)
+      bounded_send_ = [traced, send = std::move(bounded_send_)](
+                          const std::string& session, const std::string& method, Dict params,
+                          Result done, double deadline) {
+        done = traced(session, method, params, std::move(done));
+        send(session, method, params, std::move(done), deadline);
+      };
+    Told("clock", "", {{"now", std::to_string(now_())}});
   }
   // Reports what a subcontrol dropped instead of failing the page.
   std::function<void(const std::string&)> degraded;
@@ -175,6 +216,27 @@ class NetworkControls {
   using PostReserve = NativeNetworkPostPreparation::Reserve;
   void SetRequestBodyReader(PostRead read, PostReserve reserve = {}) {
     if (disposed_ || post_reads_ || !bodies_ || !read) return;
+    read = [this, alive = alive_, read = std::move(read)](
+               const std::string& session, const std::string& request, double deadline,
+               NativeNetworkPostPreparation::Data data,
+               NativeNetworkPostPreparation::Receipt receipt) {
+      if (!trace_) return read(session, request, deadline, std::move(data), std::move(receipt));
+      const auto number = std::to_string(++traced_reads_);
+      Told("reads", session, {{"number", number}, {"requestId", request}});
+      read(
+          session, request, deadline,
+          [this, alive, session, number, data = std::move(data)](
+              bool ok, std::vector<uint8_t> bytes, bool text, const std::string& error) {
+            if (*alive)
+              Told("read", session,
+                   {{"number", number},
+                    {"ok", ok ? "1" : "0"},
+                    {"text", text ? "1" : "0"},
+                    {"size", std::to_string(bytes.size())}});
+            data(ok, std::move(bytes), text, error);
+          },
+          std::move(receipt));
+    };
     post_reads_ = std::make_unique<NativeNetworkPostPreparation>(
         bodies_->publication(), std::move(read), std::move(reserve),
         [this](const std::string& id, Dict fields, bool available,
@@ -198,10 +260,15 @@ class NetworkControls {
                 request.info->SetValue(name, fields->GetValue(name)->Copy());
             }
           };
-          if (auto request = FindLogical(id)) update(*request);
+          bool named = false;
+          if (auto request = FindLogical(id)) {
+            update(*request);
+            named = true;
+          }
           std::vector<std::string> resume;
           for (auto& [key, pause] : paused_)
             if (pause.request.logical_id == id) {
+              named = true;
               pause.har_post_attempted = true;
               if (fields->HasKey("postDataBase64")) pause.public_prepared = false;
               auto staged = pause.request;
@@ -236,12 +303,15 @@ class NetworkControls {
             ReplayPaused(key, "", std::move(done));
           }
           Settle(id);
+          return named;
         });
   }
   ~NetworkControls() {
     CancelAllRouteFetches();
     GlobalHARWorkLeases().ObserverUnavailable(callback_scope_);
     *alive_ = false;
+    // What still waited for a body is not told: whoever would hear it is going too.
+    disposed_ = true;
     if (post_reads_) post_reads_->Clear();
     GlobalRouteCallbackLeases().Close(callback_scope_);
   }
@@ -265,6 +335,7 @@ class NetworkControls {
       done(false, "Native authentication owner is closed or has pending challenges");
       return;
     }
+    Told("logins", "");
     authentication_->Set(std::move(provider));
     ConfigureAll([done = std::move(done)](bool ok, const std::string& error, const std::string&) {
       done(ok, error);
@@ -394,6 +465,7 @@ class NetworkControls {
     });
   }
   void SessionAttached(const std::string& session, Result done = {}, bool fetch_available = true) {
+    Told(fetch_available ? "attached" : "attached-network-only", session);
     if (authentication_->failed()) {
       if (done) done(false, "Native network owner awaits physical teardown");
       return;
@@ -447,69 +519,103 @@ class NetworkControls {
   // while migrating physical response/body ownership using target ID.
   bool WorkerScriptAttached(const std::string& target, const std::string& parent,
                             const std::string& child, const std::string& url) {
+    Told("worker-script", child, {{"parent", parent}, {"requestId", target}, {"url", url}});
     if (disposed_ || target.empty() || child.empty() || child == parent) return false;
     worker_parents_[child] = parent;
     authentication_->NetworkMoved(target, parent, child);
-    const auto old_key = parent + "\n" + target, new_key = child + "\n" + target;
-    const auto found = requests_.find(old_key);
-    if (found == requests_.end() || found->second.finished || found->second.url != url ||
-        requests_.contains(new_key))
+    const auto found = requests_.find(target);
+    if (found == requests_.end() || found->second.finished || found->second.session != parent ||
+        found->second.url != url)
       return false;
-    auto record = requests_.extract(found);
-    record.key() = new_key;
-    record.mapped().session = child;
-    logical_[record.mapped().logical_id] = new_key;
-    requests_.insert(std::move(record));
-    if (!request_extras_->Move(old_key, new_key, now_() + 30000) ||
-        !response_extras_->Move(old_key, new_key, now_() + 30000))
-      return false;
-    Publish(BaseEvent("requestupdated", requests_.at(new_key)));
+    found->second.session = child;
+    Publish(BaseEvent("requestupdated", found->second));
     return true;
   }
+  bool Going(const std::string& native) const {
+    const auto found = requests_.find(native);
+    return found != requests_.end() && !found->second.finished;
+  }
+  // A worker has the id of its script's request, which nothing else ends when the worker is gone
+  // before it runs.
+  void WorkerDestroyed(const std::string& target) {
+    Told("worker-destroyed", "", {{"requestId", target}});
+    EndRequests(
+        [&](const Request& request) {
+          return request.native_id == target && request.WorkerScript();
+        },
+        "Target closed");
+  }
+  // Told when a request goes on in another session, as a navigation's does when its document
+  // gets a process of its own.
   using SessionHandoff =
       std::function<void(const std::string&, const std::string&, const std::string&)>;
-  void SetSessionHandoff(
-      SessionHandoff handoff,
-      std::function<bool(const std::string&, const std::string&)> descendant = {}) {
-    session_handoff_ = std::move(handoff);
-    frame_descendant_ = std::move(descendant);
+  void SetSessionHandoff(SessionHandoff handoff) { session_handoff_ = std::move(handoff); }
+  void FrameSessionAttached(const std::string& child, const std::string& frame) {
+    Told("frame-session", child, {{"frameId", frame}});
+    frame_sessions_.insert(child);
   }
-  // Only iframe Target.attachedToTarget identities enter this graph.
-  // Network IDs are matched exactly and uniquely inside the observed frame scope.
-  bool FrameSessionAttached(const std::string& child, const std::string& parent,
-                            const std::string& frame) {
-    PruneFrameSessions();
-    if (child.empty() || frame.empty() || child == parent) {
-      failure_("Invalid native network frame session identity");
-      return false;
-    }
-    frame_sessions_[child] = {parent, frame, false};
-    return true;
+  // Told of each request that ends without an event: its id, the session it was in, and why.
+  void SetEnded(SessionHandoff ended) { ended_ = std::move(ended); }
+  // Chromium reports no end for a request whose document, frame or process is gone. These say so.
+  void FrameDocument(const std::string& frame, const std::string& loader,
+                     const std::string& session) {
+    Told("frame-document", session, {{"frameId", frame}, {"loaderId", loader}});
+    if (std::exchange(documents_[frame], loader) == loader) return;
+    removed_.erase(frame);
+    std::erase_if(unclaimed_, [&](const auto& row) {
+      const auto request = requests_.find(row.first);
+      return request != requests_.end() && request->second.loader == loader;
+    });
+    // The session that shows the document reports the rest of the navigation that brought it.
+    for (auto& [native, request] : requests_)
+      if (request.navigation && request.loader == loader && request.frame == frame &&
+          !request.finished) {
+        request.shown = true;
+        if (request.session != session) MoveRequest(request, session);
+        break;
+      }
+    // A navigation that has not committed stays: the browser process reports its end. What the
+    // frame asked for in another session does too, until that says that the frame left.
+    EndRequests(
+        [&](const Request& request) {
+          return request.frame == frame && request.session == session && !request.loader.empty() &&
+                 request.loader != loader && !MovesOn(request);
+        },
+        "Document replaced");
+    ExpectPassed(frame);
+  }
+  // |session| does not show the frame any more: another one does. This is the last it says of it.
+  void FrameLeft(const std::string& frame, const std::string& session) {
+    Told("frame-left", session, {{"frameId", frame}});
+    EndRequests(
+        [&](const Request& request) {
+          return request.frame == frame && request.session == session && !MovesOn(request);
+        },
+        "Document replaced");
   }
   void FrameRemoved(const std::string& frame) {
-    const SettleHold hold(*this);
-    std::vector<std::string> failed;
-    for (const auto& [key, request] : requests_)
-      if (!request.finished && request.frame == frame) failed.push_back(key);
-    std::vector<std::string> settled;
-    for (const auto& key : failed) {
-      auto& request = requests_.at(key);
-      request.finished = true;
-      request_extras_->Complete(key);
-      response_extras_->Complete(key);
-      request.error = "Frame detached";
-      settled.push_back(request.logical_id);
-      auto event = BaseEvent("requestfailed", request);
-      event->SetString("errorText", request.error);
-      Publish(event);
-      FinishWaiters(request);
-    }
-    for (const auto& id : settled) Settle(id);
-    PruneFrameSessions();
+    Told("frame-removed", "", {{"frameId", frame}});
+    documents_.erase(frame);
+    std::erase_if(removed_, [now = now_()](const auto& row) { return now >= row.second; });
+    removed_[frame] = now_() + 30000;
+    EndRequests([&](const Request& request) { return request.frame == frame; }, "Frame detached");
+  }
+  // An iframe's process died. Its session stays, and so does a navigation on its way to it.
+  void SessionCrashed(const std::string& session) {
+    Told("crashed", session);
+    EndRequests(
+        [&](const Request& request) { return request.session == session && !MovesOn(request); },
+        "Process crashed");
   }
   // Called only at the real target-detach boundary, before its retained
   // transport callbacks report closure. It does not settle a sent receipt.
   void InterceptionSessionClosed(const std::string& session) {
+    Told("closing", session);
+    CloseInterception(session);
+  }
+  void CloseInterception(const std::string& session) {
+    // Its unanswered commands fail next. That is not a failure to configure what is left.
+    sessions_.erase(session);
     matchers_->CancelOwner(session);
     preflights_->SessionClosed(session);
   }
@@ -525,8 +631,9 @@ class NetworkControls {
     for (const int owner : fetches) CancelRouteFetch(owner);
   }
   void SessionDetached(const std::string& session) {
+    Told("detached", session);
     const SettleHold hold(*this);
-    InterceptionSessionClosed(session);
+    CloseInterception(session);
     authentication_->SessionDetached(session);
     // A worker request may be intercepted on its real parent target. Its
     // request-session death cancels HTTP IO without pretending that parent
@@ -539,15 +646,9 @@ class NetworkControls {
         worker_fetches.push_back(owner);
     }
     for (const int owner : worker_fetches) CancelRouteFetch(owner);
-    const auto frame_session = frame_sessions_.find(session);
-    if (frame_session != frame_sessions_.end()) frame_session->second.detached = true;
-    sessions_.erase(session);
+    const bool frame = frame_sessions_.erase(session);
     network_only_sessions_.erase(session);
-    worker_parents_.erase(session);
-    if (frame_session == frame_sessions_.end()) {
-      request_extras_->SessionClosed(session);
-      response_extras_->SessionClosed(session);
-    }
+    const bool worker = worker_parents_.erase(session);
     for (auto it = rejected_.begin(); it != rejected_.end();) {
       if (it->second.session == session)
         it = rejected_.erase(it);
@@ -564,23 +665,26 @@ class NetworkControls {
       } else
         ++it;
     }
-    std::vector<std::string> failed;
-    for (const auto& [key, request] : requests_)
-      if (request.session == session && !request.finished &&
-          !(frame_session != frame_sessions_.end() && SessionCovers(session, request.frame)))
-        failed.push_back(key);
-    std::vector<std::string> settled;
-    for (const auto& key : failed) {
-      auto& request = requests_.at(key);
-      request.finished = true;
-      request.error = "Target closed";
-      settled.push_back(request.logical_id);
-      auto event = BaseEvent("requestfailed", request);
-      event->SetString("errorText", request.error);
-      Publish(event);
-      FinishWaiters(request);
+    // A frame that leaves its process takes a navigation along: the session that shows the new
+    // document reports the rest of it.
+    EndRequests(
+        [&](const Request& request) {
+          return request.session == session && !(frame && MovesOn(request));
+        },
+        "Target closed");
+    if (frame)
+      for (const auto& [id, loader] : documents_) ExpectPassed(id);
+    // Headers of what just failed are not waited for. Those of a request that had ended are:
+    // Chromium sends what is left on the session that the frame has next, and those of a worker's
+    // requests on its parent.
+    if (worker) return;
+    std::vector<std::string> abandoned;
+    for (const auto& [native, request] : requests_)
+      if (request.session == session && request.given_up) abandoned.push_back(native);
+    for (const auto& native : abandoned) {
+      request_extras_->Abandon(native);
+      response_extras_->Abandon(native);
     }
-    for (const auto& id : settled) Settle(id);
   }
   // Only real Source/broker OnBeforeClose may invoke this. Generic Clear,
   // logical cancellation and renderer loss are not a channel-close receipt.
@@ -611,7 +715,7 @@ class NetworkControls {
     requests_.clear();
     logical_.clear();
     released_.clear();
-    released_keys_.clear();
+    released_natives_.clear();
     deferred_.clear();
     waiters_.clear();
     history_.clear();
@@ -619,8 +723,12 @@ class NetworkControls {
     network_only_sessions_.clear();
     worker_parents_.clear();
     frame_sessions_.clear();
+    documents_.clear();
+    early_.clear();
+    removed_.clear();
+    unclaimed_.clear();
     session_handoff_ = {};
-    frame_descendant_ = {};
+    ended_ = {};
     upload_bytes_ = 0;
     if (page_removals_) page_removals_->Clear();
   }
@@ -654,8 +762,9 @@ class NetworkControls {
     return (route_fetch_physical_ && *route_fetch_physical_) || matchers_->pending() ||
            page_removals_->pending() || preflights_->NeedsTick() ||
            (!viewer && (request_extras_->NeedsTick() || response_extras_->NeedsTick())) ||
-           authentication_->NeedsTick(viewer) || !paused_.empty() || !rejected_.empty() ||
-           !waiters_.empty() || (bodies_ && bodies_->publication().NeedsTick());
+           !unclaimed_.empty() || authentication_->NeedsTick(viewer) || !paused_.empty() ||
+           !rejected_.empty() || !waiters_.empty() ||
+           (bodies_ && bodies_->publication().NeedsTick());
   }
   // Aborts a Fetch pause this owner cannot route. Retain physical
   // interception ownership until Chromium acknowledges rejection.
@@ -685,7 +794,7 @@ class NetworkControls {
     params->SetString("requestId", fetch);
     params->SetString("errorReason", "BlockedByClient");
     send_(session, "Fetch.failRequest", params,
-          [this, key, work, reason](bool ok, const std::string& error) {
+          [this, key, work, reason](bool ok, const std::string&) {
             if (work) {
               work->Failed(reason);
               if (ok) work->TerminalACK();
@@ -693,11 +802,7 @@ class NetworkControls {
             if (disposed_) return;
             const auto found = rejected_.find(key);
             if (found == rejected_.end()) return;
-            if (!ok) {
-              found->second.failure_reported = true;
-              failure_("Could not reject native intercepted request: " + error);
-              return;
-            }
+            // Refused because the request is gone, which is what was asked for.
             rejected_.erase(found);
             if (routes_.empty() && !matchers_->pending() && paused_.empty() && rejected_.empty())
               ConfigureAll([this](bool success, const std::string& reason, const std::string&) {
@@ -717,6 +822,17 @@ class NetworkControls {
     if (!*alive || disposed_) return;
     response_extras_->Tick(now);
     if (!*alive || disposed_) return;
+    std::set<std::string> unclaimed;
+    for (const auto& [native, deadline] : unclaimed_)
+      if (now >= deadline) unclaimed.insert(native);
+    if (!unclaimed.empty() || (bodies_ && bodies_->publication().NeedsTick()))
+      Told("time", "", {{"now", std::to_string(now)}});
+    if (!unclaimed.empty()) {
+      EndRequests([&](const Request& request) { return unclaimed.contains(request.native_id); },
+                  "Request abandoned");
+      for (const auto& native : unclaimed) unclaimed_.erase(native);
+      if (!*alive || disposed_) return;
+    }
     authentication_->Tick(now);
     if (!*alive || disposed_ || authentication_->failed()) return;
     for (auto& [key, rejection] : rejected_)
@@ -767,6 +883,7 @@ class NetworkControls {
       Publish(event);
       if (!*alive || disposed_) return;
     }
+    if (!expired.empty()) MaybeReleaseAdmittedPolicy();
     if (bodies_) bodies_->publication().Tick(now);
     if (!*alive || disposed_) return;
     page_removals_->Tick();
@@ -782,9 +899,7 @@ class NetworkControls {
     output->SetDouble("networkClassifyingBytes", double(preflights_->bytes()));
     output->SetInt("nativeClassifyingPauses", int(NativeNetworkPreflights::global_pending()));
     output->SetDouble("nativeClassifyingBytes", double(NativeNetworkPreflights::global_bytes()));
-    output->SetDouble("networkResponseHeaderBytes", double(response_extras_->bytes()));
-    output->SetInt("networkResponseHeaderHops", int(response_extras_->hops()));
-    output->SetInt("networkResponseHeaderAliases", int(response_extras_->aliases()));
+    output->SetInt("networkResponseHeaderChains", int(response_extras_->requests()));
     output->SetInt("networkResponseHeaderReceipts", int(response_extras_->receipts()));
     output->SetInt("networkPostPreparations",
                    post_reads_ ? static_cast<int>(post_reads_->pending()) : 0);
@@ -817,14 +932,13 @@ class NetworkControls {
     output->SetInt("networkPaused", static_cast<int>(paused_.size() + rejected_.size()));
     output->SetInt("networkRejectedPauses", static_cast<int>(rejected_.size()));
     output->SetDouble("networkPausedMetadataBytes", static_cast<double>(PausedMetadataBytes()));
-    output->SetDouble("networkPendingHeaderBytes", static_cast<double>(request_extras_->bytes()));
-    output->SetInt("networkRequestHeaderHops", int(request_extras_->hops()));
+    output->SetInt("networkRequestHeaderChains", int(request_extras_->requests()));
     output->SetInt("networkRequestHeaderReceipts", int(request_extras_->receipts()));
-    output->SetInt("networkRequestHeaderAliases", int(request_extras_->aliases()));
     output->SetInt("networkWaiters", static_cast<int>(waiters_.size()));
     output->SetInt("networkJournal", static_cast<int>(history_.size()));
   }
   void Event(const std::string& method, Dict data, const std::string& session) {
+    if (trace_) trace_(method.c_str(), session, data);
     if (disposed_ || authentication_->failed()) return;
     const SettleHold hold(*this);
     if (method == "Fetch.authRequired") {
@@ -837,36 +951,22 @@ class NetworkControls {
     }
     const auto native_id = data->GetString("requestId").ToString();
     if (native_id.empty()) return;
-    auto key = session + "\n" + native_id;
-    if (method != "Network.requestWillBeSent" && !requests_.contains(key)) {
-      const auto original =
-          FindFrameRequest(native_id, session, data->GetString("frameId").ToString());
-      if (!original.empty()) {
-        if (method == "Network.responseReceived" || method == "Network.dataReceived" ||
-            method == "Network.loadingFinished" || method == "Network.loadingFailed") {
-          if (!MoveFrameRequest(original, key, session)) return;
-        } else
-          key = original;
+    const auto current = requests_.find(native_id);
+    const bool going = current != requests_.end() && !current->second.finished;
+    if (method == "Network.responseReceivedExtraInfo" ||
+        method == "Network.requestWillBeSentExtraInfo") {
+      auto& extras =
+          method == "Network.responseReceivedExtraInfo" ? *response_extras_ : *request_extras_;
+      if (const auto headers = data->GetDictionary("headers")) {
+        extras.Receive(native_id, headers, going ? 0 : now_() + 30000);
+        wake_();
       }
+      return;
     }
+    if (going && current->second.session != session && method != "Network.requestWillBeSent")
+      MoveRequest(current->second, session);
     if (method == "Network.loadingFinished" || method == "Network.loadingFailed")
       authentication_->NetworkFinished(session, native_id);
-    if (method == "Network.responseReceivedExtraInfo") {
-      const auto headers = data->GetDictionary("headers");
-      if (headers) {
-        response_extras_->Receive(key, headers, now_() + 30000);
-        wake_();
-      }
-      return;
-    }
-    if (method == "Network.requestWillBeSentExtraInfo") {
-      const auto headers = data->GetDictionary("headers");
-      if (headers) {
-        request_extras_->Receive(key, headers, now_() + 30000);
-        wake_();
-      }
-      return;
-    }
     if (method == "Network.requestWillBeSent") {
       auto ancestor = session;
       for (std::set<std::string> seen{session};;) {
@@ -877,22 +977,19 @@ class NetworkControls {
       }
       auto info = data->GetDictionary("request");
       if (!info) return;
+      // Reported after its frame or its session took it along.
+      if (!going && data->HasKey("redirectResponse") && Over(native_id)) return;
       std::string redirected;
-      const auto previous = requests_.find(key);
-      if (previous != requests_.end() && data->HasKey("redirectResponse")) {
-        auto& old = previous->second;
+      if (going && data->HasKey("redirectResponse")) {
+        auto& old = current->second;
         if (post_reads_) post_reads_->Invalidate(old.logical_id);
         old.response = Response(data->GetDictionary("redirectResponse"), old);
         old.response_headers_expected = data->GetBool("redirectHasExtraInfo");
         old.response_headers_ready = !old.response_headers_expected;
         old.request_headers_expected = old.response_headers_expected;
         old.request_headers_ready = !old.request_headers_expected;
-        if (!request_extras_->Expect(key, old.logical_id, old.request_headers_expected,
-                                     now_() + 30000))
-          return;
-        if (!response_extras_->Expect(key, old.logical_id, old.response_headers_expected,
-                                      now_() + 30000))
-          return;
+        if (old.request_headers_expected) request_extras_->Expect(native_id, old.logical_id);
+        if (old.response_headers_expected) response_extras_->Expect(native_id, old.logical_id);
         Publish(BaseEvent("response", old));
         old.finished = true;
         Publish(BaseEvent("requestfinished", old));
@@ -900,18 +997,22 @@ class NetworkControls {
         redirected = old.logical_id;
         // Keep the genuine old logical response while its explicitly expected
         // receipt may arrive.
-        const auto history = key + "\nredirect:" + old.logical_id;
-        auto previous_node = requests_.extract(previous);
+        const auto history = native_id + "\nredirect:" + old.logical_id;
+        auto previous_node = requests_.extract(current);
         std::string stored(history);
         previous_node.key().swap(stored);
         logical_[previous_node.mapped().logical_id] = history;
         requests_.insert(std::move(previous_node));
+      } else if (going) {
+        // Started again without having ended.
+        EndRequest(current->second, "Request replaced");
       }
       Request request;
       request.native_id = native_id;
       request.session = session;
       request.logical_id = std::to_string(++request_serial_);
       request.frame = data->GetString("frameId").ToString();
+      request.loader = data->GetString("loaderId").ToString();
       request.method = info->GetString("method").ToString();
       request.url = info->GetString("url").ToString();
       request.info = info->Copy(false);
@@ -933,47 +1034,71 @@ class NetworkControls {
       request.navigation = request.resource == "Document";
       request.redirected_from = redirected;
       for (const auto& [route, pause] : paused_)
-        if (pause.request.native_id == native_id && pause.request.session == session &&
-            pause.request.intercepted_policy)
+        if (pause.request.native_id == native_id && pause.request.intercepted_policy) {
           request.intercepted_policy = true;
+        }
+      if (const auto early = early_.find(native_id); early != early_.end()) {
+        // Held already: what is held from here on is the hop after it.
+        auto& urls = early->second.urls;
+        if (request.WorkerScript()) {
+          request.held = true;
+          for (size_t i = 1; i < urls.size(); ++i) ExpectUnreported(native_id);
+          urls.clear();
+        } else if (urls.front() == request.url) {
+          request.held = true;
+          urls.pop_front();
+        }
+        if (urls.empty()) early_.erase(early);
+      }
       request.wall_time = Number(data, "wallTime") * 1000;
       request.timestamp = Number(data, "timestamp");
       auto initiator = data->GetDictionary("initiator");
       request.preflight = initiator && initiator->GetString("type") == "preflight";
       if (request.preflight)
         request.preflight_parent = initiator->GetString("requestId").ToString();
-      auto previous_record = requests_.find(key);
-      if (previous_record != requests_.end()) Unindex(previous_record->second.logical_id, key);
-      logical_[request.logical_id] = key;
-      requests_[key] = std::move(request);
-      for (const auto& [route, pause] : paused_)
-        if (pause.request.intercepted_policy && pause.request.native_id == native_id &&
-            RouteRequest(native_id, pause.session) == &requests_.at(key))
-          requests_.at(key).intercepted_policy = true;
-      const auto logical = requests_.at(key).logical_id;
+      if (const auto replaced = requests_.find(native_id); replaced != requests_.end())
+        Unindex(replaced->second.logical_id, native_id);
+      const auto logical = request.logical_id;
+      const auto parent = request.preflight_parent;
+      logical_[logical] = native_id;
+      requests_[native_id] = std::move(request);
+      request_extras_->Live(native_id);
+      response_extras_->Live(native_id);
       if (read_post) post_reads_->Prepare(logical, session, native_id, now_() + 30000);
-      Publish(BaseEvent("request", requests_.at(key)));
+      Publish(BaseEvent("request", requests_.at(native_id)));
       if (read_post) post_reads_->Start(logical);
       ResolvePreflights();
       if (!redirected.empty()) Settle(redirected);
+      // Its own request is reported next, or never.
+      const bool orphan = !parent.empty() && !Known(parent);
+      const bool over = !orphan && !parent.empty() && Over(parent);
+      if (orphan || over || Late(requests_.at(native_id))) {
+        unclaimed_.emplace(native_id, now_() + (over ? 0 : 30000));
+        wake_();
+      }
+      std::erase_if(unclaimed_, [&](const auto& row) {
+        const auto check = requests_.find(row.first);
+        return check == requests_.end() || check->second.preflight_parent == native_id;
+      });
     } else {
-      auto found = requests_.find(key);
-      if (found == requests_.end()) return;
-      auto& request = found->second;
+      if (!going) return;
+      auto& request = current->second;
       if (method == "Network.responseReceived") {
+        // A multipart image is answered again with every part; its headers came with the first.
+        const bool first = !request.response;
         request.response = Response(data->GetDictionary("response"), request);
         const auto resource = data->GetString("type").ToString();
         if (!resource.empty()) request.resource = resource;
-        request.response_headers_expected = data->GetBool("hasExtraInfo");
-        request.response_headers_ready = !request.response_headers_expected;
-        request.request_headers_expected = request.response_headers_expected;
-        request.request_headers_ready = !request.request_headers_expected;
-        if (!request_extras_->Expect(key, request.logical_id, request.request_headers_expected,
-                                     now_() + 30000))
-          return;
-        if (!response_extras_->Expect(key, request.logical_id, request.response_headers_expected,
-                                      now_() + 30000))
-          return;
+        if (first) {
+          request.response_headers_expected = data->GetBool("hasExtraInfo");
+          request.response_headers_ready = !request.response_headers_expected;
+          request.request_headers_expected = request.response_headers_expected;
+          request.request_headers_ready = !request.request_headers_expected;
+          if (request.request_headers_expected)
+            request_extras_->Expect(native_id, request.logical_id);
+          if (request.response_headers_expected)
+            response_extras_->Expect(native_id, request.logical_id);
+        }
         Publish(BaseEvent("response", request));
         FinishWaiters(request);
       } else if (method == "Network.loadingFinished" || method == "Network.loadingFailed") {
@@ -985,16 +1110,12 @@ class NetworkControls {
           const auto blocked = data->GetString("blockedReason").ToString();
           request.blocked_reason = blocked;
           if (blocked == "mixed-content") request.error = blocked;
-          // No response marker exists for this failed final hop.
-          // All previous redirect hops are already marked, so any remaining
-          // FIFO receipt belongs to this last request. Its absence is optional:
-          // return observed partial headers without claiming an emitted receipt.
-          if (!request.response &&
-              !request_extras_->Expect(key, request.logical_id, true, now_() + 30000))
-            return;
         }
-        request_extras_->Complete(key);
-        response_extras_->Complete(key);
+        // It was promised nothing. Every earlier hop was, so what is left, or still comes, is
+        // its own.
+        if (!request.response) request_extras_->Expect(native_id, request.logical_id);
+        early_.erase(native_id);
+        CompleteExtras(request);
         auto event =
             BaseEvent(request.error.empty() ? "requestfinished" : "requestfailed", request);
         if (!request.error.empty()) event->SetString("errorText", request.error);
@@ -1002,6 +1123,7 @@ class NetworkControls {
         Publish(event);
         FinishWaiters(request);
         Settle(logical);
+        EndPreflights(native_id);
       }
     }
     MaybeReleaseAdmittedPolicy();
@@ -1014,6 +1136,7 @@ class NetworkControls {
     const bool accepted = stage == "received"
                               ? bodies_->publication().Received(id)
                               : stage == "taken" && bodies_->publication().Taken(id);
+    Told("body", "", {{"number", token}, {"stage", stage}});
     if (accepted) wake_();
     return accepted;
   }
@@ -1027,6 +1150,7 @@ class NetworkControls {
       done(false, "Native network owner awaits physical teardown", "");
       return;
     }
+    if (trace_) trace_("command", "", config);
     const auto action = config->GetString("action").ToString();
     if (config->HasKey("callbackScope")) {
       if (config->GetType("callbackScope") != VTYPE_STRING ||
@@ -1285,6 +1409,7 @@ class NetworkControls {
   }
 
  private:
+  friend struct NetworkControlsView;  // network_order_test reads the whole state.
   struct RouteFetchPending {
     std::string route;
     Done done;
@@ -1369,86 +1494,101 @@ class NetworkControls {
   std::function<void(int)> cancel_route_fetch_;
   std::map<int, RouteFetchPending> route_fetch_pending_;
   std::shared_ptr<std::atomic_size_t> route_fetch_physical_;
-  struct FrameSession {
-    std::string parent, frame;
-    bool detached = false;
-  };
-  bool SessionCovers(const std::string& session, const std::string& frame) const {
-    if (frame.empty()) return false;
-    if (session.empty()) return true;
-    const auto owner = frame_sessions_.find(session);
-    if (owner == frame_sessions_.end()) return false;
-    return owner->second.frame == frame ||
-           (frame_descendant_ && frame_descendant_(frame, owner->second.frame));
-  }
-  std::string FindFrameRequest(const std::string& native, const std::string& session,
-                               const std::string& frame) {
-    if (!session.empty() && !frame_sessions_.contains(session)) return {};
-    std::string selected;
-    for (const auto& [key, request] : requests_) {
-      if (request.finished || request.native_id != native ||
-          (!frame.empty() && request.frame != frame) ||
-          !SessionCovers(request.session, request.frame) || !SessionCovers(session, request.frame))
-        continue;
-      if (!selected.empty()) {
-        failure_("Ambiguous native network request session handoff");
-        return {};
-      }
-      selected = key;
-    }
-    return selected;
-  }
-  bool MoveFrameRequest(const std::string& old_key, const std::string& new_key,
-                        const std::string& session) {
-    auto record = requests_.extract(old_key);
-    if (record.empty() || requests_.contains(new_key)) {
-      if (!record.empty()) Unindex(record.mapped().logical_id, old_key);
-      failure_("Conflicting native network request session handoff");
-      return false;
-    }
-    const auto previous = record.mapped().session, native = record.mapped().native_id;
-    record.key() = new_key;
-    record.mapped().session = session;
-    logical_[record.mapped().logical_id] = new_key;
-    if (record.mapped().response) record.mapped().response->SetString("session", session);
-    requests_.insert(std::move(record));
-    if (!request_extras_->Move(old_key, new_key, now_() + 30000) ||
-        !response_extras_->Move(old_key, new_key, now_() + 30000))
-      return false;
-    authentication_->NetworkMoved(native, previous, session);
-    if (session_handoff_) session_handoff_(native, previous, session);
-    auto& request = requests_.at(new_key);
+  struct Request;
+  void MoveRequest(Request& request, const std::string& session) {
+    const auto previous = std::exchange(request.session, session);
+    if (request.response) request.response->SetString("session", session);
+    authentication_->NetworkMoved(request.native_id, previous, session);
+    if (session_handoff_) session_handoff_(request.native_id, previous, session);
     Publish(BaseEvent("requestupdated", request));
-    PruneFrameSessions();
-    return true;
   }
-  void PruneFrameSessions() {
-    const auto bound = frame_sessions_.size();
-    for (size_t pass = 0; pass <= bound; ++pass) {
-      bool removed = false;
-      for (auto it = frame_sessions_.begin(); it != frame_sessions_.end();) {
-        bool retained = !it->second.detached;
-        if (!retained)
-          for (const auto& [key, request] : requests_)
-            if (!request.finished && request.session == it->first) {
-              retained = true;
-              break;
-            }
-        if (!retained)
-          for (const auto& [child, owner] : frame_sessions_)
-            if (owner.parent == it->first) {
-              retained = true;
-              break;
-            }
-        if (retained)
-          ++it;
-        else {
-          it = frame_sessions_.erase(it);
-          removed = true;
-        }
-      }
-      if (!removed) break;
+  void CompleteExtras(const Request& request) {
+    request_extras_->Complete(request.native_id, now_() + 30000);
+    response_extras_->Complete(request.native_id, now_() + 30000);
+  }
+  void EndRequest(Request& request, const std::string& reason) {
+    request.finished = request.given_up = true;
+    request.error = reason;
+    CompleteExtras(request);
+    auto event = BaseEvent("requestfailed", request);
+    event->SetString("errorText", reason);
+    const auto logical = request.logical_id, native = request.native_id;
+    early_.erase(native);
+    authentication_->NetworkFinished(request.session, native);
+    if (ended_) ended_(native, request.session, reason);
+    Publish(event);
+    FinishWaiters(request);
+    Settle(logical);
+    EndPreflights(native);
+  }
+  void EndRequests(const std::function<bool(const Request&)>& which, const std::string& reason) {
+    const SettleHold hold(*this);
+    std::vector<std::string> ending;
+    for (const auto& [native, request] : requests_)
+      if (!request.finished && which(request)) ending.push_back(native);
+    for (const auto& native : ending)
+      if (const auto found = requests_.find(native);
+          found != requests_.end() && !found->second.finished)
+        EndRequest(found->second, reason);
+    MaybeReleaseAdmittedPolicy();
+  }
+  // Chromium does not say that a preflight ended when its request was called off.
+  void EndPreflights(const std::string& parent) {
+    std::vector<std::string> ending;
+    for (const auto& [native, request] : requests_)
+      if (!request.finished && request.preflight && request.preflight_parent == parent)
+        ending.push_back(native);
+    for (const auto& native : ending) {
+      unclaimed_.erase(native);
+      if (const auto found = requests_.find(native); found != requests_.end())
+        EndRequest(found->second, "Request ended");
     }
+  }
+  // Reported after its document was replaced or its frame removed, which another session or
+  // process told us first. Or before its document is shown, if that is still to come.
+  // A navigation that its session does not show yet: another session may, and reports the rest.
+  bool MovesOn(const Request& request) const { return request.navigation && !request.shown; }
+  static uint64_t Serial(const std::string& logical) {
+    uint64_t serial = 0;
+    std::from_chars(logical.data(), logical.data() + logical.size(), serial);
+    return serial;
+  }
+  // The serial of the navigation that brought a document. None for one that needed no request.
+  uint64_t Brought(const std::string& loader) const {
+    if (const auto going = requests_.find(loader); going != requests_.end())
+      return Serial(going->second.logical_id);
+    const auto released = released_natives_.find(loader);
+    return released == released_natives_.end() ? 0 : Serial(released->second);
+  }
+  // Navigations whose session closed, while the frame shows what was asked for after them, or
+  // what needed no request. Their session can have shown their document, and closed before it
+  // said so. If another does, that is still to be heard.
+  void ExpectPassed(const std::string& frame) {
+    const auto shown = documents_.find(frame);
+    if (shown == documents_.end()) return;
+    const auto brought = Brought(shown->second);
+    for (const auto& [native, request] : requests_)
+      if (request.frame == frame && MovesOn(request) && !request.finished &&
+          !sessions_.contains(request.session) &&
+          (!brought || Serial(request.logical_id) < brought) &&
+          unclaimed_.emplace(native, now_() + 30000).second)
+        wake_();
+  }
+  bool Late(const Request& request) const {
+    if (request.frame.empty()) return false;
+    if (const auto removed = removed_.find(request.frame);
+        removed != removed_.end() && now_() < removed->second)
+      return true;
+    const auto shown = documents_.find(request.frame);
+    return !request.navigation && !request.loader.empty() && shown != documents_.end() &&
+           shown->second != request.loader;
+  }
+  bool Known(const std::string& native) const {
+    return requests_.contains(native) || released_natives_.contains(native);
+  }
+  bool Over(const std::string& native) const {
+    const auto found = requests_.find(native);
+    return found != requests_.end() ? found->second.finished : released_natives_.contains(native);
   }
   void DropReplay(const std::string& id) {
     if (id.empty()) {
@@ -1597,13 +1737,18 @@ class NetworkControls {
   struct Request {
     std::string logical_id, native_id, session, frame, method, url, resource, redirected_from,
         error, blocked_reason, request_header_error;
-    std::string response_header_error, preflight_parent;
+    std::string response_header_error, preflight_parent, loader;
     Dict info, response;
-    bool finished = false, navigation = false, preflight = false, intercepted_policy = false,
-         route_selection_complete = false, route_selection_failed = false,
-         request_headers_ready = false, request_headers_expected = false,
-         response_headers_ready = false, response_headers_expected = false;
+    // Held: this hop was given to the interceptor, which holds each hop once. Shown: a navigation
+    // whose document its session shows. Given up: Chromium did not report its end.
+    bool held = false, shown = false, given_up = false, finished = false, navigation = false,
+         preflight = false, intercepted_policy = false, route_selection_complete = false,
+         route_selection_failed = false, request_headers_ready = false,
+         request_headers_expected = false, response_headers_ready = false,
+         response_headers_expected = false;
     double wall_time = 0, timestamp = 0, end_time = -1, encoded = 0;
+    // Chromium names no document for a worker's own script, and does not report its redirects.
+    bool WorkerScript() const { return resource == "Script" && loader.empty(); }
   };
   struct Paused {
     std::string fetch_id, session;
@@ -1657,6 +1802,13 @@ class NetworkControls {
                (pause.overrides ? Json(pause.overrides).size() : 0) +
                (pause.har_info ? Json(pause.har_info).size() : 0);
     return bytes;
+  }
+  void Told(const char* what, const std::string& session,
+            std::initializer_list<std::pair<const char*, std::string>> fields = {}) const {
+    if (!trace_) return;
+    auto data = CefDictionaryValue::Create();
+    for (const auto& [name, value] : fields) data->SetString(name, value);
+    trace_(what, session, data);
   }
   // Logical id -> requests_ key. Released or replaced ids are unknown here.
   Request* FindLogical(const std::string& id) {
@@ -1719,7 +1871,7 @@ class NetworkControls {
     requests_.erase(found);
     logical_.erase(indexed);
     deferred_.erase(id);
-    released_keys_.insert_or_assign(answer.session + "\n" + answer.native_id, id);
+    released_natives_.insert_or_assign(answer.native_id, id);
     // With no request reads the answer has one reader left: a late preflight asking whether
     // its released parent's route selection failed.
     if (request_reads_ || answer.route_selection_failed)
@@ -1838,6 +1990,7 @@ class NetworkControls {
       return !waiter.second.event.empty();
     });
     auto json = waiting ? Json(data) : std::string();
+    if (trace_) trace_("says", "", data);
     if (request_reads_) history_.push_back(data->Copy(false));
     emit_(data);
     std::vector<int> matches;
@@ -1951,6 +2104,8 @@ class NetworkControls {
                              !rejected_.empty() || preflights_->pending() ||
                              HasAdmittedParentPolicy();
     const bool active = intercepted || authentication_->enabled();
+    // What still needs it lets go of it when it ends.
+    if (intercepted && routes_.empty()) retained_admission_ = true;
     if (network_only_sessions_.contains(session)) {
       auto cache = CefDictionaryValue::Create();
       cache->SetBool("cacheDisabled", intercepted);
@@ -2017,8 +2172,9 @@ class NetworkControls {
     auto batch = std::make_shared<Batch>(Batch{sessions_.size(), true, "", std::move(done)});
     const auto snapshot = sessions_;
     for (const auto& session : snapshot)
-      apply(session, [batch](bool success, const std::string& error) {
-        if (!success) {
+      apply(session, [this, session, batch](bool success, const std::string& error) {
+        // A session that closed meanwhile needs nothing any more.
+        if (!success && (disposed_ || sessions_.contains(session))) {
           batch->success = false;
           batch->error = error;
         }
@@ -2039,21 +2195,30 @@ class NetworkControls {
         },
         std::move(done));
   }
-  Request* RouteRequest(const std::string& native_id, const std::string& fetch_session) {
-    const auto exact = requests_.find(fetch_session + "\n" + native_id);
-    if (exact != requests_.end()) return &exact->second;
-    // Fetch may be delivered by a page ancestor while worker Network events
-    // retain their child session. Correlate only real request IDs and
-    // the recorded target-parent graph; URLs never establish ownership.
-    for (auto& [key, request] : requests_) {
-      if (request.native_id != native_id) continue;
-      auto session = request.session;
-      for (std::set<std::string> seen{session};;) {
-        const auto parent = worker_parents_.find(session);
-        if (parent == worker_parents_.end() || !seen.insert(parent->second).second) break;
-        session = parent->second;
-        if (session == fetch_session) return &request;
-      }
+  // The interceptor of a page reports its workers' requests too: the id says which it is.
+  Request* RouteRequest(const std::string& native) {
+    const auto found = requests_.find(native);
+    return found != requests_.end() ? &found->second : nullptr;
+  }
+  // A redirect of a worker's script, which Chromium does not report: the headers it brings are
+  // not those of the script.
+  void ExpectUnreported(const std::string& native) {
+    request_extras_->Expect(native, "redirect");
+    response_extras_->Expect(native, "redirect");
+  }
+  // The hop that is held now, once for each hop. Null when it is one that is not reported yet.
+  Request* HeldHop(const std::string& native, const std::string& url) {
+    const auto known = RouteRequest(native);
+    if (known && (known->WorkerScript() || (!known->held && known->url == url))) {
+      if (known->held) ExpectUnreported(native);
+      known->held = true;
+      return known;
+    }
+    if (!native.empty() && !Over(native)) {
+      std::erase_if(early_, [now = now_()](const auto& row) { return now >= row.second.until; });
+      auto& early = early_[native];
+      early.urls.push_back(url);
+      early.until = now_() + 30000;
     }
     return nullptr;
   }
@@ -2083,29 +2248,27 @@ class NetworkControls {
         failure_("Could not release native admitted interception policy: " + error);
     });
   }
-  Request* AdmittedParentPolicy(const std::string& native, const std::string& session) {
-    if (auto actual = RouteRequest(native, session)) return actual;
+  Request* AdmittedParentPolicy(const std::string& native) {
+    if (auto actual = RouteRequest(native)) return actual;
     for (auto& [key, pause] : paused_)
-      if (pause.request.native_id == native && pause.request.session == session &&
-          pause.request.intercepted_policy)
+      if (pause.request.native_id == native && pause.request.intercepted_policy)
         return &pause.request;
     return nullptr;
   }
   void ResolvePreflights() {
-    preflights_->Resolve([this](const std::string& native, const std::string& session,
+    preflights_->Resolve([this](const std::string& native, const std::string&,
                                 const NativeRouteRegistry::Plan& plan) {
-      const auto actual = RouteRequest(native, session);
+      const auto actual = RouteRequest(native);
       if (!actual) return NativeNetworkPreflights::Classification{};
       if (!actual->preflight)
         return NativeNetworkPreflights::Classification{true, false, false, {}};
       const auto parent = actual->preflight_parent.empty()
                               ? nullptr
-                              : AdmittedParentPolicy(actual->preflight_parent, actual->session);
+                              : AdmittedParentPolicy(actual->preflight_parent);
       if (!actual->preflight_parent.empty() && !parent) {
         // A released parent had finished, so it authorizes nothing; an unseen one is awaited.
-        const auto released =
-            released_keys_.find(actual->session + "\n" + actual->preflight_parent);
-        if (released == released_keys_.end()) return NativeNetworkPreflights::Classification{};
+        const auto released = released_natives_.find(actual->preflight_parent);
+        if (released == released_natives_.end()) return NativeNetworkPreflights::Classification{};
         const auto answer = released_.find(released->second);
         return NativeNetworkPreflights::Classification{
             true,
@@ -2129,16 +2292,18 @@ class NetworkControls {
     auto info = data->GetDictionary("request");
     if (fetch.empty() || !info) return;
     const auto network = data->GetString("networkId").ToString();
-    const auto actual = RouteRequest(network, session);
+    const auto actual = RouteRequest(network);
     if (authentication_->enabled())
       authentication_->Paused(session, fetch, actual ? actual->session : session, network, now_());
     auto plan = routes_.Match(info->GetString("url").ToString());
     const double deadline = now_() + 30000;
+    // Called off before it was held: nobody is left to ask the host for.
+    if (!network.empty() && Over(network)) plan.candidates.clear();
     // Only OPTIONS requires deferred initiator classification. The method
     // selects this proof obligation; it never identifies an automatic request.
     // A times-limited registration may already be consumed by its
     // admitted parent. Preserve that request's policy until terminal.
-    if (!network.empty() && info->GetString("method") == "OPTIONS" &&
+    if (!network.empty() && info->GetString("method") == "OPTIONS" && !Over(network) &&
         (!actual || actual->preflight) && (!plan.candidates.empty() || HasAdmittedParentPolicy())) {
       if (!preflights_->Hold(data, session, std::move(plan), deadline)) {
         RejectOversizedPause(
@@ -2150,6 +2315,7 @@ class NetworkControls {
       return;
     }
     if (plan.candidates.empty()) {
+      HeldHop(network, info->GetString("url").ToString());
       auto params = CefDictionaryValue::Create();
       params->SetString("requestId", fetch);
       send_(session, "Fetch.continueRequest", params, [](bool, const std::string&) {});
@@ -2165,7 +2331,7 @@ class NetworkControls {
     if (fetch.empty() || !info) return;
     const auto url = info->GetString("url").ToString();
     if (!invocation) {
-      if (auto parent = RouteRequest(data->GetString("networkId"), session))
+      if (auto parent = RouteRequest(data->GetString("networkId").ToString()))
         parent->route_selection_complete = true;
       ResolvePreflights();
       auto params = CefDictionaryValue::Create();
@@ -2210,8 +2376,7 @@ class NetworkControls {
     if (!native_replay) PrepareBody(request.info, deadline);
     request.resource = data->GetString("resourceType").ToString();
     request.navigation = request.resource == "Document";
-    const auto found = RouteRequest(request.native_id, session);
-    if (found) {
+    if (const auto found = HeldHop(request.native_id, url)) {
       request.logical_id = found->logical_id;
       request.session = found->session;
       request.frame = found->frame;
@@ -2467,6 +2632,9 @@ class NetworkControls {
   std::unique_ptr<NativeNetworkBodyControls> bodies_;
   std::unique_ptr<NativeNetworkPostPreparation> post_reads_;
   BoundedSend bounded_send_;
+  Trace trace_;
+  uint64_t traced_ = 0;
+  uint64_t traced_reads_ = 0;
   Send send_;
   Emit emit_;
   Emit observer_;
@@ -2475,9 +2643,18 @@ class NetworkControls {
   std::function<void()> wake_;
   std::function<double()> now_;
   std::map<std::string, std::string> worker_parents_;
-  std::map<std::string, FrameSession> frame_sessions_;
-  SessionHandoff session_handoff_;
-  std::function<bool(const std::string&, const std::string&)> frame_descendant_;
+  std::set<std::string> frame_sessions_;
+  std::map<std::string, std::string> documents_;  // Frame -> loader of the document it shows.
+  // Hops that were held before they were reported, by the request they are of.
+  struct Early {
+    std::deque<std::string> urls;
+    double until;
+  };
+  std::map<std::string, Early> early_;
+  std::map<std::string, double> removed_;  // Frames whose requests can still be reported late.
+  // Requests that seem to have nobody left to report their end, and until when that can change.
+  std::map<std::string, double> unclaimed_;
+  SessionHandoff session_handoff_, ended_;
   std::map<std::string, NativeHARRouteRegistration::Policy> har_replays_;
   size_t har_replay_bytes_ = 0;
   std::map<int, std::string> registration_pending_;
@@ -2487,7 +2664,7 @@ class NetworkControls {
   std::map<std::string, Rejected> rejected_;
   std::map<std::string, Request> requests_;
   std::map<int, Waiter> waiters_;
-  std::map<std::string, std::string> logical_, released_keys_;
+  std::map<std::string, std::string> logical_, released_natives_;
   std::map<std::string, Request> released_;
   std::set<std::string> deferred_;
   size_t settle_hold_ = 0;
