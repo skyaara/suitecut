@@ -417,9 +417,9 @@ auto Source::Deadlines() -> void {
     const auto first = first_observations_.find(id);
     if (first != first_observations_.end() && Now() < first->second) continue;
     // A script that may change the page answers within a moment, and its answer says whether it
-    // did. Without it the action could only be called uncertain. A client waits 100 ms longer than
-    // it asked for.
-    if (action_outcomes_.Undecided(id) && Now() < operations_.Get(id)->deadline_ms + 60) continue;
+    // did. Without it the action could only be called uncertain. A client waits 250 ms longer than
+    // it asked for (native/client/src/transport/transport.cpp), whatever the time.
+    if (action_outcomes_.Undecided(id) && Now() < operations_.Get(id)->deadline_ms + 150) continue;
     const auto observed = expect_results_.find(id);
     if (observed != expect_results_.end()) {
       const auto snapshot = observed->second;
