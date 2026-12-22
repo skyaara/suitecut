@@ -15,8 +15,9 @@
 //          [--exit-after SECONDS] [--snapshot PNG] [--click X,Y] [--type TEXT] [--keep-session]
 //
 // --exit-after, --snapshot, --click and --type are for unattended runs: the
-// click and the typing happen a second after the first frame, and the
-// snapshot is the newest frame when the app quits.
+// click and the typing happen a second after the first frame and, with a
+// runtime that reports loading, after the tab has loaded. The snapshot is the
+// newest frame when the app quits.
 #import <AppKit/AppKit.h>
 #import <CoreImage/CoreImage.h>
 #import <ImageIO/ImageIO.h>
@@ -453,6 +454,9 @@ static void ime_text(sc_ime_composition* composition, NSString* text, const char
   bool _person;  // the tab is the person's
   bool _first;
   bool _loading;  // the reload button stops while the tab loads
+  // The unattended click and typing wait for the tab to load when the runtime
+  // reports loading: a click sent before the page is there is lost.
+  bool _tracksLoading, _startedLoading, _loaded, _acted;
   NSAlert* _dialog;
   NSWindow* _sheet;  // the sheet showing the prompt _dialog_id
   std::string _dialog_id;
@@ -572,6 +576,19 @@ static void ime_text(sc_ime_composition* composition, NSString* text, const char
     return NO;
   }
   page = tab.page;
+  sc_json* described = nullptr;
+  if (sc_session_describe(session, &described, &error) == SC_OK) {
+    size_t size = 0;
+    const char* data = sc_json_data(described, &size);
+    NSDictionary* hello = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:data
+                                                                                 length:size]
+                                                          options:0
+                                                            error:nil];
+    NSArray* capabilities = [hello isKindOfClass:NSDictionary.class] ? hello[@"capabilities"] : nil;
+    _tracksLoading =
+        [capabilities isKindOfClass:NSArray.class] && [capabilities containsObject:@"tab.loading"];
+    sc_json_destroy(described);
+  }
   sc_surface_sink sink;
   sc_surface_sink_init(&sink);
   sc_view_options view_options;
@@ -634,7 +651,12 @@ static void ime_text(sc_ime_composition* composition, NSString* text, const char
 - (void)firstFrame {
   if (_first) return;
   _first = true;
+  [self unattended];
+}
+- (void)unattended {
+  if (_acted || !_first || (_tracksLoading && !_loaded)) return;
   if (options.click_x < 0 && options.typed.empty()) return;
+  _acted = true;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
     sc_error error;
     if (options.click_x >= 0) {
@@ -667,6 +689,13 @@ static void ime_text(sc_ime_composition* composition, NSString* text, const char
     _reload.title = _loading ? @"✕" : @"↻";
     _back.enabled = [body[@"canGoBack"] boolValue];
     _forward.enabled = [body[@"canGoForward"] boolValue];
+    // A tab is "not loading" until its first load starts, so only the end of
+    // a load that was seen to start counts.
+    if (_loading) _startedLoading = true;
+    if (!_loading && _startedLoading && !_loaded) {
+      _loaded = true;
+      [self unattended];
+    }
     return;
   }
   if (kind == SC_EVENT_VIEW_CURSOR) {
