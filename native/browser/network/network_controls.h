@@ -563,9 +563,14 @@ class NetworkControls {
     Told("frame-document", session, {{"frameId", frame}, {"loaderId", loader}});
     if (std::exchange(documents_[frame], loader) == loader) return;
     removed_.erase(frame);
+    // The navigation that brought it is not over, and neither is one that began after that.
+    const auto brought = Brought(loader);
     std::erase_if(unclaimed_, [&](const auto& row) {
       const auto request = requests_.find(row.first);
-      return request != requests_.end() && request->second.loader == loader;
+      return request != requests_.end() &&
+             (request->second.loader == loader ||
+              (brought && request->second.frame == frame && MovesOn(request->second) &&
+               Serial(request->second.logical_id) > brought));
     });
     // The session that shows the document reports the rest of the navigation that brought it.
     for (auto& [native, request] : requests_)
@@ -679,12 +684,13 @@ class NetworkControls {
     // Chromium sends what is left on the session that the frame has next, and those of a worker's
     // requests on its parent.
     if (worker) return;
-    std::vector<std::string> abandoned;
+    std::vector<std::pair<std::string, std::string>> abandoned;
     for (const auto& [native, request] : requests_)
-      if (request.session == session && request.given_up) abandoned.push_back(native);
-    for (const auto& native : abandoned) {
-      request_extras_->Abandon(native);
-      response_extras_->Abandon(native);
+      if (request.session == session && request.given_up)
+        abandoned.emplace_back(native, request.logical_id);
+    for (const auto& [native, logical] : abandoned) {
+      request_extras_->Abandon(native, logical);
+      response_extras_->Abandon(native, logical);
     }
   }
   // Only real Source/broker OnBeforeClose may invoke this. Generic Clear,

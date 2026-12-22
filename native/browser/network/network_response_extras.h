@@ -50,15 +50,13 @@ class NativeNetworkResponseExtras {
     if (const auto found = chains_.find(request); found != chains_.end())
       found->second.deadline = deadline;
   }
-  // The session that would have brought them is closed.
-  void Abandon(const std::string& request) {
-    const auto chain = chains_.extract(request);
-    if (chain.empty()) return;
-    const auto alive = alive_;
-    for (const auto& logical : chain.mapped().expected) {
-      missing_(logical, "Native " + kind_ + " ExtraInfo session closed");
-      if (!*alive) return;
-    }
+  // The session that would have brought those of its last hop is closed. Those of a hop before
+  // are on their way.
+  void Abandon(const std::string& request, const std::string& logical) {
+    const auto found = chains_.find(request);
+    if (found == chains_.end() || !std::erase(found->second.expected, logical)) return;
+    if (found->second.expected.empty()) chains_.erase(found);
+    missing_(logical, "Native " + kind_ + " ExtraInfo session closed");
   }
   void Tick(double now) {
     std::vector<std::string> expired;

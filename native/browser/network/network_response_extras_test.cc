@@ -62,13 +62,16 @@ int main() {
   assert(extras.requests() == 1);
   extras.Expect("reported", "reported");
   assert(seen.back() == Pair("reported", "reported") && extras.requests() == 0);
-  // A closed session brings no more receipts: every hop still waiting is told at once.
+  // A closed session brings no more receipts of the last hop. Those of the hop before still come.
   extras.Expect("closed", "a");
   extras.Expect("closed", "b");
-  extras.Abandon("closed");
-  extras.Abandon("never-seen");
-  assert(missing.size() == 3 && missing[1].first == "a" && missing[2].first == "b" &&
-         missing[2].second.find("closed") != std::string::npos && extras.requests() == 0);
+  extras.Abandon("closed", "b");
+  extras.Abandon("closed", "b");
+  extras.Abandon("never-seen", "c");
+  assert(missing.size() == 2 && missing[1].first == "b" &&
+         missing[1].second.find("closed") != std::string::npos && extras.requests() == 1);
+  extras.Receive("closed", Headers("before"), 100);
+  assert(seen.back() == Pair("a", "before") && extras.requests() == 0);
   // No cap on requests, receipts or their size.
   for (int i = 0; i < 5000; ++i) extras.Receive("many" + std::to_string(i), Headers("x"), 100);
   extras.Receive("large", Headers(std::string(9 * 1048577, 'a')), 100);
@@ -99,6 +102,6 @@ int main() {
   owner = &closing;
   closing.Expect("id", "one");
   closing.Expect("id", "two");
-  closing.Abandon("id");
+  closing.Abandon("id", "one");
   assert(missed == 1 && closing.requests() == 0);
 }

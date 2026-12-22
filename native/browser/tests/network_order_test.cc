@@ -203,6 +203,8 @@ struct Asked {
   char check = '-';  // The preflight: p held, r about to be sent, - none or done.
   char end = '-';    // f finished, e failed, g gone with whoever made it: nothing says so.
   std::string job, check_job;
+  std::string holder;  // The session whose interceptor holds it: it can move while it is held.
+  bool again = false;  // The browser can report a second time that a navigation was aborted.
   bool shown = false;  // A navigation whose document is shown, while the rest of it still loads.
   bool posts = false;  // It has a body that Chromium does not report with it.
   int logins = 0;
@@ -237,7 +239,7 @@ struct Scene {
   bool returns = false;        // The page goes back to the document it left, kept as it was.
   bool early = false;          // The document of a frame's process is heard of after its requests.
   bool whole = false;          // Searched to the end: it is small enough.
-  bool first = false;          // Only the first request is redirected.
+  int about = -1;              // Only this request is redirected, and Seek follows it.
 };
 // The order in which one request was reported, in short: which report, and from which of the
 // sessions that spoke of it (a the first, b the next).
@@ -470,7 +472,7 @@ struct World {
     if (ok && method == "Fetch.disable") {
       intercepted.erase(session);
       for (auto& a : asked)
-        if (a.network == session && a.phase != 'x') {
+        if ((a.job.empty() ? a.network : a.holder) == session && a.phase != 'x') {
           if (a.phase == 'l') a.phase = a.after_login;
           if (a.phase == 'p') a.phase = 'r';
           if (a.check == 'p') a.check = 'r';
@@ -492,9 +494,10 @@ struct World {
       } else if (a) {
         if (method == "Fetch.continueRequest")
           a->phase = 'r';
-        else if (method == "Fetch.failRequest")
+        else if (method == "Fetch.failRequest") {
           End(*a, 'e');
-        else
+          a->again = a->make == Make::Frame;
+        } else
           Answered(*a, false);
       }
     }
@@ -551,16 +554,24 @@ struct World {
   static bool Loads(const Asked& a, char owner) {
     return a.owner == owner && (a.make != Make::Frame || a.shown);
   }
-  void CallOff(char owner, int but, bool answered) {
+  // A navigation that began after another was answered can outlive that one's document.
+  bool Newer(const Asked& a, int than, char owner) const {
+    return a.phase != 'x' && a.make == Make::Frame && !a.shown && a.owner == owner &&
+           Index(a) > than;
+  }
+  void CallOff(char owner, int but, bool answered, bool keeps = false) {
     for (auto& a : asked)
-      if (a.phase != 'x' && a.make == Make::Frame && !a.shown && a.owner == owner &&
-          Index(a) != but && (answered || a.phase != 'a'))
+      if (keeps && Newer(a, but, owner))
+        continue;
+      else if (a.phase != 'x' && a.make == Make::Frame && !a.shown && a.owner == owner &&
+               Index(a) != but && (answered || a.phase != 'a'))
         End(a, 'e');
   }
   void Send(Asked& a) {
     a.check = a.make == Make::Cors ? 'd' : '-';
     if (intercepted.contains(a.network)) {
       a.phase = 'p';
+      a.holder = a.network;
       a.job = "job" + std::to_string(++jobs);
       Push("interceptor", {.kind = Kind::Paused,
                            .session = a.network,
@@ -594,7 +605,7 @@ struct World {
   }
   // The page's document goes, with its frames and workers. What it still reports of its own
   // requests comes after the new one is shown.
-  void PageLeaves(const std::string& loader, int shown_by, bool cancels) {
+  void PageLeaves(const std::string& loader, int shown_by, bool cancels, bool keeps = false) {
     if (frame != '-' && frame != 'x') EndFrame('x');
     EndWorker();
     ++main_document;
@@ -607,7 +618,7 @@ struct World {
     Push("renderer ", {.kind = Kind::Document, .session = "", .frame = "main", .loader = loader});
     // A navigation that has not arrived goes on, or is called off by the browser if this is not it.
     Gone([&](const Asked& a) { return Loads(a, 'm'); }, cancels);
-    CallOff('m', shown_by, true);
+    CallOff('m', shown_by, true, keeps);
   }
   void OpenFrame() {
     frame_session = "F" + std::to_string(++frame_sessions);
@@ -1149,6 +1160,11 @@ struct World {
     }
     for (size_t i = 0; i < asked.size(); ++i) {
       const auto& a = asked[i];
+      if (a.again)
+        add("browser says again that request " + std::to_string(i + 1) + " failed", [this, i] {
+          asked[i].again = false;
+          Push("browser", {Kind::Failed, asked[i].session, int(i), asked[i].hop});
+        });
       if (a.phase == 'x') continue;
       const auto name = "request " + std::to_string(i + 1) + "." + std::to_string(a.hop);
       if (a.phase == 'c' && a.check == 'r')
@@ -1167,14 +1183,15 @@ struct World {
         Send(r);
       };
       const auto answer = [this, i](bool wire) { Answered(asked[i], wire); };
-      const bool more = a.hop < scene.hops && a.make != Make::Script && (!scene.first || i == 0);
+      const bool more = a.hop < scene.hops && a.make != Make::Script &&
+                        (scene.about < 0 || int(i) == scene.about);
       if ((a.phase == 's' || (a.phase == 'r' && scene.plain)) && a.logins < scene.login &&
-          !a.job.empty() && intercepted.contains(a.network))
+          !a.job.empty() && intercepted.contains(a.holder))
         add((a.phase == 's' ? "server" : "cache ") + (" asks for a login for " + name), [this, i] {
           asked[i].after_login = std::exchange(asked[i].phase, 'l');
           ++asked[i].logins;
           Push("interceptor", {.kind = Kind::Login,
-                               .session = asked[i].network,
+                               .session = asked[i].holder,
                                .request = int(i),
                                .hop = asked[i].hop,
                                .job = asked[i].job});
@@ -1232,12 +1249,14 @@ struct World {
           r.shown = true;
           if (error) Push(Line(r), {Kind::Finished, r.session, int(i), r.hop});
         };
-        const auto show = [this, i, finish](bool other, bool error) {
+        const auto show = [this, i, finish](bool other, bool error, bool keeps) {
           if (error) End(asked[i], 'e');
           // The old document's worker goes with it. Its requests are over, and nothing says so.
           if (!worker_home.empty()) EndWorker();
-          CallOff('i', int(i), true);
-          Gone([i, this](const Asked& r) { return r.owner == 'i' && Index(r) != int(i); });
+          CallOff('i', int(i), true, keeps);
+          Gone([i, keeps, this](const Asked& r) {
+            return r.owner == 'i' && Index(r) != int(i) && !(keeps && Newer(r, int(i), 'i'));
+          });
           frame_loader = asked[i].loader;
           frame = 'i';
           if (other) {
@@ -1254,6 +1273,17 @@ struct World {
               Push("renderer ", {.kind = Kind::Left, .session = "", .frame = "I"});
             } else
               Close(old);
+            // What goes on is reported by the process that shows the frame now, and nothing holds
+            // it when the session that did is closed.
+            for (auto& a : asked)
+              if (Newer(a, int(i), 'i')) {
+                a.session = a.network = frame_session;
+                if (!old.empty() && a.holder == old) {
+                  if (a.phase == 'l') a.phase = a.after_login;
+                  if (a.phase == 'p') a.phase = 'r';
+                  a.job.clear();
+                }
+              }
           }
           auto& r = asked[i];
           r.session = r.network = frame_session;
@@ -1264,21 +1294,30 @@ struct World {
           finish(error);
         };
         const auto what = (fails ? "an error for " : "") + name;
-        if (a.owner == 'm') {
-          for (const bool cancels : {false, true})
-            if (!cancels || scene.cancels)
-              add("page   shows " + what + (cancels ? " and calls off the old requests" : ""),
-                  [this, i, cancels, fails, finish] {
-                    left = true;
-                    if (fails) End(asked[i], 'e');
-                    PageLeaves(asked[i].loader, int(i), cancels);
-                    finish(fails);
-                  });
-        } else {
-          if (frame == 'i')
-            add("page   shows " + what + " in the same process",
-                [show, fails] { show(false, fails); });
-          add("page   shows " + what + " in another process", [show, fails] { show(true, fails); });
+        const bool newer = std::any_of(asked.begin(), asked.end(), [&](const Asked& other) {
+          return Newer(other, int(i), a.owner);
+        });
+        for (const bool keeps : {false, true}) {
+          if (keeps && !newer) break;
+          const std::string also = keeps ? ", and the newer navigation goes on" : "";
+          if (a.owner == 'm') {
+            for (const bool cancels : {false, true})
+              if (!cancels || scene.cancels)
+                add("page   shows " + what + (cancels ? " and calls off the old requests" : "") +
+                        also,
+                    [this, i, cancels, fails, keeps, finish] {
+                      left = true;
+                      if (fails) End(asked[i], 'e');
+                      PageLeaves(asked[i].loader, int(i), cancels, keeps);
+                      finish(fails);
+                    });
+          } else {
+            if (frame == 'i')
+              add("page   shows " + what + " in the same process" + also,
+                  [show, fails, keeps] { show(false, fails, keeps); });
+            add("page   shows " + what + " in another process" + also,
+                [show, fails, keeps] { show(true, fails, keeps); });
+          }
         }
       }
       if (scene.fails) {
@@ -1433,7 +1472,7 @@ struct World {
     std::ostringstream out;
     for (const auto& a : asked) {
       out << int(a.make) << a.owner << a.session << a.hop << a.phase << a.check << a.end << a.job
-          << a.check_job << a.logins << a.after_login << a.shown << a.turn;
+          << a.check_job << a.logins << a.after_login << a.holder << a.again << a.shown << a.turn;
       for (const auto& h : a.hops) out << h.told_asked << h.wire << h.sent << h.got;
       out << ';';
     }
@@ -1589,8 +1628,20 @@ const std::vector<Scene> kSought = {
      .fails = true,
      .ends = true,
      .answers = "cf"},
-    {.name = "a frame that leaves", .asks = "Fn", .start = "F", .fails = true, .first = true},
-    {.name = "a frame that moves", .asks = "Fn", .start = "i", .fails = true, .first = true},
+    {.name = "a frame that leaves", .asks = "Fn", .start = "F", .fails = true, .about = 0},
+    {.name = "a frame that moves", .asks = "Fn", .start = "i", .fails = true, .about = 0},
+    {.name = "a routed navigation", .asks = "n", .start = "ri", .fails = true, .answers = "ca"},
+    {.name = "a navigation that outlives another",
+     .asks = "nn",
+     .start = "i",
+     .fails = true,
+     .about = 1},
+    {.name = "a navigation that outlives a process",
+     .asks = "nn",
+     .start = "F",
+     .fails = true,
+     .about = 1},
+    {.name = "a worker whose frame leaves", .asks = "wn", .start = "FX", .fails = true, .about = 0},
     {.name = "a fetch that is not held",
      .asks = "f",
      .plain = true,
@@ -1617,7 +1668,10 @@ bool Seek(const Scene& scene, const std::string& order, std::string& wrong) {
       auto steps = world->Steps();
       steps[i].run();
       world->Quiet();
-      const auto so_far = world->asked.empty() ? "" : world->orders.Of(world->asked[0].Native(0));
+      const int about = std::max(0, scene.about);
+      const auto so_far = int(world->asked.size()) > about
+                              ? world->orders.Of(world->asked[size_t(about)].Native(about))
+                              : "";
       if (!world->wrong.empty()) {
         wrong = world->wrong;
         return false;
@@ -1832,6 +1886,13 @@ const std::vector<Scene> kScenes = {
      .same = 0,
      .whole = true},
     {.name = "a frame navigates on", .asks = "nn", .start = "F", .whole = true},
+    {.name = "a routed frame navigates on",
+     .asks = "nn",
+     .start = "rF",
+     .hops = 1,
+     .fails = true,
+     .answers = "ca",
+     .late = true},
     {.name = "a frame leaves the page's process", .asks = "Fn", .start = "i"},
     {.name = "a frame asks before its document",
      .asks = "nFF",
@@ -1961,6 +2022,12 @@ const std::vector<Scene> kScenes = {
      .leaves = true,
      .removed = true,
      .ends = true},
+    {.name = "a worker whose frame navigates",
+     .asks = "wn",
+     .start = "FX",
+     .hops = 1,
+     .fails = true,
+     .about = 0},
     {.name = "a frame's routed worker",
      .asks = "w",
      .start = "rFX",
