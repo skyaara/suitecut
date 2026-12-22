@@ -160,12 +160,12 @@ int main(int argc, char** argv) {
                                   {"target", css("#orders a")},
                                   {"match", "held"},
                                   {"columns", Json::array{"status", "Order"}}});
-      check(
-          "match and columns keep what was asked for, in the table a target is in",
-          some.at("tables").as_array().size() == 1 &&
-              some.at("tables").at(0).at("rows") == Json(Json::array{Json::array{"Held", "A-1"}}) &&
-              some.at("tables").at(0).at("rowCount") == Json(3),
-          some);
+      check("match and columns keep what was asked for, in the table a target is in",
+            some.at("tables").as_array().size() == 1 &&
+                some.at("tables").at(0).at("rows") ==
+                    Json(Json::array{Json(Json::array{"Held", "A-1"})}) &&
+                some.at("tables").at(0).at("rowCount") == Json(3),
+            some);
       check(
           "an unknown column is refused with the names there are",
           refusal(
@@ -190,7 +190,8 @@ int main(int argc, char** argv) {
       items = read(Json{{"as", "list"}, {"target", css("#steps")}});
       check("a target chooses another list",
             items.at("rows") == Json(Json::array{Json::array{"Pick"}, Json::array{"Pay"}}), items);
-      items = read(Json{{"as", "list"}, {"target", css("#grid .x25 button")}, {"match", "in stock"}});
+      items =
+          read(Json{{"as", "list"}, {"target", css("#grid .x25 button")}, {"match", "in stock"}});
       check("so does a control in one of its items", items.at("rows").as_array().size() == 3,
             items);
       check("a page with no table says what to ask for",
@@ -231,7 +232,7 @@ int main(int argc, char** argv) {
       items = read(Json{{"as", "list"}, {"find", "invoice 1234"}, {"scroll", true}});
       check("find stops at the row",
             items.at("found") == Json(true) &&
-                items.at("rows") == Json(Json::array{Json::array{"Invoice 1234", "Open"}}),
+                items.at("rows") == Json(Json::array{Json(Json::array{"Invoice 1234", "Open"})}),
             items);
       const auto seen = agent.call("observe", Json{{"mode", "snapshot"}});
       const auto shown = page.evaluate(
