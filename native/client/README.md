@@ -72,7 +72,9 @@ page's structure rather than its markup. A container's name is printed when its
 author gave one (a landmark, dialog, table or list) and not when it is only the
 text inside it (a row or list item). Text already said by the control, heading
 or container around it is not repeated, text broken up by inline markup is one
-line, and a lone separator is dropped. Field values are never printed and
+line, and a lone separator is dropped. A `<select>` says what is `selected` and
+lists its options on one line without refs, since `select` sets it by name.
+`type` and `editable` are left out where the role says as much. Field values are never printed and
 nothing inside a password field is read. `interactive:true` leaves out images
 and text, except around controls with one role and name (an "Edit" in every
 row, an "Add to cart" on every card), which keep the text of their own row,
@@ -105,8 +107,11 @@ had been sent, so nothing is repeated. Otherwise it fails and the agent chooses
 again from a new observation.
 
 After an action an agent needs to know what the action did, not to read the
-page again. `act` and `wait` with `response:"changes"` (the CLI and MCP
-default), and `observe` with `delta:true`, return only that:
+page again. `act` and `wait` with `response:"changes"`, and `observe` with
+`delta:true`, return only that. Both are the default in the CLI and over MCP,
+where `snapshot --outline` and `delta:false` read the whole page again; a
+`query` always returns its matches, and a code script's `observe` the whole
+page:
 
 ```text
   - banner
@@ -118,10 +123,12 @@ default), and `observe` with `delta:true`, return only that:
 
 Lines marked `+` are new, lines marked `-` are gone, and the unmarked lines
 above them are the unchanged lines they sit inside; the rest of the page is as
-the agent last read it. The reply has `format:"changes"` with `added` and
-`removed` counts, and an empty outline when nothing changed. It compares with
-the outline last read in the same form (scope, `interactive`, `urls`, `query`
-and limits); the outlines after actions keep the `interactive` and `urls` an
+the agent last read it. The reply has `format:"changes"` with `added`,
+`removed` and `unchanged` line counts, and an empty outline when nothing
+changed. It compares with the outline last read in the same form (scope,
+`interactive`, `urls`, `query` and limits), whatever was read in other forms
+since; what a code script reads does not count as read by the agent. The
+outlines after actions keep the `interactive` and `urls` an
 observation asked for. When there is nothing to compare with, or the changes
 would be most of the page (a navigation), the reply is the whole outline with
 `reset:true`. `previousUrl` is present when the address changed. On GitHub,
@@ -210,6 +217,18 @@ the post-action snapshot and their browser round trips. Inspect the UI before tr
 coordinate drag accepts `from:{x,y}`, `to:{x,y}`, and `steps` (default 20, at
 least 1); mouse `event:doubleclick` is also supported.
 
+A sequence of `act` can also read: `{"action":"get","kind":"value","ref"}`,
+`{"action":"read",...}` and `{"action":"tabs","do":"switch","pageId"}` answer in
+that step's result what the `get`, `read` and `pages` tools do.
+
+Over MCP, and in the CLI with `--text`, these replies are shortened for a model:
+fields that say an action went as asked (`delivered`, `execution`, `effect`,
+`completion`, a kept `field`) and program counters are left out, a sequence's
+`results` holds only the steps with something to say, each with its `index`,
+beside the number of `steps` (and `done`, when not all were), and `notShown` says how
+many unchanged lines were left out and how to read the whole page. Without
+`--text`, and in the C++ and C APIs, every field is there.
+
 ## Native command-line sessions
 
 The installed executable also supports one command per invocation. A named
@@ -222,7 +241,7 @@ suitecut-native-control --session shopping snapshot
 suitecut-native-control --session shopping --response none fill e12 'Ada'
 # With response none, the other refs from that observation remain available.
 suitecut-native-control --session shopping click e15
-suitecut-native-control --session shopping snapshot --scope '#checkout' --delta
+suitecut-native-control --session shopping snapshot --scope '#checkout'
 suitecut-native-control --session shopping screenshot --output /tmp/checkout.png
 suitecut-native-control --session shopping close
 ```

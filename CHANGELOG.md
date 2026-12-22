@@ -25,6 +25,26 @@ Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
 
 Agents:
 
+- Replies are shorter. Of the text 52 benchmark tasks read, a quarter said that
+  things had gone as asked:
+  - Over MCP, and in the CLI with `--text`, a reply holds only what did not go
+    as asked and what the page did. A sequence lists only the steps with
+    something to say. Without `--text`, and in the C++ and C APIs, nothing is
+    left out.
+  - `observe` over MCP, and the CLI's `snapshot`, return what changed since the
+    agent last read the page in that form, and `notShown` counts the lines left
+    out. **Changed default:** `delta:false`, or `snapshot --outline`, reads the
+    whole page again. A search in between no longer makes the next reply whole,
+    and what a code script reads does not count as read by its agent.
+  - A `<select>` has its options on one line, without refs, and says what is
+    `selected` itself. `type` and `editable` are left out where the role says
+    as much. This changes the outline in every API.
+  - `help GROUP` prints the tools as TypeScript, half as long as their schemas,
+    which `tools GROUP` still prints.
+- A sequence takes `get`, `read` and `tabs` steps, and so does `batch`.
+- Options inside an `<optgroup>` are in observations, ARIA snapshots and role
+  locators. A closed `<select>` draws no group, so each was taken for hidden
+  with all it held, and an agent never saw those options.
 - In code mode an `act`, `wait` or `observe` that answers `ok:false` throws in
   the script, as the documentation said every failed call does. A script used
   to go on as if the action had worked. The error has the answer's `code`, and

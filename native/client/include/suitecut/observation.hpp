@@ -56,7 +56,11 @@ struct OutlineOptions {
 // depth reflects the page's meaningful structure rather than its markup. A container's name is
 // printed when its author gave one (a landmark, dialog, table or list), never when it is only the
 // text inside it (a row or list item); text already said by the control, heading or container it
-// sits in is not repeated. Field values are never printed and nothing inside a password field is
+// sits in is not repeated. A <select> says what is selected and lists its options on one line
+// without refs, since it is set by name:
+//   - combobox "State" [ref=e8] [selected="Ohio"]
+//     - options "Ohio", "Utah"
+// Field values are never printed and nothing inside a password field is
 // read. Returns {"outline": text, "controlCount", "lineCount", "truncated"}.
 Json outline_observation(const Json& forest, const OutlineOptions& options = {});
 
@@ -65,7 +69,8 @@ Json outline_observation(const Json& forest, const OutlineOptions& options = {})
 // of them the unchanged lines it sits inside, marked with two spaces, so a change is read in its
 // place. Everything else is left out. A ref names the same element in both outlines, so a
 // control whose state changed shows as one line gone and one new with the same ref. Returns
-// {"outline": text, "added", "removed"}; the text is empty when nothing changed.
+// {"outline": text, "added", "removed", "unchanged"}, the last the number of lines that stayed;
+// the text is empty when nothing changed.
 Json outline_changes(std::string_view before, std::string_view after);
 
 // The place a node holds on a page, for finding it again after the page replaced its element: a

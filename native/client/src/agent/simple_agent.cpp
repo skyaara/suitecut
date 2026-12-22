@@ -226,6 +226,11 @@ Json schema(const char* type) { return Json{{"type", type}}; }
 // The steps of a sequence that read the page instead of acting on it.
 bool looks(const Json& step) { return step.at("action") == Json("snapshot"); }
 bool waits(const Json& step) { return step.at("action") == Json("wait"); }
+// And those that ask one of the reading tools: a value, a table or list, the tabs.
+bool asks(const Json& step) {
+  const auto& action = step.at("action");
+  return action == Json("get") || action == Json("read") || action == Json("tabs");
+}
 void observation_limits(const Json& args) {
   for (const auto* key : {"maxControls", "maxTextBytes"})
     if (args.contains(key))
@@ -360,8 +365,11 @@ Json SimpleAgent::tools() {
                   "Steps in order, each with the fields of one action: "
                   "[{\"action\":\"fill\",\"ref\":\"e5\",\"value\":\"Ada\"},"
                   "{\"action\":\"click\",\"ref\":\"e7\"}]. A step can also be "
-                  "{\"action\":\"wait\",...wait's fields} or {\"action\":\"snapshot\",...observe's "
-                  "scope, query, interactive, urls, delta}, which reads the page at that point."}}},
+                  "{\"action\":\"wait\",...wait's fields}, {\"action\":\"snapshot\",...observe's "
+                  "scope, query, interactive, urls, delta}, which reads the page at that point, "
+                  "{\"action\":\"get\",\"kind\":\"value\",\"ref\":\"e5\"}, "
+                  "{\"action\":\"read\",...read's fields} or {\"action\":\"tabs\",\"do\":"
+                  "\"switch\",\"pageId\":2} (do: list, new, switch, close)."}}},
            {"response",
             Json{{"type", "string"},
                  {"enum", Json::array{"full", "compact", "outline", "changes", "delta", "none"}}}},
@@ -416,18 +424,25 @@ Json SimpleAgent::target_ref(const std::string& alias) const {
     throw std::invalid_argument("Reference belongs to a different page; observe the active page");
   return resolve(alias);
 }
-Json SimpleAgent::observe(const Json& args, Deadline deadline) {
-  keys(args, {"mode", "boxes", "depth", "frame", "framePath", "scope", "options", "timeoutMs"});
-  const auto pages = driver_.call("pages");
-  const auto page = static_cast<int>(pages.at("activePageId").as_int());
+void SimpleAgent::switch_reader() { std::swap(reader_, other_reader_); }
+void SimpleAgent::on_page(int page) {
   if (observed_page_ != page) {
     refs_.clear();
     bound_.clear();
     placed_.clear();
-    baseline_ = Json{};
-    baseline_scope_ = Json::object{};
     observed_page_ = page;
   }
+  if (reader_.page != page) {
+    reader_.baseline = Json{};
+    reader_.scope = Json::object{};
+    reader_.page = page;
+  }
+}
+Json SimpleAgent::observe(const Json& args, Deadline deadline) {
+  keys(args, {"mode", "boxes", "depth", "frame", "framePath", "scope", "options", "timeoutMs"});
+  const auto pages = driver_.call("pages");
+  const auto page = static_cast<int>(pages.at("activePageId").as_int());
+  on_page(page);
   const auto mode = text(args, "mode", "snapshot");
   if (mode == "frames")
     return Json{{"ok", true}, {"frames", invoke("frames", Json::object{}, deadline)}};
@@ -481,8 +496,8 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
   // Public document metadata only; no hidden task state or grader inspection.
   auto url = read("get", Json{{"kind", "url"}});
   auto title = read("get", Json{{"kind", "title"}});
-  baseline_ = strip_refs(tree);
-  baseline_scope_ = fields;
+  reader_.baseline = strip_refs(tree);
+  reader_.scope = fields;
   // A ref names one element for as long as that element is in the page. The engine names each
   // element the same way in every snapshot, so an element seen before keeps its ref. A page that
   // re-renders builds new elements for the same controls: such an element takes over the ref of
@@ -562,7 +577,7 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
   return out;
 }
 Json SimpleAgent::observed_scope() const {
-  auto scope = baseline_scope_;
+  auto scope = reader_.scope;
   if (scope.contains("selector")) {
     scope["scope"] = scope.at("selector");
     scope.as_object().erase("selector");
@@ -733,8 +748,8 @@ bool SimpleAgent::condition(const Json& args, Deadline deadline) {
         read("innerText").as_string().find(args.at("text").as_string()) == std::string::npos)
       return false;
   } else if (args.contains("text")) {
-    const bool framed = baseline_scope_.contains("frame") || baseline_scope_.contains("framePath");
-    const auto tree = invoke(framed ? "frame_snapshot" : "snapshot", baseline_scope_, deadline);
+    const bool framed = reader_.scope.contains("frame") || reader_.scope.contains("framePath");
+    const auto tree = invoke(framed ? "frame_snapshot" : "snapshot", reader_.scope, deadline);
     const auto needle = args.at("text").as_string();
     bool found = false;
     preorder(tree, [&](const Json& node) {
@@ -747,10 +762,10 @@ bool SimpleAgent::condition(const Json& args, Deadline deadline) {
     if (!found) return false;
   }
   if (args.contains("changed") && args.at("changed").as_bool()) {
-    require(!baseline_.is_null(), "Observe before waiting for a changed snapshot");
-    const bool framed = baseline_scope_.contains("frame") || baseline_scope_.contains("framePath");
-    if (strip_refs(invoke(framed ? "frame_snapshot" : "snapshot", baseline_scope_, deadline)) ==
-        baseline_)
+    require(!reader_.baseline.is_null(), "Observe before waiting for a changed snapshot");
+    const bool framed = reader_.scope.contains("frame") || reader_.scope.contains("framePath");
+    if (strip_refs(invoke(framed ? "frame_snapshot" : "snapshot", reader_.scope, deadline)) ==
+        reader_.baseline)
       return false;
   }
   return true;
@@ -760,14 +775,7 @@ Json SimpleAgent::wait(const Json& args, Deadline deadline, bool observation) {
   try {
     condition_keys(args);
     const auto page = driver_.call("pages").at("activePageId").as_int();
-    if (page != observed_page_) {
-      refs_.clear();
-      bound_.clear();
-      placed_.clear();
-      baseline_ = Json{};
-      baseline_scope_ = Json::object{};
-      observed_page_ = static_cast<int>(page);
-    }
+    on_page(static_cast<int>(page));
     if (args.contains("ref")) resolve(args.at("ref").as_string());
   } catch (const std::exception& error) {
     out["error"] = failure("invalidCondition", error.what());
@@ -804,6 +812,29 @@ Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only) {
     for (const auto& [key, value] : waited.as_object()) out[key] = value;
     out["delivered"] = out.at("ok");
     if (out.at("ok").as_bool()) out["execution"] = "completed";
+    return out;
+  }
+  if (asks(args)) {
+    const auto name = args.at("action").as_string();
+    if (name == "tabs") {
+      if (prepared.contains("do")) prepared["action"] = prepared.at("do");
+      prepared.as_object().erase("do");
+    }
+    if (prepared.contains("ref")) {
+      prepared["target"] = resolve(prepared.at("ref").as_string());
+      prepared.as_object().erase("ref");
+    }
+    if (prepare_only) return Json{{"ok", true}};
+    try {
+      // The tabs are the browser's, not one page's, so the page's time does not bound them.
+      out["result"] =
+          name == "tabs" ? driver_.call("pages", prepared) : invoke(name, prepared, deadline);
+      out["ok"] = true;
+      out["delivered"] = true;
+      out["execution"] = "completed";
+    } catch (const std::exception& error) {
+      out["error"] = failure("readFailed", error.what());
+    }
     return out;
   }
   observation_limits(prepared);
@@ -848,7 +879,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
                   R"({"action":"wait","text":"Saved"} or {"action":"snapshot"})");
           require(!sequence[i].contains("timeoutMs"),
                   "A step has no timeoutMs of its own: give the sequence one");
-          validated = looks(sequence[i]) || waits(sequence[i])
+          validated = looks(sequence[i]) || waits(sequence[i]) || asks(sequence[i])
                           ? step(sequence[i], deadline, true)
                           : action(sequence[i], deadline, false, true);
         } catch (const std::exception& error) {
@@ -876,7 +907,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       bool link = false, input = false;
       for (std::size_t i = 0; i < sequence.size(); ++i) {
         const bool look = looks(sequence[i]), last = i + 1 == sequence.size();
-        if (look || waits(sequence[i])) {
+        if (look || waits(sequence[i]) || asks(sequence[i])) {
           Json seen = Json::object{};
           if (look && input) {
             settle(link, execution_deadline, seen);
@@ -945,14 +976,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
           "button",  "deltaX", "deltaY", "steps",      "source", "target",    "from",     "to",
           "options", "expect", "accept", "promptText", "url",    "waitUntil", "timeoutMs"});
     const auto page = driver_.call("pages").at("activePageId").as_int();
-    if (page != observed_page_) {
-      refs_.clear();
-      bound_.clear();
-      placed_.clear();
-      baseline_ = Json{};
-      baseline_scope_ = Json::object{};
-      observed_page_ = static_cast<int>(page);
-    }
+    on_page(static_cast<int>(page));
     const auto op = args.at("action").as_string();
     Json fields = Json::object{};
     tool = op;
@@ -1069,8 +1093,8 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
     }
     if (op == "navigate") {
       refs_.clear();
-      baseline_ = Json{};
-      baseline_scope_ = Json::object{};
+      reader_.baseline = Json{};
+      reader_.scope = Json::object{};
     }
     // An action that is followed by an observation lets the page take the input in first.
     const bool settles = observation && !args.contains("expect") && op != "navigate" &&
@@ -1223,27 +1247,31 @@ Json SimpleAgent::present(Json result, const Json& args) {
              {"controlCount", rendered.at("controlCount")},
              {"truncated", rendered.at("truncated")}};
     const auto url = result.at("url").is_string() ? result.at("url").as_string() : std::string{};
-    if (outlined_ && url != outline_url_) out["previousUrl"] = outline_url_;
-    // What changed since the outline the agent last read, when it read the same part of the page
-    // in the same form. A page that mostly changed is cheaper to read whole than as a list of
-    // changes, and says so with reset.
-    const Json form{{"page", observed_page_},
-                    {"scope", baseline_scope_},
-                    {"interactive", outline.interactive},
-                    {"urls", outline.urls},
-                    {"query", outline.query},
-                    {"maxControls", outline.max_controls},
-                    {"maxTextBytes", outline.max_bytes}};
+    if (!reader_.last.empty() && url != reader_.url) out["previousUrl"] = reader_.url;
+    // What changed since the agent last read the same part of the page in the same form, whatever
+    // else it looked at in between (a search, one part of the page). A page that mostly changed is
+    // cheaper to read whole than as a list of changes, and says so with reset.
+    const auto form = Json{{"page", observed_page_},
+                           {"scope", reader_.scope},
+                           {"interactive", outline.interactive},
+                           {"urls", outline.urls},
+                           {"query", outline.query},
+                           {"maxControls", outline.max_controls},
+                           {"maxTextBytes", outline.max_bytes}}
+                          .dump();
+    // At another address only what was read last still says where the agent comes from.
+    if (url != reader_.url)
+      std::erase_if(reader_.shown, [&](const auto& read) { return read.first != reader_.last; });
     const bool wanted = args.contains("delta") && args.at("delta").as_bool();
     bool changes = false;
-    if (wanted && outlined_ && form == outline_form_) {
-      auto difference = outline_changes(outline_shown_, shown);
+    if (const auto read = reader_.shown.find(form); wanted && read != reader_.shown.end()) {
+      auto difference = outline_changes(read->second, shown);
       if (difference.at("outline").as_string().size() * 10 < shown.size() * 7 ||
           difference.at("outline").as_string().empty()) {
         out["format"] = "changes";
         out["outline"] = std::move(difference.at("outline"));
-        out["added"] = difference.at("added");
-        out["removed"] = difference.at("removed");
+        for (const auto* count : {"added", "removed", "unchanged"})
+          out[count] = difference.at(count);
         changes = true;
       }
     }
@@ -1251,10 +1279,9 @@ Json SimpleAgent::present(Json result, const Json& args) {
       out["outline"] = shown;
       if (wanted) out["reset"] = true;
     }
-    outline_shown_ = std::move(shown);
-    outline_form_ = form;
-    outline_url_ = url;
-    outlined_ = true;
+    reader_.shown[form] = std::move(shown);
+    reader_.last = form;
+    reader_.url = url;
     return out;
   }
   ObservationOptions options;
@@ -1369,7 +1396,7 @@ Json SimpleAgent::present(Json result, const Json& args) {
       {"context", std::move(context)},
       {"truncated", compact.at("truncated").as_bool() || context_nodes.at("truncated").as_bool()}};
   const Json scope{{"page", observed_page_},
-                   {"scope", baseline_scope_},
+                   {"scope", reader_.scope},
                    {"query", query},
                    {"maxControls", options.max_nodes},
                    {"maxTextBytes", options.max_text_bytes}};
@@ -1405,9 +1432,9 @@ Json SimpleAgent::observation_form(Json& prepared, bool remember) {
             "Delta requires compact or outline format");
   // The outline an action or wait returns continues in the form the agent last asked for.
   if (remember && format == "outline") {
-    outline_options_ = Json::object{};
+    reader_.options = Json::object{};
     for (const auto* key : {"interactive", "urls"})
-      if (presentation.contains(key)) outline_options_[key] = presentation.at(key);
+      if (presentation.contains(key)) reader_.options[key] = presentation.at(key);
   }
   if (presentation.contains("query")) {
     presentation.at("query").as_string();
@@ -1458,7 +1485,7 @@ Json SimpleAgent::call(const std::string& tool, const Json& args) {
       presentation["format"] = response == "full" ? "full" : outlined ? "outline" : "compact";
       if (response == "delta" || response == "changes") presentation["delta"] = true;
       if (outlined)
-        for (const auto& [key, value] : outline_options_.as_object()) presentation[key] = value;
+        for (const auto& [key, value] : reader_.options.as_object()) presentation[key] = value;
       // The observation an action or wait returns takes observe's own limits, which bound only a
       // compact or outline one.
       for (const auto* key : {"maxControls", "maxTextBytes"})

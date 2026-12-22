@@ -498,13 +498,21 @@ void append_states(std::string& line, const Json& node, std::string_view role, b
       invalid && ((invalid->is_bool() && invalid->as_bool()) ||
                   (invalid->is_string() && invalid->as_string() != "false")))
     line += " [invalid]";
-  if (on(node, "editable") && !one_of(role, {"textbox", "searchbox", "combobox", "password"}))
+  // What the role says already is not said again: a checkbox is a checkbox input that can be set.
+  if (on(node, "editable") &&
+      !one_of(role, {"textbox", "searchbox", "combobox", "password", "checkbox", "radio", "switch",
+                     "spinbutton", "slider"}))
     line += " [editable]";
   if (hidden) {
     line += " [protected]";
     return;
   }
-  if (const auto type = text(node, "inputType"); !type.empty() && type != "text")
+  const auto implied = [&](std::string_view type) {
+    return type == "text" || type == role || (type == "search" && role == "searchbox") ||
+           (type == "number" && role == "spinbutton") || (type == "range" && role == "slider") ||
+           (type == "checkbox" && role == "switch");
+  };
+  if (const auto type = text(node, "inputType"); !type.empty() && !implied(type))
     (line += " [type=") += std::string(type) + "]";
   if (const auto placeholder = squeezed(text(node, "placeholder"));
       !placeholder.empty() && placeholder != shown) {
@@ -536,6 +544,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     bool matched = false;  // Its own line contains the query.
     bool prose = false;    // A line of page text, which the text that follows it joins.
     bool keep = true;
+    bool options = false;      // The choices of a <select>, which the next one joins.
     std::size_t node = kNone;  // The page node it was made from, an index into `up`.
     std::size_t lines = 0;     // Kept lines directly inside it.
   };
@@ -546,8 +555,9 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
     const std::string* said = nullptr;  // The name of the control, heading or container above.
     bool pointer = false;
     bool draft = false;
-    bool block = false;        // Leaving it ends a passage of text.
-    std::size_t node = kNone;  // The page node the nodes sit in, an index into `up`.
+    bool block = false;          // Leaving it ends a passage of text.
+    std::size_t node = kNone;    // The page node the nodes sit in, an index into `up`.
+    std::size_t select = kNone;  // The <select> the nodes sit in, an item.
   };
   // Each page node's parent node, in the order the walk meets them: a parent comes before its
   // children. The outline's own tree leaves out the nodes that print nothing; this one does not.
@@ -579,6 +589,8 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
   // Whether text met next continues the passage printed last: nothing but inline markup
   // (emphasis, code) has come between them.
   bool joinable = false;
+  // The <select> whose selected options are being listed on its line.
+  std::size_t selecting = kNone;
   // Controls only: the text is still collected, and kept further down only where it tells apart
   // controls that read the same.
   const auto say = [&](std::string_view value, const Frame& frame, std::size_t node) {
@@ -649,7 +661,38 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
                 frame.pointer || pointer(node),
                 frame.draft || holds_draft(node),
                 block,
-                self};
+                self,
+                frame.select};
+    if (role == "option" && frame.select != kNone) {
+      // A <select> is set by what its options say, never by clicking one, so they need no refs and
+      // no lines of their own. What is selected is said by the select: choosing another option
+      // changes that line and leaves the list as it was read.
+      if (name.empty()) name = squeezed(parent ? std::string_view(visible_text(node)) : own);
+      if (on(node, "selected")) {
+        auto& chosen = items[frame.select].line;
+        if (selecting == frame.select)
+          chosen.replace(chosen.size() - 1, 1, ", ");  // Over the closing bracket.
+        else
+          chosen += " [selected=";
+        quote(chosen, name);
+        chosen += ']';
+        selecting = frame.select;
+      }
+      const bool joins =
+          !items.empty() && items.back().options && items.back().parent == frame.item;
+      std::string line = joins ? ", " : "options ";
+      quote(line, name);
+      if (on(node, "disabled")) line += " [disabled]";
+      const bool matched = has({role, name});
+      if (joins) {
+        items.back().line += line;
+        items.back().matched = items.back().matched || matched;
+      } else {
+        add(Kind::text, std::move(line), frame.item, matched, self);
+        items.back().options = true;
+      }
+      continue;
+    }
     if (!text(node, "ref").empty() && (hidden || listed(node, frame.pointer))) {
       // A nameless control is known by the text it carries, whole or not at all, and never by what
       // a person typed into it.
@@ -668,6 +711,7 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
       names.push_back(std::move(name));
       last_control = &names.back();
       if (!names.back().empty()) inner.said = &names.back();
+      if (on(node, "select")) inner.select = inner.item;
     } else if (role == "heading" && !(name.empty() && squeezed(own).empty())) {
       if (name.empty()) name = squeezed(own);
       std::string line = "heading ";
@@ -942,7 +986,7 @@ Json outline_changes(std::string_view before, std::string_view after) {
   // The kept lines a change sits inside are printed once, just above it.
   std::vector<Open> open;
   std::string out;
-  std::size_t added = 0, removed = 0;
+  std::size_t added = 0, removed = 0, unchanged = 0;
   const auto print = [&](const char* mark, std::string_view line) {
     if (!out.empty()) out += '\n';
     out += mark;
@@ -953,6 +997,7 @@ Json outline_changes(std::string_view before, std::string_view after) {
     const auto depth = (indent == std::string_view::npos ? edit.line.size() : indent) / 2;
     while (!open.empty() && open.back().depth >= depth) open.pop_back();
     if (edit.kind == ' ') {
+      ++unchanged;
       open.push_back({depth, edit.line, false});
       continue;
     }
@@ -965,7 +1010,10 @@ Json outline_changes(std::string_view before, std::string_view after) {
     ++(edit.kind == '+' ? added : removed);
     open.push_back({depth, edit.line, true});
   }
-  return Json{{"outline", std::move(out)}, {"added", added}, {"removed", removed}};
+  return Json{{"outline", std::move(out)},
+              {"added", added},
+              {"removed", removed},
+              {"unchanged", unchanged}};
 }
 
 std::vector<std::pair<std::string, NodeIdentity>> node_identities(const Json& forest) {

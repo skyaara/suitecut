@@ -58,12 +58,22 @@ Json batch_step(const Json& step) {
   const auto& tool = request.at("tool").as_string();
   auto out = request.at("arguments");
   out.as_object().erase("response");
+  if (tool == "get" || tool == "read") {
+    out["action"] = tool;
+    return out;
+  }
+  if (tool == "pages") {
+    out["do"] = out.at("action");
+    out["action"] = "tabs";
+    return out;
+  }
   if (tool == "act") {
     need(!out.contains("actions"), "A batch cannot hold another batch");
     return out;
   }
   need(tool == "wait" || (tool == "observe" && !out.contains("mode")),
-       "A batch step is an action, a wait, a snapshot or a find; run other commands on their own");
+       "A batch step is an action, a wait, a snapshot, a find, get, read or tabs; run other "
+       "commands on their own");
   out["action"] = tool == "wait" ? "wait" : "snapshot";
   return out;
 }
@@ -74,9 +84,11 @@ bool observation_option(const std::vector<std::string>& words, std::size_t& at, 
     if (at + 1 >= words.size()) throw std::invalid_argument("Missing value for " + words[at]);
     return words[++at];
   };
-  if (word == "--full" || word == "--compact" || word == "--outline")
+  if (word == "--full" || word == "--compact" || word == "--outline") {
     options["format"] = word.substr(2);
-  else if (word == "--interactive" || word == "--urls" || word == "--delta" || word == "--boxes")
+    // Asked for by name, the outline is the whole of it.
+    if (word == "--outline" && !options.contains("delta")) options["delta"] = false;
+  } else if (word == "--interactive" || word == "--urls" || word == "--delta" || word == "--boxes")
     options[word.substr(2)] = true;
   else if (word == "--scope" || word == "--frame")
     options[word.substr(2)] = value();
@@ -88,13 +100,123 @@ bool observation_option(const std::vector<std::string>& words, std::size_t& at, 
     return false;
   return true;
 }
+namespace {
+bool is(const Json& value, const char* key, const Json& expected) {
+  return value.contains(key) && value.at(key) == expected;
+}
+// Takes out of one action's, wait's or observation's result what says nothing: that it went as
+// asked, and counters only a program compares.
+void shorten(Json& result) {
+  if (!result.is_object()) return;
+  auto& fields = result.as_object();
+  // Always this: only the page can show that a task is done.
+  if (is(result, "completion", "unverified")) fields.erase("completion");
+  if (is(result, "effect", "unverified")) fields.erase("effect");
+  if (is(result, "ok", true)) {
+    if (is(result, "delivered", true)) fields.erase("delivered");
+    if (is(result, "execution", "completed")) fields.erase("execution");
+    if (is(result, "effect", "confirmed")) fields.erase("effect");
+  }
+  if (is(result, "status", "succeeded")) fields.erase("status");
+  if (result.contains("result") && result.at("result").is_null()) fields.erase("result");
+  // A page that was opened answers with every header; only a status that is not success says more
+  // than the page itself.
+  if (is(result, "action", "navigate") && result.contains("result") &&
+      result.at("result").is_object() && result.at("result").contains("status")) {
+    const auto answer = result.at("result").at("status");
+    fields.erase("result");
+    if (answer.is_integer() && answer.as_int() >= 400) result["httpStatus"] = answer;
+  }
+  if (result.contains("field") && result.at("field") == Json{{"kept", true}}) fields.erase("field");
+  // The message is its first line; the rest is the engine's own call stack.
+  if (result.contains("error") && result.at("error").is_object() &&
+      result.at("error").contains("message"))
+    result["error"].as_object().erase("cause");
+  for (const auto* key : {"revision", "controlCount", "added", "removed"})
+    if (result.contains("outline")) fields.erase(key);
+  if (result.contains("outline")) {
+    if (is(result, "truncated", false)) fields.erase("truncated");
+    if (is(result, "format", "outline")) fields.erase("format");
+    if (is(result, "ok", true)) fields.erase("ok");
+  }
+  if (result.contains("observation")) shorten(result["observation"]);
+}
+}  // namespace
+Json brief_reply(Json result, const std::string& whole) {
+  if (!result.is_object()) return result;
+  const auto note = [&](Json& holder) {
+    if (!holder.is_object() || !is(holder, "format", "changes") || !holder.contains("unchanged"))
+      return;
+    const auto left = holder.at("unchanged").as_int();
+    const bool same = holder.contains("outline") && holder.at("outline") == Json("");
+    holder["notShown"] = (same ? "nothing changed; " : "") + std::to_string(left) +
+                         (left == 1 ? " line is" : " lines are") + " as you last read them; " +
+                         whole + " shows the whole page";
+    holder.as_object().erase("unchanged");
+    holder.as_object().erase("format");
+  };
+  note(result);
+  if (result.contains("observation")) note(result["observation"]);
+  if (result.contains("results") && result.at("results").is_array()) {
+    // A sequence: how many steps it had, how many went through, and those with something to say.
+    const auto& steps = result.at("results").as_array();
+    Json::array telling;
+    std::size_t done = 0;
+    const auto failed = result.contains("error") && result.at("error").is_object() &&
+                                result.at("error").contains("index")
+                            ? result.at("error").at("index").as_int()
+                            : -1;
+    for (std::size_t at = 0; at < steps.size(); ++at) {
+      auto step = steps[at];
+      if (!step.is_object() || is(step, "status", "skipped")) continue;
+      const bool ok = is(step, "ok", true);
+      done += ok;
+      if (step.contains("observation")) note(step["observation"]);
+      shorten(step);
+      auto& fields = step.as_object();
+      fields.erase("ok");
+      if (static_cast<std::int64_t>(at) == failed)
+        for (const auto* key : {"error", "status", "delivered", "execution", "effect", "dialogs"})
+          fields.erase(key);
+      if (fields.empty() || (fields.size() == 1 && step.contains("action"))) continue;
+      step["index"] = static_cast<std::int64_t>(at);
+      telling.push_back(std::move(step));
+    }
+    result["steps"] = static_cast<std::int64_t>(steps.size());
+    if (done != steps.size()) result["done"] = static_cast<std::int64_t>(done);
+    if (telling.empty())
+      result.as_object().erase("results");
+    else
+      result["results"] = std::move(telling);
+  }
+  shorten(result);
+  return result;
+}
+Json changes_by_default(const std::string& tool, Json arguments) {
+  const auto look = [](Json& reading) {
+    if (reading.is_object() && !reading.contains("delta") && !reading.contains("query") &&
+        !reading.contains("mode") &&
+        (!reading.contains("format") || reading.at("format") == Json("outline")))
+      reading["delta"] = true;
+  };
+  if (tool == "observe") look(arguments);
+  // A sequence's snapshots take the form of its response unless they say.
+  if (tool == "act" && arguments.is_object() && arguments.contains("actions") &&
+      arguments.at("actions").is_array() &&
+      (!arguments.contains("response") || arguments.at("response") == Json("changes") ||
+       arguments.at("response") == Json("outline") || arguments.at("response") == Json("none")))
+    for (auto& step : arguments["actions"].as_array())
+      if (step.is_object() && step.contains("action") && step.at("action") == Json("snapshot"))
+        look(step);
+  return arguments;
+}
 std::string cli_help() {
   return "Native browser control: one C++ engine behind CLI, JSONL and MCP.\n"
          "Start: suitecut-native-control --session NAME --browser /absolute/browser open [URL]\n"
          "Then:  suitecut-native-control --session NAME COMMAND [ARGS]\n"
          "Core commands:\n"
          "  snapshot [--interactive] [--urls] [--scope CSS] [--find TEXT] [--frame ID]\n"
-         "           [--compact|--full|--delta] [--boxes]\n"
+         "           [--outline|--compact|--full] [--boxes]\n"
          "  find TEXT | click REF | click X Y | dblclick REF | dblclick X Y\n"
          "  fill REF TEXT | type REF TEXT | clear REF | hover REF | focus REF\n"
          "  check REF | uncheck REF | select REF VALUE... | press KEY [REF]\n"
@@ -112,16 +234,20 @@ std::string cli_help() {
          "\"snapshot\"]]'\n"
          "  or as act's fields, {\"action\":\"fill\",\"ref\":\"e5\",\"value\":\"Ada\"}. It stops "
          "at a failure.\n"
-         "Discovery: help [core|network|state|debug|media|all], tools [GROUP], profiles,\n"
-         "  api [GROUP]   the tools as the TypeScript API that code scripts call\n"
+         "Discovery: help GROUP or api [GROUP] (core|network|state|debug|media|all): the tools as\n"
+         "  TypeScript, for code scripts and for call; tools [GROUP]: as JSON schemas; profiles\n"
          "Advanced: --tools GROUP call TOOL JSON_ARGUMENTS\n"
          "A snapshot is an outline: the page as indented text in reading order, one line per\n"
          "control, heading, landmark and text. A control's line ends in [ref=eN]; pass eN.\n"
+         "A page read before comes back as what changed in it since, with a count of the lines\n"
+         "not shown: + new lines, - gone lines, and the unmarked lines they sit inside.\n"
+         "snapshot --outline gives the whole page again; --full and --compact are JSON.\n"
          "--interactive leaves out text, except around controls that read the same;\n"
          "--find keeps matching lines and their containers.\n"
-         "Output: one JSON line; --text prints the outline after it as plain text.\n"
-         "After an action the reply holds what changed in the outline: + new lines, - gone\n"
-         "lines, and the unmarked lines they sit inside. snapshot --delta gives the same.\n"
+         "Output: one JSON line. --text is for reading: the outline follows as plain text, and\n"
+         "the JSON line holds only what is not as asked (no delivered, execution, effect or\n"
+         "completion for an action that went through; a batch's results that say something).\n"
+         "After an action the reply holds what changed in the outline, in the same way.\n"
          "  --response changes|outline|compact|delta|full|none; --output FILE saves exclusively.\n"
          "Files: every file a command names (an upload, a download, --output) must be in the\n"
          "  session's files root, NAME.files in the session directory; a relative path is taken\n"

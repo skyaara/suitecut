@@ -735,12 +735,12 @@ int main() {
             "row's changing text");
       check(place(suitecut::node_identities(listed("c", "now", true)), "c7").ordinal == 2,
             "Lookalikes are not counted in page order");
-      const auto secret = suitecut::node_identities(Json::array{
-          Json{{"role", "textbox"},
-               {"name", "Password"},
-               {"type", "password"},
-               {"ref", "p1"},
-               {"children", Json::array{Json{{"role", "generic"}, {"ref", "p2"}}}}}});
+      const auto secret = suitecut::node_identities(
+          Json::array{Json{{"role", "textbox"},
+                           {"name", "Password"},
+                           {"type", "password"},
+                           {"ref", "p1"},
+                           {"children", Json::array{Json{{"role", "generic"}, {"ref", "p2"}}}}}});
       check(secret.size() == 1 && secret[0].first == "p1",
             "A password field's contents were given identities");
       rejects([] { (void)suitecut::node_identities(Json{{"role", "button"}}); });
@@ -782,7 +782,8 @@ int main() {
             "-     - link \"b.txt\" [ref=e4]";
         if (changed.at("outline").as_string() != expected)
           throw std::runtime_error("Outline changes differ:\n" + changed.at("outline").as_string());
-        check(changed.at("added") == Json(3) && changed.at("removed") == Json(2),
+        check(changed.at("added") == Json(3) && changed.at("removed") == Json(2) &&
+                  changed.at("unchanged") == Json(8),
               "Outline changes are miscounted");
         const auto same = outline_changes(now, now);
         check(same.at("outline") == Json("") && same.at("added") == Json(0) &&
@@ -806,6 +807,85 @@ int main() {
                                              "+ - text \"inserted\"\n"
                                              "- - link \"item 5000\" [ref=e5000]"),
               "A large outline's changes were not found exactly");
+      }
+      // A <select> says what is chosen and lists its options on one line without refs, so another
+      // choice changes one line. A list box a page built itself keeps an option's ref: it is
+      // clicked.
+      {
+        const auto option = [](const char* name, const char* ref, bool selected = false,
+                               bool disabled = false) {
+          Json node{{"role", "option"}, {"name", name}, {"ref", ref}};
+          if (selected) node["selected"] = true;
+          if (disabled) node["disabled"] = true;
+          return node;
+        };
+        const auto states = [&](bool first) {
+          return Json::array{
+              Json{{"role", "combobox"},
+                   {"name", "State"},
+                   {"ref", "a"},
+                   {"select", true},
+                   {"children",
+                    Json::array{
+                        option("Ohio", "b", first), option("Utah", "c", !first),
+                        Json{{"role", "group"},
+                             {"name", "Closed"},
+                             {"children", Json::array{option("Guam \"GU\"", "d", false, true),
+                                                      option("Palau", "e")}}}}}},
+              Json{{"role", "listbox"},
+                   {"name", "Tags"},
+                   {"ref", "f"},
+                   {"multiple", true},
+                   {"select", true},
+                   {"children", Json::array{option("Red", "g", true), option("Blue", "h", true)}}},
+              Json{{"role", "listbox"},
+                   {"name", "Built"},
+                   {"ref", "i"},
+                   {"children", Json::array{option("One", "j", true), option("Two", "k")}}}};
+        };
+        const auto shown = outline_observation(states(true)).at("outline").as_string();
+        const std::string wanted =
+            "- combobox \"State\" [ref=a] [selected=\"Ohio\"]\n"
+            "  - options \"Ohio\", \"Utah\"\n"
+            "  - group \"Closed\"\n"
+            "    - options \"Guam \\\"GU\\\"\" [disabled], \"Palau\"\n"
+            "- listbox \"Tags\" [ref=f] [selected=\"Red\", \"Blue\"]\n"
+            "  - options \"Red\", \"Blue\"\n"
+            "- listbox \"Built\" [ref=i]\n"
+            "  - option \"One\" [ref=j] [selected]\n"
+            "  - option \"Two\" [ref=k]";
+        if (shown != wanted) throw std::runtime_error("A select's outline differs:\n" + shown);
+        const auto other = outline_observation(states(false)).at("outline").as_string();
+        const auto chosen = suitecut::outline_changes(shown, other);
+        check(chosen.at("outline") == Json("- - combobox \"State\" [ref=a] [selected=\"Ohio\"]\n"
+                                           "+ - combobox \"State\" [ref=a] [selected=\"Utah\"]"),
+              "Another choice in a select changed more than its own line");
+        suitecut::OutlineOptions find;
+        find.query = "palau";
+        check(outline_observation(states(true), find).at("outline").as_string().find("Palau") !=
+                  std::string::npos,
+              "A search does not reach the options of a select");
+      }
+      // An input's type and that it can be set are said only when its role does not say so.
+      {
+        const auto input = [](const char* role, const char* type) {
+          return Json{
+              {"role", role}, {"name", "x"}, {"ref", "a"}, {"editable", true}, {"inputType", type}};
+        };
+        for (const auto& [role, type] :
+             std::initializer_list<std::pair<const char*, const char*>>{{"checkbox", "checkbox"},
+                                                                        {"switch", "checkbox"},
+                                                                        {"radio", "radio"},
+                                                                        {"searchbox", "search"},
+                                                                        {"spinbutton", "number"},
+                                                                        {"slider", "range"},
+                                                                        {"textbox", "text"}})
+          check(outline_observation(Json::array{input(role, type)}).at("outline") ==
+                    Json("- " + std::string(role) + " \"x\" [ref=a]"),
+                "The outline repeats what a role says");
+        check(outline_observation(Json::array{input("textbox", "email")}).at("outline") ==
+                  Json("- textbox \"x\" [ref=a] [type=email]"),
+              "The outline lost an input's type");
       }
       Json::array many(50000, control("Repeated"));
       check(outline_observation(many).at("controlCount") == Json(50000),

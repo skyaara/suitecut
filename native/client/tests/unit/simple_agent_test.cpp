@@ -782,6 +782,43 @@ int main(int argc, char** argv) {
       check(pressed.at("observation").at("format") == Json("changes") &&
                 pressed.at("observation").at("outline") == Json(""),
             "An action's outline did not keep the interactive form asked for");
+      // Looking something up in between does not cost the page's own reading: what an action
+      // changed is still told against the outline last read in that form.
+      simple.call("observe", Json{{"format", "outline"}});
+      const auto again = [&] {
+        return simple.call("observe", Json{{"format", "outline"}, {"delta", true}});
+      };
+      simple.call("observe", Json{{"format", "outline"}, {"query", "run"}});
+      check(again().at("format") == Json("changes") && again().at("outline") == Json("") &&
+                again().at("unchanged").as_int() > 0,
+            "A search between two readings made the second one whole");
+      // What a script read, its agent did not: each is told what changed since its own last look.
+      simple.switch_reader();
+      check(again().at("reset") == Json(true), "A script was told its agent's changes");
+      driver.call("evaluate", Json{{"expression", "extra"}});
+      check(again().at("added") == Json(1), "A script's second reading was not its changes");
+      simple.switch_reader();
+      const auto unseen = again();
+      check(unseen.at("format") == Json("changes") && unseen.at("added") == Json(1),
+            "An agent was not told of a change only its script had read");
+      driver.call("evaluate", Json{{"expression", "plain"}});
+      // A step can ask for a value or the tabs, and says when it could not.
+      const auto asked = simple.call(
+          "act", Json{{"response", "none"},
+                      {"actions", Json::array{Json{{"action", "tabs"}},
+                                              Json{{"action", "get"}, {"kind", "url"}},
+                                              Json{{"action", "get"}, {"kind", "nonsense"}}}}});
+      check(!asked.at("ok").as_bool() && asked.at("error").at("index") == Json(2) &&
+                asked.at("results").at(0).at("result").contains("activePageId") &&
+                asked.at("results").at(1).at("result") == Json("https://fixture.test/"),
+            "A sequence's reading steps did not answer");
+      check(!simple
+                 .call("act", Json{{"actions",
+                                    Json::array{Json{
+                                        {"action", "get"}, {"kind", "value"}, {"ref", "e99999"}}}}})
+                 .at("ok")
+                 .as_bool(),
+            "A reading step took an unknown ref");
       simple.call("observe", Json{{"format", "outline"}});
     }
     {
