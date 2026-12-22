@@ -55,6 +55,9 @@ Agents:
   native command`. The same holds for the C++ API's `wait_for`,
   `wait_for_selector`, `wait_for_text`, `wait_for_url`, and for `is_visible`,
   `is_checked` and the other element states, which `get` with `visible` reads.
+- A wheel turns at the `x`,`y` it is given. The point was accepted and dropped,
+  by `act` and by the engine, so the page scrolled instead of the list under
+  it. In C++ it is `Page::mouse_wheel(dx, dy, x, y)`.
 - `select` is offered only for a `<select>`. A combobox or list box that a page
   built itself used to be offered it too, and always refused it.
 - A failed action has an `error.code` of its own (`covered`, `disabled`,

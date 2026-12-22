@@ -480,6 +480,14 @@ void Page::mouse_up(const std::string& button) const {
 void Page::mouse_wheel(double x, double y) const {
   command("input", Json{{"kind", "mouse"}, {"action", "wheel"}, {"deltaX", x}, {"deltaY", y}});
 }
+void Page::mouse_wheel(double delta_x, double delta_y, double x, double y) const {
+  command("input", Json{{"kind", "mouse"},
+                        {"action", "wheel"},
+                        {"deltaX", delta_x},
+                        {"deltaY", delta_y},
+                        {"x", x},
+                        {"y", y}});
+}
 Frame Page::frame(const std::string& id) const {
   live(transport_, page_);
   if (id.empty()) throw std::invalid_argument("Native frame identity must not be empty");

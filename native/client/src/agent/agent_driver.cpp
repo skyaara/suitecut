@@ -1070,9 +1070,15 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
       page.mouse_down(button);
     else if (action == "up")
       page.mouse_up(button);
-    else if (action == "wheel")
-      page.mouse_wheel(get(args, "deltaX", 0).as_double(), get(args, "deltaY", 0).as_double());
-    else
+    else if (action == "wheel") {
+      const double dx = get(args, "deltaX", 0).as_double(), dy = get(args, "deltaY", 0).as_double();
+      if (args.contains("x") != args.contains("y"))
+        throw std::invalid_argument("A wheel's point needs both x and y");
+      if (args.contains("x"))
+        page.mouse_wheel(dx, dy, args.at("x").as_double(), args.at("y").as_double());
+      else
+        page.mouse_wheel(dx, dy);
+    } else
       throw std::invalid_argument("Unknown mouse action");
     return Json{};
   }

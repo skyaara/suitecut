@@ -335,6 +335,11 @@ auto Source::InputStep(std::shared_ptr<InputWork> work) -> void {
                 });
       return;
     }
+    // A wheel turns where the caller says, or where the pointer already is.
+    if (work->action == "wheel") {
+      if (work->message->HasKey("x")) mouse_x_ = Number(work->message, "x");
+      if (work->message->HasKey("y")) mouse_y_ = Number(work->message, "y");
+    }
     auto params = MousePacket(work->action == "down" ? "mousePressed"
                               : work->action == "up" ? "mouseReleased"
                                                      : "mouseWheel",

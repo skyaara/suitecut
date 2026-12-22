@@ -912,6 +912,8 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
                 "Unsupported mouse event");
         if (event == "move" || event == "click")
           require(args.contains("x") && args.contains("y"), "Mouse move/click requires x,y");
+        if (event == "wheel")
+          require(args.contains("x") == args.contains("y"), "A wheel's point needs both x and y");
         for (const auto* key : {"x", "y", "deltaX", "deltaY"})
           if (args.contains(key))
             require(args.at(key).is_number() && std::isfinite(args.at(key).as_double()),
