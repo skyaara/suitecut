@@ -69,6 +69,10 @@ Agents:
   steps, and the CLI's `batch` takes steps written as commands
   (`[["fill","e5","Ada"],["snapshot"]]`). A step of another shape is answered
   with an example of the right one.
+- On Chrome a tab takes input whether or not it is the one in front. Input to
+  one behind another, such as after `tabs switch`, waited until its deadline
+  and failed. Such a tab now counts as visible, as on the SuiteCut engine, so
+  its animations keep running.
 - `select` is offered only for a `<select>`. A combobox or list box that a page
   built itself used to be offered it too, and always refused it.
 - A failed action has an `error.code` of its own (`covered`, `disabled`,

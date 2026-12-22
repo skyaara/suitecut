@@ -411,6 +411,10 @@ struct CdpBackend::Impl {
     runtime.call(page, "Page.enable", Json::object{}, deadline);
     if (runtime.network) runtime.network->setup(runtime, page, deadline);
     runtime.call(page, "Runtime.enable", Json::object{}, deadline);
+    // Chrome gives no input to a tab behind another, and the command would wait for it until its
+    // deadline. This keeps every tab taking input, as the SuiteCut engine's do, without moving any
+    // to the front of a person's window.
+    runtime.call(page, "Emulation.setFocusEmulationEnabled", Json{{"enabled", true}}, deadline);
     if (runtime.options.cdp_endpoint.empty() || id != 1)
       runtime.call(page, "Emulation.setDeviceMetricsOverride",
                    Json{{"width", runtime.options.width},
