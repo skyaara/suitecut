@@ -35,7 +35,59 @@ std::string ref(std::string value) {
        "Use an eN ref from the latest observation");
   return value;
 }
+// A batch step written as a command, ["fill","e5","text"], becomes the action it stands for.
+Json batch_step(const Json& step) {
+  if (!step.is_array()) return step;
+  std::vector<std::string> words;
+  for (const auto& word : step.as_array())
+    words.push_back(word.is_string() ? word.as_string() : word.dump());
+  need(!words.empty(), "A batch step names a command, such as [\"click\",\"e5\"]");
+  Json options = Json::object{};
+  if (words[0] == "snapshot" || words[0] == "find")
+    for (std::size_t at = 1; at < words.size();) {
+      const auto from = at;
+      if (!observation_option(words, at, options)) {
+        ++at;
+        continue;
+      }
+      words.erase(words.begin() + static_cast<std::ptrdiff_t>(from),
+                  words.begin() + static_cast<std::ptrdiff_t>(at + 1));
+      at = from;
+    }
+  const auto request = cli_request(words, options, "none");
+  const auto& tool = request.at("tool").as_string();
+  auto out = request.at("arguments");
+  out.as_object().erase("response");
+  if (tool == "act") {
+    need(!out.contains("actions"), "A batch cannot hold another batch");
+    return out;
+  }
+  need(tool == "wait" || (tool == "observe" && !out.contains("mode")),
+       "A batch step is an action, a wait, a snapshot or a find; run other commands on their own");
+  out["action"] = tool == "wait" ? "wait" : "snapshot";
+  return out;
+}
 }  // namespace
+bool observation_option(const std::vector<std::string>& words, std::size_t& at, Json& options) {
+  const auto& word = words[at];
+  const auto value = [&]() -> const std::string& {
+    if (at + 1 >= words.size()) throw std::invalid_argument("Missing value for " + words[at]);
+    return words[++at];
+  };
+  if (word == "--full" || word == "--compact" || word == "--outline")
+    options["format"] = word.substr(2);
+  else if (word == "--interactive" || word == "--urls" || word == "--delta" || word == "--boxes")
+    options[word.substr(2)] = true;
+  else if (word == "--scope" || word == "--frame")
+    options[word.substr(2)] = value();
+  else if (word == "--find")
+    options["query"] = value();
+  else if (word == "--depth")
+    options["depth"] = Json::parse(value());
+  else
+    return false;
+  return true;
+}
 std::string cli_help() {
   return "Native browser control: one C++ engine behind CLI, JSONL and MCP.\n"
          "Start: suitecut-native-control --session NAME --browser /absolute/browser open [URL]\n"
@@ -54,6 +106,12 @@ std::string cli_help() {
          "  viewport WIDTH HEIGHT | get KIND [REF] | status | close\n"
          "  read | read table|list [REF] [scroll] [find TEXT | match TEXT]\n"
          "  code SCRIPT | code -   run JavaScript that calls the tools; - reads standard input\n"
+         "Batch: steps in one call, each written as its command:\n"
+         "  batch "
+         "'[[\"fill\",\"e5\",\"Ada\"],[\"click\",\"e7\"],[\"wait\",\"text\",\"Saved\"],["
+         "\"snapshot\"]]'\n"
+         "  or as act's fields, {\"action\":\"fill\",\"ref\":\"e5\",\"value\":\"Ada\"}. It stops "
+         "at a failure.\n"
          "Discovery: help [core|network|state|debug|media|all], tools [GROUP], profiles,\n"
          "  api [GROUP]   the tools as the TypeScript API that code scripts call\n"
          "Advanced: --tools GROUP call TOOL JSON_ARGUMENTS\n"
@@ -184,8 +242,11 @@ Json cli_request(const std::vector<std::string>& words, Json observation,
     if (size == 3) args["promptText"] = words[2];
   } else if (command == "batch") {
     arity(1, 1);
-    args["actions"] = Json::parse(words[1]);
-    need(args.at("actions").is_array(), "Batch requires a JSON array of simple UI actions");
+    const auto steps = Json::parse(words[1]);
+    need(steps.is_array(), "Batch requires a JSON array of steps; see help");
+    Json::array actions;
+    for (const auto& step : steps.as_array()) actions.push_back(batch_step(step));
+    args["actions"] = std::move(actions);
   } else if (command == "tabs") {
     tool = "pages";
     arity(0, 2);

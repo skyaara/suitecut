@@ -65,6 +65,10 @@ Agents:
   20,000 characters failed at 5 seconds. `timeoutMs` goes up to 300000 for
   `act`, `wait` and `observe`, and the engine takes as much; they stopped at
   30000 and 120000.
+- A sequence of `act` takes `{"action":"snapshot"}` and `{"action":"wait"}`
+  steps, and the CLI's `batch` takes steps written as commands
+  (`[["fill","e5","Ada"],["snapshot"]]`). A step of another shape is answered
+  with an example of the right one.
 - `select` is offered only for a `<select>`. A combobox or list box that a page
   built itself used to be offered it too, and always refused it.
 - A failed action has an `error.code` of its own (`covered`, `disabled`,

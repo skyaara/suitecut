@@ -491,6 +491,93 @@ int main(int argc, char** argv) {
               after.at("mutations").as_int() == baseline.at("mutations").as_int() + 3 &&
               after.at("snapshots").as_int() == baseline.at("snapshots").as_int() + 1,
           "Known sequence gets exactly one final observation");
+    // A step can read the page or wait for it: what a snapshot read is in its own result, or
+    // the sequence's observation when it is the last step.
+    const auto report = [&] { return driver.call("evaluate", Json{{"expression", "report"}}); };
+    const auto reads = report().at("snapshots").as_int();
+    const Json tab{{"action", "press"}, {"key", "Tab"}};
+    auto looked = simple.call(
+        "act",
+        Json{{"response", "changes"},
+             {"actions", Json::array{Json{{"action", "wait"}, {"url", "https://fixture.test/"}},
+                                     tab, Json{{"action", "snapshot"}}, tab}}});
+    check(looked.at("ok").as_bool() && looked.at("delivered").as_bool() &&
+              looked.at("results").at(2).at("observation").at("outline").as_string().find("Run") !=
+                  std::string::npos &&
+              !looked.at("results").at(1).contains("observation") &&
+              looked.at("observation").at("format") == Json("changes") &&
+              report().at("snapshots").as_int() == reads + 2,
+          "A snapshot step reads the page where it stands");
+    looked = simple.call(
+        "act", Json{{"response", "none"},
+                    {"actions", Json::array{tab, Json{{"action", "snapshot"}, {"query", "run"}}}}});
+    check(looked.at("ok").as_bool() &&
+              looked.at("observation").at("outline").as_string().find("Run") != std::string::npos &&
+              !looked.at("results").at(1).contains("observation") &&
+              report().at("snapshots").as_int() == reads + 3,
+          "A last snapshot step is the sequence's one observation");
+    const auto sent = report().at("mutations");
+    for (const auto& step :
+         {Json{{"action", "snapshot"}, {"mode", "screenshot"}},
+          Json{{"action", "snapshot"}, {"x", 1}}, Json{{"action", "wait"}},
+          Json{{"action", "snapshot"}, {"maxControls", -1}},
+          Json{{"action", "wait"}, {"text", "x"}, {"timeoutMs", 5}},
+          Json(Json::array{"click", "e1"}), Json{{"tool", "click"}},
+          Json{{"action", "mouse"}, {"event", "wheel"}, {"deltaY", 5}, {"x", 1}}})
+      check(!simple.call("act", Json{{"actions", Json::array{tab, step}}}).at("ok").as_bool() &&
+                report().at("mutations") == sent,
+            "A step that cannot run stops the sequence before its first action");
+    const auto shape = simple.call("act", Json{{"actions", Json::array{Json{{"tool", "click"}}}}});
+    check(shape.at("error").at("message").as_string().find(R"({"action":"fill")") !=
+                  std::string::npos &&
+              simple.call("act", Json{{"action", "fill"}, {"ref", "e1"}, {"text", "a"}})
+                      .at("error")
+                      .at("message")
+                      .as_string()
+                      .find("value") != std::string::npos,
+          "A step or action of the wrong shape says what shape it has");
+    const auto unmet = simple.call(
+        "act", Json{{"timeoutMs", 400},
+                    {"response", "none"},
+                    {"actions",
+                     Json::array{Json{{"action", "wait"}, {"url", "https://other.test/"}}, tab}}});
+    check(!unmet.at("ok").as_bool() && unmet.at("error").at("index") == Json(0) &&
+              unmet.at("results").at(1).at("status") == Json("skipped") &&
+              report().at("mutations") == sent,
+          "A wait that is not met stops the sequence");
+    // A wheel turns at the point it is given, or where the pointer is.
+    simple.call("act", Json{{"action", "mouse"},
+                            {"event", "wheel"},
+                            {"deltaY", 50},
+                            {"x", 30},
+                            {"y", 40},
+                            {"response", "none"}});
+    check(report().at("last").at("x").as_double() == 30 &&
+              report().at("last").at("y").as_double() == 40,
+          "A wheel's point reaches the engine");
+    simple.call(
+        "act", Json{{"action", "mouse"}, {"event", "wheel"}, {"deltaY", 50}, {"response", "none"}});
+    check(!report().at("last").contains("x"), "A wheel without a point stays where the pointer is");
+    // Typing gets time for its text, one command's worth; anything else keeps the usual time.
+    const std::string essay(20000, 'a');
+    simple.call(
+        "act",
+        Json{{"action", "keyboard"}, {"event", "type"}, {"value", essay}, {"response", "none"}});
+    check(report().at("last").at("timeoutMs").as_int() > 150000, "A long text gets time to type");
+    simple.call("act", Json{{"action", "keyboard"},
+                            {"event", "insertText"},
+                            {"value", essay},
+                            {"response", "none"}});
+    check(report().at("last").at("timeoutMs").as_int() <= 5000,
+          "A text sent in one go keeps the usual time");
+    simple.call("act", Json{{"action", "keyboard"},
+                            {"event", "type"},
+                            {"value", essay},
+                            {"timeoutMs", 3000},
+                            {"response", "none"}});
+    check(report().at("last").at("timeoutMs").as_int() <= 3000,
+          "A caller's own timeout holds for typing too");
+    observed = simple.call("observe");
     const auto preflight = driver.call("evaluate", Json{{"expression", "report"}}).at("mutations");
     const auto invalid = simple.call(
         "act", Json{{"actions", Json::array{Json{{"action", "press"}, {"key", "Enter"}},

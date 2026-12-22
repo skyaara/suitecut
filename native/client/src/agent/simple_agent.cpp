@@ -223,6 +223,15 @@ Json tool(const char* name, const char* description, Json properties, Json::arra
                                    {"additionalProperties", false}}}};
 }
 Json schema(const char* type) { return Json{{"type", type}}; }
+// The steps of a sequence that read the page instead of acting on it.
+bool looks(const Json& step) { return step.at("action") == Json("snapshot"); }
+bool waits(const Json& step) { return step.at("action") == Json("wait"); }
+void observation_limits(const Json& args) {
+  for (const auto* key : {"maxControls", "maxTextBytes"})
+    if (args.contains(key))
+      require(args.at(key).as_int() >= 0,
+              "Observation limits must be nonnegative (0 means no limit)");
+}
 void condition_keys(const Json& args) {
   keys(args, {"ref", "state", "text", "url", "changed", "timeoutMs"});
   if (args.contains("ref")) args.at("ref").as_string();
@@ -343,7 +352,16 @@ Json SimpleAgent::tools() {
            {"url", str},
            {"waitUntil", str},
            {"timeoutMs", integer},
-           {"actions", Json{{"type", "array"}, {"items", object}, {"minItems", 1}}},
+           {"actions",
+            Json{{"type", "array"},
+                 {"items", object},
+                 {"minItems", 1},
+                 {"description",
+                  "Steps in order, each with the fields of one action: "
+                  "[{\"action\":\"fill\",\"ref\":\"e5\",\"value\":\"Ada\"},"
+                  "{\"action\":\"click\",\"ref\":\"e7\"}]. A step can also be "
+                  "{\"action\":\"wait\",...wait's fields} or {\"action\":\"snapshot\",...observe's "
+                  "scope, query, interactive, urls, delta}, which reads the page at that point."}}},
            {"response",
             Json{{"type", "string"},
                  {"enum", Json::array{"full", "compact", "outline", "changes", "delta", "none"}}}},
@@ -663,7 +681,8 @@ void SimpleAgent::quiet(bool link, Deadline deadline, bool again) {
     }
   }
 }
-void SimpleAgent::fresh(Json& out, Deadline deadline) {
+void SimpleAgent::fresh(Json& out, Deadline deadline) { fresh(out, deadline, observed_scope()); }
+void SimpleAgent::fresh(Json& out, Deadline deadline, const Json& scope) {
   // A page a dialog has stopped cannot be read either: say so instead of waiting for it.
   if (auto open = dialogs(deadline); !open.empty()) {
     out["observationError"] =
@@ -674,7 +693,7 @@ void SimpleAgent::fresh(Json& out, Deadline deadline) {
     return;
   }
   try {
-    out["observation"] = observe(observed_scope(), deadline);
+    out["observation"] = observe(scope, deadline);
     if (out.contains("error")) {
       Json::array alternatives;
       const auto& controls = out.at("observation").at("controls").as_array();
@@ -772,6 +791,38 @@ Json SimpleAgent::wait(const Json& args, Deadline deadline, bool observation) {
   if (observation) fresh(out, deadline);
   return out;
 }
+Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only) {
+  auto prepared = args;
+  prepared.as_object().erase("action");
+  Json out{
+      {"ok", false}, {"delivered", false}, {"execution", "notSent"}, {"action", args.at("action")}};
+  if (waits(args)) {
+    condition_keys(prepared);
+    if (prepared.contains("ref")) resolve(prepared.at("ref").as_string());
+    if (prepare_only) return Json{{"ok", true}};
+    const auto waited = wait(prepared, deadline, false);
+    for (const auto& [key, value] : waited.as_object()) out[key] = value;
+    out["delivered"] = out.at("ok");
+    if (out.at("ok").as_bool()) out["execution"] = "completed";
+    return out;
+  }
+  observation_limits(prepared);
+  if (!prepared.contains("format")) prepared["format"] = step_form_.at("format");
+  const auto form = observation_form(prepared, !prepare_only);
+  keys(prepared, {"boxes", "depth", "frame", "framePath", "scope"});
+  if (prepare_only) return Json{{"ok", true}};
+  fresh(out, deadline, prepared);
+  if (out.contains("observationError")) {
+    out["error"] = std::move(out["observationError"]);
+    out.as_object().erase("observationError");
+    return out;
+  }
+  out["observation"] = present(std::move(out["observation"]), form);
+  out["ok"] = true;
+  out["delivered"] = true;
+  out["execution"] = "completed";
+  return out;
+}
 Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, bool prepare_only) {
   if (args.contains("actions")) {
     Json out{{"ok", false},
@@ -789,10 +840,20 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
                                                 {"delivered", false},
                                                 {"execution", "notSent"}});
       for (std::size_t i = 0; i < sequence.size(); ++i) {
-        require(sequence[i].is_object() && !sequence[i].contains("actions") &&
-                    !sequence[i].contains("timeoutMs"),
-                "Sequence actions must be individual UI actions without nested timeoutMs");
-        auto validated = action(sequence[i], deadline, false, true);
+        auto validated = Json{{"ok", false}};
+        try {
+          require(sequence[i].is_object() && sequence[i].contains("action") &&
+                      sequence[i].at("action").is_string() && !sequence[i].contains("actions"),
+                  R"(A step is one action, such as {"action":"fill","ref":"e5","value":"text"}, )"
+                  R"({"action":"wait","text":"Saved"} or {"action":"snapshot"})");
+          require(!sequence[i].contains("timeoutMs"),
+                  "A step has no timeoutMs of its own: give the sequence one");
+          validated = looks(sequence[i]) || waits(sequence[i])
+                          ? step(sequence[i], deadline, true)
+                          : action(sequence[i], deadline, false, true);
+        } catch (const std::exception& error) {
+          validated["error"] = failure("invalidAction", error.what());
+        }
         if (!validated.at("ok").as_bool()) {
           out["error"] = validated.at("error");
           out["error"]["index"] = i;
@@ -805,13 +866,38 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       bool ok = true, uncertain = false;
       std::size_t completed = 0;
       const auto execution_deadline = observation ? reserve_observation(deadline) : deadline;
-      if (observation) arm(execution_deadline);
-      bool link = false;
+      // Input is followed by a look at the page when the sequence ends, or at the next snapshot.
+      const auto looked = [&](std::size_t from) {
+        return observation || std::any_of(sequence.begin() + static_cast<std::ptrdiff_t>(from),
+                                          sequence.end(), looks);
+      };
+      bool armed = looked(0);
+      if (armed) arm(execution_deadline);
+      bool link = false, input = false;
       for (std::size_t i = 0; i < sequence.size(); ++i) {
-        link = (sequence[i].at("action") == Json("click") ||
-                sequence[i].at("action") == Json("doubleclick")) &&
-               links_.contains(text(sequence[i], "ref"));
-        results[i] = action(sequence[i], execution_deadline, false);
+        const bool look = looks(sequence[i]), last = i + 1 == sequence.size();
+        if (look || waits(sequence[i])) {
+          Json seen = Json::object{};
+          if (look && input) {
+            settle(link, execution_deadline, seen);
+            input = false;
+          }
+          results[i] = step(sequence[i], execution_deadline, false);
+          for (auto& [key, value] : seen.as_object()) (last ? out : results[i])[key] = value;
+          if (look && !last && (armed = looked(i + 1))) arm(execution_deadline);
+          // The last step's snapshot is the sequence's observation.
+          if (look && last && results[i].contains("observation")) {
+            out["observation"] = std::move(results[i]["observation"]);
+            results[i].as_object().erase("observation");
+            presented_ = true;
+          }
+        } else {
+          results[i] = action(sequence[i], execution_deadline, false);
+          input = true;
+          link = (sequence[i].at("action") == Json("click") ||
+                  sequence[i].at("action") == Json("doubleclick")) &&
+                 links_.contains(text(sequence[i], "ref"));
+        }
         results[i]["status"] = results[i].at("ok").as_bool() ? "succeeded" : "failed";
         if (results[i].at("execution") == Json("completed")) ++completed;
         if (results[i].at("execution") == Json("outcomeUnknown")) uncertain = true;
@@ -835,7 +921,9 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
                                                         : "notSent";
       out["results"] = std::move(results);
       if (!ok && out.at("error").at("code") == Json("dialogOpen")) return out;
-      if (observation && (completed || uncertain)) settle(ok && link, execution_deadline, out);
+      if (presented_) return out;
+      if (observation && armed && input && (completed || uncertain))
+        settle(ok && link, execution_deadline, out);
     } catch (const std::exception& error) {
       out["error"] = failure("invalidAction", error.what());
     }
@@ -851,6 +939,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
   bool dispatched = false;
   std::string tool;
   try {
+    require(!args.contains("text"), "An action's text goes in value");
     keys(args,
          {"action",  "ref",    "value",  "key",        "values", "x",         "y",        "event",
           "button",  "deltaX", "deltaY", "steps",      "source", "target",    "from",     "to",
@@ -887,6 +976,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       if (op == "scrollIntoView") tool = "scroll_into_view";
       if (op == "fill" || op == "type") fields["text"] = args.at("value").as_string();
       if (op == "select") {
+        require(args.contains("values"), "select takes values, a list such as [\"Large\"]");
         const auto& values = args.at("values").as_array();
         for (const auto& value : values) value.as_string();
         fields["values"] = args.at("values");
@@ -1305,6 +1395,33 @@ Json SimpleAgent::present(Json result, const Json& args) {
   compact_scope_ = scope;
   return out;
 }
+Json SimpleAgent::observation_form(Json& prepared, bool remember) {
+  auto presentation = prepared;
+  const auto format = text(presentation, "format", "full");
+  require(format == "full" || format == "compact" || format == "outline",
+          "Unknown observation format");
+  if (presentation.contains("delta"))
+    require(!presentation.at("delta").as_bool() || format == "compact" || format == "outline",
+            "Delta requires compact or outline format");
+  // The outline an action or wait returns continues in the form the agent last asked for.
+  if (remember && format == "outline") {
+    outline_options_ = Json::object{};
+    for (const auto* key : {"interactive", "urls"})
+      if (presentation.contains(key)) outline_options_[key] = presentation.at(key);
+  }
+  if (presentation.contains("query")) {
+    presentation.at("query").as_string();
+    require(format == "compact" || format == "outline", "Query requires compact or outline format");
+  }
+  for (const auto* key : {"interactive", "urls"})
+    if (presentation.contains(key))
+      require(!presentation.at(key).as_bool() || format == "outline",
+              "interactive and urls require outline format");
+  for (const auto* key :
+       {"format", "query", "delta", "interactive", "urls", "maxControls", "maxTextBytes"})
+    prepared.as_object().erase(key);
+  return presentation;
+}
 Timeout SimpleAgent::default_timeout(const std::string& tool, const Json& args) {
   Timeout budget{5000};
   const auto add = [&](const Json& step) {
@@ -1333,37 +1450,9 @@ Json SimpleAgent::call(const std::string& tool, const Json& args) {
             "Unsupported response policy");
     prepared.as_object().erase("response");
     Json presentation = Json::object{};
-    for (const auto* key : {"maxControls", "maxTextBytes"})
-      if (prepared.contains(key)) {
-        const auto n = prepared.at(key).as_int();
-        require(n >= 0, "Observation limits must be nonnegative (0 means no limit)");
-      }
+    observation_limits(prepared);
     if (tool == "observe") {
-      presentation = prepared;
-      const auto format = text(presentation, "format", "full");
-      require(format == "full" || format == "compact" || format == "outline",
-              "Unknown observation format");
-      if (presentation.contains("delta"))
-        require(!presentation.at("delta").as_bool() || format == "compact" || format == "outline",
-                "Delta requires compact or outline format");
-      // The outline an action or wait returns continues in the form the agent last asked for.
-      if (format == "outline") {
-        outline_options_ = Json::object{};
-        for (const auto* key : {"interactive", "urls"})
-          if (presentation.contains(key)) outline_options_[key] = presentation.at(key);
-      }
-      if (presentation.contains("query")) {
-        presentation.at("query").as_string();
-        require(format == "compact" || format == "outline",
-                "Query requires compact or outline format");
-      }
-      for (const auto* key : {"interactive", "urls"})
-        if (presentation.contains(key))
-          require(!presentation.at(key).as_bool() || format == "outline",
-                  "interactive and urls require outline format");
-      for (const auto* key :
-           {"format", "query", "delta", "interactive", "urls", "maxControls", "maxTextBytes"})
-        prepared.as_object().erase(key);
+      presentation = observation_form(prepared, true);
     } else {
       const bool outlined = response == "outline" || response == "changes";
       presentation["format"] = response == "full" ? "full" : outlined ? "outline" : "compact";
@@ -1384,6 +1473,10 @@ Json SimpleAgent::call(const std::string& tool, const Json& args) {
     const auto deadline = Clock::now() + Timeout{timeout};
     if (tool == "observe") return present(observe(prepared, deadline), presentation);
     Json result;
+    step_form_ = Json{{"format", response == "full"                             ? "full"
+                                 : response == "compact" || response == "delta" ? "compact"
+                                                                                : "outline"}};
+    presented_ = false;
     if (tool == "act")
       result = action(prepared, deadline, response != "none");
     else if (tool == "wait")
@@ -1395,7 +1488,7 @@ Json SimpleAgent::call(const std::string& tool, const Json& args) {
     if (text(presentation, "format") == "outline" && result.contains("error") &&
         result.at("error").is_object())
       result["error"].as_object().erase("alternatives");
-    if (result.contains("observation")) {
+    if (result.contains("observation") && !presented_) {
       try {
         result["observation"] = present(std::move(result["observation"]), presentation);
       } catch (const std::exception& error) {

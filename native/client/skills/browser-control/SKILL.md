@@ -21,8 +21,11 @@ host supplies reasoning; the executable performs native browser operations.
    a navigation the reply is the whole outline with `reset`. A ref names the same
    element until it leaves the page, so the refs you hold stay good; do not
    invent refs or use one whose line was removed.
-5. For already-known steps, use `batch JSON_ARRAY` to observe once, or
-   `--response none` to skip the wait for the page and the observation. Batches
+5. For already-known steps, use `batch JSON_ARRAY` to observe once, each step
+   written as its command: `batch '[["fill","e5","Ada"],["click","e7"],
+   ["wait","text","Saved"],["snapshot","--find","Total"]]'`. A `snapshot` step
+   reads the page at that point. Use `--response none` to skip the wait for the
+   page and the observation. Batches
    stop on failure; consult per-action results before continuing. Do not retry
    dispatched mutations automatically after an uncertain result.
 6. To read less, use `snapshot --interactive` (controls, headings and landmarks,

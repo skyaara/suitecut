@@ -94,8 +94,8 @@ bool ProfilePath(Dict params, std::string& path, std::string& error) {
     return false;
   }
   std::error_code resolved;
-  const auto root =
-      std::filesystem::canonical(command->GetSwitchValue("suitecut-profile").ToString(), resolved);
+  const auto root = std::filesystem::canonical(
+      command->GetSwitchValue("suitecut-profile").ToString(), resolved);
   if (resolved || !root.is_absolute()) {
     error = "Saved profiles need an engine launched with a persistent profile";
     return false;
@@ -874,7 +874,7 @@ uint32_t SuiteCutContextControls::AllowedPermissions(int page_id, const std::str
          (all == context->second.permissions.end() ? 0 : all->second);
 }
 std::vector<std::string> SuiteCutContextControls::PermissionOrigins(int page_id,
-                                                                    const std::string& name) const {
+                                                                  const std::string& name) const {
   std::vector<std::string> origins;
   const auto page = pages_.find(page_id);
   if (stopping_ || page == pages_.end() || page->second.closing) return origins;

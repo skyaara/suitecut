@@ -101,7 +101,8 @@ const char* const tool_instructions =
     "To read less: observe with query keeps the lines containing a text and their "
     "containers; scope reads one CSS subtree; interactive:true leaves out page text; "
     "act with response:none returns no outline when the next steps are already known, "
-    "and actions:[...] runs them in one call. maxControls and maxTextBytes cut the "
+    "and actions:[...] runs them in one call, where a wait or a snapshot can be a step too. "
+    "maxControls and maxTextBytes cut the "
     "outline only when you set them; truncated:true says it was cut. urls:true adds "
     "link targets. observe with delta:true returns only the changes too. format compact "
     "gives the same controls as JSON; format full "
@@ -286,6 +287,7 @@ int main(int argc, char** argv) {
     const auto bin = suitecut::control::executable_directory(argv[0]);
     ffmpeg = suitecut::control::bundled_tool(bin, "ffmpeg");
     ffprobe = suitecut::control::bundled_tool(bin, "ffprobe");
+    const std::vector<std::string> given(argv, argv + argc);
     for (int i = 1; i < argc; ++i) {
       const std::string argument = argv[i];
       auto value = [&]() -> std::string {
@@ -298,6 +300,11 @@ int main(int argc, char** argv) {
       }
       if (argument == "--") {
         positional_only = true;
+        continue;
+      }
+      if (auto at = static_cast<std::size_t>(i);
+          suitecut::control::observation_option(given, at, observation)) {
+        i = static_cast<int>(at);
         continue;
       }
       if (argument == "--browser")
@@ -397,28 +404,6 @@ int main(int argc, char** argv) {
         response = value();
       else if (argument == "--output")
         output = value();
-      else if (argument == "--full")
-        observation["format"] = "full";
-      else if (argument == "--compact")
-        observation["format"] = "compact";
-      else if (argument == "--outline")
-        observation["format"] = "outline";
-      else if (argument == "--interactive")
-        observation["interactive"] = true;
-      else if (argument == "--urls")
-        observation["urls"] = true;
-      else if (argument == "--delta")
-        observation["delta"] = true;
-      else if (argument == "--boxes")
-        observation["boxes"] = true;
-      else if (argument == "--scope")
-        observation["scope"] = value();
-      else if (argument == "--find")
-        observation["query"] = value();
-      else if (argument == "--frame")
-        observation["frame"] = value();
-      else if (argument == "--depth")
-        observation["depth"] = Json::parse(value());
       else if (argument == "--json")
         text_output = false;
       else if (argument == "--text")

@@ -230,7 +230,10 @@ suitecut-native-control --session shopping close
 Use `help`, `help debug`, `tools`, or `profiles` for discovery without launching
 a browser. Commands include ref/coordinate input, interpolated drag, conditional
 waits, batches, tabs, viewport changes, frame inspection and text search. `call
-TOOL JSON_ARGUMENTS` exposes an explicitly selected advanced native tool. Use
+TOOL JSON_ARGUMENTS` exposes an explicitly selected advanced native tool. A
+`batch` takes a JSON array of steps, each written as its command
+(`["fill","e5","Ada"]`) or as `act`'s fields; `wait`, `snapshot` and `find` are
+steps too. `tabs` lists each tab's title and address (Firefox: the address). Use
 `--` before arguments that begin with `--`; text is passed literally without a
 shell. `--output FILE` saves JSON or screenshots in an exclusively created
 mode-0600 file and returns its path and size. A screenshot without `--output`

@@ -111,6 +111,29 @@ int main() {
     rejects([&] { suitecut::control::cli_request({"drag", "1", "2", "3"}, compact); });
     rejects([&] { suitecut::control::cli_request({"click", "../bad"}, compact); });
     rejects([&] { suitecut::control::cli_request({"batch", "{}"}, compact); });
+    // A batch's steps are written as commands or as act's fields.
+    request = suitecut::control::cli_request(
+        {"batch", R"([["fill","e5","Ada"],["press","Tab"],["wait","text","Saved"],)"
+                  R"(["snapshot","--interactive","--scope","main"],["find","Total","--urls"],)"
+                  R"(["scroll",300],{"action":"click","ref":"e7"}])"},
+        compact);
+    check(request.at("tool") == Json("act") &&
+              request.at("arguments").at("actions") ==
+                  Json(Json::array{
+                      Json{{"action", "fill"}, {"ref", "e5"}, {"value", "Ada"}},
+                      Json{{"action", "press"}, {"key", "Tab"}},
+                      Json{{"action", "wait"}, {"text", "Saved"}},
+                      Json{{"action", "snapshot"}, {"interactive", true}, {"scope", "main"}},
+                      Json{{"action", "snapshot"}, {"query", "Total"}, {"urls", true}},
+                      Json{{"action", "mouse"},
+                           {"event", "wheel"},
+                           {"deltaY", 300.0},
+                           {"deltaX", 0.0}},
+                      Json{{"action", "click"}, {"ref", "e7"}}}),
+          "Batch steps written as commands become their actions");
+    for (const char* steps : {R"([["read"]])", R"([["screenshot"]])", R"([["batch","[]"]])",
+                              R"([["snapshot","--scope"]])", R"([[]])", R"([["fill","e5"]])"})
+      rejects([&] { suitecut::control::cli_request({"batch", steps}, compact); });
     rejects([&] { suitecut::control::cli_request({"call", "evaluate", "[]"}, compact); });
     std::cout << "PASS native CLI parsing, literal input, capability discovery and full-surface "
                  "preservation\n";

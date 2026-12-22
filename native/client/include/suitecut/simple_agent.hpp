@@ -40,8 +40,10 @@ namespace suitecut {
 //      source?,target?,from?:{x,y},to?:{x,y},options?,expect?:waitCondition,
 //      response?:full|outline|changes|compact|delta|none,timeoutMs?}) or
 // act({actions:[individualUIActions...],timeoutMs?}) executes known actions,
-// stops on failure and observes once. No evaluate, selector or raw command action.
-// wait({ref?,state?,text?,url?,changed?,timeoutMs?}) polls visible UI evidence.
+// stops on failure and observes once. A step can also be {action:"wait",...wait's condition} or
+// {action:"snapshot",scope?,query?,interactive?,urls?,delta?,format?,...}, whose observation is in
+// its result, or is the sequence's own when it is the last step. No evaluate, selector or raw
+// command action. wait({ref?,state?,text?,url?,changed?,timeoutMs?}) polls visible UI evidence.
 // Both act/wait return a fresh observation if their one deadline permits, unless
 // response:none explicitly skips it, along with the wait for the page to take the input in.
 // Detached nodes still fail in the backend.
@@ -94,6 +96,11 @@ class SimpleAgent {
   Json::array dialogs(Deadline deadline);
   Json resolve(const std::string& alias) const;
   void fresh(Json& result, Deadline deadline);
+  void fresh(Json& result, Deadline deadline, const Json& scope);
+  // A sequence's snapshot or wait.
+  Json step(const Json& arguments, Deadline deadline, bool prepare_only);
+  // Takes out of observe's arguments what only shapes the reply, and returns it for present.
+  Json observation_form(Json& arguments, bool remember);
   // Before and after input that an observation follows: see settle in the source.
   void arm(Deadline deadline);
   void settle(bool link, Deadline deadline, Json& result);
@@ -118,6 +125,8 @@ class SimpleAgent {
   std::string outline_url_;
   bool outlined_ = false;
   Json outline_options_ = Json::object{};
+  Json step_form_ = Json::object{};  // How a sequence's snapshot reads unless it says.
+  bool presented_ = false;           // The result's observation is already in its reply's form.
   Json baseline_;
   Json baseline_scope_ = Json::object{};
   Json compact_baseline_;
