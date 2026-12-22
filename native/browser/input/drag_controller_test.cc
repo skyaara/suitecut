@@ -191,6 +191,8 @@ class Source {
     assert(NativeManualInput(work, "Input.dispatchMouseEvent", packet, [&] { ++done; }));
   }
 
+  static constexpr uint64_t kNearestAlignment = 3;
+  std::map<int, uint64_t> locator_attempts_;
 #include "controllers/input/drag_controller.inc"
 
   std::shared_ptr<NativeDragWork> Helper(double timeout = 0) {

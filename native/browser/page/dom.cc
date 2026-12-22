@@ -561,7 +561,10 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
                                    !config->GetBool("resumeBeforeStable");
   config->Remove("resumeBeforeStable");
   const char* alignments[] = {"'center'", "'end'", "'start'", "'nearest'"};
+  static_assert(kNearestAlignment == 3);
   const auto alignment = pointer_work ? "'nearest'" : alignments[locator_attempts_[id]++ % 4];
+  const auto dragged = drag_work_.find(id);
+  const bool held = dragged != drag_work_.end() && dragged->second->held;
   const std::string detached = "'" + DetachedWait(config) + "'";
   const bool one_element = config->HasKey("nativeHandle") || config->HasKey("formNode");
   // Authored DOM logic: inspect current state on each attempt. C++ owns the
@@ -637,8 +640,8 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       "if(textNode){if(!rectangles().some(r=>r.width>0&&r.height>0&&r.right>0&&r.bottom>0&&r.left<"
       "innerWidth&&r.top<innerHeight))return {ready:false,textScroll:true};}else "
       "e.scrollIntoView({block:" +
-      std::string(config->HasKey("position") ? "'start'" : alignment) +
-      ",inline:" + std::string(config->HasKey("position") ? "'start'" : "'nearest'") +
+      std::string(config->HasKey("position") && !held ? "'start'" : alignment) +
+      ",inline:" + std::string(config->HasKey("position") && !held ? "'start'" : "'nearest'") +
       ",behavior:'instant'});"
       "const position=" +
       (config->GetDictionary("position") ? Json(config->GetDictionary("position")) : "null") +

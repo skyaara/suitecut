@@ -43,8 +43,9 @@ Agents:
   it is clicked is no longer reported as not ticked.
 - `wait` for a text finds it when the page has it in several elements side by
   side, as the outline prints it.
-- With Chrome and Firefox, a drag no longer starts beside its source on a page
-  that scrolls when the target is in view.
+- A drag no longer starts beside its source on a page that scrolls: the target
+  was scrolled to an edge or the middle although it was in view, which moved
+  the source from under the pointer.
 - Replies are shorter. Of the text 52 benchmark tasks read, a quarter said that
   things had gone as asked:
   - Over MCP, and in the CLI with `--text`, a reply holds only what did not go

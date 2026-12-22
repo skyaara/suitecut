@@ -709,6 +709,8 @@ class Source : public CefClient,
   std::map<int, int> lost_context_retries_;
   std::map<int, Dict> artifact_configs_;
   std::map<int, uint64_t> artifact_attempts_;
+  // How an element is scrolled into view, by attempt; this one leaves one that is in view.
+  static constexpr uint64_t kNearestAlignment = 3;
   std::map<int, uint64_t> locator_attempts_;
   std::map<int, std::string> locator_logs_, locator_waits_;
   suitecut::ActionOutcomes action_outcomes_;
