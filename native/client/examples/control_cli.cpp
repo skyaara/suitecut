@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "control_cli.hpp"
 #include "suitecut/agent.hpp"
+#include "suitecut/agent_tools.hpp"
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -243,7 +245,7 @@ std::string cli_help() {
          "control, heading, landmark and text. A control's line ends in [ref=eN]; pass eN.\n"
          "The first snapshot is the whole page. Later ones are what changed since you last read\n"
          "it (+ new lines, - gone lines, and the unmarked lines they sit inside), with a count\n"
-         "of the lines not shown. --full is the whole page again; --compact and --detail are JSON,\n"
+         "of the lines not shown. --full is the whole page; --compact and --detail are JSON,\n"
          "several times longer, --detail with every node and property.\n"
          "--interactive leaves out text, except around controls that read the same;\n"
          "--find keeps matching lines and their containers.\n"
@@ -486,5 +488,21 @@ Json save_output(const Json& reply, const std::string& requested, const std::str
 #else
   throw std::runtime_error("Exclusive CLI artifacts require POSIX");
 #endif
+}
+// A script often calls a command's name (browser.snapshot, browser.open) where the tool here has
+// another (observe, navigate).
+std::string not_selected(const std::string& name, const Json& catalog) {
+  const auto named = [&](const Json& tools) {
+    return std::any_of(tools.as_array().begin(), tools.as_array().end(),
+                       [&](const auto& tool) { return tool.at("name") == Json(name); });
+  };
+  std::string out = named(suitecut::agent_tool_catalog("all"))
+                        ? "The tool " + name +
+                              " is outside the selected capability groups; --tools selects them. "
+                              "The tools here are "
+                        : "There is no tool named " + name + ". The tools here are ";
+  for (const auto& tool : catalog.as_array())
+    out += (out.ends_with("are ") ? "" : ", ") + tool.at("name").as_string();
+  return out;
 }
 }  // namespace suitecut::control

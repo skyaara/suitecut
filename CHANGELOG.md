@@ -44,6 +44,8 @@ Agents:
     which `tools GROUP` still prints.
   - **Changed:** the CLI's `snapshot --full` is the whole page as an outline.
     What it was, the JSON tree with every property, is `snapshot --detail`.
+- A script that calls a tool it does not have is told which one, whether another
+  group has it, and the tools it can call.
 - An open dialog no longer costs an agent's command its whole time limit. The
   engine ends every command that waits for the page as the dialog opens, and
   refuses new ones, with the code `dialogOpen`. The CLI and MCP turn this on; in

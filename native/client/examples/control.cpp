@@ -167,8 +167,7 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
                                                                   const Json& args) -> Json {
     if (restricted && std::none_of(catalog.as_array().begin(), catalog.as_array().end(),
                                    [&](const auto& tool) { return tool.at("name") == Json(name); }))
-      throw std::invalid_argument(
-          "Tool is outside the selected capability groups; use help or --tools to select it");
+      throw std::invalid_argument(suitecut::control::not_selected(name, catalog));
     if (name == "profiles") return suitecut::agent_tool_profiles();
     auto prepared = args;
     if (name == "observe" || name == "act" || name == "wait") {

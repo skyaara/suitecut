@@ -99,6 +99,14 @@ int main() {
           "code passes its script as it is, without observation options");
     rejects([&] { suitecut::control::cli_request({"code"}, compact); });
     rejects([&] { suitecut::control::cli_request({"code", "a", "b"}, compact); });
+    const auto few = suitecut::agent_tool_catalog("core");
+    const auto unknown = suitecut::control::not_selected("open", few);
+    check(unknown.starts_with("There is no tool named open. The tools here are ") &&
+              unknown.find("observe") != std::string::npos,
+          "A script's call to a tool that does not exist names it and the tools there are");
+    check(suitecut::control::not_selected("snapshot", few)
+              .starts_with("The tool snapshot is outside the selected capability groups"),
+          "A tool of another group is told apart from one that does not exist");
     check(suitecut::control::cli_help().find("code SCRIPT") != std::string::npos &&
               suitecut::control::cli_help().find("api [GROUP]") != std::string::npos,
           "Help names the code command and the API listing");

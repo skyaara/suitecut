@@ -11,6 +11,8 @@ Json cli_request(const std::vector<std::string>& words, Json observe_options,
 // with nothing changed, when the word there is no such option.
 bool observation_option(const std::vector<std::string>& words, std::size_t& at, Json& options);
 std::string cli_help();
+// Why a call to `name` is refused when `catalog` has no such tool, and what it does have.
+std::string not_selected(const std::string& name, const Json& catalog);
 // An act, wait or observe result for a model to read: the same facts without the fields that say
 // everything went as asked, and with a line on what an outline of changes leaves out. `whole` is
 // how to read the whole page. A field left out means: delivered, completed, kept; the page has yet
