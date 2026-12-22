@@ -43,6 +43,7 @@ SCENARIOS = {
     'nested-home': ['nest'],
     'busy-parent': ['busy'],
     'called-off': ['called-off'],
+    'empty-document': ['empty'],
     'crash-then-next': ['b', 'b'],
     'crash-then-home': ['b', 'a'],
     'crash-then-removed': ['b', 'x'],
@@ -130,7 +131,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 await sleep(200 + waits[0]);
                 location.href = '{site('c')}/leaf?back=1';
               }};
+              // Frames that a script looks into while they still have the empty document they
+              // were made with. The first one from the same site takes over its window.
+              const empty = async () => {{
+                for (let i = 0; i < 12; ++i) {{
+                  const f = document.createElement('iframe');
+                  f.src = '{site('a')}/none';
+                  document.body.append(f);
+                  if (Math.random() < 0.7) f.contentWindow.looked = true;
+                  await sleep(Math.random() * 60);
+                  if (Math.random() < 0.3) {{
+                    f.src = '{site('b')}/leaf?' + i;
+                    await sleep(Math.random() * 40);
+                    if (Math.random() < 0.7) f.src = '{site('a')}/none';
+                    await sleep(Math.random() * 50);
+                  }}
+                  f.src = '{site('a')}/leaf?' + i;
+                  await sleep(Math.random() * 60);
+                  if (Math.random() < 0.3) f.src = '{site('b')}/leaf?' + i;
+                  if (Math.random() < 0.3) f.src = '{site('a')}/leaf?again=' + i;
+                }}
+              }};
               const go = async () => {{
+                if (steps[0] === 'empty') return empty();
                 if (steps[0] === 'busy') return busy();
                 if (steps[0] === 'called-off') return calledOff();
                 if (steps[0] === 'restored') return restored();

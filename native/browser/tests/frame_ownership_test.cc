@@ -78,7 +78,8 @@ using Report = Ownership::Report;
 
 // What the engine has been told: the commit it last believed of each frame, the frames that were
 // removed, the child sessions that are open, and each context, with the frame and session it is
-// of. A context leaves that list when it, or the document it is in, is reported gone.
+// of. A context leaves that list when its session reports it gone, or closes, or loses the frame.
+// A navigation does not say that: the frame can keep its window.
 struct Told {
   struct Of {
     std::string frame, session;
@@ -148,8 +149,6 @@ void Deliver(Ownership& engine, Told& told, const std::map<std::string, std::str
       if (engine.Reported(event.restored ? Report::Restored : Report::Navigated, event.frame,
                           event.parent, event.session))
         told.documents[event.frame] = event.serial;
-      // A restored document has its contexts reported first.
-      if (!event.restored) told.End(event.frame, event.session);
       for (const auto& child : engine.Children(event.frame, event.session)) remove(child);
       break;
     case Kind::Swap:
@@ -192,6 +191,7 @@ struct World {
   struct Frame {
     std::string id, parent;
     bool alive = false, crashed = false, gone = false;
+    bool empty = false;  // It has the empty document it was made with: nothing was committed.
     std::string host;
     std::string main, dom;
     int main_id = 0, dom_id = 0, committed = 0;  // committed: serial of its last commit's report.
@@ -282,7 +282,7 @@ struct World {
       CloseSession(frame.host);
     else if (!cleared)
       EndContexts(frame, parent_host);
-    frame.alive = frame.crashed = false;
+    frame.alive = frame.crashed = frame.empty = false;
     frame.gone = true;
     frame.host.clear();
     frame.main.clear();
@@ -298,7 +298,16 @@ struct World {
     }
   }
   bool Local(const Frame& frame) { return frame.host == At(frame.parent).host; }
+  // The first document of a frame takes over the window of the empty one if it is of the same
+  // origin. Its contexts live on, and nothing is said of them.
+  void CommitInWindow(Frame& frame) {
+    auto& event = Say(frame.host, Kind::Navigated, frame);
+    event.needs = strict ? frame.closed : 0;
+    frame.committed = frame.document = event.serial;
+    frame.empty = false;
+  }
   void Commit(Frame& frame) {
+    frame.empty = false;
     const bool local = Local(frame);
     if (local && strict) EndContexts(frame, frame.host);
     const auto before = frame;
@@ -420,7 +429,7 @@ std::vector<Step> Moves(const World& world) {
               if (inside.parent == before) inside.parent = f.id;
             f.gone = false;
           }
-          f.alive = true;
+          f.alive = f.empty = true;
           f.host = w.At(f.parent).host;
           f.inserted = f.committed = w.Say(f.host, Kind::FrameAttached, f).serial;
         });
@@ -438,6 +447,11 @@ std::vector<Step> Moves(const World& world) {
           w.DropChildren(f, reported, !w.Local(f));
           f.crashed = false;
           w.Commit(f);
+        });
+      if (frame.empty && !frame.main.empty())
+        add("navigates in the window it has" + how, [reported](World& w, auto& f) {
+          w.DropChildren(f, reported);
+          w.CommitInWindow(f);
         });
       if (frame.host == parent->host && !frame.crashed)
         add("moves to a process of its own" + how, [reported](World& w, auto& f) {
@@ -493,6 +507,9 @@ std::vector<Step> Moves(const World& world) {
           f.main.clear();
           f.dom.clear();
         });
+    if (frame.empty && frame.main.empty())
+      add("has a script look into its empty document",
+          [](World& w, auto& f) { w.NewContext(f, true); });
     if (!frame.main.empty() && frame.dom.empty())
       add("gets the engine's DOM world", [](World& w, auto& f) { w.NewContext(f, false); });
     if (frame.host != parent->host && !frame.crashed)
@@ -653,11 +670,15 @@ std::string Key(const World& w, bool count_moves) {
   for (const auto& id : w.live) put(id);
   for (const auto& [child, parent] : w.parents) put(child + " " + parent);
   for (const auto& id : w.asked) put("asked " + id);
-  // Whether an answer is about the document its frame has still.
-  const auto current = [&](const Event& e) {
-    return e.kind == Kind::Tree &&
-           std::any_of(w.frames.begin(), w.frames.end(),
-                       [&](const auto& f) { return f.id == e.frame && f.document == e.document; });
+  // Whether an answer is about the document its frame has now, and the one it comes back with.
+  const auto current = [&](const Event& e) -> std::string {
+    if (e.kind != Kind::Tree) return "";
+    const auto has = [&](const std::vector<World::Frame>& frames) {
+      return std::any_of(frames.begin(), frames.end(), [&](const auto& f) {
+        return f.alive && f.id == e.frame && f.document == e.document;
+      });
+    };
+    return std::string(has(w.frames) ? " =" : " !") + (has(w.kept) ? " =" : " !");
   };
   const auto queue = [&](const std::string& session, const std::deque<Event>& reports) {
     if (reports.empty()) return;
@@ -667,7 +688,7 @@ std::string Key(const World& w, bool count_moves) {
           waits(e.serial) + "," + waits(e.needs) +
           (count_moves ? "" : "," + std::to_string(move.at(e.move))) + " " + e.session + " " +
           e.frame + " " + e.parent + " " + e.child + " " + e.identity +
-          (e.restored ? " restored" : "") + (current(e) ? " =" : " !"));
+          (e.restored ? " restored" : "") + current(e));
   };
   queue("browser", w.browser);
   for (const auto& [session, reports] : w.renderers) queue(session, reports);
@@ -681,8 +702,8 @@ std::string Key(const World& w, bool count_moves) {
   // A page that is kept comes back as it was.
   for (const auto& f : w.kept)
     if (f.alive) {
-      put("\nkept " + f.id + " " + f.host + " " + f.main + " " + f.dom + " " + waits(f.closed) +
-          told_of(f));
+      put("\nkept " + f.id + (f.empty ? " empty " : " ") + f.host + " " + f.main + " " + f.dom +
+          " " + waits(f.closed) + told_of(f));
     }
   const auto split = [](const std::string& text, const auto& visit) {
     for (size_t i = 0; i < text.size();) {
@@ -706,9 +727,10 @@ std::string Key(const World& w, bool count_moves) {
     put("\nframe " + std::to_string(i));
     // A frame whose id nothing mentions is as good as one that never was.
     if (!f.alive && !mentioned.contains(f.id)) continue;
-    put(f.id + (f.alive ? " alive" : " gone") + (f.crashed ? " crashed " : " ") + f.host + " " +
-        f.main + " " + f.dom + " " + waits(f.committed) + "," + waits(f.document) + "," +
-        waits(f.inserted) + "," + waits(f.closed) + told_of(f));
+    put(f.id + (f.alive ? " alive" : " gone") + (f.empty ? " empty" : "") +
+        (f.crashed ? " crashed " : " ") + f.host + " " + f.main + " " + f.dom + " " +
+        waits(f.committed) + "," + waits(f.document) + "," + waits(f.inserted) + "," +
+        waits(f.closed) + told_of(f));
   }
 
   // Number the names. Context 7 of session S03 is S03#7; a frame A that was replaced twice, A''.
@@ -818,7 +840,8 @@ Print Of(const std::string& key) {
 Result Explore(const Size& size, bool loses_iframes = false, bool check_key = false,
                bool progress = false) {
   World start;
-  start.frames.push_back({"main", "", true, false, false, "", "page#1", "", 1, 0, 0, 0, 0, 0});
+  start.frames.push_back(
+      {"main", "", true, false, false, false, "", "page#1", "", 1, 0, 0, 0, 0, 0});
   start.next_context[""] = 1;
   start.engine.Reported(Report::Tree, "main", "", "");
   start.engine.ContextCreated({"main", true, 1, "page#1", ""}, "");
@@ -951,7 +974,7 @@ Event Parse(const std::string& line) {
 // What the recordings show of the orders the explorer assumes. late_*: about a frame that has a
 // child session, from the session it was opened from.
 struct Evidence {
-  int compared = 0, restored = 0;
+  int compared = 0, restored = 0, in_window = 0;
   int recordings = 0, events = 0, attached = 0, unknown_attached = 0, late_commits = 0,
       late_contexts = 0, late_dom = 0, late_swaps = 0, closed = 0, after_closed = 0, called_off = 0,
       returned = 0, early_returns = 0, crashed = 0, removed = 0, removed_open = 0, reused = 0;
@@ -985,6 +1008,11 @@ std::string Replay(const std::vector<std::string>& lines, Evidence& seen) {
     });
     const bool late = !e.frame.empty() && e.kind != Kind::Attached && child != told.open.end();
     if (late && e.kind == Kind::Navigated) ++seen.late_commits;
+    if (e.kind == Kind::Navigated && !e.restored &&
+        std::any_of(told.contexts.begin(), told.contexts.end(), [&](const auto& row) {
+          return row.second.main && row.second.frame == e.frame && row.second.session == e.session;
+        }))
+      ++seen.in_window;
     if (late && e.kind == Kind::Context) ++(e.main ? seen.late_contexts : seen.late_dom);
     if (late && e.kind == Kind::Swap) ++seen.late_swaps, swapped.insert(child->first);
     if (e.kind == Kind::Attached) {
@@ -1207,6 +1235,8 @@ std::string Stories() {
        {Of(Kind::FrameAttached, "", "A"), Opens("S1", "A"), Of(Kind::Swap, "", "A"),
         Of(Kind::Remove, "", "A"), Of(Kind::Navigated, "S1", "A"), Context("S1", true, 1),
         Closes("S1")}},
+      {"A script looks into a frame before its first document",
+       {Of(Kind::FrameAttached, "", "A"), Context("", true, 1), Of(Kind::Navigated, "", "A")}},
       {"A page is left and comes back with a frame that has a process of its own",
        {Of(Kind::FrameAttached, "", "A"), Opens("S1", "A"), Of(Kind::Navigated, "S1", "A"),
         Context("S1", true, 1), Of(Kind::Swap, "", "A"), Closes("S1"), PageNavigates(false),
@@ -1253,14 +1283,17 @@ Every table here is what that class did when the test ran it.
    When it closes, the frame is again the one's whose session opened it.
 2. What a session says of a frame's contexts is kept for that session. A frame that
    started to move and did not still has the contexts it had.
-3. A frame belongs to the document it is in, and goes when that document's session
+3. A new document does not end a context. The first one of a frame takes over the
+   window of the empty document before it if both are of one origin, with its
+   contexts, and Chromium says nothing of them. Those that do end are reported.
+4. A frame belongs to the document it is in, and goes when that document's session
    says the document is replaced, swapped out or closed. Once the frame is removed,
    what its session still reports is about nothing.
-4. Chromium does not report the frames of a page again when the page comes back from
+5. Chromium does not report the frames of a page again when the page comes back from
    the back/forward cache: it opens new sessions for those in other processes and
    says nothing of the rest. The engine asks every session there for its frame tree.
    Only in such a page can a session bring its own frame into being.
-5. When a session's process dies, its contexts go and so do the frames inside its
+6. When a session's process dies, its contexts go and so do the frames inside its
    document. The session stays open and still speaks for the frame, which has no
    document until it navigates again. Until then a snapshot skips it.
 
@@ -1287,17 +1320,18 @@ After every report, in every order:
 Once every report has arrived, the engine's frames are exactly the browser's: the
 same frames, documents, sessions and contexts, and nothing is still kept.
 
-The test tries each move at each point: a frame is inserted, navigates in its
-process, moves to a process of its own, comes back, starts to leave and does not, is
-removed, crashes, gets the engine's DOM world, or has its session answer with its
-frame tree, and the page navigates, is kept in the back/forward cache, and is
-restored. Frames inside a document that goes are reported or not.
+The test tries each move at each point: a frame is inserted, has a script look into its
+empty document, navigates in the window of that document or in a new one, moves to a
+process of its own, comes back, starts to leave and does not, is removed, crashes, gets
+the engine's DOM world, or has its session answer with its frame tree, and the page
+navigates, is kept in the back/forward cache, and is restored. Frames inside a document
+that goes are reported or not.
 
 With any number of moves, the engine can have some of the last ones still unheard, in
-part or whole, when another starts. Names and numbers do not matter to the class, only which are
-the same, so there are only so many different situations, and the test goes on until
-it has seen every one. It also makes sure that situations it takes for the same are:
-whatever can happen next has to lead to the same ones.
+part or whole, when another starts. Names and numbers do not matter to the class, only
+which are the same, so there are only so many different situations, and the test goes
+on until it has seen every one. It also makes sure that situations it takes for the
+same are: whatever can happen next has to lead to the same ones.
 
 )";
   std::vector<std::vector<std::string>> rows{{"Frames", "Moves", "Orders", "States", "Failures"}};
@@ -1343,7 +1377,10 @@ requires the failure to be found.
           " child sessions that closed without the frame being swapped out;\n- " +
           n(seen.removed_open) + " frames removed while their session was open;\n- " +
           n(seen.crashed) + " processes that died, each with its session left open;\n- " +
-          n(seen.restored) + " pages restored, none with its frames reported again.\n";
+          n(seen.restored) + " pages restored, none with its frames reported again;\n- " +
+          n(seen.in_window) +
+          " documents that took over the window of the empty one, with its\n"
+          "  contexts and no word of them.\n";
   text += R"(
 ## Not covered
 

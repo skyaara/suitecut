@@ -24,9 +24,9 @@ engine F0,-,-,C3,C4,- F1,F0,S0,-,-,-
 tree S0 F1 F0
 contexts-cleared S0
 navigated S0 F1 F0 L2 Navigation
-frame-swap - F1
 context S0 F1 main 1 C5
 engine F0,-,-,C3,C4,- F1,F0,S0,C5,-,-
+frame-swap - F1
 context S0 F1 dom 2 C6
 engine F0,-,-,C3,C4,- F1,F0,S0,C5,C6,-
 frame-remove - F1
@@ -75,48 +75,6 @@ contexts-cleared -
 navigated - F0 - L0 Navigation
 context - F0 main 2 C1
 engine F0,-,-,C1,-,-
-context - F0 dom 3 C2
-engine F0,-,-,C1,C2,-
-contexts-cleared -
-engine F0,-,-,-,-,-
-contexts-cleared -
-navigated - F0 - L1 Navigation
-context - F0 main 4 C3
-engine F0,-,-,C3,-,-
-context - F0 dom 5 C4
-engine F0,-,-,C3,C4,-
-frame-attached - F1 F0
-engine F0,-,-,C3,C4,- F1,F0,-,-,-,-
-navigated - F1 F0 L2 Navigation
-context - F1 main 6 C5
-engine F0,-,-,C3,C4,- F1,F0,-,C5,-,-
-context - F1 dom 7 C6
-engine F0,-,-,C3,C4,- F1,F0,-,C5,C6,-
-attached - S0 F1 F0
-engine F0,-,-,C3,C4,- F1,F0,S0,-,-,-
-tree S0 F1 F0
-contexts-cleared S0
-navigated S0 F1 F0 L3 Navigation
-frame-swap - F1
-context-destroyed - 6 C5
-context-destroyed - 7 C6
-context S0 F1 main 1 C7
-engine F0,-,-,C3,C4,- F1,F0,S0,C7,-,-
-context S0 F1 dom 2 C8
-engine F0,-,-,C3,C4,- F1,F0,S0,C7,C8,-
-frame-remove - F1
-engine F0,-,-,C3,C4,-
-detached - S0
-
-context - F0 main 1 C0
-engine F0,-,-,C0,-,-
-tree - F0 -
-contexts-cleared -
-engine F0,-,-,-,-,-
-contexts-cleared -
-navigated - F0 - L0 Navigation
-context - F0 main 2 C1
-engine F0,-,-,C1,-,-
 contexts-cleared -
 engine F0,-,-,-,-,-
 contexts-cleared -
@@ -130,9 +88,9 @@ engine F0,-,-,C2,-,- F1,F0,S0,-,-,-
 tree S0 F1 F0
 contexts-cleared S0
 navigated S0 F1 F0 L2 Navigation
-frame-swap - F1
 context S0 F1 main 1 C3
 engine F0,-,-,C2,-,- F1,F0,S0,C3,-,-
+frame-swap - F1
 frame-remove - F1
 engine F0,-,-,C2,-,-
 detached - S0

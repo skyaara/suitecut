@@ -7,6 +7,37 @@ contexts-cleared -
 navigated - F0 - L0 Navigation
 context - F0 main 2 C1
 engine F0,-,-,C1,-,-
+contexts-cleared -
+engine F0,-,-,-,-,-
+contexts-cleared -
+navigated - F0 - L1 Navigation
+context - F0 main 3 C2
+engine F0,-,-,C2,-,-
+frame-attached - F1 F0
+engine F0,-,-,C2,-,- F1,F0,-,-,-,-
+attached - S0 F1 F0
+engine F0,-,-,C2,-,- F1,F0,S0,-,-,-
+tree S0 F1 F0
+contexts-cleared S0
+navigated S0 F1 F0 L2 Navigation
+context S0 F1 main 1 C3
+engine F0,-,-,C2,-,- F1,F0,S0,C3,-,-
+frame-swap - F1
+crashed S0
+engine F0,-,-,C2,-,- F1,F0,S0,-,-,crashed
+frame-remove - F1
+engine F0,-,-,C2,-,-
+detached - S0
+
+context - F0 main 1 C0
+engine F0,-,-,C0,-,-
+tree - F0 -
+contexts-cleared -
+engine F0,-,-,-,-,-
+contexts-cleared -
+navigated - F0 - L0 Navigation
+context - F0 main 2 C1
+engine F0,-,-,C1,-,-
 context - F0 dom 3 C2
 engine F0,-,-,C1,C2,-
 contexts-cleared -
@@ -33,66 +64,4 @@ crashed S0
 engine F0,-,-,C3,C4,- F1,F0,S0,-,-,crashed
 frame-remove - F1
 engine F0,-,-,C3,C4,-
-detached - S0
-
-context - F0 main 1 C0
-engine F0,-,-,C0,-,-
-tree - F0 -
-contexts-cleared -
-engine F0,-,-,-,-,-
-contexts-cleared -
-navigated - F0 - L0 Navigation
-context - F0 main 2 C1
-engine F0,-,-,C1,-,-
-contexts-cleared -
-engine F0,-,-,-,-,-
-contexts-cleared -
-navigated - F0 - L1 Navigation
-context - F0 main 3 C2
-engine F0,-,-,C2,-,-
-frame-attached - F1 F0
-engine F0,-,-,C2,-,- F1,F0,-,-,-,-
-attached - S0 F1 F0
-engine F0,-,-,C2,-,- F1,F0,S0,-,-,-
-tree S0 F1 F0
-contexts-cleared S0
-navigated S0 F1 F0 L2 Navigation
-context S0 F1 main 1 C3
-engine F0,-,-,C2,-,- F1,F0,S0,C3,-,-
-frame-swap - F1
-crashed S0
-engine F0,-,-,C2,-,- F1,F0,S0,-,-,crashed
-frame-remove - F1
-engine F0,-,-,C2,-,-
-detached - S0
-
-context - F0 main 1 C0
-engine F0,-,-,C0,-,-
-tree - F0 -
-contexts-cleared -
-engine F0,-,-,-,-,-
-contexts-cleared -
-navigated - F0 - L0 Navigation
-context - F0 main 2 C1
-engine F0,-,-,C1,-,-
-contexts-cleared -
-engine F0,-,-,-,-,-
-contexts-cleared -
-navigated - F0 - L1 Navigation
-context - F0 main 3 C2
-engine F0,-,-,C2,-,-
-frame-attached - F1 F0
-engine F0,-,-,C2,-,- F1,F0,-,-,-,-
-attached - S0 F1 F0
-engine F0,-,-,C2,-,- F1,F0,S0,-,-,-
-tree S0 F1 F0
-contexts-cleared S0
-navigated S0 F1 F0 L2 Navigation
-frame-swap - F1
-context S0 F1 main 1 C3
-engine F0,-,-,C2,-,- F1,F0,S0,C3,-,-
-crashed S0
-engine F0,-,-,C2,-,- F1,F0,S0,-,-,crashed
-frame-remove - F1
-engine F0,-,-,C2,-,-
 detached - S0

@@ -24,15 +24,6 @@ context - F1 main 6 C5
 engine F0,-,-,C3,C4,- F1,F0,-,C5,-,-
 context - F1 dom 7 C6
 engine F0,-,-,C3,C4,- F1,F0,-,C5,C6,-
-context-destroyed - 6 C5
-engine F0,-,-,C3,C4,- F1,F0,-,-,C6,-
-context-destroyed - 7 C6
-engine F0,-,-,C3,C4,- F1,F0,-,-,-,-
-navigated - F1 F0 L3 Navigation
-context - F1 main 8 C7
-engine F0,-,-,C3,C4,- F1,F0,-,C7,-,-
-context - F1 dom 9 C8
-engine F0,-,-,C3,C4,- F1,F0,-,C7,C8,-
 
 context - F0 main 1 C0
 engine F0,-,-,C0,-,-
