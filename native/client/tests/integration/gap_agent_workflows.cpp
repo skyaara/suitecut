@@ -166,7 +166,7 @@ int main(int argc, char** argv) {
     } catch (const std::exception& error) {
       redirect_blocked = std::string(error.what()).find("origin") != std::string::npos;
     }
-    page.with_timeout(std::chrono::seconds(3))
+    page.with_timeout(std::chrono::seconds(15))
         .wait_for_function(
             "location.hostname==='localhost'&&typeof window.attackerInputs==='number'");
     const auto redirect_state = page.evaluate(

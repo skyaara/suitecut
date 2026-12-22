@@ -1439,14 +1439,28 @@ NamedControls controls_named(const Json& forest, std::string_view given,
     }
     return candidates;
   };
+  // Of a wrapper and what it wraps (a label and its checkbox), the inner one: it is one thing.
+  const auto inner = [&](std::vector<std::size_t> matches) {
+    std::vector<std::size_t> out;
+    for (std::size_t i = 0; i < matches.size(); ++i)
+      if (i + 1 == matches.size() || matches[i + 1] >= parts[matches[i]].end)
+        out.push_back(matches[i]);
+    return out;
+  };
+  const auto matching = [&](const Reading& way, const std::vector<std::size_t>& candidates,
+                            int close, bool plain) {
+    std::vector<std::size_t> out;
+    for (const auto at : candidates)
+      if (closeness(way.control, at, plain) == close) out.push_back(at);
+    return inner(std::move(out));
+  };
   std::vector<std::vector<std::size_t>> chosen;
   for (const auto& way : ways) chosen.push_back(left(way, false));
   // The whole name before whole words of it, and those before a part of a word.
   for (int close = 0; close < 3; ++close)
     for (std::size_t way = 0; way < ways.size(); ++way) {
-      for (const auto at : chosen[way])
-        if (closeness(ways[way].control, at, false) == close)
-          out.found.push_back(describe(parts, at));
+      for (const auto at : matching(ways[way], chosen[way], close, false))
+        out.found.push_back(describe(parts, at));
       if (!out.found.empty()) {
         out.exact = close == 0;
         return out;
@@ -1464,16 +1478,8 @@ NamedControls controls_named(const Json& forest, std::string_view given,
   // No control is called that: what only says it, by the whole of its text.
   for (const auto& way : ways) {
     if (way.control.name.empty()) continue;
-    const auto candidates = left(way, true);
-    for (std::size_t i = 0; i < candidates.size(); ++i) {
-      const auto at = candidates[i];
-      if (closeness(way.control, at, true)) continue;
-      // Of a wrapper and what it wraps, the inner one.
-      const bool wraps = std::any_of(candidates.begin(), candidates.end(), [&](std::size_t inner) {
-        return inner > at && inner < parts[at].end && !closeness(way.control, inner, true);
-      });
-      if (!wraps) out.found.push_back(describe(parts, at));
-    }
+    for (const auto at : matching(way, left(way, true), 0, true))
+      out.found.push_back(describe(parts, at));
     if (out.found.empty()) continue;
     out.exact = out.plain = true;
     break;

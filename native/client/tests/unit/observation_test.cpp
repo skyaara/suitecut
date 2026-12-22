@@ -931,6 +931,12 @@ int main() {
               control("Sign in Google", "g"), control("Save as draft", "h"), control("Save", "i"),
               Json{{"role", "textbox"}, {"ref", "j"}, {"placeholder", "Find"}, {"text", "typed"}},
               Json{{"role", "listitem"}, {"ref", "l"}, {"text", "Card A"}},
+              Json{{"role", "generic"},
+                   {"name", "Agree"},
+                   {"ref", "m"},
+                   {"cursor", "pointer"},
+                   {"children",
+                    Json::array{Json{{"role", "checkbox"}, {"name", "Agree"}, {"ref", "n"}}}}},
               Json{{"role", "button"}, {"name", "Gone"}, {"ref", "k"}, {"hidden", true}}})};
       const auto refs = [&](const char* name) {
         std::string out;
@@ -956,6 +962,8 @@ int main() {
           {"button \"Open\" in \"Refunds\" in \"EX-21\"", "e"},
           {"\"Find\"", "j"},
           {"\"typed\"", ""},
+          {"\"Agree\"", "n"},
+          {"generic \"Agree\"", "m"},
           {"\"Card A\"", "l"},
           {"text \"Card A\"", "l"},
           {"button \"Card A\"", ""},
