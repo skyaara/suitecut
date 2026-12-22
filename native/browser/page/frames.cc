@@ -109,8 +109,8 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
     frame.milestones.insert("DOMContentLoaded");
     frame.milestones.insert("load");
   }
-  // Its context was reported before the frame was.
-  if (!had_context && frame.context) MainContextInUse(frame);
+  // Its context was reported before the frame was, or is that of the empty document before it.
+  if (frame.context && (!had_context || (navigated && !restored))) MainContextInUse(frame);
   if (dom_worlds_) EnsureUtilityWorld(id);
   if (*event) FrameEvent(event, frame);
   if (restored) {

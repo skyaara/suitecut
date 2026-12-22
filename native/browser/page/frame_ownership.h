@@ -16,6 +16,9 @@
 //     closes, the frame is again its opener's.
 //   - What a session says of a frame's contexts is kept for that session. A frame that started
 //     to move and did not still has the contexts it had.
+//   - A new document does not end a context. The first one of a frame can take over the window
+//     of the empty document before it, with its contexts, and Chromium says nothing of them.
+//     Those that do end are reported.
 //   - A frame belongs to the document it is in, and goes when that document's session says the
 //     document is replaced, swapped out or closed. Once it is removed, what its session still
 //     reports is about nothing.
@@ -104,11 +107,7 @@ class FrameOwnership {
     const auto opened = sessions_.find(session);
     auto* own =
         opened != sessions_.end() && opened->second == id ? &openings_.at(session) : nullptr;
-    if (report == Report::Navigated) {
-      // The contexts kept for the session are those of the document it replaces.
-      Drop(id, session);
-      if (own) own->crashed = false;
-    }
+    if (report == Report::Navigated && own) own->crashed = false;
     auto* frame = Find(id);
     if (!frame) {
       if (!MayCreate(id, parent, session)) {
@@ -138,10 +137,7 @@ class FrameOwnership {
     }
     // A child session does not know its own frame's parent.
     if (session.empty() || !parent.empty()) frame->parent = parent;
-    if (report == Report::Navigated) {
-      EndContexts(*frame);
-      frame->crashed = frame->restored = false;
-    }
+    if (report == Report::Navigated) frame->crashed = frame->restored = false;
     if (report == Report::Restored) frame->restored = true;
     return frame;
   }

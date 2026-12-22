@@ -25,6 +25,10 @@ Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
 
 Iframes that move between processes:
 
+- An iframe no longer disappears from every snapshot when something looks into it
+  before its first page loads and that page is from the same site, such as an iframe
+  whose first address brings no document. Chromium keeps the script context there and
+  does not report it again; the engine threw it away.
 - Going back or forward to a page that Chromium kept brings its iframes back. Chromium
   does not report them again, and the ones from the page's own site were missing from
   the frame list and from every snapshot. The engine now asks for them.
