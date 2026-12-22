@@ -423,9 +423,11 @@ class Source : public CefClient,
   void DevTools(int owner, const std::string& method, Dict params, DevToolsCallback callback,
                 std::optional<std::string> target_session = std::nullopt,
                 bool retained_control = false, bool lossless_scalars = false);
+  // |sending| runs right before the script goes to the page, once its document is found. The
+  // deadline can end a command before that, and then the page saw nothing of it.
   void Evaluate(int owner, const std::string& expression, DevToolsCallback callback,
                 const std::string& frame = "", bool utility = false,
-                const std::string& assertion_matcher = "");
+                const std::string& assertion_matcher = "", std::function<void()> sending = {});
   void ResolveFramePath(int id, uint64_t generation, Dict message, size_t index,
                         const std::string& frame, std::function<void(Dict)> done,
                         std::function<void()> unavailable = {});
@@ -440,7 +442,7 @@ class Source : public CefClient,
   void QueryNodesInWorld(int id, Dict message, bool to_utility,
                          std::function<void(const std::string&)> done);
   void QueryInspect(int id, Dict message, const std::string& body, bool utility, bool by_value,
-                    DevToolsCallback callback);
+                    DevToolsCallback callback, std::function<void()> sending = {});
   std::string QueryOptionsExpression(bool metadata = false);
   // All callers execute this expression over the already selected utility
   // nodes. Candidate aliases use only authored builtin engines and a single

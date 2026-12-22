@@ -917,12 +917,12 @@ auto Source::DevTools(int owner, const std::string& method, Dict params, DevTool
 }
 
 auto Source::Evaluate(int owner, const std::string& expression, DevToolsCallback callback,
-                      const std::string& frame, bool utility, const std::string& assertion_matcher)
-    -> void {
+                      const std::string& frame, bool utility, const std::string& assertion_matcher,
+                      std::function<void()> sending) -> void {
   WithFrame(
       owner, frame.empty() ? main_frame_id_ : frame,
-      [this, owner, expression, frame, assertion_matcher,
-       callback = std::move(callback)](int context) {
+      [this, owner, expression, frame, assertion_matcher, callback = std::move(callback),
+       sending = std::move(sending)](int context) {
         if (!assertion_matcher.empty()) {
           const auto entry = operations_.Get(owner);
           if (!entry || !AssertionDeadlineDispatch(owner, entry->generation, assertion_matcher,
@@ -937,6 +937,7 @@ auto Source::Evaluate(int owner, const std::string& expression, DevToolsCallback
         params->SetBool("returnByValue", true);
         params->SetBool("userGesture", true);
         params->SetString("objectGroup", "suitecut-automation-" + std::to_string(owner));
+        if (sending) sending();
         DevTools(owner, "Runtime.evaluate", params, std::move(callback));
       },
       utility);

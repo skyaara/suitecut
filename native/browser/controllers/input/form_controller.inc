@@ -183,6 +183,8 @@ void FormSelectArgument(std::shared_ptr<FormSelectWork> work) {
   if (!operations_.IsCurrent(id, work->generation)) return;
   if (work->index == work->handles.size()) {
     work->params->SetList("arguments", work->arguments);
+    // Only this script can change the page; what came before it found the nodes.
+    action_outcomes_.InPage(id, true);
     DevTools(id, "Runtime.callFunctionOn", work->params,
              [this, work](bool ok, const std::string& json) {
                for (const auto& object : work->temporary_nodes) {
@@ -320,7 +322,6 @@ void FormAction(int id, uint64_t generation, Dict config, bool verify = false) {
           return;
         }
         if (action == "selectOption") {
-          action_outcomes_.InPage(id, true);
           FormSelectChoices(
               id, generation, config,
               [this, id, generation, config, action](bool, const std::string& json) {

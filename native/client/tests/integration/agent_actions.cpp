@@ -161,9 +161,25 @@ int main(int argc, char** argv) {
         refused("a click on a moving button", act("click", "Mover"), "moving");
         refused("filling a read-only field", act("fill", "Fixed", Json{{"value", "x"}}),
                 "readOnly");
+        // Wherever in a look at the field the time runs out.
+        Json::array uncertain;
+        for (int more = 0; more < 12; ++more) {
+          const auto result = act("fill", "Fixed", Json{{"value", "x"}}, 150 + 7 * more);
+          if (!unsent(result)) uncertain.push_back(result);
+        }
+        check("and so it is whenever its time runs out", uncertain.empty() && seen().empty(),
+              Json(uncertain));
         refused("choosing an option that is not there",
                 act("select", "Size", Json{{"values", Json::array{Json("Giant")}}}),
                 "optionMissing");
+        uncertain.clear();
+        for (int more = 0; more < 12; ++more) {
+          const auto result =
+              act("select", "Size", Json{{"values", Json::array{Json("Giant")}}}, 150 + 7 * more);
+          if (!unsent(result)) uncertain.push_back(result);
+        }
+        check("and so it is for an option, whenever its time runs out",
+              uncertain.empty() && seen().empty(), Json(uncertain));
         refused("choosing an option that is disabled",
                 act("select", "Size", Json{{"values", Json::array{Json("Huge")}}}),
                 "optionDisabled");

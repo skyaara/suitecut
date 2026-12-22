@@ -41,6 +41,8 @@ Agents:
   `staleReference` at once, or follow the element that took its place, as a
   click did. They waited out their whole time. A box the page draws anew when
   it is clicked is no longer reported as not ticked.
+- A `fill` or `select` whose time ran out while the engine was looking for the
+  field says that nothing was sent. It was sometimes reported as uncertain.
 - `wait` for a text finds it when the page has it in several elements side by
   side, as the outline prints it.
 - A drag no longer starts beside its source on a page that scrolls: the target

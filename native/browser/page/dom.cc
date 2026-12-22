@@ -294,19 +294,22 @@ auto Source::QueryNodesInWorld(int id, Dict message, bool to_utility,
 }
 
 auto Source::QueryInspect(int id, Dict message, const std::string& body, bool utility,
-                          bool by_value, DevToolsCallback callback) -> void {
-  QueryNodesInWorld(
-      id, message, utility,
-      [this, id, body, by_value, callback = std::move(callback)](const std::string& nodes) mutable {
-        auto params = CefDictionaryValue::Create();
-        params->SetString("objectId", nodes);
-        params->SetString("functionDeclaration", "async function(){const nodes=this;" + body + "}");
-        params->SetBool("awaitPromise", true);
-        params->SetBool("returnByValue", by_value);
-        params->SetString("objectGroup", "suitecut-automation-" + std::to_string(id));
-        DevTools(id, "Runtime.callFunctionOn", params, std::move(callback), std::nullopt, false,
-                 !by_value);
-      });
+                          bool by_value, DevToolsCallback callback, std::function<void()> sending)
+    -> void {
+  QueryNodesInWorld(id, message, utility,
+                    [this, id, body, by_value, callback = std::move(callback),
+                     sending = std::move(sending)](const std::string& nodes) mutable {
+                      auto params = CefDictionaryValue::Create();
+                      params->SetString("objectId", nodes);
+                      params->SetString("functionDeclaration",
+                                        "async function(){const nodes=this;" + body + "}");
+                      params->SetBool("awaitPromise", true);
+                      params->SetBool("returnByValue", by_value);
+                      params->SetString("objectGroup", "suitecut-automation-" + std::to_string(id));
+                      if (sending) sending();
+                      DevTools(id, "Runtime.callFunctionOn", params, std::move(callback),
+                               std::nullopt, false, !by_value);
+                    });
 }
 
 auto Source::QueryOptionsExpression(bool metadata) -> std::string {
@@ -997,15 +1000,23 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
           });
     }
   };
-  if (action == "fill" || action == "clear") action_outcomes_.InPage(id, true);
-  if (config->HasKey("formNode"))
+  // Finding the element changes nothing, and the deadline can end the action there.
+  const auto sending = [this, id, action] {
+    if (action == "fill" || action == "clear") action_outcomes_.InPage(id, true);
+  };
+  if (config->HasKey("formNode")) {
+    sending();
     FormNodeEvaluate(id, config, expression, std::move(callback));
-  else if (config->HasKey("nativeHandle"))
+  } else if (config->HasKey("nativeHandle")) {
+    sending();
     EvaluateFixedNode(id, config, expression, std::move(callback));
-  else if (QueryNeedsMainWorld(config) || QueryHasSnapshotReferences(config))
-    QueryInspect(id, config, "return await(" + expression + ");", true, true, std::move(callback));
-  else
-    Evaluate(id, expression, std::move(callback), FrameId(config), !QueryNeedsMainWorld(config));
+  } else if (QueryNeedsMainWorld(config) || QueryHasSnapshotReferences(config)) {
+    QueryInspect(id, config, "return await(" + expression + ");", true, true, std::move(callback),
+                 sending);
+  } else {
+    Evaluate(id, expression, std::move(callback), FrameId(config), !QueryNeedsMainWorld(config), "",
+             sending);
+  }
 }
 
 auto Source::ValidateVisibilitySelectors(int id, uint64_t generation, Dict message) -> void {
