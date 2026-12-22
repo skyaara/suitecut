@@ -305,7 +305,8 @@ inline constexpr char kSuiteCutDomQuery[] =
   const hidden=node=>inert(node)||hiddenApart(node);
   const hiddenApart=node=>{if(!hiddenResults)return hiddenUncached(node);let value=hiddenResults.get(node);if(value===undefined){value=hiddenUncached(node);hiddenResults.set(node,value);}return value;};
   const hiddenUncached=node=>{
-    if(node.localName!=='option'){const ownStyle=hiddenStyle(node);if(ownStyle.visibility==='hidden'||ownStyle.visibility==='collapse')return true;
+    // A closed select draws neither its options nor their groups, and still offers both.
+    if(node.localName!=='option'&&!(node.localName==='optgroup'&&node.closest('select'))){const ownStyle=hiddenStyle(node);if(ownStyle.visibility==='hidden'||ownStyle.visibility==='collapse')return true;
       // As in Playwright, content-visibility:hidden (hidden=until-found, collapsed sections) hides an element for ARIA.
       if(ownStyle.display!=='contents'&&node.localName!=='slot'&&typeof node.checkVisibility==='function'&&!node.checkVisibility())return true;}
     for(let e=node;e;e=e.assignedSlot||parent(e)){

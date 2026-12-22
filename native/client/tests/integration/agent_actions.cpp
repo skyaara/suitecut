@@ -35,7 +35,7 @@ const char* const fixture = R"HTML(<!doctype html><meta charset="utf-8"><title>A
 <button id="mover">Mover</button>
 <label>Fixed <input id="fixed" readonly value="set"></label>
 <label>Name <input id="name"></label>
-<label>Size <select id="size"><option>Small<option>Large<option disabled>Huge</select></label>
+<label>Size <select id="size"><option>Small<option>Large<option disabled>Huge<optgroup label="Special"><option>Kids</optgroup></select></label>
 <div id="custom" role="combobox" aria-label="Colour" aria-expanded="false" tabindex="0">Red</div>
 <button id="ask">Ask</button>
 <button id="later">Later</button>
@@ -114,6 +114,13 @@ int main(int argc, char** argv) {
         for (const auto& [key, value] : more.as_object()) arguments[key] = value;
         return agent.call("act", arguments);
       };
+      check("a <select> lists its options on one line, those in a group too",
+            outline.find("[selected=\"Small\"]\n") != std::string::npos &&
+                outline.find("- options \"Small\", \"Large\", \"Huge\" [disabled]\n") !=
+                    std::string::npos &&
+                outline.find("- group \"Special\"\n") != std::string::npos &&
+                outline.find("- options \"Kids\"") != std::string::npos,
+            outline);
       const auto unsent = [](const Json& result) {
         return !result.at("ok").as_bool() && result.at("execution") == Json("notSent") &&
                result.at("delivered") == Json(false);
