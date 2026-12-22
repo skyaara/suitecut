@@ -169,7 +169,8 @@ class Run {
   }
 
   // Waits for a frame that satisfies |want|, releasing the others; returns how
-  // many frames it saw. The matching frame stays in |out|.
+  // many frames it saw, or less than 0 when none came or none can: a detached view
+  // has no more. The matching frame stays in |out|.
   int until(sc_view* view, Frame& out, std::chrono::milliseconds limit,
             const std::function<bool(const sc_frame&)>& want) {
     const auto deadline = Clock::now() + limit;
@@ -181,7 +182,7 @@ class Run {
           std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
       const auto status = sc_view_next_frame(
           view, static_cast<uint32_t>(std::max<long long>(1, left)), &out.value, &error);
-      if (status == SC_TIMEOUT) break;
+      if (status == SC_TIMEOUT || status == SC_CLOSED) break;
       if (status != SC_OK) throw std::runtime_error(std::string("next frame: ") + error.message);
       ++seen;
       if (out.value.timestamp_us < last_timestamp_) backwards_ = true;
@@ -369,6 +370,8 @@ int frames_main(int argc, char** argv) {
     run.check(in_flight <= 5, "at most a few frames were in flight at detach", in_flight);
     const int late = run.until(view, current, 3s, [](const sc_frame&) { return true; });
     run.check(late < 0, "no frame arrives in the 3 s after detach", late);
+    run.check(sc_view_next_frame(view, 1000, &current.value, &error) == SC_CLOSED,
+              "and the view says that it has no more");
     run.check(sc_view_detach(view, &error) == SC_OK, "detaching twice is fine");
     sc_view_destroy(view);
     view = nullptr;
