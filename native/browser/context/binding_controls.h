@@ -131,6 +131,9 @@ class BindingControls {
       EvaluateInstaller(entry, contexts_.at(key), [](bool, const std::string&) {});
     }
   }
+  bool HasContext(const std::string& session, int context) const {
+    return contexts_.contains({session, context});
+  }
   void FrameRemoved(const std::string& frame) {
     std::vector<std::pair<std::string, int>> removed;
     for (const auto& [key, context] : contexts_)

@@ -378,15 +378,10 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
     // A failure usually means the frame navigated or went away mid-call, as ad
     // frames do on CNN. Like Playwright, leave it without a utility world: the
     // next operation that needs one asks again. Error() would end the browser.
+    // The world itself is already known: its Runtime.executionContextCreated comes before this.
     if (success && frame != frame_states_.end() && frame->second.session == session &&
-        frame->second.loader == world.loader) {
-      auto parsed =
-          CefParseJSON(std::string(static_cast<const char*>(result), size), JSON_PARSER_RFC);
-      auto response = parsed ? parsed->GetDictionary() : nullptr;
-      if (response && response->GetType("executionContextId") == VTYPE_INT)
-        frame->second.utility_context = response->GetInt("executionContextId");
+        frame->second.loader == world.loader)
       CheckNavigations();
-    }
     DomWorldsSettled(false);
     return;
   }

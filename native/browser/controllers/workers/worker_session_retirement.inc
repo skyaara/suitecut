@@ -11,9 +11,8 @@ void NativeTargetSessionDetached(const std::string& root) {
     WorkerConsoleSessionRemoved(child);
     WorkerDetached(child);
     native_target_parents_.erase(child);
-    const auto owned = sessions_.find(child);
-    const auto owned_frame = owned == sessions_.end() ? std::string() : owned->second;
-    sessions_.erase(child);
+    const auto* returned = ownership_.SessionClosed(child);
+    const auto returned_frame = returned ? returned->id : std::string();
     pending_child_bootstraps_.erase(child);
     NativeTraceSessionDetached(child);
     // Retire coverage only at this target-close boundary, before
@@ -74,17 +73,16 @@ void NativeTargetSessionDetached(const std::string& root) {
                                        worker_debugger_attachment.generation);
     NativeWorkerDebuggerChannelDrained(child, worker_debugger_attachment);
     NativeInspectorSessionDetached(child);
-    // A target can disappear during a process swap while the logical frame
-    // remains attached. Page.frameDetached(reason=remove) owns detachment.
-    for (auto& [id, frame] : frame_states_)
-      if (frame.session == child) frame.context = 0;
-    // What this session reported for frames another session owns is not replayed: it is gone.
-    for (auto it = displaced_contexts_.begin(); it != displaced_contexts_.end();) {
-      std::erase_if(it->second, [&](const auto& held) { return held.first == child; });
-      it = it->second.empty() ? displaced_contexts_.erase(it) : std::next(it);
+    // The frames inside the session's documents ended with them. Its own frame lives on: only
+    // Page.frameDetached(reason=remove) ends that.
+    for (const auto& held : ownership_.Held(child)) DetachFrame(held);
+    // It is its opener's again, with the contexts it still has there if it never left.
+    if (const auto frame = frame_states_.find(returned_frame);
+        frame != frame_states_.end() && frame->second.context) {
+      FrameContextChanged(frame->second);
+      MainContextInUse(frame->second);
+      CheckNavigations();
     }
-    // The session this frame came back to may have reported its contexts before this one left.
-    if (!owned_frame.empty()) RestoreDisplacedContexts(owned_frame);
     std::vector<int> canceled;
     for (const auto& [id, current] : operation_sessions_)
       if (current == child && !navigations_.contains(id) && !action_navigations_.contains(id) &&

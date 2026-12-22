@@ -23,6 +23,23 @@ Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
   on every card: each keeps the text of the smallest part of the page around
   it that has any and holds no other of them. Other text is still left out.
 
+Iframes that move between processes:
+
+- A page stays readable when the process of an iframe in it dies. DevTools leaves
+  such an iframe's session open and answers nothing on it, and a snapshot waited up
+  to two seconds for each, so five of them used up the default deadline and every
+  snapshot of the page failed. The iframe is now empty until it navigates again.
+- An iframe that starts to move to another site's process and does not, because the
+  navigation is replaced by one that brings no document, stays readable. The engine
+  went on asking the DevTools session that had closed, and the iframe was missing
+  from every snapshot until it navigated again.
+- A removed iframe no longer comes back in the frame list when the process it was
+  in reports on it late, and the frames inside an iframe whose process dies go with
+  it.
+- `page/frame_ownership.h` now decides which session speaks for a frame. Its test
+  tries every order the reports can come in, and writes the
+  [spec](docs/internals/native-frame-ownership.md).
+
 Security and packaging:
 
 - On macOS, a session's default directory is now `suitecut-control` in the

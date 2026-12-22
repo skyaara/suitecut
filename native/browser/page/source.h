@@ -11,6 +11,7 @@
 #include "dom/closed_shadow_roots.h"
 #include "input/person_prompts.h"
 #include "network/network_request_rows.h"
+#include "page/frame_ownership.h"
 #include "page/window_mode.h"
 #include "runtime/engine.h"
 namespace suitecut::browser {
@@ -272,10 +273,9 @@ class Source : public CefClient,
     std::string session, node_id, context_identity;
     uint64_t renderer_epoch = 0;
   };
-  struct FrameState {
-    std::string id, parent, name, url;
-    int context = 0, utility_context = 0;
-    std::string session, origin, loader, context_identity, utility_identity;
+  // ownership_ decides whose the frame is and which contexts it has.
+  struct FrameState : suitecut::FrameOwner {
+    std::string name, url, loader;
     uint64_t context_generation = 0;
     std::set<std::string> milestones;
     uint64_t navigation = 0;
@@ -283,7 +283,7 @@ class Source : public CefClient,
   };
   void FrameContextChanged(FrameState& frame);
   void FrameContextCreated(Dict data, const std::string& session);
-  void RestoreDisplacedContexts(const std::string& frame);
+  void MainContextInUse(FrameState& frame);
   struct Navigation {
     std::string frame, url, wait, loader, previous_loader, api;
     int timeout = 30000;
@@ -331,7 +331,8 @@ class Source : public CefClient,
   };
   void JournalEvent(uint64_t sequence, const std::string& event, const std::string& json);
   void FrameEvent(const char* event, const FrameState& frame);
-  void StoreFrame(Dict info, const char* event, const std::string& session = "",
+  // False if the report is about a document the frame no longer has.
+  bool StoreFrame(Dict info, const char* event, const std::string& session = "",
                   bool restored = false);
   void ImportFrameTree(Dict tree, const std::string& session = "", int observed_tree = 0);
   bool http_user_agent_pending_ = false;
@@ -656,15 +657,14 @@ class Source : public CefClient,
   std::condition_variable command_capacity_;
   int queued_commands_ = 0;
   SuiteCutOperationRegistry operations_;
-  std::map<std::string, FrameState> frame_states_;
+  suitecut::FrameOwnership<FrameState> ownership_;
+  std::map<std::string, FrameState>& frame_states_ = ownership_.frames();
   std::set<int> native_dom_getters_;
   suitecut::VisibilitySnapshotControls visibility_snapshots_;
   std::map<int, std::string> operation_frames_;
   std::map<int, std::string> operation_sessions_;
-  std::map<std::string, std::string> sessions_;
-  // Contexts another session reported for a frame while a child session owned it, by frame:
-  // the reporting session and its Runtime.executionContextCreated (page/events.cc).
-  std::map<std::string, std::vector<std::pair<std::string, Dict>>> displaced_contexts_;
+  // Each open child session and the frame it was opened for.
+  const std::map<std::string, std::string>& sessions_ = ownership_.sessions();
   std::map<std::string, std::string> native_target_parents_;
   std::map<int, std::string> session_trees_;
   int next_devtools_ = 0;

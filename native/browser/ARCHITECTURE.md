@@ -61,6 +61,10 @@ parallel service registry or a second set of lifecycle state.
 - The engine owns the Source registry and context/page lifecycle. A Source holds
   a reference to that engine. Engine methods that need a complete Source type
   are implemented out of line; headers use forward declarations where possible.
+- `page/frame_ownership.h` owns a page's frames and the DevTools child sessions of
+  those in other processes. It alone changes which session speaks for a frame and
+  which contexts the frame has; the rest of Source reads them. See the
+  [generated spec](../../docs/internals/native-frame-ownership.md).
 - CEF callback and control state remains on the UI thread. Existing explicit
   physical continuations, generation checks, deadlines and completion receipts
   retain their original owners.

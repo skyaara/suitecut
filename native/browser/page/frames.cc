@@ -52,60 +52,53 @@ auto Source::FrameEvent(const char* event, const FrameState& frame) -> void {
 }
 
 auto Source::StoreFrame(Dict info, const char* event, const std::string& session, bool restored)
-    -> void {
+    -> bool {
   const auto id = info->GetString("id").ToString();
-  auto parent = info->GetString("parentId").ToString();
-  if (!session.empty() && parent.empty()) {
-    const auto existing = frame_states_.find(id);
-    if (existing != frame_states_.end()) parent = existing->second.parent;
-  }
   std::string name;
   if (!suitecut::ReadInspectorFrameName(info, name)) {
     Error("Native frame name metadata encoding is invalid");
-    return;
+    return false;
   }
   // Chromium reports a committed frame's fragment separately from its URL.
   const auto url = info->GetString("url").ToString() + info->GetString("urlFragment").ToString();
   if (id.empty()) {
     Degraded("Native frame metadata has no frame id");
-    return;
+    return false;
   }
-  if (std::strcmp(event, "framenavigated") == 0) {
+  using Report = decltype(ownership_)::Report;
+  const bool navigated = std::strcmp(event, "framenavigated") == 0;
+  const auto known = frame_states_.find(id);
+  const bool had_context = known != frame_states_.end() && known->second.context;
+  auto* reported = ownership_.Reported(navigated ? restored ? Report::Restored : Report::Navigated
+                                       : *event  ? Report::Attached
+                                                 : Report::Tree,
+                                       id, info->GetString("parentId").ToString(), session);
+  if (reported && navigated) {
     NativeFrameDebuggerFrameInvalidated(id, session);
     CompleteCountsInFrame(id);
     if (bindings_ && !restored) bindings_->FrameRemoved(id);
-    // Chromium can discard an old document's complete child tree without
-    // emitting an individual frameDetached event for each descendant.
-    std::vector<std::string> children;
-    for (const auto& [child, state] : frame_states_)
-      if (state.parent == id) children.push_back(child);
-    for (const auto& child : children) DetachFrame(child);
   }
-  auto& frame = frame_states_[id];
-  frame.id = id;
-  frame.parent = parent;
+  // The document the session had there takes its frames with it. Chromium can discard them
+  // without a frameDetached event for each.
+  if (navigated)
+    for (const auto& child : ownership_.Children(id, session)) DetachFrame(child);
+  if (!reported) return false;
+  auto& frame = *reported;
   frame.name = name;
   frame.url = url;
-  frame.session = session;
   engine_.contexts()->PageOriginObserved(page_id_, frame.url);
   if (info->GetType("securityOrigin") == VTYPE_STRING)
     frame.origin = info->GetString("securityOrigin").ToString();
   const auto loader = info->GetString("loaderId").ToString();
   if (!loader.empty()) FrameDocument(frame, loader);
-  if (std::strcmp(event, "framenavigated") == 0) {
+  if (navigated) {
     FrameContextChanged(frame);
-    if (!restored) {
-      frame.context = 0;
-      frame.utility_context = 0;
-      frame.context_identity.clear();
-      frame.utility_identity.clear();
-    }
     frame.milestones.insert("commit");
     ++frame.navigation;
     InvalidateFrameHandles(id);
     upload_store_.DropFrame(id);
   }
-  if (parent.empty() && session.empty()) {
+  if (frame.parent.empty() && session.empty()) {
     main_frame_id_ = id;
     NativeFrameDebuggerMainObserved();
   }
@@ -116,6 +109,8 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
     frame.milestones.insert("DOMContentLoaded");
     frame.milestones.insert("load");
   }
+  // Its context was reported before the frame was.
+  if (!had_context && frame.context) MainContextInUse(frame);
   if (dom_worlds_) EnsureUtilityWorld(id);
   if (*event) FrameEvent(event, frame);
   if (restored) {
@@ -125,12 +120,14 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
   }
   CheckNavigations();
   if (!ready_ && id == main_frame_id_ && PopupDocumentCommitted()) MaybeReady();
+  return true;
 }
 
 auto Source::ImportFrameTree(Dict tree, const std::string& session, int observed_tree) -> void {
   auto info = tree->GetDictionary("frame");
   if (!info) return;
-  StoreFrame(info, "", session);
+  // The reply can be older than what the engine knows by now.
+  if (!StoreFrame(info, "", session)) return;
   NativeFrameDebuggerInitialAssociated(observed_tree, info->GetString("id").ToString(), session);
   auto children = tree->GetList("childFrames");
   if (children)
@@ -263,13 +260,7 @@ auto Source::FrameDocument(FrameState& frame, const std::string& loader) -> void
 }
 
 auto Source::DetachFrame(const std::string& root) -> void {
-  std::set<std::string> detached{root};
-  for (size_t pass = 0; pass < frame_states_.size(); ++pass) {
-    const auto before = detached.size();
-    for (const auto& [id, frame] : frame_states_)
-      if (detached.contains(frame.parent)) detached.insert(id);
-    if (detached.size() == before) break;
-  }
+  const auto detached = ownership_.Subtree(root);
   for (const auto& frame : detached) {
     const auto known = frame_states_.find(frame);
     if (known != frame_states_.end())
@@ -284,7 +275,6 @@ auto Source::DetachFrame(const std::string& root) -> void {
   }
   if (network_)
     for (const auto& frame : detached) network_->FrameRemoved(frame);
-  for (const auto& frame : detached) displaced_contexts_.erase(frame);
   // The requests of a detached frame end with it, with no event: a body read waiting on one
   // fails now instead of at its timeout.
   std::erase_if(active_requests_, [&](const auto& row) {
@@ -327,8 +317,8 @@ auto Source::DetachFrame(const std::string& root) -> void {
     if (found != frame_states_.end()) {
       NetworkActivity(found->second.parent);
       FrameEvent("framedetached", found->second);
-      frame_states_.erase(found);
     }
+    ownership_.Removed(id);
   }
 }
 
@@ -659,7 +649,12 @@ auto Source::MapFramePoint(int id, const std::string& frame, double x, double y,
     return;
   }
   const auto parent_session = parent->second.session;
-  const auto root = parent_session.empty() ? main_frame_id_ : sessions_[parent_session];
+  const auto opened = sessions_.find(parent_session);
+  if (!parent_session.empty() && opened == sessions_.end()) {
+    Complete(id, false, "Native frame geometry unavailable");
+    return;
+  }
+  const auto root = parent_session.empty() ? main_frame_id_ : opened->second;
   operation_sessions_[id] = parent_session;
   auto params = CefDictionaryValue::Create();
   params->SetString("frameId", frame);

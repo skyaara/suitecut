@@ -867,11 +867,9 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   init_snapshot_requests_.clear();
   init_snapshot_continuations_.clear();
   init_snapshot_continuation_count_ = 0;
-  frame_states_.clear();
+  ownership_.Clear();
   operation_frames_.clear();
   operation_sessions_.clear();
-  sessions_.clear();
-  displaced_contexts_.clear();
   native_target_parents_.clear();
   session_trees_.clear();
   utility_worlds_.clear();
