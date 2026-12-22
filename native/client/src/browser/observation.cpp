@@ -1249,6 +1249,11 @@ std::vector<Part> parts_of(const Json& forest) {
                            : part.control ? std::string_view(visible_text(node))
                                           : std::string_view{});
     part.said = lowered(part.name);
+    // What stands in an editor names no control, but can be clicked to put the caret there.
+    if (part.said.empty() && !secret && !part.control && !parent && !field_like(node)) {
+      part.name = squeezed(text(node, "text"));
+      part.said = lowered(part.name);
+    }
     // A field with no name is known by its placeholder, which the outline prints beside it.
     if (part.said.empty() && part.control && !secret)
       part.said = lowered(squeezed(text(node, "placeholder")));
@@ -1375,6 +1380,20 @@ std::string titled(const Part& part, std::string_view name) {
   }
   return line;
 }
+// Whether the texts in an element are, put together, the wanted one: the outline prints them as one
+// line, so that line has to name the element.
+bool says(const std::vector<Part>& parts, std::size_t at, std::string_view wanted) {
+  std::string all;
+  for (auto inside = at + 1; inside < parts[at].end; ++inside) {
+    const auto& part = parts[inside];
+    if (part.said.empty() || part.end > inside + 1) continue;
+    if (part.control || part.role == "heading") return false;
+    if (!all.empty()) all += ' ';
+    all += part.said;
+    if (!wanted.starts_with(all)) return false;
+  }
+  return all == wanted;
+}
 NamedControls::Match describe(const std::vector<Part>& parts, std::size_t at) {
   const auto& part = parts[at];
   std::string ref(text(*part.node, "ref"));
@@ -1384,9 +1403,11 @@ NamedControls::Match describe(const std::vector<Part>& parts, std::size_t at) {
   const auto whole = above(parts, at, unit), around = above(parts, at, container);
   std::string where;
   if (whole != kNowhere) {
-    where = titled(parts[whole],
-                   brief(parts[whole].name.empty() ? squeezed(visible_text(*parts[whole].node))
-                                                   : parts[whole].name));
+    auto name = parts[whole].name;
+    for (auto inside = whole + 1; name.empty() && inside < parts[whole].end; ++inside)
+      if (parts[inside].role == "heading") name = parts[inside].name;
+    if (name.empty()) name = squeezed(visible_text(*parts[whole].node));
+    where = titled(parts[whole], brief(std::move(name)));
   } else {
     if (around != kNowhere && !parts[around].name.empty())
       where = titled(parts[around], brief(parts[around].name));
@@ -1397,6 +1418,8 @@ NamedControls::Match describe(const std::vector<Part>& parts, std::size_t at) {
       }
     for (auto up = around; where.empty() && up != kNowhere; up = above(parts, up, container))
       if (!parts[up].name.empty()) where = titled(parts[up], brief(parts[up].name));
+    // Nothing around it has a name: a menu or the page's head still tells it apart.
+    if (where.empty() && around != kNowhere) where = parts[around].role;
   }
   if (!where.empty()) line += " in " + where;
   return {std::move(ref), std::move(line)};
@@ -1414,7 +1437,10 @@ NamedControls controls_named(const Json& forest, std::string_view given,
     const auto& part = parts[at];
     if (part.control == plain || text(*part.node, "ref").empty()) return 3;
     if (!term.role.empty() && part.role != term.role && !(plain && term.role == "text")) return 3;
-    return term.name.empty() ? 0 : likeness(part.said, lowered(squeezed(term.name)));
+    if (term.name.empty()) return 0;
+    const auto wanted = lowered(squeezed(term.name));
+    const auto close = likeness(part.said, wanted);
+    return plain && close && says(parts, at, wanted) ? 0 : close;
   };
   // The elements a reading leaves once its places are taken into account.
   const auto left = [&](const Reading& way, bool plain) {

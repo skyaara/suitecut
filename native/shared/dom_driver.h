@@ -86,7 +86,9 @@ inline std::string SuiteCutDOMDriverSource() {
       e.focus();if(action!=='type'){if(typeof e.select==='function')e.select();else {const range=document.createRange();range.selectNodeContents(e);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);}}
       return {ready:true,identity:id(e)};
     }
-    e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+    // A drag's target that is in view stays where it is: centering it would move the source from
+    // under the pointer.
+    const align=request.dragging?'nearest':'center';e.scrollIntoView({block:align,inline:align,behavior:'instant'});
     if(action==='scrollIntoViewIfNeeded')return {ready:true,identity:id(e)};
     if(action==='selectOption'){
       if(!(e instanceof HTMLSelectElement))throw new Error('Element is not a select');

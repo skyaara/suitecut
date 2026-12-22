@@ -35,6 +35,16 @@ Agents:
   reply's `matched` says which control it was.
 - Refs stay good after a look at one part of the page (`scope`) or at another
   tab. The engine and the agent each forgot the refs of the rest.
+- A sequence goes on when a step opens a dialog and the next one is the
+  `dialog` action that answers it.
+- `check`, `select`, an upload and a drag of an element that left the page say
+  `staleReference` at once, or follow the element that took its place, as a
+  click did. They waited out their whole time. A box the page draws anew when
+  it is clicked is no longer reported as not ticked.
+- `wait` for a text finds it when the page has it in several elements side by
+  side, as the outline prints it.
+- With Chrome and Firefox, a drag no longer starts beside its source on a page
+  that scrolls when the target is in view.
 - Replies are shorter. Of the text 52 benchmark tasks read, a quarter said that
   things had gone as asked:
   - Over MCP, and in the CLI with `--text`, a reply holds only what did not go

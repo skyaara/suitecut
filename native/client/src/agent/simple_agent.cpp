@@ -19,6 +19,18 @@ using Keys = std::initializer_list<const char*>;
 void require(bool condition, const char* text) {
   if (!condition) throw std::invalid_argument(text);
 }
+std::string one_line(const std::string& text) {
+  std::string out;
+  for (const auto c : text) {
+    const bool space = c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\f';
+    if (!space)
+      out += c;
+    else if (!out.empty() && out.back() != ' ')
+      out += ' ';
+  }
+  if (out.ends_with(' ')) out.pop_back();
+  return out;
+}
 // A name that points at no control, or at several.
 struct Unfound : std::invalid_argument {
   Unfound(std::string why, const std::string& message)
@@ -919,15 +931,24 @@ bool SimpleAgent::condition(const Json& args, Deadline deadline) {
     const auto scope = standing_scope(deadline);
     const bool framed = scope.contains("frame") || scope.contains("framePath");
     const auto tree = invoke(framed ? "frame_snapshot" : "snapshot", scope, deadline);
-    const auto needle = args.at("text").as_string();
+    // White space is as a reader sees it: a line break in the markup or in the text asked for is a
+    // space.
+    const auto needle = one_line(args.at("text").as_string());
     bool found = false;
     preorder(tree, [&](const Json& node) {
       if (node.is_object())
         for (const auto& [key, child] : node.as_object())
           if ((key == "name" || key == "text") && child.is_string() &&
-              child.as_string().find(needle) != std::string::npos)
+              one_line(child.as_string()).find(needle) != std::string::npos)
             found = true;
     });
+    // The outline puts the texts of neighbouring elements on one line, as a reader sees them.
+    if (!found) {
+      auto quoted = Json(needle).dump();
+      quoted = quoted.substr(1, quoted.size() - 2);
+      found = one_line(outline_observation(tree).at("outline").as_string()).find(quoted) !=
+              std::string::npos;
+    }
     if (!found) return false;
   }
   if (args.contains("changed") && args.at("changed").as_bool()) {
@@ -1131,6 +1152,19 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
         results[i]["status"] = results[i].at("ok").as_bool() ? "succeeded" : "failed";
         if (results[i].at("execution") == Json("completed")) ++completed;
         if (results[i].at("execution") == Json("outcomeUnknown")) uncertain = true;
+        // A step that opened a dialog is done when the next one answers it.
+        if (!results[i].at("ok").as_bool() && !last &&
+            sequence[i + 1].at("action") == Json("dialog") &&
+            results[i].at("execution") != Json("notSent") &&
+            results[i].at("error").at("code") == Json("dialogOpen")) {
+          if (results[i].at("execution") == Json("outcomeUnknown")) uncertain = false;
+          ++completed;
+          results[i]["ok"] = results[i]["delivered"] = true;
+          results[i]["execution"] = "completed";
+          results[i]["status"] = "succeeded";
+          results[i].as_object().erase("error");
+          continue;
+        }
         if (!results[i].at("ok").as_bool()) {
           ok = false;
           out["error"] = results[i].at("error");
@@ -1383,9 +1417,11 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       } catch (const CommandError& error) {
         // The page has replaced the ref's element. When nothing was sent, nothing is repeated:
         // the control holding the same place on the page now gets the action, once.
-        if (!targeted.contains(op) || error.code != "staleReference" || !error.not_sent) throw;
+        const bool ticks = op == "check" || op == "uncheck";
+        if ((!targeted.contains(op) && op != "drag") || error.code != "staleReference" ||
+            (!error.not_sent && !ticks))
+          throw;
         const auto original = std::current_exception();
-        const auto alias = args.at("ref").as_string();
         // Reading again gives the ref to the element that took the place of the one that left,
         // if exactly one did.
         try {
@@ -1393,9 +1429,19 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
         } catch (const std::exception&) {
           std::rethrow_exception(original);
         }
-        if (!refs_.targets.contains(alias)) std::rethrow_exception(original);
-        fields["target"] = resolve(alias);
-        out["result"] = invoke(tool, fields, action_deadline);
+        for (const auto* key : {"ref", "source", "target"}) {
+          if (!args.contains(key)) continue;
+          const auto& alias = args.at(key).as_string();
+          if (!refs_.targets.contains(alias)) std::rethrow_exception(original);
+          fields[std::string_view(key) == "source" ? "source" : "target"] = resolve(alias);
+        }
+        if (error.not_sent) {
+          out["result"] = invoke(tool, fields, action_deadline);
+        } else if (invoke("get", Json{{"kind", "checked"}, {"target", fields.at("target")}},
+                          action_deadline) != Json(op == "check")) {
+          // The box was clicked and the page drew it anew: what the new one shows is the outcome.
+          std::rethrow_exception(original);
+        }
         out["relocated"] = true;
       }
     }
@@ -1449,8 +1495,10 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
         out["error"]["code"] = "dialogOpen";
         out["error"]["message"] = "A dialog opened during the action and waits for an answer";
         out["error"]["recovery"] =
-            sent ? "Answer it with the dialog action, then observe to see what the action did."
-                 : "Answer it with the dialog action, then do this action again: nothing was sent.";
+            sent
+                ? "Answer it with the dialog action, then observe to see what the action did. In a "
+                  "sequence the answer can be the next step."
+                : "Answer it with the dialog action, then do this action again: nothing was sent.";
         out["dialogs"] = std::move(open);
         return out;
       }

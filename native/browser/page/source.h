@@ -459,6 +459,10 @@ class Source : public CefClient,
 #include "controllers/input/dispatch_event.inc"
 #include "controllers/debugger/pristine_dispatch_actions.inc"
 #include "controllers/input/input_value.inc"
+  // What an action whose element is not in the page waits for, and whether the
+  // wait is over because a snapshot ref named it; then the operation has failed.
+  std::string DetachedWait(Dict config);
+  bool SnapshotReferenceGone(int id);
   void LocatorAction(int id, std::uint64_t generation, const std::string& selector,
                      const std::string& action, const std::string& text, Dict config,
                      std::shared_ptr<InputWork> pointer_work = nullptr);

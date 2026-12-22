@@ -545,10 +545,13 @@ std::string not_selected(const std::string& name, const Json& catalog) {
     return std::any_of(tools.as_array().begin(), tools.as_array().end(),
                        [&](const auto& tool) { return tool.at("name") == Json(name); });
   };
+  std::string group = "all";
+  for (const auto* each : {"media", "debug", "state", "network"})
+    if (named(suitecut::agent_tool_catalog(each))) group = each;
   std::string out = named(suitecut::agent_tool_catalog("all"))
                         ? "The tool " + name +
-                              " is outside the selected capability groups; --tools selects them. "
-                              "The tools here are "
+                              " is outside the selected capability groups; --tools " + group +
+                              " selects it. The tools here are "
                         : "There is no tool named " + name + ". The tools here are ";
   for (const auto& tool : catalog.as_array())
     out += (out.ends_with("are ") ? "" : ", ") + tool.at("name").as_string();

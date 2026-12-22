@@ -34,6 +34,15 @@ const char* const fixture = R"HTML(<!doctype html><meta charset="utf-8"><title>N
 <label>Email <input id="mail"></label><button data-hit="email button">Email</button>
 <button id="slow">Load</button><div id="late"></div>
 <ul id="cards"><li draggable="true" tabindex="0" id="a">Card A</li><li draggable="true" tabindex="0" id="b">Card B</li></ul>
+<ul id="board"><li draggable="true" class="card">Alpha</li><li draggable="true" class="card">Beta</li></ul>
+<p id="when"><span>10:32 </span><span>→ 12:05</span></p>
+<ul><li id="many"><span>Archive view</span> <span>Medium</span> <span>Ravi</span></li></ul>
+<div id="redrawn"></div>
+<div id="opts"><label><input type="checkbox">Gift</label>
+<label>Ship <select><option>Slow<option>Fast</select></label></div>
+<button id="redraw">Redraw</button>
+<div contenteditable="true" role="textbox" aria-label="Brief"><p>Launch date: TBD</p><p>Budget: TBD</p></div>
+<button id="drop1">Remove one</button><button id="drop2">Remove two</button><p id="left"></p>
 <div id="steps"><button id="next">Next claim</button><p>Claim 1</p></div>
 <a href="names-2.html">Second page</a>
 </main>
@@ -41,6 +50,15 @@ const char* const fixture = R"HTML(<!doctype html><meta charset="utf-8"><title>N
 window.hits=[];
 addEventListener('click',e=>{const b=e.target.closest('[data-hit]');if(b)hits.push(b.dataset.hit)});
 slow.onclick=()=>setTimeout(()=>{late.innerHTML='<button data-hit="late">Continue</button>'},400);
+drop1.onclick=drop2.onclick=e=>{const ok=confirm('Remove?');left.textContent+=e.target.id+ok+' '};
+// Redraw puts new elements in the place of the old ones, as a framework's re-render does.
+redraw.onclick=()=>{for(const part of [board,opts])part.innerHTML=part.innerHTML};
+board.addEventListener('dragover',e=>e.preventDefault());let held;
+board.addEventListener('dragstart',e=>{held=e.target});
+board.addEventListener('drop',e=>{hits.push(held.textContent+'>'+e.target.textContent)});
+const box=on=>{redrawn.innerHTML='<label><input type="checkbox"'+(on?' checked':'')+'>Notify</label>';
+redrawn.querySelector('input').onclick=()=>box(!on)};box(true);
+many.onclick=()=>hits.push('many');
 let claim=1;
 const draw=()=>{steps.innerHTML='<button id="next">Next claim</button><p>Claim '+claim+'</p>';
 next.onclick=()=>{next.disabled=true;setTimeout(()=>{claim++;draw()},120)}};draw();
@@ -76,6 +94,7 @@ int main(int argc, char** argv) {
     const auto url = "file://" + (out / "names.html").string();
     suitecut::LaunchOptions options;
     options.executable = argv[1];
+    options.hold_dialogs = options.dialogs_end_commands = backend == "cef";
     options.backend = backend == "cef"        ? suitecut::BrowserBackend::cef
                       : backend == "chromium" ? suitecut::BrowserBackend::chromium
                                               : suitecut::BrowserBackend::firefox;
@@ -171,6 +190,41 @@ int main(int argc, char** argv) {
       check("a drag takes names", done.at("ok") == Json(true), done);
       done = agent.call("wait", Json{{"ref", "button \"Save\""}, {"state", "enabled"}});
       check("and so does a wait", done.at("ok") == Json(true), done);
+      done = act("click", "text \"Launch date: TBD\"");
+      check("text in an editor can be clicked, and takes the caret",
+            done.at("ok") == Json(true) &&
+                driver.call("evaluate",
+                            Json{{"expression", "getSelection().anchorNode.textContent"}}) ==
+                    Json("Launch date: TBD"),
+            done);
+      done = act("click", "text \"Archive view Medium Ravi\"");
+      check("a line the outline puts together names its element", hits() == "many", done);
+      done = agent.call("wait", Json{{"text", "10:32 → 12:05"}, {"timeoutMs", 3000}});
+      check("and a wait finds such a line", done.at("ok") == Json(true), done);
+      done = act("uncheck", "checkbox \"Notify\"");
+      check("a box the page draws anew when it is clicked counts as unticked",
+            (backend != "cef" || done.at("ok") == Json(true)) &&
+                driver.call("evaluate",
+                            Json{{"expression", "redrawn.querySelector('input').checked"}}) ==
+                    Json(false),
+            done);
+      if (backend == "cef") {
+        // Each of these opens a dialog; the next step answers it.
+        const Json yes{{"action", "dialog"}, {"accept", true}},
+            no{{"action", "dialog"}, {"accept", false}};
+        done = agent.call(
+            "act",
+            Json{{"response", "none"},
+                 {"actions",
+                  Json::array{Json{{"action", "click"}, {"ref", "button \"Remove one\""}}, yes,
+                              Json{{"action", "click"}, {"ref", "button \"Remove two\""}}, no}}});
+        agent.call("wait", Json{{"text", "drop2false"}, {"response", "none"}});
+        const auto removed = driver.call("evaluate", Json{{"expression", "left.textContent"}});
+        check("a sequence answers the dialogs its own steps open",
+              done.at("ok") == Json(true) && removed == Json("drop1true drop2false ") &&
+                  done.at("execution") == Json("completed"),
+              Json{{"left", removed}, {"result", done}});
+      }
       // Refs of the rest of the page outlast a look at one part of it.
       const auto outline = agent.call("observe", Json{{"format", "outline"}}).at("outline");
       const auto ref_of = [&](const std::string& line) {
@@ -179,6 +233,43 @@ int main(int argc, char** argv) {
         return text.substr(at, text.find(']', at) - at);
       };
       const auto go = ref_of("button \"Go\""), save = ref_of("button \"Save\"");
+      // A re-render replaces what refs named: every action follows, and says at once when it
+      // cannot.
+      const auto gift = ref_of("checkbox \"Gift\""), ship = ref_of("combobox \"Ship\"");
+      const auto quick = [&](const Json& call) {
+        const auto began = std::chrono::steady_clock::now();
+        auto result = agent.call("act", call);
+        result["ms"] = std::chrono::duration_cast<std::chrono::milliseconds>(
+                           std::chrono::steady_clock::now() - began)
+                           .count();
+        return result;
+      };
+      act("click", "button \"Redraw\"");
+      done = quick(Json{{"action", "check"}, {"ref", gift}, {"response", "none"}});
+      check("a check follows its box through a re-render",
+            done.at("ok") == Json(true) && done.at("ms").as_int() < 2500, done);
+      act("click", "button \"Redraw\"");
+      done = quick(Json{{"action", "select"},
+                        {"ref", ship},
+                        {"values", Json::array{"Fast"}},
+                        {"response", "none"}});
+      check("and so does a select", done.at("ok") == Json(true) && done.at("ms").as_int() < 2500,
+            done);
+      done = quick(Json{{"action", "drag"},
+                        {"source", "\"Alpha\""},
+                        {"target", "\"Beta\""},
+                        {"response", "none"}});
+      check("a drag drops one thing on the other",
+            done.at("ok") == Json(true) && hits() == "Alpha>Beta", done);
+      driver.call("evaluate", Json{{"expression", "opts.innerHTML=''"}});
+      done = quick(Json{{"action", "select"},
+                        {"ref", ship},
+                        {"values", Json::array{"Slow"}},
+                        {"response", "none"}});
+      check("a select whose list is gone says so at once",
+            done.at("ok") == Json(false) && done.at("ms").as_int() < 2500 &&
+                (backend != "cef" || done.at("error").at("code") == Json("staleReference")),
+            done);
       agent.call("observe", Json{{"format", "outline"}, {"scope", "table"}});
       done = act("click", go);
       check("a ref outside the part looked at last still works", hits() == "search", done);

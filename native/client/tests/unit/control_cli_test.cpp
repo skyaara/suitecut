@@ -105,7 +105,10 @@ int main() {
               unknown.find("observe") != std::string::npos,
           "A script's call to a tool that does not exist names it and the tools there are");
     check(suitecut::control::not_selected("snapshot", few)
-              .starts_with("The tool snapshot is outside the selected capability groups"),
+                  .starts_with(
+                      "The tool snapshot is outside the selected capability groups; --tools ") &&
+              suitecut::control::not_selected("recording", few).find("--tools media selects") !=
+                  std::string::npos,
           "A tool of another group is told apart from one that does not exist");
     check(suitecut::control::cli_help().find("code SCRIPT") != std::string::npos &&
               suitecut::control::cli_help().find("api [GROUP]") != std::string::npos,

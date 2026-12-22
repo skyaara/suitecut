@@ -220,7 +220,9 @@ least 1); mouse `event:doubleclick` is also supported.
 
 A sequence of `act` can also read: `{"action":"get","kind":"value","ref"}`,
 `{"action":"read",...}` and `{"action":"tabs","do":"switch","pageId"}` answer in
-that step's result what the `get`, `read` and `pages` tools do.
+that step's result what the `get`, `read` and `pages` tools do. A step that opens a
+dialog ends the sequence, unless the next step is the `dialog` action that answers
+it.
 
 Wherever `act`, `wait`, `get`, `read` or a driver tool takes a short ref, it also
 takes a control's name as the outline prints it: `button "Save"`, `"Save"`, or

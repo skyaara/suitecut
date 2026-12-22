@@ -280,10 +280,13 @@ void FormAction(int id, uint64_t generation, Dict config, bool verify = false) {
         }
         if (!state->GetBool("ready")) {
           locator_waits_[id] = state->GetString("reason").ToString();
+          if (locator_waits_[id] == "element to be attached")
+            locator_waits_[id] = DetachedWait(config);
           if (verify) {
             Complete(id, false, "Click did not change the checked state");
             return;
           }
+          if (SnapshotReferenceGone(id)) return;
           FormReleaseNode(id, config);
           auto retry = config->Copy(false);
           retry->Remove("formNode");
@@ -394,7 +397,8 @@ void FormResolveNode(int id, uint64_t generation, Dict config, std::function<voi
             return;
           }
           if (remote->GetType("objectId") != VTYPE_STRING) {
-            locator_waits_[id] = "element to be attached";
+            locator_waits_[id] = DetachedWait(config);
+            if (SnapshotReferenceGone(id)) return;
             CefPostDelayedTask(TID_UI,
                                new Task([self = CefRefPtr<Source>(this), id, generation, config] {
                                  self->FormAction(id, generation, config);

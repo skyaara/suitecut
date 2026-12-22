@@ -931,6 +931,12 @@ int main() {
               control("Sign in Google", "g"), control("Save as draft", "h"), control("Save", "i"),
               Json{{"role", "textbox"}, {"ref", "j"}, {"placeholder", "Find"}, {"text", "typed"}},
               Json{{"role", "listitem"}, {"ref", "l"}, {"text", "Card A"}},
+              Json{{"role", "listitem"},
+                   {"ref", "o"},
+                   {"children",
+                    Json::array{
+                        Json{{"role", "generic"}, {"ref", "p"}, {"text", "Card B"}},
+                        Json{{"role", "generic"}, {"children", Json::array{"Medium", "Ravi"}}}}}},
               Json{{"role", "generic"},
                    {"name", "Agree"},
                    {"ref", "m"},
@@ -968,11 +974,22 @@ int main() {
           {"text \"Card A\"", "l"},
           {"button \"Card A\"", ""},
           {"\"Card\"", ""},
+          {"text \"Card B Medium Ravi\"", "o"},
           {"link \"Save\"", ""},
           {"\"Gone\"", ""}};
       for (const auto& [name, wanted] : cases)
         check(refs(name) == wanted, (std::string(name) + " chose " + refs(name)).c_str());
       const auto two = suitecut::controls_named(page, "button \"Open\"");
+      const auto nameless = suitecut::controls_named(
+          Json::array{
+              holder("navigation", "", Json::array{control("Rota", "a")}),
+              holder("article", "",
+                     Json::array{text("Long words"), heading("Plan", 2), control("Rota", "b")})},
+          "Rota");
+      check(nameless.found.size() == 2 &&
+                nameless.found[0].line == "button \"Rota\" [ref=a] in navigation" &&
+                nameless.found[1].line == "button \"Rota\" [ref=b] in article \"Plan\"",
+            "Two controls of one name are told apart by what is around them");
       check(two.exact && two.found.size() == 2 &&
                 two.found[0].line == "button \"Open\" [ref=d] in listitem \"EX-2\"",
             two.found.empty() ? "none" : two.found[0].line.c_str());

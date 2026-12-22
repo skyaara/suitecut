@@ -418,6 +418,32 @@ auto Source::EvaluateFixedNode(int id, Dict config, const std::string& expressio
       true);
 }
 
+std::string Source::DetachedWait(Dict config) {
+  return QueryHasSnapshotReferences(config)
+             ? "element to be attached (the element this snapshot ref named is no longer in the "
+               "page; take a new snapshot)"
+             : "element to be attached";
+}
+// A snapshot ref names one element. Out of the page for a quarter of a
+// second, it is not coming back: fail now, so the agent reads the page
+// again instead of waiting out its whole timeout. A node a re-render
+// moves is detached for a frame or two at most; one that is replaced
+// never returns, and the agent layer finds its replacement by reading
+// the page again, so every moment waited here is added to that.
+bool Source::SnapshotReferenceGone(int id) {
+  const auto wait = locator_waits_[id];
+  if (!wait.starts_with("element to be attached (the element this snapshot ref")) {
+    stale_reference_since_.erase(id);
+    return false;
+  }
+  const auto since = stale_reference_since_.try_emplace(id, Now()).first->second;
+  if (Now() - since < 250) return false;
+  Complete(id, false,
+           "The element this snapshot ref named is no longer in the page; take a new "
+           "snapshot\nCall log:\n - " +
+               locator_logs_[id] + "\n - waiting for " + wait);
+  return true;
+}
 auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& selector,
                            const std::string& action, const std::string& text, Dict config,
                            std::shared_ptr<InputWork> pointer_work) -> void {
@@ -536,11 +562,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
   config->Remove("resumeBeforeStable");
   const char* alignments[] = {"'center'", "'end'", "'start'", "'nearest'"};
   const auto alignment = pointer_work ? "'nearest'" : alignments[locator_attempts_[id]++ % 4];
-  const std::string detached =
-      QueryHasSnapshotReferences(config)
-          ? "'element to be attached (the element this snapshot ref named is no longer in the "
-            "page; take a new snapshot)'"
-          : "'element to be attached'";
+  const std::string detached = "'" + DetachedWait(config) + "'";
   const bool one_element = config->HasKey("nativeHandle") || config->HasKey("formNode");
   // Authored DOM logic: inspect current state on each attempt. C++ owns the
   // operation, deadline, retry scheduling and input dispatch.
@@ -827,24 +849,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
                      wait);
         return;
       }
-      // A snapshot ref names one element. Out of the page for a quarter of a
-      // second, it is not coming back: fail now, so the agent reads the page
-      // again instead of waiting out its whole timeout. A node a re-render
-      // moves is detached for a frame or two at most; one that is replaced
-      // never returns, and the agent layer finds its replacement by reading
-      // the page again, so every moment waited here is added to that.
-      if (wait.starts_with("element to be attached (the element this snapshot ref")) {
-        const auto since = stale_reference_since_.try_emplace(id, Now()).first->second;
-        if (Now() - since >= 250) {
-          Complete(id, false,
-                   "The element this snapshot ref named is no longer in the page; take a new "
-                   "snapshot\nCall log:\n - " +
-                       locator_logs_[id] + "\n - waiting for " + wait);
-          return;
-        }
-      } else {
-        stale_reference_since_.erase(id);
-      }
+      if (SnapshotReferenceGone(id)) return;
       if (pointer_work) {
         // No button has been pressed. Yield the mouse lane so an overlay's
         // locator handler (or another queued gesture) can run before retrying
