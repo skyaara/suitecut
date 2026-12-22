@@ -12,6 +12,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -40,6 +41,9 @@ struct Event {
   int context = 0;
   std::string identity;
   int serial = 0, needs = 0;  // needs: the event that reaches the engine before this one.
+  int move = 0;               // The move it is a report of; 0 if the engine asked for it.
+  bool restored = false;      // A page that comes back from the back/forward cache.
+  int document = 0;           // For Tree: the serial of the commit it is an answer after.
   std::string Text() const {
     const auto who = session.empty() ? std::string("page") : session;
     switch (kind) {
@@ -52,7 +56,7 @@ struct Event {
       case Kind::Tree:
         return who + ": frame tree lists " + frame;
       case Kind::Navigated:
-        return who + ": frameNavigated " + frame;
+        return who + ": frameNavigated " + frame + (restored ? " (restored)" : "");
       case Kind::Swap:
         return who + ": frameDetached(swap) " + frame;
       case Kind::Remove:
@@ -82,6 +86,8 @@ struct Told {
   };
   std::map<std::string, int> documents;
   std::set<std::string> removed;
+  // The frames that were in a document that is gone, unless the page was restored since.
+  std::set<std::string> away;
   std::map<std::string, std::string> open;
   std::map<std::string, Of> contexts;
   void End(const std::string& frame, const std::string& session) {
@@ -97,13 +103,24 @@ struct Told {
 // What the engine does with one event, as page/events.cc and page/frames.cc do it.
 void Deliver(Ownership& engine, Told& told, const std::map<std::string, std::string>& parents,
              const Event& event) {
-  const auto remove = [&](const std::string& root) {
-    for (const auto& id : engine.Subtree(root)) engine.Removed(id);
+  const auto remove = [&](const std::string& root, bool for_good = false) {
+    for (const auto& id : engine.Subtree(root)) engine.Removed(id, for_good);
   };
+  // The document that this ends, if its session speaks for the frame, had these frames.
+  const auto* own =
+      engine.sessions().contains(event.session) ? &engine.sessions().at(event.session) : nullptr;
+  const auto ends = event.kind == Kind::Crashed && own ? *own : event.frame;
+  if (event.kind == Kind::Navigated || event.kind == Kind::Swap || event.kind == Kind::Crashed)
+    if (const auto f = engine.frames().find(ends);
+        f != engine.frames().end() && f->second.session == event.session)
+      for (const auto& [id, inside] : engine.frames())
+        if (inside.parent == ends && inside.holder == event.session)
+          for (const auto& each : engine.Subtree(id)) told.away.insert(each);
+  if (event.restored) told.away.clear();
   switch (event.kind) {
     case Kind::Attached:
       told.open[event.child] = event.frame;
-      engine.SessionOpened(event.child, event.frame, event.session);
+      engine.SessionOpened(event.child, event.frame, event.session, event.parent);
       break;
     case Kind::Detached: {
       // Closing a session closes those opened under it.
@@ -123,13 +140,16 @@ void Deliver(Ownership& engine, Told& told, const std::map<std::string, std::str
       engine.Reported(Report::Attached, event.frame, event.parent, event.session);
       break;
     case Kind::Tree:
-      engine.Reported(Report::Tree, event.frame, event.parent, event.session);
+      if (engine.Reported(Report::Tree, event.frame, event.parent, event.session))
+        told.documents[event.frame] = event.document;
       break;
     case Kind::Navigated:
       // The document that is gone takes its frames with it.
-      if (engine.Reported(Report::Navigated, event.frame, event.parent, event.session))
+      if (engine.Reported(event.restored ? Report::Restored : Report::Navigated, event.frame,
+                          event.parent, event.session))
         told.documents[event.frame] = event.serial;
-      told.End(event.frame, event.session);
+      // A restored document has its contexts reported first.
+      if (!event.restored) told.End(event.frame, event.session);
       for (const auto& child : engine.Children(event.frame, event.session)) remove(child);
       break;
     case Kind::Swap:
@@ -139,7 +159,7 @@ void Deliver(Ownership& engine, Told& told, const std::map<std::string, std::str
       break;
     case Kind::Remove:
       told.removed.insert(event.frame);
-      remove(event.frame);
+      remove(event.frame, true);
       break;
     case Kind::Context:
       engine.ContextCreated({event.frame, event.main, event.context, event.identity, ""},
@@ -177,7 +197,8 @@ struct World {
     int main_id = 0, dom_id = 0, committed = 0;  // committed: serial of its last commit's report.
     int document = 0;                            // Serial of the report of the document it has.
     int inserted = 0;                            // Serial of the report that the frame exists.
-    int closed = 0;  // Serial of the report that the session of a move called off closed.
+    int closed = 0;    // Serial of the report that the session of a move called off closed.
+    int replaced = 0;  // How many frames were in this place before.
   };
   Ownership engine;
   Told told;
@@ -187,9 +208,12 @@ struct World {
   std::map<std::string, std::deque<Event>> renderers;  // Reports of each session's process.
   std::set<std::string> live{""};                      // Sessions the engine has not seen close.
   std::map<std::string, int> next_context;
+  std::vector<Frame> kept;      // The page in the back/forward cache, if there is one.
+  std::set<std::string> asked;  // Sessions the engine waits for the frame tree of.
   int next_session = 1, serial = 0, actions = 0;
   // An engine with the bug that lost iframes before 0.1.2.
   bool loses_iframes = false;
+  bool keeps = true;   // Pages can be kept in the back/forward cache.
   bool strict = true;  // Only the orders seen from Chromium; otherwise all its channels allow.
 
   Frame& At(const std::string& id) {
@@ -197,11 +221,25 @@ struct World {
   }
   Event& Say(std::deque<Event>& to, Event event) {
     event.serial = ++serial;
+    event.move = actions;
     to.push_back(std::move(event));
     return to.back();
   }
   Event& Say(const std::string& session, Kind kind, const Frame& frame) {
     return Say(renderers[session], {kind, session, frame.id, frame.parent, "", false, 0, "", 0, 0});
+  }
+  std::string NewSession() {
+    const auto n = std::to_string(next_session++);
+    return (n.size() < 2 ? "S0" : "S") + n;
+  }
+  // How many moves the engine has not heard all of.
+  size_t Behind() const {
+    std::set<int> moves;
+    for (const auto& e : browser) moves.insert(e.move);
+    for (const auto& [session, queue] : renderers)
+      for (const auto& e : queue) moves.insert(e.move);
+    moves.erase(0);
+    return moves.size();
   }
   void NewContext(Frame& frame, bool main) {
     const int id = ++next_context[frame.host];
@@ -229,6 +267,7 @@ struct World {
     if (!parents.contains(session)) return;
     Say(browser, {Kind::Detached, parents.at(session), "", "", session, false, 0, "", 0, 0});
     parents.erase(session);
+    asked.erase(session);
   }
   // The frames inside a document that is going away. Chromium may or may not report each. Their
   // contexts are reported gone one by one, unless all of the session's are about to be.
@@ -249,6 +288,14 @@ struct World {
     frame.main.clear();
     frame.dom.clear();
     frame.committed = frame.document = frame.inserted = frame.closed = 0;
+  }
+  void Tree(const std::string& session, bool asked_for = false) {
+    for (const auto& frame : frames) {
+      if (!frame.alive || frame.host != session) continue;
+      auto& event = Say(session, Kind::Tree, frame);
+      event.document = frame.document;
+      if (asked_for) event.move = 0;
+    }
   }
   bool Local(const Frame& frame) { return frame.host == At(frame.parent).host; }
   void Commit(Frame& frame) {
@@ -290,6 +337,72 @@ std::vector<Step> Moves(const World& world) {
              page.document = w.Say("", Kind::Navigated, page).serial;
              w.NewContext(page, true);
            }});
+  if (world.keeps && world.kept.empty() && world.frames[1].alive &&
+      // Chromium does not keep a page that lost a process.
+      std::none_of(world.frames.begin(), world.frames.end(),
+                   [](const auto& f) { return f.crashed; }))
+    steps.push_back({"the page navigates, and is kept to go back to", [](World& w) {
+                       w.kept = w.frames;
+                       auto& page = w.frames[0];
+                       w.DropChildren(page, false, true);
+                       w.Say("", Kind::Cleared, page);
+                       page.document = w.Say("", Kind::Navigated, page).serial;
+                       if (w.strict) w.asked.erase("");
+                       w.NewContext(page, true);
+                     }});
+  if (!world.kept.empty())
+    steps.push_back(
+        {"the page is restored", [](World& w) {
+           auto& page = w.frames[0];
+           w.DropChildren(page, false, true);
+           auto back = std::exchange(w.kept, {});
+           std::map<std::string, std::string> now{{"", ""}};
+           for (size_t i = 0; i < back.size(); ++i) {
+             auto& f = back[i];
+             f.replaced = w.frames[i].replaced;
+             // The other page can have had a frame in this place.
+             if (!f.alive) f.id = w.frames[i].id, f.gone = w.frames[i].gone;
+             f.committed = f.inserted = 0;
+             if (!f.alive || now.contains(f.host)) {
+               if (f.alive) f.host = now.at(f.host);
+               continue;
+             }
+             // Every process other than the page's has a new session.
+             const auto child = w.NewSession();
+             const auto from = back[0].id == f.parent
+                                   ? std::string()
+                                   : std::find_if(back.begin(), back.end(), [&](const auto& other) {
+                                       return other.id == f.parent;
+                                     })->host;
+             w.Say(w.browser, {Kind::Attached, from, f.id, f.parent, child, false, 0, "", 0, 0});
+             w.parents[child] = from;
+             w.next_context[child] = w.next_context[f.host];
+             now[f.host] = child;
+             f.host = child;
+           }
+           w.frames = std::move(back);
+           const auto contexts = [&](const std::string& session) {
+             for (auto f = w.frames.rbegin(); f != w.frames.rend(); ++f)
+               for (const bool main : {false, true}) {
+                 const auto& identity = main ? f->main : f->dom;
+                 if (!f->alive || f->host != session || identity.empty()) continue;
+                 auto& event = w.Say(session, Kind::Context, *f);
+                 event.main = main;
+                 event.context = main ? f->main_id : f->dom_id;
+                 event.identity = identity;
+               }
+           };
+           w.Say("", Kind::Cleared, w.frames[0]);
+           contexts("");
+           auto& event = w.Say("", Kind::Navigated, w.frames[0]);
+           event.restored = true;
+           w.frames[0].document = event.serial;
+           // A frame can leave the page once the page is back.
+           for (auto& f : w.frames)
+             if (f.alive && f.host.empty()) f.committed = f.inserted = event.serial;
+           for (const auto& [was, session] : now)
+             if (!session.empty()) contexts(session);
+         }});
   for (size_t i = 1; i < world.frames.size(); ++i) {
     const auto& frame = world.frames[i];
     const auto parent = std::find_if(world.frames.begin(), world.frames.end(),
@@ -302,7 +415,7 @@ std::vector<Step> Moves(const World& world) {
         add(frame.gone ? "is followed by a new frame" : "is inserted", [](World& w, auto& f) {
           if (f.gone) {  // Chromium does not use a frame's id again.
             const auto before = f.id;
-            f.id += "'";
+            f.id = f.id[0] + std::string(++f.replaced, '\'');
             for (auto& inside : w.frames)
               if (inside.parent == before) inside.parent = f.id;
             f.gone = false;
@@ -330,8 +443,8 @@ std::vector<Step> Moves(const World& world) {
         add("moves to a process of its own" + how, [reported](World& w, auto& f) {
           w.DropChildren(f, reported);
           const auto from = f.host;
-          const auto child = "S" + std::to_string(w.next_session++);
-          w.Say(w.browser, {Kind::Attached, from, f.id, "", child, false, 0, "", 0,
+          const auto child = w.NewSession();
+          w.Say(w.browser, {Kind::Attached, from, f.id, f.parent, child, false, 0, "", 0,
                             w.strict ? f.committed : f.inserted});
           w.parents[child] = from;
           auto old = f;
@@ -362,8 +475,8 @@ std::vector<Step> Moves(const World& world) {
     }
     if (frame.host == parent->host && !frame.crashed)
       add("starts to leave and does not", [](World& w, auto& f) {
-        const auto child = "S" + std::to_string(w.next_session++);
-        w.Say(w.browser, {Kind::Attached, f.host, f.id, "", child, false, 0, "", 0,
+        const auto child = w.NewSession();
+        w.Say(w.browser, {Kind::Attached, f.host, f.id, f.parent, child, false, 0, "", 0,
                           w.strict ? f.committed : f.inserted});
         w.parents[child] = f.host;
         w.CloseSession(child);
@@ -373,6 +486,7 @@ std::vector<Step> Moves(const World& world) {
       for (const bool lost : {true, false})
         add(lost ? "crashes, losing what it had to say" : "crashes", [lost](World& w, auto& f) {
           if (lost) w.renderers[f.host].clear();
+          w.asked.erase(f.host);
           w.DropChildren(f, false);
           w.Say(f.host, Kind::Crashed, f);
           f.crashed = true;
@@ -382,10 +496,7 @@ std::vector<Step> Moves(const World& world) {
     if (!frame.main.empty() && frame.dom.empty())
       add("gets the engine's DOM world", [](World& w, auto& f) { w.NewContext(f, false); });
     if (frame.host != parent->host && !frame.crashed)
-      add("has its session answer with its frame tree", [](World& w, auto& f) {
-        for (const auto& other : w.frames)
-          if (other.alive && other.host == f.host) w.Say(f.host, Kind::Tree, other);
-      });
+      add("has its session answer with its frame tree", [](World& w, auto& f) { w.Tree(f.host); });
   }
   return steps;
 }
@@ -406,7 +517,12 @@ std::vector<Step> Arrivals(const World& world) {
     steps.push_back({"  " + world.browser.front().Text(), [](World& w) {
                        const auto event = w.browser.front();
                        w.browser.pop_front();
-                       if (event.kind == Kind::Attached) w.live.insert(event.child);
+                       if (event.kind == Kind::Attached) {
+                         w.live.insert(event.child);
+                         if (!w.engine.frames().contains(event.frame) &&
+                             w.parents.contains(event.child))
+                           w.asked.insert(event.child);
+                       }
                        auto parents = w.parents;
                        Deliver(w.engine, w.told, parents, event);
                        if (event.kind == Kind::Detached) {
@@ -424,7 +540,19 @@ std::vector<Step> Arrivals(const World& world) {
                                f != w.engine.frames().end())
                              f->second.session = event.session;
                          Deliver(w.engine, w.told, w.parents, event);
+                         if (event.restored) w.asked.insert("");
+                         if (event.kind == Kind::Navigated || event.kind == Kind::Tree ||
+                             event.kind == Kind::FrameAttached)
+                           for (const auto& child : w.engine.Unreported())
+                             if (w.parents.contains(child)) w.asked.insert(child);
                        }});
+  for (const auto& session : world.asked)
+    steps.push_back(
+        {"  " + (session.empty() ? std::string("page") : session) + " answers with its frame tree",
+         [session](World& w) {
+           w.asked.erase(session);
+           w.Tree(session, true);
+         }});
   return steps;
 }
 
@@ -433,7 +561,11 @@ std::string Name(const std::string& session) { return session.empty() ? "the pag
 // Always true, whatever is still on its way.
 std::string Broken(const Ownership& engine, const Told& told) {
   for (const auto& [id, frame] : engine.frames()) {
-    if (told.removed.contains(id)) return id + " is known although it was reported removed";
+    // In a restored page a session that opens late can be taken for one of the page's, until it
+    // closes. Unsettled makes sure that it does.
+    if (told.removed.contains(id) && frame.placed)
+      return id + " is known although it was reported removed";
+    if (told.away.contains(id)) return id + " is known although the document it was in is gone";
     const auto opened = std::find_if(told.open.begin(), told.open.end(),
                                      [&](const auto& row) { return row.second == id; });
     const auto& owner = opened == told.open.end() ? frame.holder : opened->first;
@@ -460,9 +592,12 @@ std::string Broken(const Ownership& engine, const Told& told) {
 
 // True once everything sent has arrived.
 std::string Unsettled(const World& world) {
+  if (world.Behind()) return "a report waits for one that never comes";
   if (world.engine.aside()) return "contexts of another session are still kept";
   for (const auto& truth : world.frames) {
     const auto found = world.engine.frames().find(truth.id);
+    // Of a page that was restored, one that crashed before it was asked about.
+    if (truth.crashed && found == world.engine.frames().end()) continue;
     if ((found != world.engine.frames().end()) != truth.alive)
       return truth.id + (truth.alive ? " is missing" : " is still known after it was removed");
     if (!truth.alive) continue;
@@ -487,56 +622,156 @@ std::string Unsettled(const World& world) {
   return "";
 }
 
-std::string Key(const World& w) {
-  std::string key;
-  const auto put = [&](const std::string& s) {
-    key += s;
-    key += '|';
+// Everything that decides what can happen next and whether it is right, and nothing else, so that
+// two worlds with one key have the same future. Sessions, contexts and frames that nothing
+// mentions any more are left out and the rest are numbered in order: names do not matter, only
+// which are the same. That makes the worlds finite in number however many moves there are.
+std::string Key(const World& w, bool count_moves) {
+  std::map<int, int> place, move;  // Of the reports on their way: their serials and moves.
+  const auto each = [&](const auto& visit) {
+    for (const auto& e : w.browser) visit(e);
+    for (const auto& [session, queue] : w.renderers)
+      for (const auto& e : queue) visit(e);
   };
-  put(std::to_string(w.actions));
-  for (const auto& [id, f] : w.engine.frames()) {
-    put(id);
-    put(f.parent);
-    put(f.session);
-    put(std::to_string(f.context));
-    put(f.context_identity);
-    put(std::to_string(f.utility_context));
-    put(f.utility_identity);
-  }
-  put("s");
-  for (const auto& [s, f] : w.engine.sessions()) put(s + "=" + f);
-  put("h");
-  put(w.engine.Describe());
-  for (const auto& f : w.frames) {
+  each([&](const Event& e) { place[e.serial], move[e.move]; });
+  int n = 0;
+  for (auto& [serial, at] : place) at = ++n;
+  n = 0;
+  for (auto& [number, at] : move) at = number ? ++n : 0;
+  // A report that arrived, or was lost, holds nothing back.
+  const auto waits = [&](int serial) {
+    const auto found = place.find(serial);
+    return std::to_string(found == place.end() ? 0 : found->second);
+  };
+  std::string raw = w.engine.Describe();
+  const auto put = [&](const std::string& s) { raw += s + ' '; };
+  put("\ntold");
+  for (const auto& [child, id] : w.told.open) put(child + " " + id);
+  for (const auto& [id, of] : w.told.contexts)
+    put(id + " " + of.frame + " " + of.session + (of.main ? " m" : " d"));
+  put("\nopen");
+  for (const auto& id : w.live) put(id);
+  for (const auto& [child, parent] : w.parents) put(child + " " + parent);
+  for (const auto& id : w.asked) put("asked " + id);
+  // Whether an answer is about the document its frame has still.
+  const auto current = [&](const Event& e) {
+    return e.kind == Kind::Tree &&
+           std::any_of(w.frames.begin(), w.frames.end(),
+                       [&](const auto& f) { return f.id == e.frame && f.document == e.document; });
+  };
+  const auto queue = [&](const std::string& session, const std::deque<Event>& reports) {
+    if (reports.empty()) return;
+    put("\nqueue " + session);
+    for (const auto& e : reports)
+      put("\n" + std::to_string(static_cast<int>(e.kind)) + (e.main ? "m " : "d ") +
+          waits(e.serial) + "," + waits(e.needs) +
+          (count_moves ? "" : "," + std::to_string(move.at(e.move))) + " " + e.session + " " +
+          e.frame + " " + e.parent + " " + e.child + " " + e.identity +
+          (e.restored ? " restored" : "") + (current(e) ? " =" : " !"));
+  };
+  queue("browser", w.browser);
+  for (const auto& [session, reports] : w.renderers) queue(session, reports);
+
+  // Whether the engine was told of the document that a frame has.
+  const auto told_of = [&](const World::Frame& f) -> std::string {
+    if (!f.alive) return "";
     const auto known = w.told.documents.find(f.id);
-    put(known != w.told.documents.end() && known->second == f.document ? "=" : "!");
-  }
-  for (const auto& id : w.told.removed) put(id);
-  for (const auto& [id, of] : w.told.contexts) put(id);
-  for (const auto& [child, id] : w.told.open) put(child);
-  put("t");
-  for (const auto& f : w.frames) {
-    put(f.alive ? f.host : f.gone ? "gone" : "new");
-    put(f.main);
-    put(f.dom);
-    put(f.crashed ? "c" : "");
-  }
-  put("q");
-  const auto queue = [&](const auto& q) {
-    for (const auto& e : q) put(e.Text() + (e.needs ? "n" : ""));
-    put("/");
+    return (known == w.told.documents.end() ? 0 : known->second) == f.document ? " =" : " !";
   };
-  queue(w.browser);
-  for (const auto& [s, q] : w.renderers)
-    if (!q.empty()) {
-      put(s);
-      queue(q);
+  // A page that is kept comes back as it was.
+  for (const auto& f : w.kept)
+    if (f.alive) {
+      put("\nkept " + f.id + " " + f.host + " " + f.main + " " + f.dom + " " + waits(f.closed) +
+          told_of(f));
     }
-  return key;
+  const auto split = [](const std::string& text, const auto& visit) {
+    for (size_t i = 0; i < text.size();) {
+      const auto end = std::min(text.find_first_of(" \n", i), text.size());
+      visit(text.substr(i, end - i), end < text.size() ? text[end] : ' ');
+      i = end + 1;
+    }
+  };
+  std::set<std::string> mentioned;
+  split(raw, [&](const std::string& word, char) { mentioned.insert(word); });
+  for (const auto& f : w.frames)
+    if (f.alive) mentioned.insert(f.id);
+  put("\nremoved");
+  for (const auto& id : w.told.removed)
+    if (mentioned.contains(id)) put(id);
+  put("\naway");
+  for (const auto& id : w.told.away)
+    if (mentioned.contains(id)) put(id);
+  for (size_t i = 0; i < w.frames.size(); ++i) {
+    const auto& f = w.frames[i];
+    put("\nframe " + std::to_string(i));
+    // A frame whose id nothing mentions is as good as one that never was.
+    if (!f.alive && !mentioned.contains(f.id)) continue;
+    put(f.id + (f.alive ? " alive" : " gone") + (f.crashed ? " crashed " : " ") + f.host + " " +
+        f.main + " " + f.dom + " " + waits(f.committed) + "," + waits(f.document) + "," +
+        waits(f.inserted) + "," + waits(f.closed) + told_of(f));
+  }
+
+  // Number the names. Context 7 of session S03 is S03#7; a frame A that was replaced twice, A''.
+  std::map<std::string, std::string> names;
+  std::map<std::string, std::set<int>> contexts;
+  std::map<char, std::set<size_t>> generations;
+  const auto session = [](const std::string& word) {
+    return word.size() > 1 && word[0] == 'S' &&
+           word.find_first_not_of("0123456789", 1) == word.npos;
+  };
+  const auto frame = [](const std::string& word) {
+    return !word.empty() && (word[0] == 'A' || word[0] == 'B') &&
+           word.find_first_not_of('\'', 1) == word.npos;
+  };
+  split(raw, [&](const std::string& word, char) {
+    const auto hash = word.find('#');
+    if (hash != word.npos) {
+      contexts[word.substr(0, hash)].insert(std::stoi(word.substr(hash + 1)));
+      if (session(word.substr(0, hash))) names[word.substr(0, hash)];
+    } else if (session(word)) {
+      names[word];
+    } else if (frame(word)) {
+      generations[word[0]].insert(word.size());
+    }
+  });
+  n = 0;
+  for (auto& [name, is] : names) is = "S" + std::to_string(++n);
+  for (const auto& [host, ids] : contexts) {
+    n = 0;
+    const auto known = names.find(host);
+    const auto is = known == names.end() ? host : known->second;
+    for (const int id : ids)
+      names[host + "#" + std::to_string(id)] = is + "#" + std::to_string(++n);
+  }
+  for (const auto& [letter, sizes] : generations) {
+    n = 0;
+    for (const auto size : sizes)
+      names[letter + std::string(size - 1, '\'')] = letter + std::to_string(++n);
+  }
+  std::string key, number;
+  if (count_moves) key = std::to_string(w.actions) + '\n';
+  split(raw, [&](const std::string& word, char separator) {
+    // The class keeps a context's number next to its name, which has it too.
+    if (!number.empty()) {
+      const auto hash = word.find('#');
+      key += hash != word.npos && word.substr(hash + 1) == number ? "=" : number;
+      key += ' ';
+      number.clear();
+    }
+    if (separator == ' ' && !word.empty() && word != "0" &&
+        word.find_first_not_of("0123456789") == word.npos) {
+      number = word;
+      return;
+    }
+    const auto named = names.find(word);
+    key += named == names.end() ? word : named->second;
+    key += separator;
+  });
+  return key + number;
 }
 
 struct Result {
-  size_t states = 0, settled = 0;
+  size_t states = 0, settled = 0, merged = 0, wrongly_merged = 0;
   std::map<std::string, std::string> failures;
 };
 std::string Shape(std::string why) {
@@ -544,22 +779,60 @@ std::string Shape(std::string why) {
     if (c >= '0' && c <= '9') c = 'n';
   return why;
 }
-Result Explore(int frames, int budget, bool strict, bool nested, bool loses_iframes = false) {
+// moves: how many the pages make. 0 is any number, and then behind is how many of them the engine
+// may not have heard all of when another starts.
+struct Size {
+  int frames, moves, behind;
+  bool strict, nested;
+};
+// What is wrong with a world, if anything, and what can happen in it.
+struct Future {
+  std::string why;
+  bool settled = false;
+  std::vector<Step> steps;
+  Future(const World& world, const Size& size) : why(Broken(world.engine, world.told)) {
+    if (!why.empty()) return;
+    steps = Arrivals(world);
+    settled = steps.empty();
+    if (settled) why = Unsettled(world);
+    if (!why.empty()) return;
+    if (size.moves ? world.actions < size.moves : world.Behind() < static_cast<size_t>(size.behind))
+      for (auto& move : Moves(world))
+        steps.push_back({move.text, [run = move.run](World& w) {
+                           ++w.actions;
+                           run(w);
+                         }});
+  }
+};
+// 128 bits of a key: the chance that any two of ten million worlds share them is below 1e-24.
+using Print = std::pair<size_t, size_t>;
+struct PrintHash {
+  size_t operator()(const Print& print) const { return print.first; }
+};
+Print Of(const std::string& key) {
+  const std::hash<std::string> hash;
+  return {hash(key), hash("again " + key)};
+}
+// check_key: also make sure that worlds taken to be the same are. What can happen in each must
+// lead to the same worlds; then so does all that can happen after it.
+Result Explore(const Size& size, bool loses_iframes = false, bool check_key = false,
+               bool progress = false) {
   World start;
   start.frames.push_back({"main", "", true, false, false, "", "page#1", "", 1, 0, 0, 0, 0, 0});
   start.next_context[""] = 1;
   start.engine.Reported(Report::Tree, "main", "", "");
   start.engine.ContextCreated({"main", true, 1, "page#1", ""}, "");
   start.told.contexts["page#1"] = {"main", "", true};
-  start.strict = strict;
+  start.strict = size.strict;
   start.loses_iframes = loses_iframes;
   const char* names[] = {"A", "B"};
-  for (int i = 0; i < frames; ++i) {
+  for (int i = 0; i < size.frames; ++i) {
     World::Frame f;
     f.id = names[i];
-    f.parent = i && nested ? names[i - 1] : "main";
+    f.parent = i && size.nested ? names[i - 1] : "main";
     start.frames.push_back(f);
   }
+  const auto key = [&](const World& world) { return Key(world, size.moves > 0); };
   struct Node {
     uint32_t parent;
     std::string text;
@@ -567,44 +840,59 @@ Result Explore(int frames, int budget, bool strict, bool nested, bool loses_ifra
   std::vector<Node> nodes{{0, "start"}};
   std::vector<std::pair<uint32_t, World>> front, next;
   front.emplace_back(0, start);
-  std::unordered_set<std::string> seen;
+  std::unordered_set<Print, PrintHash> seen{Of(key(start))};
+  std::unordered_map<Print, std::string, PrintHash> leads;
+  std::vector<std::pair<Print, std::string>> merged;
+  // Where a world leads: what is wrong with it, or the worlds after it.
+  const auto after_it = [&](const World& world, const Future& future) {
+    std::set<Print> prints;
+    for (const auto& step : future.steps) {
+      World after = world;
+      step.run(after);
+      prints.insert(Of(key(after)));
+    }
+    std::string text = Shape(future.why);
+    for (const auto& [a, b] : prints) text += " " + std::to_string(a) + "," + std::to_string(b);
+    return std::to_string(std::hash<std::string>()(text));
+  };
   Result result;
   while (!front.empty()) {
     next.clear();
     for (auto& [at, world] : front) {
       ++result.states;
-      auto why = Broken(world.engine, world.told);
-      const auto arrivals = Arrivals(world);
-      if (why.empty() && arrivals.empty()) {
-        ++result.settled;
-        why = Unsettled(world);
-      }
-      if (!why.empty()) {
+      const Future future(world, size);
+      result.settled += future.settled;
+      if (check_key) leads[Of(key(world))] = after_it(world, future);
+      if (!future.why.empty()) {
         std::vector<std::string> path;
         for (uint32_t n = at; n; n = nodes[n].parent) path.push_back(nodes[n].text);
         std::string text;
         for (auto it = path.rbegin(); it != path.rend(); ++it) text += *it + "\n";
-        result.failures.try_emplace(Shape(why), text + "=> " + why + "\n");
+        result.failures.try_emplace(Shape(future.why), text + "=> " + future.why + "\n");
         continue;
       }
-      auto steps = arrivals;
-      if (world.actions < budget)
-        for (auto& move : Moves(world)) {
-          steps.push_back({move.text, [run = move.run](World& w) {
-                             ++w.actions;
-                             run(w);
-                           }});
-        }
-      for (const auto& step : steps) {
+      for (const auto& step : future.steps) {
         World after = world;
         step.run(after);
-        if (!seen.insert(Key(after)).second) continue;
+        const auto print = Of(key(after));
+        if (!seen.insert(print).second) {
+          if (check_key) merged.emplace_back(print, after_it(after, Future(after, size)));
+          continue;
+        }
         nodes.push_back({at, step.text});
         next.emplace_back(static_cast<uint32_t>(nodes.size() - 1), std::move(after));
       }
     }
     front.swap(next);
+    if (progress) std::fprintf(stderr, "%zu states, %zu next\n", result.states, front.size());
   }
+  for (const auto& [print, to] : merged)
+    if (leads.at(print) != to) ++result.wrongly_merged;
+  result.merged = merged.size();
+  if (result.wrongly_merged)
+    result.failures["merged"] = std::to_string(result.wrongly_merged) + " of " +
+                                std::to_string(result.merged) +
+                                " worlds were taken to be the same as one with another future\n";
   return result;
 }
 
@@ -624,6 +912,7 @@ Event Parse(const std::string& line) {
     e.kind = Kind::Attached;
     e.child = word();
     e.frame = word();
+    e.parent = word();
   } else if (kind == "detached") {
     e.kind = Kind::Detached;
     e.child = word();
@@ -631,6 +920,8 @@ Event Parse(const std::string& line) {
     e.kind = kind == "navigated" ? Kind::Navigated : Kind::FrameAttached;
     e.frame = word();
     e.parent = word();
+    word();
+    e.restored = word() == "BackForwardCacheRestore";
   } else if (kind == "frame-swap" || kind == "frame-remove") {
     e.kind = kind == "frame-swap" ? Kind::Swap : Kind::Remove;
     e.frame = word();
@@ -644,6 +935,10 @@ Event Parse(const std::string& line) {
     e.kind = Kind::Destroyed;
     e.context = std::stoi(word());
     e.identity = word();
+  } else if (kind == "tree") {
+    e.kind = Kind::Tree;
+    e.frame = word();
+    e.parent = word();
   } else if (kind == "crashed") {
     e.kind = Kind::Crashed;
   } else if (kind != "contexts-cleared") {
@@ -656,6 +951,7 @@ Event Parse(const std::string& line) {
 // What the recordings show of the orders the explorer assumes. late_*: about a frame that has a
 // child session, from the session it was opened from.
 struct Evidence {
+  int compared = 0, restored = 0;
   int recordings = 0, events = 0, attached = 0, unknown_attached = 0, late_commits = 0,
       late_contexts = 0, late_dom = 0, late_swaps = 0, closed = 0, after_closed = 0, called_off = 0,
       returned = 0, early_returns = 0, crashed = 0, removed = 0, removed_open = 0, reused = 0;
@@ -666,7 +962,21 @@ std::string Replay(const std::vector<std::string>& lines, Evidence& seen) {
   std::map<std::string, std::string> parents;
   std::set<std::string> known, removed, closed, swapped;
   ++seen.recordings;
+  // What the engine that was recorded had made of the events so far. It is a line of its own
+  // where it changed: "engine", and for each frame its parent, session and contexts.
+  std::set<std::string> theirs;
+  std::map<std::string, std::string> early;  // Sessions of frames not known yet.
+  const auto ours = [&] {
+    const auto or_none = [](const std::string& s) { return s.empty() ? "-" : s; };
+    std::set<std::string> rows;
+    for (const auto& [id, f] : engine.frames())
+      rows.insert(id + "," + or_none(f.parent) + "," + or_none(f.session) + "," +
+                  or_none(f.context_identity) + "," + or_none(f.utility_identity) + "," +
+                  (f.crashed ? "crashed" : "-"));
+    return rows;
+  };
   for (size_t i = 0; i < lines.size(); ++i) {
+    if (lines[i].starts_with("engine")) continue;
     const auto e = Parse(lines[i]);
     ++seen.events;
     if (closed.contains(e.session)) ++seen.after_closed;
@@ -679,7 +989,7 @@ std::string Replay(const std::vector<std::string>& lines, Evidence& seen) {
     if (late && e.kind == Kind::Swap) ++seen.late_swaps, swapped.insert(child->first);
     if (e.kind == Kind::Attached) {
       ++seen.attached;
-      if (!known.contains(e.frame)) ++seen.unknown_attached;
+      if (!engine.frames().contains(e.frame)) early[e.child] = e.frame;
       parents[e.child] = e.session;
     }
     if (e.kind == Kind::Detached) {
@@ -693,6 +1003,7 @@ std::string Replay(const std::vector<std::string>& lines, Evidence& seen) {
       known.insert(e.frame);
     }
     if (e.kind == Kind::Crashed) ++seen.crashed;
+    if (e.restored) ++seen.restored;
     if (e.kind == Kind::Remove) {
       ++seen.removed;
       if (late) ++seen.removed_open;
@@ -702,7 +1013,27 @@ std::string Replay(const std::vector<std::string>& lines, Evidence& seen) {
     Deliver(engine, told, parents, e);
     if (const auto why = Broken(engine, told); !why.empty())
       return "line " + std::to_string(i + 1) + " (" + lines[i] + "): " + why;
+    // A frame's session opens before the frame is known only in a page that is being restored.
+    std::erase_if(early, [&](const auto& row) { return engine.frames().contains(row.second); });
+    size_t next = i + 1;
+    // An answer has a line for each frame, and what the engine made of it comes after them.
+    if (next < lines.size() && e.kind == Kind::Tree && lines[next].starts_with("tree")) continue;
+    if (next < lines.size() && lines[next].starts_with("engine")) {
+      theirs.clear();
+      std::istringstream in(lines[next].substr(6));
+      for (std::string row; in >> row;) theirs.insert(row);
+    }
+    if (theirs.empty()) continue;
+    ++seen.compared;
+    if (ours() != theirs) {
+      std::string text = "line " + std::to_string(i + 1) + " (" + lines[i] + "): the engine has";
+      for (const auto& row : theirs) text += " " + row;
+      text += ", the test";
+      for (const auto& row : ours()) text += " " + row;
+      return text;
+    }
   }
+  seen.unknown_attached += static_cast<int>(early.size());
   return "";
 }
 
@@ -753,7 +1084,13 @@ Event Of(Kind kind, const std::string& session, const std::string& frame) {
   return {kind, session, frame, "main", "", false, 0, "", 0, 0};
 }
 Event Opens(const std::string& child, const std::string& frame) {
-  return {Kind::Attached, "", frame, "", child, false, 0, "", 0, 0};
+  return {Kind::Attached, "", frame, "main", child, false, 0, "", 0, 0};
+}
+Event PageNavigates(bool restored) {
+  auto event = Of(Kind::Navigated, "", "main");
+  event.parent.clear();
+  event.restored = restored;
+  return event;
 }
 Event Closes(const std::string& child) {
   return {Kind::Detached, "", "", "", child, false, 0, "", 0, 0};
@@ -869,7 +1206,12 @@ std::string Stories() {
       {"A frame is removed while its session still reports",
        {Of(Kind::FrameAttached, "", "A"), Opens("S1", "A"), Of(Kind::Swap, "", "A"),
         Of(Kind::Remove, "", "A"), Of(Kind::Navigated, "S1", "A"), Context("S1", true, 1),
-        Closes("S1")}}};
+        Closes("S1")}},
+      {"A page is left and comes back with a frame that has a process of its own",
+       {Of(Kind::FrameAttached, "", "A"), Opens("S1", "A"), Of(Kind::Navigated, "S1", "A"),
+        Context("S1", true, 1), Of(Kind::Swap, "", "A"), Closes("S1"), PageNavigates(false),
+        Opens("S2", "A"), Of(Kind::Tree, "S2", "A"), Context("S2", true, 1), PageNavigates(true),
+        Of(Kind::Tree, "S2", "A")}}};
   std::string text;
   for (const auto& [name, events] : stories) {
     Run run;
@@ -888,13 +1230,10 @@ std::string Stories() {
   return text;
 }
 
-struct Size {
-  int frames, moves;
-  bool strict, nested;
-};
 // Together a few seconds. `explore` runs larger ones.
-constexpr Size kSizes[] = {{1, 6, true, true},  {2, 6, true, true},  {2, 5, true, false},
-                           {1, 6, false, true}, {2, 5, false, true}, {2, 4, false, false}};
+constexpr Size kSizes[] = {{1, 0, 1, true, true},  {1, 0, 1, false, true}, {1, 5, 0, true, true},
+                           {1, 5, 0, false, true}, {2, 5, 0, true, true},  {2, 5, 0, false, true},
+                           {2, 4, 0, true, false}, {2, 4, 0, false, false}};
 
 std::string Spec(const Evidence& seen, const std::vector<Result>& results) {
   const auto n = [](auto count) { return std::to_string(count); };
@@ -915,10 +1254,13 @@ Every table here is what that class did when the test ran it.
 2. What a session says of a frame's contexts is kept for that session. A frame that
    started to move and did not still has the contexts it had.
 3. A frame belongs to the document it is in, and goes when that document's session
-   says the document is replaced, swapped out or closed. No session brings its own
-   frame into being: once the frame is removed, what its session still reports is
-   about nothing.
-4. When a session's process dies, its contexts go and so do the frames inside its
+   says the document is replaced, swapped out or closed. Once the frame is removed,
+   what its session still reports is about nothing.
+4. Chromium does not report the frames of a page again when the page comes back from
+   the back/forward cache: it opens new sessions for those in other processes and
+   says nothing of the rest. The engine asks every session there for its frame tree.
+   Only in such a page can a session bring its own frame into being.
+5. When a session's process dies, its contexts go and so do the frames inside its
    document. The session stays open and still speaks for the frame, which has no
    document until it navigates again. Until then a snapshot skips it.
 
@@ -934,7 +1276,8 @@ used with the wrong session can be another frame's.
 
 After every report, in every order:
 
-- no frame is known that was reported removed;
+- no frame is known that was reported removed, or whose document is gone, until its
+  page is restored;
 - a frame with an open child session is asked through it, and any other frame
   through the session of the document it is in;
 - every context in use was reported by the session it is used with, for that frame,
@@ -947,8 +1290,14 @@ same frames, documents, sessions and contexts, and nothing is still kept.
 The test tries each move at each point: a frame is inserted, navigates in its
 process, moves to a process of its own, comes back, starts to leave and does not, is
 removed, crashes, gets the engine's DOM world, or has its session answer with its
-frame tree, and the page navigates. Frames inside a document that goes are reported
-or not.
+frame tree, and the page navigates, is kept in the back/forward cache, and is
+restored. Frames inside a document that goes are reported or not.
+
+With any number of moves, the engine can have some of the last ones still unheard, in
+part or whole, when another starts. Names and numbers do not matter to the class, only which are
+the same, so there are only so many different situations, and the test goes on until
+it has seen every one. It also makes sure that situations it takes for the same are:
+whatever can happen next has to lead to the same ones.
 
 )";
   std::vector<std::vector<std::string>> rows{{"Frames", "Moves", "Orders", "States", "Failures"}};
@@ -956,7 +1305,8 @@ or not.
     rows.push_back({kSizes[i].frames == 1 ? "1"
                     : kSizes[i].nested    ? "2, one in the other"
                                           : "2, side by side",
-                    "up to " + n(kSizes[i].moves),
+                    kSizes[i].moves ? "up to " + n(kSizes[i].moves)
+                                    : "any number, up to " + n(kSizes[i].behind) + " still unheard",
                     kSizes[i].strict ? "as Chromium was seen to send" : "any its channels allow",
                     n(results[i].states), n(results[i].failures.size())});
   text += Table(rows);
@@ -971,10 +1321,13 @@ requires the failure to be found.
       "From " + n(seen.recordings) + " recordings of real pages, " + n(seen.events) +
       " reports, made with\n`scripts/record-frame-events.py`. The test replays them through the "
       "class with the same\nchecks, and fails if one breaks an order the first column relies "
-      "on.\n\n";
+      "on.\nAfter " +
+      n(seen.compared) +
+      " of the reports it also has to have the same frames, sessions and\ncontexts as the engine "
+      "that was recorded, so what is tested here is what the engine does.\n\n";
   text += Table({
       {"Relied on", "Seen"},
-      {"A frame is reported before a child session opens for it",
+      {"A frame is reported before a child session opens for it, or its page is being restored",
        n(seen.attached - seen.unknown_attached) + " of " + n(seen.attached) + " sessions"},
       {"A session says nothing after it is reported closed",
        n(seen.after_closed) + " reports after " + n(seen.closed) + " closings"},
@@ -989,14 +1342,13 @@ requires the failure to be found.
           " DOM contexts reported by the session a frame had left;\n- " + n(seen.called_off) +
           " child sessions that closed without the frame being swapped out;\n- " +
           n(seen.removed_open) + " frames removed while their session was open;\n- " +
-          n(seen.crashed) + " processes that died, each with its session left open.\n";
+          n(seen.crashed) + " processes that died, each with its session left open;\n- " +
+          n(seen.restored) + " pages restored, none with its frames reported again.\n";
   text += R"(
 ## Not covered
 
-- More frames or moves than the table lists.
-- The back/forward cache. The engine's own process turns it off; a host that embeds
-  the engine may not. A restored document keeps its contexts, which no order here
-  tries.
+- More frames than the table lists.
+- More than one page in the back/forward cache at a time.
 - The page itself in another process: its session stays the same, so only its
   contexts change.
 - What the engine does around the class, such as completing waiting calls. The
@@ -1014,15 +1366,20 @@ std::string Contents(const std::filesystem::path& path) {
 }  // namespace
 
 // frame_ownership_test RECORDINGS SPEC [--write] checks everything; --write updates the spec.
-// frame_ownership_test explore FRAMES MOVES [any] [beside] tries one size and prints what fails.
+// frame_ownership_test explore FRAMES MOVES [behind] [any] [beside] [check] [progress] tries one
+// size and prints what fails; tests/README.md says what the words mean.
 int main(int argc, char** argv) {
   const std::vector<std::string> args(argv + 1, argv + argc);
   if (args.size() >= 3 && args[0] == "explore") {
     const auto given = [&](const char* word) {
       return std::find(args.begin() + 3, args.end(), word) != args.end();
     };
-    const auto result =
-        Explore(std::stoi(args[1]), std::stoi(args[2]), !given("any"), !given("beside"));
+    const int moves = std::stoi(args[2]);
+    const auto result = Explore({std::stoi(args[1]), given("behind") ? 0 : moves,
+                                 given("behind") ? moves : 0, !given("any"), !given("beside")},
+                                false, given("check"), given("progress"));
+    if (result.merged)
+      std::printf("%zu merged, %zu wrongly\n", result.merged, result.wrongly_merged);
     std::printf("%zu states, %zu settled, %zu kinds of failure\n", result.states, result.settled,
                 result.failures.size());
     for (const auto& [shape, text] : result.failures) std::printf("\n%s", text.c_str());
@@ -1063,9 +1420,8 @@ int main(int argc, char** argv) {
 
   std::vector<std::future<Result>> runs;
   for (const auto& size : kSizes)
-    runs.push_back(std::async(std::launch::async, Explore, size.frames, size.moves, size.strict,
-                              size.nested, false));
-  if (Explore(1, 3, true, true, true).failures.empty())
+    runs.push_back(std::async(std::launch::async, Explore, size, false, size.moves == 0, false));
+  if (Explore({1, 3, 0, true, true}, true).failures.empty())
     std::printf("The engine that loses iframes was not found out\n"), ++failed;
   std::vector<Result> results;
   for (auto& run : runs) results.push_back(run.get());

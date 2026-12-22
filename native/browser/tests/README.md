@@ -25,14 +25,18 @@ checks when moving code. A small callback that would be stored inline in
 `native-frame-ownership` tries every order in which Chromium's sessions can report
 iframes moving between processes, replays the recordings in `frame-events/`, and
 checks that the [spec generated from it](../../../docs/internals/native-frame-ownership.md)
-is current. After a change to `page/frame_ownership.h`, rewrite the spec, and try
-larger sizes than CTest does (frames, then moves; `any` allows orders Chromium was
-not seen to send, `beside` puts two frames side by side):
+is current. The recordings hold what the engine made of every report, and the test has
+to come to the same. After a change to `page/frame_ownership.h`, rewrite the spec, and
+try larger sizes than CTest does: `explore FRAMES MOVES`, or `explore FRAMES N behind`
+for any number of moves with at most N of them not fully heard of. `any` allows orders
+Chromium was not seen to send, `beside` puts two frames side by side, `check` makes sure
+that situations taken to be the same are, and `progress` shows how far it is. A run that
+never ends means that the class remembers more and more:
 
 ```sh
 suitecut-frame-ownership-test native/browser/tests/frame-events docs/internals/native-frame-ownership.md --write
-suitecut-frame-ownership-test explore 2 7
 suitecut-frame-ownership-test explore 2 6 any
+suitecut-frame-ownership-test explore 2 1 behind progress
 ```
 
 `native-audio-failure` exercises the canonical audio-error callback with

@@ -39,6 +39,7 @@ SCENARIOS = {
     'round-trips': ['a', 'b', 'a', 'b', 'a'],
     'moves-then-removed': ['a', 'b', 'x'],
     'page-leaves': ['b', 'self', 'back'],
+    'restored': ['restored'],
     'nested-home': ['nest'],
     'busy-parent': ['busy'],
     'called-off': ['called-off'],
@@ -49,8 +50,9 @@ SCENARIOS = {
 KEEP = {'Target.attachedToTarget', 'Target.detachedFromTarget', 'Page.frameAttached',
         'Page.frameNavigated', 'Page.frameDetached', 'Runtime.executionContextCreated',
         'Runtime.executionContextDestroyed', 'Runtime.executionContextsCleared',
-        'Inspector.targetCrashed'}
+        'Inspector.targetCrashed', 'Page.frameTree'}
 LINE = re.compile(r'^native event (\S+) session=(\S*): (.*)$')
+OWNERS = re.compile(r'^native owners (.*)$')
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -107,9 +109,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
                   }}
                 }}
               }};
+              // A page with frames of its own process and others, left and returned to, whose
+              // frames then move again.
+              const restored = async () => {{
+                const add = src => {{
+                  const f = document.createElement('iframe'); f.src = src; document.body.append(f);
+                  return f;
+                }};
+                const near = add('{site('a')}/leaf?near'), far = add('{site('b')}/leaf?far');
+                add('{site('b')}/nest');
+                addEventListener('pageshow', async event => {{
+                  if (!event.persisted) return;
+                  await sleep(waits[0]);
+                  if (Math.random() < 0.5) near.src = '{site('b')}/leaf?left';
+                  await sleep(Math.random() * 60);
+                  if (Math.random() < 0.5) far.src = '{site('a')}/leaf?home';
+                  await sleep(Math.random() * 60);
+                  if (Math.random() < 0.3) near.remove();
+                }});
+                await sleep(200 + waits[0]);
+                location.href = '{site('c')}/leaf?back=1';
+              }};
               const go = async () => {{
                 if (steps[0] === 'busy') return busy();
                 if (steps[0] === 'called-off') return calledOff();
+                if (steps[0] === 'restored') return restored();
                 if (performance.getEntriesByType('navigation')[0].type === 'back_forward') return;
                 const f = document.createElement('iframe'); f.id = 'f';
                 let first = true;
@@ -150,8 +174,20 @@ def reduce(lines):
             return '-'
         return names.setdefault((kind, value), f'{kind}{sum(k == kind for k, _ in names)}')
 
-    rows = []
+    rows, last = [], None
     for line in lines:
+        owners = OWNERS.match(line)
+        if owners and rows:
+            # What the engine made of the event: frame, parent, session, contexts.
+            state = [[short('F', frame), short('F', parent), short('S', session), short('C', main),
+                      short('C', dom), crashed or '-']
+                     for frame, parent, session, main, dom, crashed in json.loads(owners[1])]
+            state = ['engine'] + [','.join(row) for row in sorted(state)]
+            # Only when it changes.
+            if state != last:
+                rows.append(state)
+                last = state
+            continue
         match = LINE.match(line)
         if not match or match[1] not in KEEP:
             continue
@@ -164,10 +200,19 @@ def reduce(lines):
             if data['targetInfo']['type'] != 'iframe':
                 continue
             rows.append(['attached', session, short('S', data['sessionId']),
-                         short('F', data['targetInfo']['targetId'])])
+                         short('F', data['targetInfo']['targetId']),
+                         short('F', data['targetInfo'].get('parentFrameId'))])
         elif method == 'Target.detachedFromTarget':
             if ('S', data['sessionId']) in names:
                 rows.append(['detached', session, short('S', data['sessionId'])])
+        elif method == 'Page.frameTree':
+            # The answer to Page.getFrameTree, each frame after the one it is in.
+            left = [data]
+            while left:
+                node = left.pop(0)
+                rows.append(['tree', session, short('F', node['frame']['id']),
+                             short('F', node['frame'].get('parentId'))])
+                left += node.get('childFrames', [])
         elif method == 'Page.frameAttached':
             rows.append(['frame-attached', session, short('F', data['frameId']),
                          short('F', data['parentFrameId'])])
@@ -239,7 +284,7 @@ def record(args, port, name, run, waits):
             if name.startswith('crash-'):
                 time.sleep(0.4)
                 kill_frame_process(Path(directory, 'pid').read_text().strip(), log)
-            time.sleep(sum(waits) / 1000 + {'page-leaves': 1.2, 'busy-parent': 5.5, 'called-off': 4}.get(name, 0.6))
+            time.sleep(sum(waits) / 1000 + {'page-leaves': 1.2, 'restored': 2, 'busy-parent': 5.5, 'called-off': 4}.get(name, 0.6))
             cli('frames')
         finally:
             cli('close')

@@ -15,10 +15,13 @@ Every table here is what that class did when the test ran it.
 2. What a session says of a frame's contexts is kept for that session. A frame that
    started to move and did not still has the contexts it had.
 3. A frame belongs to the document it is in, and goes when that document's session
-   says the document is replaced, swapped out or closed. No session brings its own
-   frame into being: once the frame is removed, what its session still reports is
-   about nothing.
-4. When a session's process dies, its contexts go and so do the frames inside its
+   says the document is replaced, swapped out or closed. Once the frame is removed,
+   what its session still reports is about nothing.
+4. Chromium does not report the frames of a page again when the page comes back from
+   the back/forward cache: it opens new sessions for those in other processes and
+   says nothing of the rest. The engine asks every session there for its frame tree.
+   Only in such a page can a session bring its own frame into being.
+5. When a session's process dies, its contexts go and so do the frames inside its
    document. The session stays open and still speaks for the frame, which has no
    document until it navigates again. Until then a snapshot skips it.
 
@@ -30,19 +33,19 @@ used with the wrong session can be another frame's.
 
 ### The page has not reported the frame
 
-| Report                       | From the page                                                   | From S1       |
-| ---------------------------- | --------------------------------------------------------------- | ------------- |
-| `Page.frameAttached`         | frame known, asked through the page                             | cannot happen |
-| `Page.frameNavigated`        | frame known, asked through the page                             | cannot happen |
-| `Page.getFrameTree` entry    | frame known, asked through the page                             | cannot happen |
-| main context created         | frame known, asked through the page, uses main context `page#7` | cannot happen |
-| DOM context created          | frame known, asked through the page, uses DOM context `page#8`  | cannot happen |
-| main context destroyed       | nothing                                                         | cannot happen |
-| contexts cleared             | nothing                                                         | cannot happen |
-| `Inspector.targetCrashed`    | not handled here                                                | cannot happen |
-| `Page.frameDetached`, swap   | nothing                                                         | cannot happen |
-| `Page.frameDetached`, remove | nothing                                                         | cannot happen |
-| S1 closes                    | cannot happen                                                   |               |
+| Report                       | From the page                       | From S1       |
+| ---------------------------- | ----------------------------------- | ------------- |
+| `Page.frameAttached`         | frame known, asked through the page | cannot happen |
+| `Page.frameNavigated`        | frame known, asked through the page | cannot happen |
+| `Page.getFrameTree` entry    | frame known, asked through the page | cannot happen |
+| main context created         | context kept, not used              | cannot happen |
+| DOM context created          | context kept, not used              | cannot happen |
+| main context destroyed       | nothing                             | cannot happen |
+| contexts cleared             | nothing                             | cannot happen |
+| `Inspector.targetCrashed`    | not handled here                    | cannot happen |
+| `Page.frameDetached`, swap   | nothing                             | cannot happen |
+| `Page.frameDetached`, remove | nothing                             | cannot happen |
+| S1 closes                    | cannot happen                       |               |
 
 ### The frame is in the page's process, with main context `page#1`
 
@@ -176,11 +179,29 @@ used with the wrong session can be another frame's.
 | S1: main context S1#1 for A   | not known     |              |             |
 | browser: S1 detached          | not known     |              |             |
 
+### A page is left and comes back with a frame that has a process of its own
+
+| Report                               | Asked through | Main context | DOM context |
+| ------------------------------------ | ------------- | ------------ | ----------- |
+| page: frameAttached A                | the page      |              |             |
+| browser: S1 attached for A           | S1            |              |             |
+| S1: frameNavigated A                 | S1            |              |             |
+| S1: main context S1#1 for A          | S1            | `S1#1`       |             |
+| page: frameDetached(swap) A          | S1            | `S1#1`       |             |
+| browser: S1 detached                 | the page      |              |             |
+| page: frameNavigated main            | not known     |              |             |
+| browser: S2 attached for A           | not known     |              |             |
+| S2: frame tree lists A               | not known     |              |             |
+| S2: main context S2#1 for A          | not known     |              |             |
+| page: frameNavigated main (restored) | not known     |              |             |
+| S2: frame tree lists A               | S2            | `S2#1`       |             |
+
 ## What is checked
 
 After every report, in every order:
 
-- no frame is known that was reported removed;
+- no frame is known that was reported removed, or whose document is gone, until its
+  page is restored;
 - a frame with an open child session is asked through it, and any other frame
   through the session of the document it is in;
 - every context in use was reported by the session it is used with, for that frame,
@@ -193,17 +214,25 @@ same frames, documents, sessions and contexts, and nothing is still kept.
 The test tries each move at each point: a frame is inserted, navigates in its
 process, moves to a process of its own, comes back, starts to leave and does not, is
 removed, crashes, gets the engine's DOM world, or has its session answer with its
-frame tree, and the page navigates. Frames inside a document that goes are reported
-or not.
+frame tree, and the page navigates, is kept in the back/forward cache, and is
+restored. Frames inside a document that goes are reported or not.
 
-| Frames              | Moves   | Orders                       | States | Failures |
-| ------------------- | ------- | ---------------------------- | ------ | -------- |
-| 1                   | up to 6 | as Chromium was seen to send | 75427  | 0        |
-| 2, one in the other | up to 6 | as Chromium was seen to send | 193307 | 0        |
-| 2, side by side     | up to 5 | as Chromium was seen to send | 50483  | 0        |
-| 1                   | up to 6 | any its channels allow       | 114248 | 0        |
-| 2, one in the other | up to 5 | any its channels allow       | 33694  | 0        |
-| 2, side by side     | up to 4 | any its channels allow       | 7406   | 0        |
+With any number of moves, the engine can have some of the last ones still unheard, in
+part or whole, when another starts. Names and numbers do not matter to the class, only which are
+the same, so there are only so many different situations, and the test goes on until
+it has seen every one. It also makes sure that situations it takes for the same are:
+whatever can happen next has to lead to the same ones.
+
+| Frames              | Moves                             | Orders                       | States | Failures |
+| ------------------- | --------------------------------- | ---------------------------- | ------ | -------- |
+| 1                   | any number, up to 1 still unheard | as Chromium was seen to send | 7598   | 0        |
+| 1                   | any number, up to 1 still unheard | any its channels allow       | 25537  | 0        |
+| 1                   | up to 5                           | as Chromium was seen to send | 22538  | 0        |
+| 1                   | up to 5                           | any its channels allow       | 29361  | 0        |
+| 2, one in the other | up to 5                           | as Chromium was seen to send | 33342  | 0        |
+| 2, one in the other | up to 5                           | any its channels allow       | 43719  | 0        |
+| 2, side by side     | up to 4                           | as Chromium was seen to send | 6872   | 0        |
+| 2, side by side     | up to 4                           | any its channels allow       | 8269   | 0        |
 
 To show that it can fail, the test also explores an engine that lets the last session
 to report a context have the frame, the cause of iframes lost before 0.1.2, and
@@ -211,31 +240,32 @@ requires the failure to be found.
 
 ## What Chromium was seen to do
 
-From 65 recordings of real pages, 4297 reports, made with
+From 80 recordings of real pages, 5118 reports, made with
 `scripts/record-frame-events.py`. The test replays them through the class with the same
 checks, and fails if one breaks an order the first column relies on.
+After 5085 of the reports it also has to have the same frames, sessions and
+contexts as the engine that was recorded, so what is tested here is what the engine does.
 
 | Relied on                                                                               | Seen                         |
 | --------------------------------------------------------------------------------------- | ---------------------------- |
-| A frame is reported before a child session opens for it                                 | 326 of 326 sessions          |
-| A session says nothing after it is reported closed                                      | 0 reports after 233 closings |
-| A removed frame's id is not used again                                                  | 0 of 212 removed             |
-| "As seen" only: a session's navigations and main contexts arrive before its frame moves | 0 late in 326 moves          |
-| "As seen" only: the child session closes before the frame is reported back              | 0 early in 17 returns        |
+| A frame is reported before a child session opens for it, or its page is being restored  | 352 of 352 sessions          |
+| A session says nothing after it is reported closed                                      | 0 reports after 336 closings |
+| A removed frame's id is not used again                                                  | 0 of 284 removed             |
+| "As seen" only: a session's navigations and main contexts arrive before its frame moves | 0 late in 352 moves          |
+| "As seen" only: the child session closes before the frame is reported back              | 0 early in 15 returns        |
 
 Also seen, and the reason for the rules:
 
-- 13 DOM contexts reported by the session a frame had left;
-- 5 child sessions that closed without the frame being swapped out;
-- 208 frames removed while their session was open;
-- 8 processes that died, each with its session left open.
+- 3 DOM contexts reported by the session a frame had left;
+- 23 child sessions that closed without the frame being swapped out;
+- 269 frames removed while their session was open;
+- 14 processes that died, each with its session left open;
+- 13 pages restored, none with its frames reported again.
 
 ## Not covered
 
-- More frames or moves than the table lists.
-- The back/forward cache. The engine's own process turns it off; a host that embeds
-  the engine may not. A restored document keeps its contexts, which no order here
-  tries.
+- More frames than the table lists.
+- More than one page in the back/forward cache at a time.
 - The page itself in another process: its session stays the same, so only its
   contexts change.
 - What the engine does around the class, such as completing waiting calls. The
