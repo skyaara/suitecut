@@ -103,6 +103,8 @@ if(SUITECUT_SANITIZERS)
 endif()
 add_executable(suitecut-control-test tests/control_test.cc)
 suitecut_check(control-schedule-fuzz CXX20 ASSERTS STRICT SOURCES tests/control_schedule_fuzz_test.cc ARGS 10000)
+suitecut_check(frame-ownership CXX20 ASSERTS STRICT SOURCES tests/frame_ownership_test.cc
+  ARGS "${CMAKE_CURRENT_SOURCE_DIR}/tests/frame-events" "${suitecut_repository}/docs/internals/native-frame-ownership.md")
 find_package(Threads REQUIRED)
 add_executable(suitecut-native-memory-diagnostics-test observability/native_memory_diagnostics_test.cc)
 target_compile_features(suitecut-native-memory-diagnostics-test PRIVATE cxx_std_20)

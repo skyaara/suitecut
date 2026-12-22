@@ -10,6 +10,7 @@ in [`native/browser`](../../native/browser/).
 | [Native context route admission (first slice)](native-context-route-contract.md)              |
 | [Private context worker owner closure](native-context-worker-ownership.md)                    |
 | [Native credential support and backend dependencies](native-credential-backend-boundaries.md) |
+| [Frame ownership across DevTools sessions](native-frame-ownership.md)                         |
 | [Native HAR route registration and archive ownership](native-har-route-order-contract.md)     |
 | [Native init snapshot transport components](native-init-snapshot-transport.md)                |
 | [Native startup cache preparation](native-init-startup-cache.md)                              |

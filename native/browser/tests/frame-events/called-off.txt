@@ -1,0 +1,771 @@
+context - F0 main 1 C0
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L0 Navigation
+context - F0 main 2 C1
+context - F0 dom 3 C2
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L1 Navigation
+context - F0 main 4 C3
+context - F0 dom 5 C4
+frame-attached - F1 F0
+attached - S0 F1
+detached - S0
+frame-attached - F2 F0
+context - F1 main 6 C5
+context - F1 dom 7 C6
+context - F2 main 8 C7
+context - F2 dom 9 C8
+frame-attached - F3 F0
+navigated - F3 F0 L2 Navigation
+context - F3 main 10 C9
+context - F3 dom 11 C10
+attached - S1 F3
+contexts-cleared S1
+navigated S1 F3 F0 L3 Navigation
+context S1 F3 main 1 C11
+frame-swap - F3
+context-destroyed - 10 C9
+context-destroyed - 11 C10
+context S1 F3 dom 2 C12
+contexts-cleared S1
+contexts-cleared S1
+navigated S1 F3 F0 L4 Navigation
+context S1 F3 main 3 C13
+context S1 F3 dom 4 C14
+contexts-cleared S1
+contexts-cleared S1
+navigated S1 F3 F0 L5 Navigation
+context S1 F3 main 5 C15
+frame-attached - F4 F0
+context S1 F3 dom 6 C16
+attached - S2 F4
+detached - S2
+attached - S3 F4
+contexts-cleared S3
+navigated S3 F4 F0 L6 Navigation
+context S3 F4 main 7 C17
+frame-swap - F4
+context S3 F4 dom 8 C18
+contexts-cleared S3
+contexts-cleared S3
+navigated S3 F4 F0 L7 Navigation
+context S3 F4 main 9 C19
+frame-attached - F5 F0
+context S3 F4 dom 10 C20
+attached - S4 F5
+contexts-cleared S4
+navigated S4 F5 F0 L8 Navigation
+context S4 F5 main 11 C21
+frame-swap - F5
+context S4 F5 dom 12 C22
+contexts-cleared S4
+contexts-cleared S4
+navigated S4 F5 F0 L9 Navigation
+context S4 F5 main 13 C23
+context S4 F5 dom 14 C24
+frame-attached - F6 F0
+navigated - F6 F0 L10 Navigation
+context - F6 main 12 C25
+context - F6 dom 13 C26
+attached - S5 F6
+contexts-cleared S5
+navigated S5 F6 F0 L11 Navigation
+context S5 F6 main 15 C27
+frame-swap - F6
+context-destroyed - 12 C25
+context-destroyed - 13 C26
+context S5 F6 dom 16 C28
+contexts-cleared S5
+contexts-cleared S5
+navigated S5 F6 F0 L12 Navigation
+context S5 F6 main 17 C29
+context S5 F6 dom 18 C30
+frame-attached - F7 F0
+attached - S6 F7
+contexts-cleared S6
+navigated S6 F7 F0 L13 Navigation
+context S6 F7 main 19 C31
+frame-swap - F7
+context S6 F7 dom 20 C32
+contexts-cleared S6
+contexts-cleared S6
+navigated S6 F7 F0 L14 Navigation
+context S6 F7 main 21 C33
+context S6 F7 dom 22 C34
+frame-attached - F8 F0
+navigated - F8 F0 L15 Navigation
+context - F8 main 14 C35
+context - F8 dom 15 C36
+attached - S7 F8
+contexts-cleared S7
+navigated S7 F8 F0 L16 Navigation
+context S7 F8 main 23 C37
+frame-swap - F8
+context-destroyed - 14 C35
+context-destroyed - 15 C36
+context S7 F8 dom 24 C38
+contexts-cleared S7
+contexts-cleared S7
+navigated S7 F8 F0 L17 Navigation
+context S7 F8 main 25 C39
+context S7 F8 dom 26 C40
+frame-attached - F9 F0
+navigated - F9 F0 L18 Navigation
+context - F9 main 16 C41
+context - F9 dom 17 C42
+attached - S8 F9
+contexts-cleared S8
+navigated S8 F9 F0 L19 Navigation
+context S8 F9 main 27 C43
+frame-swap - F9
+context-destroyed - 16 C41
+context-destroyed - 17 C42
+context S8 F9 dom 28 C44
+frame-attached - F10 F0
+attached - S9 F10
+contexts-cleared S9
+navigated S9 F10 F0 L20 Navigation
+context S9 F10 main 29 C45
+frame-swap - F10
+context S9 F10 dom 30 C46
+contexts-cleared S9
+contexts-cleared S9
+navigated S9 F10 F0 L21 Navigation
+context S9 F10 main 31 C47
+context S9 F10 dom 32 C48
+contexts-cleared S9
+contexts-cleared S9
+navigated S9 F10 F0 L22 Navigation
+context S9 F10 main 33 C49
+context S9 F10 dom 34 C50
+frame-attached - F11 F0
+attached - S10 F11
+contexts-cleared S10
+navigated S10 F11 F0 L23 Navigation
+context S10 F11 main 35 C51
+frame-swap - F11
+context S10 F11 dom 36 C52
+frame-attached - F12 F0
+navigated - F12 F0 L24 Navigation
+context - F12 main 18 C53
+context - F12 dom 19 C54
+attached - S11 F12
+contexts-cleared S11
+navigated S11 F12 F0 L25 Navigation
+context S11 F12 main 37 C55
+frame-swap - F12
+context-destroyed - 18 C53
+context-destroyed - 19 C54
+context S11 F12 dom 38 C56
+frame-remove - F12
+detached - S11
+frame-remove - F11
+detached - S10
+frame-remove - F10
+detached - S9
+frame-remove - F9
+detached - S8
+frame-remove - F8
+detached - S7
+frame-remove - F7
+detached - S6
+frame-remove - F6
+detached - S5
+frame-remove - F5
+detached - S4
+frame-remove - F4
+detached - S3
+frame-remove - F3
+detached - S1
+
+context - F0 main 1 C0
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L0 Navigation
+context - F0 main 2 C1
+context - F0 dom 3 C2
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L1 Navigation
+context - F0 main 4 C3
+context - F0 dom 5 C4
+frame-attached - F1 F0
+navigated - F1 F0 L2 Navigation
+context - F1 main 6 C5
+context - F1 dom 7 C6
+attached - S0 F1
+contexts-cleared S0
+navigated S0 F1 F0 L3 Navigation
+context S0 F1 main 1 C7
+frame-swap - F1
+context-destroyed - 6 C5
+context-destroyed - 7 C6
+context S0 F1 dom 2 C8
+contexts-cleared S0
+contexts-cleared S0
+navigated S0 F1 F0 L4 Navigation
+context S0 F1 main 3 C9
+context S0 F1 dom 4 C10
+contexts-cleared S0
+contexts-cleared S0
+navigated S0 F1 F0 L5 Navigation
+context S0 F1 main 5 C11
+context S0 F1 dom 6 C12
+frame-attached - F2 F0
+navigated - F2 F0 L6 Navigation
+context - F2 main 8 C13
+context - F2 dom 9 C14
+attached - S1 F2
+contexts-cleared S1
+navigated S1 F2 F0 L7 Navigation
+context S1 F2 main 7 C15
+frame-swap - F2
+context-destroyed - 8 C13
+context-destroyed - 9 C14
+context S1 F2 dom 8 C16
+contexts-cleared S1
+contexts-cleared S1
+navigated S1 F2 F0 L8 Navigation
+context S1 F2 main 9 C17
+context S1 F2 dom 10 C18
+frame-attached - F3 F0
+navigated - F3 F0 L9 Navigation
+context - F3 main 10 C19
+context - F3 dom 11 C20
+attached - S2 F3
+contexts-cleared S2
+navigated S2 F3 F0 L10 Navigation
+context S2 F3 main 11 C21
+frame-swap - F3
+context-destroyed - 10 C19
+context-destroyed - 11 C20
+context S2 F3 dom 12 C22
+contexts-cleared S2
+frame-attached - F4 F0
+contexts-cleared S2
+navigated S2 F3 F0 L11 Navigation
+context S2 F3 main 13 C23
+context S2 F3 dom 14 C24
+navigated - F4 F0 L12 Navigation
+context - F4 main 12 C25
+context - F4 dom 13 C26
+attached - S3 F4
+contexts-cleared S3
+navigated S3 F4 F0 L13 Navigation
+context S3 F4 main 15 C27
+frame-swap - F4
+context-destroyed - 12 C25
+context-destroyed - 13 C26
+contexts-cleared S3
+contexts-cleared S3
+navigated S3 F4 F0 L14 Navigation
+context S3 F4 main 16 C28
+context S3 F4 dom 17 C29
+contexts-cleared S3
+contexts-cleared S3
+navigated S3 F4 F0 L15 Navigation
+context S3 F4 main 18 C30
+context S3 F4 dom 19 C31
+frame-attached - F5 F0
+navigated - F5 F0 L16 Navigation
+context - F5 main 14 C32
+context - F5 dom 15 C33
+attached - S4 F5
+contexts-cleared S4
+navigated S4 F5 F0 L17 Navigation
+context S4 F5 main 20 C34
+frame-swap - F5
+context-destroyed - 14 C32
+context-destroyed - 15 C33
+context S4 F5 dom 21 C35
+contexts-cleared S4
+contexts-cleared S4
+navigated S4 F5 F0 L18 Navigation
+context S4 F5 main 22 C36
+context S4 F5 dom 23 C37
+frame-attached - F6 F0
+attached - S5 F6
+contexts-cleared S5
+navigated S5 F6 F0 L19 Navigation
+context S5 F6 main 24 C38
+frame-swap - F6
+context S5 F6 dom 25 C39
+contexts-cleared S5
+contexts-cleared S5
+navigated S5 F6 F0 L20 Navigation
+context S5 F6 main 26 C40
+context S5 F6 dom 27 C41
+contexts-cleared S5
+contexts-cleared S5
+navigated S5 F6 F0 L21 Navigation
+context S5 F6 main 28 C42
+context S5 F6 dom 29 C43
+frame-attached - F7 F0
+navigated - F7 F0 L22 Navigation
+context - F7 main 16 C44
+context - F7 dom 17 C45
+attached - S6 F7
+detached - S6
+frame-attached - F8 F0
+attached - S7 F8
+detached - S7
+frame-attached - F9 F0
+context - F8 main 18 C46
+context - F8 dom 19 C47
+attached - S8 F9
+contexts-cleared S8
+navigated S8 F9 F0 L23 Navigation
+context S8 F9 main 30 C48
+frame-swap - F9
+context S8 F9 dom 31 C49
+frame-attached - F10 F0
+navigated - F10 F0 L24 Navigation
+context - F10 main 20 C50
+context - F10 dom 21 C51
+attached - S9 F10
+contexts-cleared S9
+navigated S9 F10 F0 L25 Navigation
+context S9 F10 main 32 C52
+frame-swap - F10
+context-destroyed - 20 C50
+context-destroyed - 21 C51
+context S9 F10 dom 33 C53
+contexts-cleared S9
+contexts-cleared S9
+navigated S9 F10 F0 L26 Navigation
+context S9 F10 main 34 C54
+context S9 F10 dom 35 C55
+contexts-cleared S9
+contexts-cleared S9
+navigated S9 F10 F0 L27 Navigation
+context S9 F10 main 36 C56
+context S9 F10 dom 37 C57
+frame-attached - F11 F0
+navigated - F11 F0 L28 Navigation
+context - F11 main 22 C58
+context - F11 dom 23 C59
+attached - S10 F11
+contexts-cleared S10
+navigated S10 F11 F0 L29 Navigation
+context S10 F11 main 38 C60
+frame-swap - F11
+context-destroyed - 22 C58
+context-destroyed - 23 C59
+context S10 F11 dom 39 C61
+contexts-cleared S10
+contexts-cleared S10
+navigated S10 F11 F0 L30 Navigation
+context S10 F11 main 40 C62
+context S10 F11 dom 41 C63
+contexts-cleared S10
+contexts-cleared S10
+navigated S10 F11 F0 L31 Navigation
+context S10 F11 main 42 C64
+context S10 F11 dom 43 C65
+frame-attached - F12 F0
+navigated - F12 F0 L32 Navigation
+context - F12 main 24 C66
+context - F12 dom 25 C67
+attached - S11 F12
+contexts-cleared S11
+navigated S11 F12 F0 L33 Navigation
+context S11 F12 main 44 C68
+frame-swap - F12
+context-destroyed - 24 C66
+context-destroyed - 25 C67
+context S11 F12 dom 45 C69
+contexts-cleared S11
+contexts-cleared S11
+navigated S11 F12 F0 L34 Navigation
+context S11 F12 main 46 C70
+context S11 F12 dom 47 C71
+contexts-cleared S11
+contexts-cleared S11
+navigated S11 F12 F0 L35 Navigation
+context S11 F12 main 48 C72
+context S11 F12 dom 49 C73
+frame-remove - F12
+detached - S11
+frame-remove - F11
+detached - S10
+frame-remove - F10
+detached - S9
+frame-remove - F9
+detached - S8
+frame-remove - F6
+detached - S5
+frame-remove - F5
+detached - S4
+frame-remove - F4
+detached - S3
+frame-remove - F3
+detached - S2
+frame-remove - F2
+detached - S1
+frame-remove - F1
+detached - S0
+
+context - F0 main 1 C0
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L0 Navigation
+context - F0 main 2 C1
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L1 Navigation
+context - F0 main 3 C2
+frame-attached - F1 F0
+context - F1 main 4 C3
+frame-attached - F2 F0
+attached - S0 F2
+contexts-cleared S0
+navigated S0 F2 F0 L2 Navigation
+context S0 F2 main 1 C4
+frame-swap - F2
+contexts-cleared S0
+contexts-cleared S0
+navigated S0 F2 F0 L3 Navigation
+context S0 F2 main 2 C5
+frame-attached - F3 F0
+attached - S1 F3
+contexts-cleared S1
+navigated S1 F3 F0 L4 Navigation
+context S1 F3 main 3 C6
+frame-swap - F3
+contexts-cleared S1
+contexts-cleared S1
+navigated S1 F3 F0 L5 Navigation
+context S1 F3 main 4 C7
+contexts-cleared S1
+contexts-cleared S1
+navigated S1 F3 F0 L6 Navigation
+context S1 F3 main 5 C8
+frame-attached - F4 F0
+navigated - F4 F0 L7 Navigation
+context - F4 main 5 C9
+attached - S2 F4
+contexts-cleared S2
+navigated S2 F4 F0 L8 Navigation
+context S2 F4 main 6 C10
+frame-swap - F4
+context-destroyed - 5 C9
+contexts-cleared S2
+contexts-cleared S2
+navigated S2 F4 F0 L9 Navigation
+context S2 F4 main 7 C11
+contexts-cleared S2
+frame-attached - F5 F0
+contexts-cleared S2
+navigated S2 F4 F0 L10 Navigation
+context S2 F4 main 8 C12
+navigated - F5 F0 L11 Navigation
+context - F5 main 6 C13
+attached - S3 F5
+contexts-cleared S3
+navigated S3 F5 F0 L12 Navigation
+context S3 F5 main 9 C14
+frame-swap - F5
+context-destroyed - 6 C13
+contexts-cleared S3
+contexts-cleared S3
+navigated S3 F5 F0 L13 Navigation
+context S3 F5 main 10 C15
+frame-attached - F6 F0
+navigated - F6 F0 L14 Navigation
+context - F6 main 7 C16
+attached - S4 F6
+contexts-cleared S4
+navigated S4 F6 F0 L15 Navigation
+context S4 F6 main 11 C17
+frame-swap - F6
+context-destroyed - 7 C16
+contexts-cleared S4
+contexts-cleared S4
+navigated S4 F6 F0 L16 Navigation
+context S4 F6 main 12 C18
+frame-attached - F7 F0
+attached - S5 F7
+contexts-cleared S5
+navigated S5 F7 F0 L17 Navigation
+context S5 F7 main 13 C19
+frame-swap - F7
+contexts-cleared S5
+contexts-cleared S5
+navigated S5 F7 F0 L18 Navigation
+context S5 F7 main 14 C20
+frame-attached - F8 F0
+navigated - F8 F0 L19 Navigation
+context - F8 main 8 C21
+attached - S6 F8
+contexts-cleared S6
+navigated S6 F8 F0 L20 Navigation
+context S6 F8 main 15 C22
+frame-swap - F8
+context-destroyed - 8 C21
+frame-attached - F9 F0
+attached - S7 F9
+contexts-cleared S7
+navigated S7 F9 F0 L21 Navigation
+context S7 F9 main 16 C23
+frame-swap - F9
+contexts-cleared S7
+contexts-cleared S7
+navigated S7 F9 F0 L22 Navigation
+context S7 F9 main 17 C24
+frame-attached - F10 F0
+attached - S8 F10
+contexts-cleared S8
+navigated S8 F10 F0 L23 Navigation
+context S8 F10 main 18 C25
+frame-swap - F10
+contexts-cleared S8
+contexts-cleared S8
+navigated S8 F10 F0 L24 Navigation
+context S8 F10 main 19 C26
+frame-attached - F11 F0
+navigated - F11 F0 L25 Navigation
+context - F11 main 9 C27
+attached - S9 F11
+contexts-cleared S9
+navigated S9 F11 F0 L26 Navigation
+context S9 F11 main 20 C28
+frame-swap - F11
+context-destroyed - 9 C27
+frame-attached - F12 F0
+contexts-cleared S9
+contexts-cleared S9
+navigated S9 F11 F0 L27 Navigation
+context S9 F11 main 21 C29
+navigated - F12 F0 L28 Navigation
+context - F12 main 10 C30
+attached - S10 F12
+contexts-cleared S10
+navigated S10 F12 F0 L29 Navigation
+context S10 F12 main 22 C31
+frame-swap - F12
+context-destroyed - 10 C30
+contexts-cleared S10
+contexts-cleared S10
+navigated S10 F12 F0 L30 Navigation
+context S10 F12 main 23 C32
+contexts-cleared S10
+contexts-cleared S10
+navigated S10 F12 F0 L31 Navigation
+context S10 F12 main 24 C33
+frame-remove - F12
+detached - S10
+frame-remove - F11
+detached - S9
+frame-remove - F10
+detached - S8
+frame-remove - F9
+detached - S7
+frame-remove - F8
+detached - S6
+frame-remove - F7
+detached - S5
+frame-remove - F6
+detached - S4
+frame-remove - F5
+detached - S3
+frame-remove - F4
+detached - S2
+frame-remove - F3
+detached - S1
+frame-remove - F2
+detached - S0
+
+context - F0 main 1 C0
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L0 Navigation
+context - F0 main 2 C1
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L1 Navigation
+context - F0 main 3 C2
+frame-attached - F1 F0
+navigated - F1 F0 L2 Navigation
+context - F1 main 4 C3
+attached - S0 F1
+contexts-cleared S0
+navigated S0 F1 F0 L3 Navigation
+context S0 F1 main 1 C4
+frame-swap - F1
+context-destroyed - 4 C3
+contexts-cleared S0
+contexts-cleared S0
+navigated S0 F1 F0 L4 Navigation
+context S0 F1 main 2 C5
+frame-attached - F2 F0
+attached - S1 F2
+contexts-cleared S1
+navigated S1 F2 F0 L5 Navigation
+context S1 F2 main 3 C6
+frame-swap - F2
+contexts-cleared S1
+contexts-cleared S1
+navigated S1 F2 F0 L6 Navigation
+context S1 F2 main 4 C7
+contexts-cleared S1
+contexts-cleared S1
+navigated S1 F2 F0 L7 Navigation
+context S1 F2 main 5 C8
+frame-attached - F3 F0
+navigated - F3 F0 L8 Navigation
+context - F3 main 5 C9
+attached - S2 F3
+contexts-cleared S2
+navigated S2 F3 F0 L9 Navigation
+context S2 F3 main 6 C10
+frame-swap - F3
+context-destroyed - 5 C9
+frame-attached - F4 F0
+context - F4 main 6 C11
+attached - S3 F4
+contexts-cleared S3
+navigated S3 F4 F0 L10 Navigation
+context S3 F4 main 7 C12
+frame-swap - F4
+context-destroyed - 6 C11
+frame-attached - F5 F0
+navigated - F5 F0 L11 Navigation
+context - F5 main 7 C13
+attached - S4 F5
+contexts-cleared S4
+navigated S4 F5 F0 L12 Navigation
+context S4 F5 main 8 C14
+frame-swap - F5
+context-destroyed - 7 C13
+contexts-cleared S4
+contexts-cleared S4
+navigated S4 F5 F0 L13 Navigation
+context S4 F5 main 9 C15
+contexts-cleared S4
+contexts-cleared S4
+navigated S4 F5 F0 L14 Navigation
+context S4 F5 main 10 C16
+frame-attached - F6 F0
+navigated - F6 F0 L15 Navigation
+context - F6 main 8 C17
+attached - S5 F6
+contexts-cleared S5
+navigated S5 F6 F0 L16 Navigation
+context S5 F6 main 11 C18
+frame-swap - F6
+context-destroyed - 8 C17
+contexts-cleared S5
+contexts-cleared S5
+navigated S5 F6 F0 L17 Navigation
+context S5 F6 main 12 C19
+contexts-cleared S5
+contexts-cleared S5
+navigated S5 F6 F0 L18 Navigation
+context S5 F6 main 13 C20
+frame-attached - F7 F0
+navigated - F7 F0 L19 Navigation
+context - F7 main 9 C21
+attached - S6 F7
+contexts-cleared S6
+navigated S6 F7 F0 L20 Navigation
+context S6 F7 main 14 C22
+frame-swap - F7
+context-destroyed - 9 C21
+contexts-cleared S6
+contexts-cleared S6
+navigated S6 F7 F0 L21 Navigation
+context S6 F7 main 15 C23
+contexts-cleared S6
+contexts-cleared S6
+navigated S6 F7 F0 L22 Navigation
+context S6 F7 main 16 C24
+frame-attached - F8 F0
+attached - S7 F8
+contexts-cleared S7
+navigated S7 F8 F0 L23 Navigation
+context S7 F8 main 17 C25
+frame-swap - F8
+contexts-cleared S7
+contexts-cleared S7
+navigated S7 F8 F0 L24 Navigation
+context S7 F8 main 18 C26
+frame-attached - F9 F0
+contexts-cleared S7
+contexts-cleared S7
+navigated S7 F8 F0 L25 Navigation
+context S7 F8 main 19 C27
+attached - S8 F9
+contexts-cleared S8
+navigated S8 F9 F0 L26 Navigation
+context S8 F9 main 20 C28
+frame-swap - F9
+contexts-cleared S8
+contexts-cleared S8
+navigated S8 F9 F0 L27 Navigation
+context S8 F9 main 21 C29
+frame-attached - F10 F0
+attached - S9 F10
+contexts-cleared S9
+navigated S9 F10 F0 L28 Navigation
+context S9 F10 main 22 C30
+frame-swap - F10
+contexts-cleared S9
+contexts-cleared S9
+navigated S9 F10 F0 L29 Navigation
+context S9 F10 main 23 C31
+frame-attached - F11 F0
+navigated - F11 F0 L30 Navigation
+context - F11 main 10 C32
+attached - S10 F11
+contexts-cleared S10
+navigated S10 F11 F0 L31 Navigation
+context S10 F11 main 24 C33
+frame-swap - F11
+context-destroyed - 10 C32
+contexts-cleared S10
+contexts-cleared S10
+navigated S10 F11 F0 L32 Navigation
+context S10 F11 main 25 C34
+frame-attached - F12 F0
+navigated - F12 F0 L33 Navigation
+context - F12 main 11 C35
+attached - S11 F12
+contexts-cleared S11
+navigated S11 F12 F0 L34 Navigation
+context S11 F12 main 26 C36
+frame-swap - F12
+context-destroyed - 11 C35
+contexts-cleared S11
+contexts-cleared S11
+navigated S11 F12 F0 L35 Navigation
+context S11 F12 main 27 C37
+contexts-cleared S11
+contexts-cleared S11
+navigated S11 F12 F0 L36 Navigation
+context S11 F12 main 28 C38
+frame-remove - F12
+detached - S11
+frame-remove - F11
+detached - S10
+frame-remove - F10
+detached - S9
+frame-remove - F9
+detached - S8
+frame-remove - F8
+detached - S7
+frame-remove - F7
+detached - S6
+frame-remove - F6
+detached - S5
+frame-remove - F5
+detached - S4
+frame-remove - F4
+detached - S3
+frame-remove - F3
+detached - S2
+frame-remove - F2
+detached - S1
+frame-remove - F1
+detached - S0

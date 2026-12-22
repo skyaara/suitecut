@@ -22,6 +22,19 @@ callback schedules. Preserve their assertions, deadlines and physical ownership
 checks when moving code. A small callback that would be stored inline in
 `std::function` is useful for checking completion consumption on libc++.
 
+`native-frame-ownership` tries every order in which Chromium's sessions can report
+iframes moving between processes, replays the recordings in `frame-events/`, and
+checks that the [spec generated from it](../../../docs/internals/native-frame-ownership.md)
+is current. After a change to `page/frame_ownership.h`, rewrite the spec, and try
+larger sizes than CTest does (frames, then moves; `any` allows orders Chromium was
+not seen to send, `beside` puts two frames side by side):
+
+```sh
+suitecut-frame-ownership-test native/browser/tests/frame-events docs/internals/native-frame-ownership.md --write
+suitecut-frame-ownership-test explore 2 7
+suitecut-frame-ownership-test explore 2 6 any
+```
+
 `native-audio-failure` exercises the canonical audio-error callback with
 controlled UI/capture-thread scheduling. It verifies that active errors retain
 their Source until delivery, cancelable beforeunload does not hide failures,

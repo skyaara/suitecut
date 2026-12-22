@@ -1,0 +1,51 @@
+context - F0 main 1 C0
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L0 Navigation
+context - F0 main 2 C1
+context - F0 dom 3 C2
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L1 Navigation
+context - F0 main 4 C3
+context - F0 dom 5 C4
+frame-attached - F1 F0
+attached - S0 F1
+contexts-cleared S0
+navigated S0 F1 F0 L2 Navigation
+context S0 F1 main 1 C5
+frame-swap - F1
+context S0 F1 dom 2 C6
+crashed S0
+detached - S0
+frame-attached - F1 F0
+context - F1 main 6 C7
+context - F1 dom 7 C8
+context-destroyed - 6 C7
+context-destroyed - 7 C8
+navigated - F1 F0 L3 Navigation
+context - F1 main 8 C9
+context - F1 dom 9 C10
+
+context - F0 main 1 C0
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L0 Navigation
+context - F0 main 2 C1
+contexts-cleared -
+contexts-cleared -
+navigated - F0 - L1 Navigation
+context - F0 main 3 C2
+frame-attached - F1 F0
+attached - S0 F1
+contexts-cleared S0
+navigated S0 F1 F0 L2 Navigation
+frame-swap - F1
+context S0 F1 main 1 C3
+crashed S0
+detached - S0
+frame-attached - F1 F0
+context - F1 main 4 C4
+context-destroyed - 4 C4
+navigated - F1 F0 L3 Navigation
+context - F1 main 5 C5

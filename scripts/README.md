@@ -14,6 +14,7 @@ CEF executable or local toolchains, and none publish anything.
 | `verify-native-macos-recording.py`                            | Measure encoded frames and audio from a native runtime's recording   |
 | `run-cef-regressions.py`, `cef_regression_processes.py`       | Compatibility entry point and process helpers for `tests/cef`        |
 | `verify-cef-upstream.py`, `check-cef-fix-bundle.py`           | Run CEF's own parser and string tests; check CEF patch bundles       |
+| `record-frame-events.py`                                      | Record the order Chromium reports iframes in, for `tests/frame-events` |
 | `fuzz-native-control.py`                                      | Fuzz the native session IPC with a supplied test engine              |
 
 Scripts stay in one flat directory because several locate the repository root
