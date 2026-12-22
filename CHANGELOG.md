@@ -150,7 +150,7 @@ Agents:
   with a `code`, what the action was `waitingFor`, `timedOut` and
   `input: "notSent"`. In C++ it is a `CommandError`. The engine kept that
   answer, but the client gave up at the same instant and never saw it; the
-  client now waits up to 100 ms longer for an answer to a command that ran out
+  client now waits up to 250 ms longer for an answer to a command that ran out
   of time.
 - `act` refuses at once, with `dialogOpen` and `notSent`, while a dialog is
   open. It used to try until its deadline and then report that the action was
