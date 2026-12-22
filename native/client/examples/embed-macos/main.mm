@@ -569,6 +569,15 @@ static void ime_text(sc_ime_composition* composition, NSString* text, const char
     fail("session", error);
     return NO;
   }
+  // A first read of events starts at the present with SC_EVENT_RESYNC and
+  // skips what happened before it, so it comes before the tab opens: the
+  // tab's title and loading then arrive as events however fast it loads.
+  sc_event* first = nullptr;
+  if (sc_session_next_event(session, 0, &first, &error) != SC_OK) {
+    fail("events", error);
+    return NO;
+  }
+  sc_event_destroy(first);
   sc_tab tab;
   sc_tab_init(&tab);
   if (sc_tab_open(session, options.url.c_str(), 0, &tab, &error) != SC_OK) {
@@ -635,7 +644,10 @@ static void ime_text(sc_ime_composition* composition, NSString* text, const char
       sc_error error;
       const auto status = sc_session_next_event(session, 1000, &event, &error);
       if (status == SC_TIMEOUT) continue;
-      if (status != SC_OK) break;
+      if (status != SC_OK) {
+        if (!stopping) fail("events", error);
+        break;
+      }
       size_t size = 0;
       const char* data = sc_event_json(event, &size);  // fills size
       const std::string json(data, size);
@@ -647,6 +659,48 @@ static void ime_text(sc_ime_composition* composition, NSString* text, const char
       });
     }
   }).detach();
+}
+- (void)titled:(NSDictionary*)body {
+  NSString* title = body[@"title"];
+  _window.title =
+      [title isKindOfClass:NSString.class] && title.length ? title : @"SuiteCut embedding sample";
+}
+- (void)loadingState:(NSDictionary*)body {
+  _loading = [body[@"loading"] boolValue];
+  _reload.title = _loading ? @"✕" : @"↻";
+  _back.enabled = [body[@"canGoBack"] boolValue];
+  _forward.enabled = [body[@"canGoForward"] boolValue];
+  // A tab is "not loading" until its first load starts, so only the end of
+  // a load that was seen to start counts.
+  if (_loading) _startedLoading = true;
+  if (!_loading && _startedLoading && !_loaded) {
+    _loaded = true;
+    [self unattended];
+  }
+}
+// Events were missed: the tab list says how the tab is now. The first read's
+// resync comes before the tab opens and is not seen here, so a load this
+// one reports as finished did run.
+- (void)resync {
+  sc_json* listed = nullptr;
+  sc_error error;
+  if (sc_tab_list(session, &listed, &error) != SC_OK) return fail("tabs", error);
+  size_t size = 0;
+  const char* data = sc_json_data(listed, &size);
+  NSDictionary* body = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:data
+                                                                              length:size]
+                                                       options:0
+                                                         error:nil];
+  sc_json_destroy(listed);
+  NSArray* tabs = [body isKindOfClass:NSDictionary.class] ? body[@"tabs"] : nil;
+  if (![tabs isKindOfClass:NSArray.class]) return;
+  for (NSDictionary* tab in tabs) {
+    if (![tab isKindOfClass:NSDictionary.class] || [tab[@"page"] intValue] != page) continue;
+    [self titled:tab];
+    if (![tab[@"loading"] isKindOfClass:NSNumber.class]) return;  // no host events
+    if (![tab[@"loading"] boolValue]) _startedLoading = true;
+    [self loadingState:tab];
+  }
 }
 - (void)firstFrame {
   if (_first) return;
@@ -675,29 +729,12 @@ static void ime_text(sc_ime_composition* composition, NSString* text, const char
   });
 }
 - (void)event:(sc_event_kind)kind page:(int32_t)at json:(const std::string&)json {
+  if (kind == SC_EVENT_RESYNC) return [self resync];
   if (at != page) return;
   NSData* bytes = [NSData dataWithBytes:json.data() length:json.size()];
   NSDictionary* body = [NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil];
-  if (kind == SC_EVENT_TAB_TITLE) {
-    NSString* title = body[@"title"];
-    _window.title =
-        [title isKindOfClass:NSString.class] && title.length ? title : @"SuiteCut embedding sample";
-    return;
-  }
-  if (kind == SC_EVENT_TAB_LOADING) {
-    _loading = [body[@"loading"] boolValue];
-    _reload.title = _loading ? @"✕" : @"↻";
-    _back.enabled = [body[@"canGoBack"] boolValue];
-    _forward.enabled = [body[@"canGoForward"] boolValue];
-    // A tab is "not loading" until its first load starts, so only the end of
-    // a load that was seen to start counts.
-    if (_loading) _startedLoading = true;
-    if (!_loading && _startedLoading && !_loaded) {
-      _loaded = true;
-      [self unattended];
-    }
-    return;
-  }
+  if (kind == SC_EVENT_TAB_TITLE) return [self titled:body];
+  if (kind == SC_EVENT_TAB_LOADING) return [self loadingState:body];
   if (kind == SC_EVENT_VIEW_CURSOR) {
     if ([body[@"cursor"] isKindOfClass:NSString.class]) [_tab pageCursor:body[@"cursor"]];
     return;

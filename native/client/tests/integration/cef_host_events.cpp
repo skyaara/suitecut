@@ -366,13 +366,21 @@ int host_events_main(int argc, char** argv) {
                                 (event.contains("view") && event.at("view") == Json(page)));
       };
     };
+    // The end of this tab's load that started since the last mark. A progress
+    // report that comes before the load starts says "not loading" too.
+    const auto load_ends = [&] {
+      bool loading = false;  // the wait sees each event once, in order
+      return events->wait([&](sc_event_kind kind, const Json& event) {
+        if (!on(SC_EVENT_TAB_LOADING)(kind, event)) return false;
+        if (event.at("loading") == Json(true)) loading = true;
+        return loading && event.at("loading") == Json(false);
+      });
+    };
     const auto started = events->wait([&](sc_event_kind kind, const Json& event) {
       return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("loading") == Json(true);
     });
     run.check(started.is_object(), "a load start is SC_EVENT_TAB_LOADING", started);
-    const auto finished = events->wait([&](sc_event_kind kind, const Json& event) {
-      return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("loading") == Json(false);
-    });
+    const auto finished = load_ends();
     // The first navigation replaces the new tab's about:blank, so whether
     // anything is behind it is the engine's; nothing is ahead.
     run.check(finished.is_object() && finished.at("canGoForward") == Json(false),
@@ -535,9 +543,8 @@ int host_events_main(int argc, char** argv) {
     run.check(reset.is_object() && reset.at("outcome") == Json("closed"),
               "a navigation closes an open dialog", reset);
     run.check(navigated == SC_OK, "and the navigation completes", navigate_error);
-    events->wait([&](sc_event_kind kind, const Json& event) {
-      return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("loading") == Json(false);
-    });
+    // The cursor checks next move over this page, so they wait for it.
+    load_ends();
 
     // 4. The cursor over different elements, through an input-only view.
     run.stage("cursor");
@@ -708,16 +715,13 @@ int host_events_main(int argc, char** argv) {
       at.action = SC_POINTER_UP;
       sc_view_pointer(view, &at, &error);
     };
-    // A file chooser, from the person's click on a file input. The click waits for this
-    // tab's own load: the popup's finished load is still among the events since the last
-    // mark, and a click sent at the commit can arrive before the page has a layout.
+    // A file chooser, from the person's click on a file input. The click waits for the end
+    // of this tab's own load: the popup's finished load is still among the events since the
+    // last mark, and a click sent at the commit can arrive before the page has a layout.
     events->mark();
     if (sc_tab_navigate(session, page, pages.Url("/files").c_str(), &tab, &error) != SC_OK)
       throw std::runtime_error(std::string("navigate to files: ") + error.message);
-    events->wait([&](sc_event_kind kind, const Json& event) {
-      return on(SC_EVENT_TAB_LOADING)(kind, event) && event.at("page") == Json(page) &&
-             event.at("loading") == Json(false);
-    });
+    load_ends();
     events->mark();
     click(170, 40);
     auto opened = person_opened("file");
