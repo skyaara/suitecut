@@ -66,6 +66,10 @@ Network requests:
 - A server that asks for a login twice in a row is answered both times. The request
   waited for good when the second question came before Chromium had confirmed the
   first answer.
+- A binary request body that takes longer than a second to read can be read by the
+  host. It was named and then taken back.
+- Closing a page while request bodies are still being read no longer hands one of them
+  to a page that is already gone.
 - `tests/network_order_test.cc` tries the orders in which all this can be reported,
   and writes the [spec](docs/internals/native-network-order.md).
 

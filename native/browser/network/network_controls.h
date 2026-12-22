@@ -310,8 +310,9 @@ class NetworkControls {
     CancelAllRouteFetches();
     GlobalHARWorkLeases().ObserverUnavailable(callback_scope_);
     *alive_ = false;
-    // What still waited for a body is not told: whoever would hear it is going too.
+    // Whoever would hear of what still waits, or take a body, is going too.
     disposed_ = true;
+    if (bodies_) bodies_->publication().Clear();
     if (post_reads_) post_reads_->Clear();
     GlobalRouteCallbackLeases().Close(callback_scope_);
   }

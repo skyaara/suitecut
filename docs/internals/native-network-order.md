@@ -218,7 +218,7 @@ Chromium's replies come late; and half a minute passes.
 | everything in a routed frame      | none            | 1500  | 27790  | 0        |
 | everything in a worker            | none            | 1500  | 43004  | 0        |
 | everything in a routed worker     | none            | 1500  | 34512  | 0        |
-| everything in a frame's worker    | none            | 1500  | 27537  | 0        |
+| everything in a frame's worker    | none            | 1500  | 26445  | 0        |
 
 ## What Chromium was seen to do
 

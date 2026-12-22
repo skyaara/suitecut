@@ -293,14 +293,32 @@ struct Step {
 };
 
 struct World {
+  ~World() {
+    leaving = true;
+    engine.reset();
+  }
+  // The page that owns the class is half gone when that goes, so nothing may reach it then.
+  void StillHere() const {
+    if (!leaving) return;
+    std::fprintf(stderr, "%s: the page is told something while it goes\n", scene.name);
+    std::abort();
+  }
+  bool leaving = false;
   explicit World(const Scene& s) : scene(s) {
     engine = std::make_unique<Controls>(
         [this](const std::string& session, const std::string& method, Dict params,
-               Controls::Result done) { Command(session, method, params, std::move(done)); },
-        [this](Dict event) { Hears(event); },
+               Controls::Result done) {
+          StillHere();
+          Command(session, method, params, std::move(done));
+        },
+        [this](Dict event) {
+          StillHere();
+          Hears(event);
+        },
         [this](const std::string& error) { Wrong("the page is closed: " + error); }, [] {},
         [this] { return now; },
         [this](uint64_t body, size_t, size_t, std::span<const uint8_t>, bool canceled) {
+          StillHere();
           // The host takes it with the event that names it, which comes after it.
           if (!canceled) bodies.insert(std::to_string(body));
           return true;
@@ -1216,7 +1234,8 @@ struct World {
         };
         const auto show = [this, i, finish](bool other, bool error) {
           if (error) End(asked[i], 'e');
-          // The old document's requests are over, and nothing says so.
+          // The old document's worker goes with it. Its requests are over, and nothing says so.
+          if (!worker_home.empty()) EndWorker();
           CallOff('i', int(i), true);
           Gone([i, this](const Asked& r) { return r.owner == 'i' && Index(r) != int(i); });
           frame_loader = asked[i].loader;
@@ -1290,6 +1309,7 @@ struct World {
       });
     if (scene.frame_leaves && frame == 'i' && frame_document == 1)
       add("page   frame shows another document", [this] {
+        if (!worker_home.empty()) EndWorker();
         Gone([](const Asked& a) { return Loads(a, 'i'); });
         ++frame_document;
         frame_loader = "frame" + std::to_string(frame_document);
