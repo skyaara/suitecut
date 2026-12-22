@@ -961,7 +961,8 @@ Request Transport::submit_json(Json message, std::chrono::milliseconds timeout) 
   // The engine keeps the deadline, and its answer says what the command was still waiting for and
   // whether any input went out. This one is for an engine that does not answer, so it leaves that
   // answer the time to arrive, with the 150 ms the engine itself can wait for a script of its own.
-  pending.deadline = Clock::now() + timeout + std::chrono::milliseconds(250);
+  // A short time limit still ends soon with an engine that does not answer.
+  pending.deadline = Clock::now() + timeout + std::min(std::chrono::milliseconds(250), timeout / 2);
   pending.page = static_cast<int>(page);
   Request request{id, pending.promise.get_future()};
   auto line = message.dump() + "\n";

@@ -131,9 +131,12 @@ int engine() {
         failure = Json{{"code", "disabled"}, {"input", "notSent"}};
       }
       // One SLOW press fits the 850 ms budget below with 350 ms to spare for
-      // sanitizer and shared-runner overhead; two (1000 ms) never do.
+      // sanitizer and shared-runner overhead; a SLOWER one after it never does, with
+      // the moment the client leaves an engine to answer past the deadline.
       if (request.contains("key") && request.at("key").as_string() == "SLOW")
         std::this_thread::sleep_for(500ms);
+      if (request.contains("key") && request.at("key").as_string() == "SLOWER")
+        std::this_thread::sleep_for(1000ms);
       if (command == "form" && request.at("action").as_string() == "selectOption")
         result = request.at("options");
     }
@@ -465,7 +468,7 @@ int main(int argc, char** argv) {
     const auto before_budget = mutations(page);
     auto exhausted = suitecut::Agent::run(page,
                                           Json::array{Json{{"action", "press"}, {"key", "SLOW"}},
-                                                      Json{{"action", "press"}, {"key", "SLOW"}},
+                                                      Json{{"action", "press"}, {"key", "SLOWER"}},
                                                       Json{{"action", "press"}, {"key", "Enter"}}},
                                           budget);
     check(!exhausted.ok && exhausted.actions[0].execution == suitecut::AgentExecution::completed &&
