@@ -105,6 +105,8 @@ class Source : public CefClient,
   void OnContextMenuDismissed(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>) override;
   void GetViewRect(CefRefPtr<CefBrowser>, CefRect& rect) override;
   bool GetScreenInfo(CefRefPtr<CefBrowser>, CefScreenInfo& info) override;
+  bool GetScreenPoint(CefRefPtr<CefBrowser>, int view_x, int view_y, int& screen_x,
+                      int& screen_y) override;
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   void NativeStartContextHeaders();
   void NativeStartContextHAR();
@@ -593,12 +595,27 @@ class Source : public CefClient,
                                       "suitecut-frame-transport") != "on-demand";
   int frame_width_ = 0, frame_height_ = 0, popup_width_ = 0, popup_height_ = 0, navigation_ = 0;
   int reported_view_width_ = 0, reported_view_height_ = 0;
+  // The display a host shows this page on and where on it, in CSS pixels from the display's top
+  // left corner's own coordinates. Without one the page's screen is its view.
+  struct Screen {
+    CefRect whole, available;
+    int view_x = 0, view_y = 0;
+  };
+  std::optional<Screen> host_screen_;
+  Screen ScreenOfPage() const;
+  // The device metrics the page is given at its size, its context's, on the host's screen.
+  Dict ViewMetrics() const;
+  void SetViewMetrics(int id, std::function<void(bool)> done);
+  void ScreenCommand(int id, Dict message);
   int frame_css_width_ = 0, frame_css_height_ = 0;
   bool renderer_failed_ = false;
   bool show_popup_ = false, ready_ = false, initial_loaded_ = false, deadline_timer_active_ = false;
   bool deadline_timer_passive_ = false;
   uint64_t deadline_timer_generation_ = 0;
+  // Where a <select>'s open list is drawn, and how far that is from where Chromium has it: the
+  // list opens where it fits on the page's screen, which can be larger than the view.
   CefRect popup_rect_;
+  int popup_from_x_ = 0, popup_from_y_ = 0;
   std::vector<uint8_t> view_, popup_;
   uint64_t capture_clock_sequence_ = 0;
   SuiteCutCaptureClock native_paint_clocks_[2];

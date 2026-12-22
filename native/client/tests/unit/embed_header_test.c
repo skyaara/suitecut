@@ -20,6 +20,7 @@ int main(void) {
   sc_view_options view;
   sc_surface_sink sink;
   sc_frame frame;
+  sc_screen screen;
   sc_tab tab;
   sc_pointer_event pointer;
   sc_wheel_event wheel;
@@ -31,6 +32,7 @@ int main(void) {
   sc_view_options_init(&view);
   sc_surface_sink_init(&sink);
   sc_frame_init(&frame);
+  sc_screen_init(&screen);
   sc_tab_init(&tab);
   sc_pointer_event_init(&pointer);
   sc_wheel_event_init(&wheel);
@@ -49,6 +51,7 @@ int main(void) {
   EXPECT(runtime.protocol_min == 1 && runtime.protocol_max == 1);
   EXPECT(session.struct_size == sizeof session && session.role == SC_ROLE_HOST);
   EXPECT(view.struct_size == sizeof view && sink.kind == SC_SINK_LIBRARY && frame.surface == NULL);
+  EXPECT(screen.struct_size == sizeof screen && screen.abi_version == SC_EMBED_ABI_VERSION);
   EXPECT(tab.struct_size == sizeof tab && pointer.click_count == 1 &&
          pointer.button == SC_BUTTON_LEFT);
   error.code = SC_REFUSED;

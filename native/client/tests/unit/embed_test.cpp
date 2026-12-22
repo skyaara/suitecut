@@ -393,6 +393,31 @@ void session_flow() {
   check(moves <= 204, "moves are sent at most once each");
   check(sc_view_pointer(nullptr, &pointer, &error) == SC_INVALID_ARGUMENT,
         "a null view is invalid");
+  sc_screen screen;
+  sc_screen_init(&screen);
+  check(sc_view_set_screen(input_view, &screen, &error) == SC_INVALID_ARGUMENT,
+        "a screen has sides");
+  screen.width = 1512;
+  screen.height = 982;
+  screen.view_x = 40;
+  screen.view_y = 90;
+  check(sc_view_set_screen(input_view, &screen, &error) == SC_OK,
+        std::string("a view's screen: ") + error.message);
+  screen.available_y = 38;
+  check(sc_view_set_screen(input_view, &screen, &error) == SC_INVALID_ARGUMENT,
+        "a free part has sides");
+  screen.available_width = 1512;
+  screen.available_height = 900;
+  check(sc_view_set_screen(input_view, &screen, &error) == SC_OK &&
+            sc_view_set_screen(input_view, nullptr, &error) == SC_OK,
+        "a screen with a free part, and none again");
+  std::vector<Json> screens;
+  for (const auto& command : commands(profile))
+    if (command.at("command") == Json("screen")) screens.push_back(command);
+  check(screens.size() == 3 && screens[0].at("screen").at("width") == Json(1512) &&
+            !screens[0].contains("available") && screens[0].at("position").at("y") == Json(90) &&
+            screens[1].at("available").at("height") == Json(900) && !screens[2].contains("screen"),
+        "the engine is told each");
   sc_view_destroy(input_view);
 
   // Frames.

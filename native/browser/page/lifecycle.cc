@@ -340,7 +340,8 @@ auto Source::OnContextMenuDismissed(CefRefPtr<CefBrowser> browser, CefRefPtr<Cef
 
 auto Source::GetViewRect(CefRefPtr<CefBrowser> browser, CefRect& rect) -> void {
   if (auto tab = AdoptedTab(browser)) return tab->GetViewRect(browser, rect);
-  rect = CefRect(0, 0, artifact_view_owner_ ? artifact_view_width_ : width_,
+  const auto screen = ScreenOfPage();
+  rect = CefRect(screen.view_x, screen.view_y, artifact_view_owner_ ? artifact_view_width_ : width_,
                  artifact_view_owner_ ? artifact_view_height_ : height_);
   if (!artifact_view_owner_) {
     reported_view_width_ = rect.width;
@@ -351,11 +352,102 @@ auto Source::GetViewRect(CefRefPtr<CefBrowser> browser, CefRect& rect) -> void {
 auto Source::GetScreenInfo(CefRefPtr<CefBrowser> browser, CefScreenInfo& info) -> bool {
   if (auto tab = AdoptedTab(browser)) return tab->GetScreenInfo(browser, info);
   info.device_scale_factor = static_cast<float>(scale_);
-  const auto screen = context_settings_ && context_settings_->screen
-                          ? *context_settings_->screen
-                          : suitecut::ContextSettings::Size{width_, height_};
-  info.rect = info.available_rect = CefRect(0, 0, screen.width, screen.height);
+  const auto screen = ScreenOfPage();
+  info.rect = screen.whole;
+  info.available_rect = screen.available;
   return true;
+}
+
+auto Source::GetScreenPoint(CefRefPtr<CefBrowser> browser, int view_x, int view_y, int& screen_x,
+                            int& screen_y) -> bool {
+  if (auto tab = AdoptedTab(browser))
+    return tab->GetScreenPoint(browser, view_x, view_y, screen_x, screen_y);
+  const auto screen = ScreenOfPage();
+  screen_x = screen.view_x + view_x;
+  screen_y = screen.view_y + view_y;
+  return true;
+}
+
+// A context's emulated screen comes first, then the host's, then the view itself.
+auto Source::ScreenOfPage() const -> Screen {
+  if (context_settings_ && context_settings_->screen) {
+    const CefRect emulated(0, 0, context_settings_->screen->width,
+                           context_settings_->screen->height);
+    return {emulated, emulated};
+  }
+  if (host_screen_) return *host_screen_;
+  const CefRect view(0, 0, width_, height_);
+  return {view, view};
+}
+
+auto Source::ViewMetrics() const -> Dict {
+  auto metrics = context_settings_
+                     ? context_settings_->ViewportMetrics({width_, height_}, scale_)
+                     : suitecut::ContextSettings{}.ViewportMetrics({width_, height_}, scale_);
+  // Without a size of its own the page's screen is the one the view reports, the host's.
+  if (host_screen_ && !(context_settings_ && context_settings_->screen)) {
+    metrics->Remove("screenWidth");
+    metrics->Remove("screenHeight");
+  }
+  return metrics;
+}
+
+// The override is kept on a host's screen too: a page has its new size when a resize is answered
+// only with it. Its cost is that Chromium then calls the whole screen available to the page.
+auto Source::SetViewMetrics(int id, std::function<void(bool)> done) -> void {
+  browser_->GetHost()->NotifyScreenInfoChanged();
+  browser_->GetHost()->WasResized();
+  operation_sessions_[id] = "";
+  DevTools(id, "Emulation.setDeviceMetricsOverride", ViewMetrics(),
+           [done = std::move(done)](bool ok, const std::string&) { done(ok); });
+}
+
+// {screen:{x,y,width,height}, available?:{...}, position?:{x,y}}: the display a host shows the page
+// on, the part of it that is free, and where on it the page's top left corner is. Without a screen
+// the page's view is its screen again.
+auto Source::ScreenCommand(int id, Dict message) -> void {
+  std::optional<Screen> next;
+  if (message->HasKey("screen")) {
+    const auto rect = [&](const char* key, CefRect& out) {
+      const auto value = message->GetDictionary(key);
+      if (!value) return false;
+      for (const auto* side : {"x", "y", "width", "height"})
+        if (value->GetType(side) != VTYPE_INT) return false;
+      out = CefRect(value->GetInt("x"), value->GetInt("y"), value->GetInt("width"),
+                    value->GetInt("height"));
+      return out.width > 0 && out.height > 0;
+    };
+    next.emplace();
+    bool valid = rect("screen", next->whole);
+    next->available = next->whole;
+    if (message->HasKey("available")) valid = rect("available", next->available) && valid;
+    next->view_x = next->available.x;
+    next->view_y = next->available.y;
+    if (message->HasKey("position")) {
+      const auto at = message->GetDictionary("position");
+      if (at && at->GetType("x") == VTYPE_INT && at->GetType("y") == VTYPE_INT) {
+        next->view_x = at->GetInt("x");
+        next->view_y = at->GetInt("y");
+      } else {
+        valid = false;
+      }
+    }
+    if (!valid) {
+      Complete(id, false, "Invalid native screen");
+      return;
+    }
+  }
+  if (LayerPage()) {
+    Complete(id, false, "A layer page has the display its window is on");
+    return;
+  }
+  if (artifacts_ && artifacts_->ViewportLocked()) {
+    Complete(id, false, "Native screen change unavailable during screenshot rasterization");
+    return;
+  }
+  host_screen_ = next;
+  SetViewMetrics(
+      id, [this, id](bool ok) { Complete(id, ok, ok ? "" : "Native screen change failed"); });
 }
 
 auto Source::AdoptedTab(const CefRefPtr<CefBrowser>& browser) -> CefRefPtr<Source> {
@@ -916,7 +1008,8 @@ auto Source::OnBeforePopup(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> ro
                               routed_arg6, routed_arg7, window, client, routed_arg10, extra_info,
                               routed_arg12);
   if (closing_page_) return true;
-  auto popup = engine_.PopupClient(page_id_, popup_id, target_url.ToString());
+  auto popup = engine_.PopupClient(page_id_, popup_id, target_url.ToString(), routed_arg5,
+                                   routed_arg6, routed_arg7);
   if (!popup) return true;
   extra_info = engine_.BrowserInfo(popup->page_id_);
   // Chrome-style popups keep CEF's window so tab dispositions open as tabs.

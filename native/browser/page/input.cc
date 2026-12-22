@@ -79,6 +79,11 @@ auto Source::DispatchCefMouse(Dict params) -> void {
   CefMouseEvent event;
   event.x = static_cast<int>(std::lround(Number(params, "x")));
   event.y = static_cast<int>(std::lround(Number(params, "y")));
+  if (show_popup_ && event.x >= popup_rect_.x && event.x < popup_rect_.x + popup_rect_.width &&
+      event.y >= popup_rect_.y && event.y < popup_rect_.y + popup_rect_.height) {
+    event.x += popup_from_x_;
+    event.y += popup_from_y_;
+  }
   const int keys = params->GetInt("modifiers"), buttons = params->GetInt("buttons");
   event.modifiers = (keys & 1 ? EVENTFLAG_ALT_DOWN : 0) | (keys & 2 ? EVENTFLAG_CONTROL_DOWN : 0) |
                     (keys & 4 ? EVENTFLAG_COMMAND_DOWN : 0) |

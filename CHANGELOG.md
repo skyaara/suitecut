@@ -96,6 +96,16 @@ Embedding (`embed.h`):
 - `find_package(SuiteCutClient 0.1)` no longer accepts 0.2 and later, and a
   shared library's soname has the minor version: before 1.0 a minor version may
   change the C++ API.
+- A popup has the size its page gave `window.open`, no larger than the free
+  part of the page's screen; it always had its opener's. Its tab in
+  `sc_tab_list` has a `popup` with how the page asked for it: `disposition`
+  (`tab`, `backgroundTab`, `popup` or `window`), `userGesture`, and the
+  position and size it gave (the capability `tab.popup`).
+- `sc_view_set_screen` tells a page which display its view is on and where:
+  `window.screen`, `screenX`, `screenY` and an event's `screenX` are the
+  display's, not the view's own size at 0,0 (the capability `view.screen`).
+  Chromium gives the page the whole display as `availWidth` and `availHeight`;
+  the free part the app names bounds popups.
 
 Security and packaging:
 

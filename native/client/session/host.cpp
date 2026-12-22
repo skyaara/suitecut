@@ -119,6 +119,8 @@ Host::Host(HostOptions options)
     // recoverPage names.
     load_errors_ = host_events_ && ready.at("capabilities").contains("loadErrors") &&
                    ready.at("capabilities").at("loadErrors") == Json(true);
+    screens_ = host_events_ && ready.at("capabilities").contains("hostScreen") &&
+               ready.at("capabilities").at("hostScreen") == Json(true);
     recover_target_ = host_events_ && ready.at("capabilities").contains("recoverTarget") &&
                       ready.at("capabilities").at("recoverTarget") == Json(true);
   } catch (...) {
@@ -758,7 +760,16 @@ void Host::Detach(const std::string& owner, int page) {
       Engine(page, Json{{"command", "host"}, {"action", "menus"}, {"enabled", false}});
     } catch (const std::exception&) {
     }
-  // Back to the scale of a tab nobody watches.
+  // Back to the screen and the scale of a tab nobody watches.
+  bool screened = false;
+  {
+    std::lock_guard lock(state_);
+    screened = screened_.erase(page) > 0;
+  }
+  if (screened) try {
+      Engine(page, Json{{"command", "screen"}});
+    } catch (const std::exception&) {
+    }
   if (!layer && ScaleOf(page) != options_.launch.scale) try {
       Rescale(page, Json{{"command", "viewport"}, {"scale", options_.launch.scale}});
     } catch (const std::exception&) {
@@ -766,6 +777,22 @@ void Host::Detach(const std::string& owner, int page) {
   std::lock_guard lock(state_);
   views_.erase(page);
   layer_views_attached_.erase(page);
+}
+
+void Host::SetScreen(const std::string& owner, int page, Json fields) {
+  {
+    std::lock_guard lock(state_);
+    if (Owned(owner, page).layer)
+      throw Refused("unsupported", "A remote-layer view has the display its screenRect is on");
+  }
+  const bool given = fields.contains("screen");
+  fields["command"] = "screen";
+  Engine(page, std::move(fields));
+  std::lock_guard lock(state_);
+  if (given)
+    screened_.insert(page);
+  else
+    screened_.erase(page);
 }
 
 namespace {
@@ -1053,7 +1080,8 @@ void Host::ReaderGone(std::uint64_t reader) {
       // that know it, so a later one, which may not, starts without it.
       sharing_.erase(open->first);
       for (const auto& [id, tab] : tabs_)
-        if (tab.owner == open->first && views_.contains(id)) unseen.emplace_back(tab.owner, id);
+        if (tab.owner == open->first && (views_.contains(id) || screened_.contains(id)))
+          unseen.emplace_back(tab.owner, id);
       open = hosts_.erase(open);
     }
     for (auto& [owner, connections] : person_hosts_) {
@@ -1469,6 +1497,7 @@ Json Host::TabJson(int page, const Tab& tab, const std::string& title) const {
            {"generation", static_cast<std::int64_t>(tab.generation)}};
   // Protocol 1 only; protocol 0 replies leave these out.
   if (tab.opener) out["opener"] = tab.opener;
+  if (!tab.popup.is_null()) out["popup"] = tab.popup;
   if (tab.layer) out["sink"] = "remote-layer";
   if (host_events_) {
     out["loading"] = tab.loading;
@@ -1817,6 +1846,10 @@ void Host::Pump() {
           tab.control = found->second.control;
           tab.adopted = false;
           tab.opener = opener;
+          if (event.contains("popup") && event.at("popup").is_object())
+            tab.popup = event.at("popup");
+          // The engine gives a popup its opener's display.
+          if (screened_.contains(opener)) screened_.insert(page);
           // The engine opens a layer page's popups as layer pages.
           tab.layer = found->second.layer;
           const auto& placed = tabs_.emplace(page, std::move(tab)).first->second;
@@ -1832,6 +1865,7 @@ void Host::Pump() {
             tabs_.erase(found);
             views_.erase(page);
             layer_views_attached_.erase(page);
+            screened_.erase(page);
             scales_.erase(page);
             DropPrompts(page, "closed");
             Changed();

@@ -971,6 +971,12 @@ void sc_surface_sink_init(sc_surface_sink* sink) {
   sink->abi_version = SC_EMBED_ABI_VERSION;
   sink->kind = SC_SINK_LIBRARY;
 }
+void sc_screen_init(sc_screen* screen) {
+  if (!screen) return;
+  *screen = {};
+  screen->struct_size = sizeof *screen;
+  screen->abi_version = SC_EMBED_ABI_VERSION;
+}
 void sc_view_options_init_sized(sc_view_options* options, size_t size) {
   init_grown_struct(options, size, kFirstViewOptions);
 }
@@ -1051,6 +1057,33 @@ sc_status sc_view_resize(sc_view* view, int css_width, int css_height, sc_error*
     if (css_width < 1 || css_height < 1) throw std::invalid_argument("CSS sides are positive");
     view->core->Request("view.resize",
                         Json{{"view", view->page}, {"width", css_width}, {"height", css_height}});
+  });
+}
+
+sc_status sc_view_set_screen(sc_view* view, const sc_screen* screen, sc_error* error) {
+  return boundary(error, [&] {
+    if (!view || !view->core) throw std::invalid_argument("View is null");
+    Json params{{"view", view->page}, {"screen", Json{}}};
+    if (screen) {
+      check_struct(screen, "screen");
+      if (screen->width < 1 || screen->height < 1)
+        throw std::invalid_argument("A screen's sides are positive");
+      const auto rect = [](int x, int y, int width, int height) {
+        return Json{{"x", x}, {"y", y}, {"width", width}, {"height", height}};
+      };
+      params["screen"] = rect(screen->x, screen->y, screen->width, screen->height);
+      if (screen->available_x || screen->available_y || screen->available_width ||
+          screen->available_height) {
+        if (screen->available_width < 1 || screen->available_height < 1)
+          throw std::invalid_argument("A screen's free part has positive sides, or is all 0");
+        params["available"] = rect(screen->available_x, screen->available_y,
+                                   screen->available_width, screen->available_height);
+      }
+      params["position"] = Json{{"x", screen->view_x}, {"y", screen->view_y}};
+    }
+    if (!view->core->Can("view.screen"))
+      throw embed::Unsupported("This session takes no display from its host");
+    view->core->Request("view.screen", std::move(params));
   });
 }
 

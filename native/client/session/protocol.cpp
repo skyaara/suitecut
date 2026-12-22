@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <climits>
+#include <cmath>
 #include <cstring>
 #include <deque>
 #include <filesystem>
@@ -146,6 +147,34 @@ ScreenRect screen_rect_in(const Json& params) {
   const auto& rect = params.at("screenRect");
   return ScreenRect{number_in(rect, "x", -1e7, 1e7), number_in(rect, "y", -1e7, 1e7),
                     number_in(rect, "width", 1, 1e6), number_in(rect, "height", 1, 1e6)};
+}
+
+// view.screen: the engine's screen command, from {screen, available, position}, or from a null
+// screen, which takes the host's display back.
+Json screen_fields(const Json& params) {
+  if (!params.contains("screen"))
+    throw Refused("invalid_input", "view.screen has a screen {x, y, width, height}, or null");
+  if (params.at("screen").is_null()) return Json(Json::object{});
+  const auto whole = [](const Json& from, const char* key, double low) {
+    return static_cast<int>(std::lround(number_in(from, key, low, INT_MAX)));
+  };
+  Json fields(Json::object{});
+  for (const auto* key : {"screen", "available"}) {
+    if (!params.contains(key)) continue;
+    const auto& rect = params.at(key);
+    if (!rect.is_object())
+      throw Refused("invalid_input", std::string(key) + " is {x, y, width, height}");
+    fields[key] = Json{{"x", whole(rect, "x", -INT_MAX)},
+                       {"y", whole(rect, "y", -INT_MAX)},
+                       {"width", whole(rect, "width", 1)},
+                       {"height", whole(rect, "height", 1)}};
+  }
+  if (params.contains("position")) {
+    const auto& at = params.at("position");
+    if (!at.is_object()) throw Refused("invalid_input", "position is {x, y}");
+    fields["position"] = Json{{"x", whole(at, "x", -INT_MAX)}, {"y", whole(at, "y", -INT_MAX)}};
+  }
+  return fields;
 }
 
 // A view.attach sink: "remote-layer" (or {kind: "remote-layer"}), or a
@@ -505,8 +534,8 @@ void submit(Host& host, Connection& connection, int view, const std::string& op,
 // Protocol 0 replies keep the tab fields they always had.
 void strip_tab0(Json& tab) {
   if (!tab.is_object()) return;
-  for (const auto* key :
-       {"opener", "loading", "canGoBack", "canGoForward", "profile", "crashed", "loadError"})
+  for (const auto* key : {"opener", "popup", "loading", "canGoBack", "canGoForward", "profile",
+                          "crashed", "loadError"})
     tab.as_object().erase(key);
 }
 Json strip0(Json result) {
@@ -821,6 +850,9 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
           capabilities.push_back(name);
       // A tab's `loadError` field, from an engine that reports failed loads.
       if (host_.LoadErrors()) capabilities.push_back("loadError");
+      // The display a view is on, and a popup's own fields.
+      if (host_.Screens())
+        for (const auto* name : {"view.screen", "tab.popup"}) capabilities.push_back(name);
       Json::array groups;
       for (const auto& name : group_names(bound.groups)) groups.push_back(name);
       Json engine = Json::object{};
@@ -1062,6 +1094,12 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       const int height = static_cast<int>(number_in(params, "height", 1, INT_MAX));
       const double scale = host_.Resize(owner, view, width, height, scale_in(params));
       result = Json{{"width", width}, {"height", height}, {"scale", scale}};
+    } else if (op == "view.screen") {
+      host_only(connection, op);
+      if (!host_.Screens())
+        throw Refused("unsupported", "This session's engine takes no display from its host");
+      host_.SetScreen(owner, page_of(params, "view"), screen_fields(params));
+      result = Json{{"screen", params.at("screen")}};
     } else if (op == "view.screenshot") {
       const int page = page_of(params);
       auto shot = host_.Screenshot(owner, page);

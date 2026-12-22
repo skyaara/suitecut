@@ -79,6 +79,7 @@ not a substitute for building the chosen binaries from the intended source.
 | `cpp.agent-effects`        | `suitecut-native-agent_effects`           | What an action reports of the page's work: requests, unsettled calls, a filled field, link clicks that lead to no page |
 | `cpp.agent-reads`          | `suitecut-native-agent_reads`             | `read` of tables and lists, virtual and endless ones included                  |
 | `cpp.element-waits`        | `suitecut-native-element_waits`           | Waits for an element, text or a URL, and an element's states, through the C++ API and `wait_for` |
+| `cpp.popup-and-screen`     | `suitecut-native-popup_and_screen`        | The size a page gave its popup and what its event says of it; a host's display as the page's screen |
 
 Each case declares its report file, success predicates and minimum assertion
 inventory in the manifest; see [the evidence contract](../tests/cef/CONTRIBUTING.md#evidence-contract).

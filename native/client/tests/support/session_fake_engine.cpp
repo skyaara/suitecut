@@ -277,6 +277,7 @@ void ready(int page) {
   if (host_events) {
     capabilities["hostEvents"] = true;
     capabilities["layerViews"] = true;
+    capabilities["hostScreen"] = true;
     if (!old_engine) {
       capabilities["loadErrors"] = true;
       capabilities["recoverTarget"] = true;
@@ -739,7 +740,13 @@ int main(int argc, char** argv) {
           const int popup = ++next_page;
           titles[popup] = "";
           page_context[popup] = page_context.contains(page) ? page_context.at(page) : 1;
-          after.push_back(Json{{"event", "page-created"}, {"pageId", popup}, {"openerId", page}});
+          after.push_back(Json{{"event", "page-created"},
+                               {"pageId", popup},
+                               {"openerId", page},
+                               {"popup", Json{{"disposition", "popup"},
+                                              {"userGesture", true},
+                                              {"width", 420},
+                                              {"height", 300}}}});
           if (expression == "popup-close-self") {
             titles.erase(page);
             page_context.erase(page);
@@ -1073,7 +1080,7 @@ int main(int argc, char** argv) {
                         {"type", "command"}, {"id", 100}, {"label", "Back"}, {"enabled", true}}}},
                    {"context", Json{{"editable", false}}}});
         }
-      } else if (command != "viewport" && command != "surfaceOutput" &&
+      } else if (command != "viewport" && command != "surfaceOutput" && command != "screen" &&
                  command != "frameSubscription" && command != "bringToFront" &&
                  command != "cancel") {
         ok = false;

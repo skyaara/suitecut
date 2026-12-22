@@ -580,16 +580,18 @@ int SuiteCutContextControls::ReservePage(int context, int opener, int popup_id) 
   return id;
 }
 int SuiteCutContextControls::ReservePopup(int opener_page, int popup_id,
-                                          const std::string& initial_url) {
+                                          const std::string& initial_url, Dict popup) {
   const auto opener = pages_.find(opener_page);
   if (opener == pages_.end()) {
     return 0;
   }
   const int page = ReservePage(opener->second.context, opener_page, popup_id);
-  if (page)
+  if (page) {
     pages_.at(page).initial_popup_navigation = !initial_url.empty() &&
                                                !initial_url.starts_with("about:") &&
                                                !initial_url.starts_with("javascript:");
+    pages_.at(page).popup = popup;
+  }
   return page;
 }
 void SuiteCutContextControls::AbortPopup(int opener_page, int popup_id) {
@@ -816,6 +818,9 @@ void SuiteCutContextControls::Emit(const char* event, int context, int page, int
   info->SetString("event", event);
   if (!reason.empty()) info->SetString("closedReason", reason);
   if (opener) info->SetInt("openerId", opener);
+  if (const auto created = pages_.find(page);
+      opener && created != pages_.end() && created->second.popup)
+    info->SetDictionary("popup", created->second.popup->Copy(false));
   info->SetDouble("sequence", static_cast<double>(++sequence_));
   journal_.push_back(info->Copy(false));
   if (hooks_.event) hooks_.event(info);

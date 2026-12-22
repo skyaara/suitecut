@@ -26,7 +26,8 @@ if(BUILD_TESTING)
         suitecut-native-cef_hidden_pages suitecut-native-cef_hidden_media
         suitecut-native-cef_tracking_contract suitecut-native-agent_actions
         suitecut-native-agent_reads suitecut-native-agent_effects
-        suitecut-native-element_waits)
+        suitecut-native-element_waits
+        suitecut-native-popup_and_screen)
       if(NOT EXISTS "${SUITECUT_CLIENT_BUILD}/${binary}")
         message(FATAL_ERROR "Missing C++ workflow: ${SUITECUT_CLIENT_BUILD}/${binary}; build client-cef-binaries")
       endif()

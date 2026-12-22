@@ -167,6 +167,11 @@ SC_API void sc_tab_init(sc_tab* tab);
 /* {"tabs":[{page, control, generation, url, title}], "cursor"}. With host
  * events (capability "tab.loading"), each tab also has loading, canGoBack
  * and canGoForward, and a popup its opener's page as "opener". With the
+ * capability "tab.popup", a popup also has "popup":{disposition, userGesture,
+ * x, y, width, height}: how the page asked for it to open ("tab",
+ * "backgroundTab", "popup" for a small window, "window"), whether a person's or
+ * an agent's input opened it, and the place and size the page gave, in CSS
+ * pixels, each only if it did. The tab has that size already. With the
  * capability "crash", a tab whose renderer died has "crashed":true
  * (navigating it recovers it; other calls on it are refused as
  * "page_crashed"); with "loadError", one whose last main-frame load failed
@@ -246,6 +251,27 @@ SC_API void sc_frame_init(sc_frame* frame);
 SC_API sc_status sc_view_attach(sc_session* session, const sc_view_options* options, sc_view** out,
                                 sc_error* error);
 SC_API sc_status sc_view_resize(sc_view* view, int css_width, int css_height, sc_error* error);
+/* The display a view is on, for what a page reads from window.screen,
+ * window.screenX and an event's screenX, and to place and bound its popups.
+ * Points with y down, as a page counts them, in any space of the app's as long
+ * as every field uses the same one. */
+typedef struct sc_screen {
+  size_t struct_size;
+  uint32_t abi_version;
+  int x, y, width, height;                                         /* the whole display */
+  int available_x, available_y, available_width, available_height; /* the part that is free of the
+      menu bar, Dock or taskbar; all 0: all of it */
+  int view_x, view_y;                                              /* the view's top left corner */
+} sc_screen;
+SC_API void sc_screen_init(sc_screen* screen);
+/* The page has the display's size and place as its window.screen and its own as
+ * screenX and screenY; Chromium gives it the whole display as the available
+ * part too, and |available| bounds the popups it opens.
+ * Without it, or with |screen| NULL, a page's screen is its view. Call it when
+ * the view attaches and after its window moves, or changes displays; detaching
+ * takes it back. A popup starts with its opener's. SC_UNSUPPORTED without the
+ * capability "view.screen". */
+SC_API sc_status sc_view_set_screen(sc_view* view, const sc_screen* screen, sc_error* error);
 /* SC_SINK_LIBRARY only. Returns the newest frame; older waiting ones were
  * already released. SC_TIMEOUT when none arrived, and SC_CLOSED when none can
  * any more: the view was detached, the session handle closed or the engine

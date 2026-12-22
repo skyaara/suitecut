@@ -1017,6 +1017,32 @@ void native_input(Service& service) {
         "hello lists input.notify, input.batch, input.wheel.phase, view.zoom, find, view.menus");
   Reader reader(service, owner);
   const int page = page_of(host.result("tabs.open"));
+
+  // The display a view is on.
+  check(capabilities.contains("view.screen") && capabilities.contains("tab.popup"),
+        "hello lists view.screen and tab.popup");
+  const Json display{{"x", -1440}, {"y", 0}, {"width", 1440}, {"height", 900}};
+  host.result("view.screen",
+              Json{{"view", page},
+                   {"screen", display},
+                   {"available", Json{{"x", -1440}, {"y", 25}, {"width", 1440}, {"height", 800}}},
+                   {"position", Json{{"x", -1200.4}, {"y", 110}}}});
+  const auto told = last_command(service, "screen");
+  check(told.at("screen") == display && told.at("available").at("height") == Json(800) &&
+            told.at("position").at("x") == Json(-1200) && told.at("pageId") == Json(page),
+        "view.screen gives the engine the display, its free part and the view's place on it");
+  host.result("view.screen", Json{{"view", page}, {"screen", Json{}}});
+  check(!last_command(service, "screen").contains("screen"), "a null screen takes it back");
+  const auto refused = [&](Json params) {
+    params["view"] = page;
+    return code(host.call("view.screen", params)) == "invalid_input";
+  };
+  check(refused(Json::object{}) && refused(Json{{"screen", "big"}}) &&
+            refused(Json{{"screen", Json{{"x", 0}, {"y", 0}, {"width", 0}, {"height", 9}}}}),
+        "a screen without sides is invalid");
+  host.result("view.screen", Json{{"view", page}, {"screen", display}});
+  host.result("view.detach", Json{{"view", page}});
+  check(!last_command(service, "screen").contains("screen"), "detaching takes it back too");
   const auto on_view = [page](const char* type) {
     return [page, type](const Json& event) {
       return is(event, type) && event.contains("view") && event.at("view") == Json(page);
@@ -1489,6 +1515,11 @@ void host_events(Service& service) {
   require(popup_event.is_object(), "a popup is tab.changed with its opener");
   const int popup = page_of(popup_event.at("tab"));
   check(tab_of(host, popup).at("opener") == Json(page), "tabs.list carries a popup's opener");
+  const Json asked{
+      {"disposition", "popup"}, {"userGesture", true}, {"width", 420}, {"height", 300}};
+  check(popup_event.at("tab").at("popup") == asked && tab_of(host, popup).at("popup") == asked &&
+            !tab_of(host, page).contains("popup"),
+        "and how its page asked for it, which other tabs don't have");
   check(eventually([&] {
           for (const auto& held : commands_named(service, "dialog"))
             if (held.at("pageId") == Json(popup) && held.at("enabled") == Json(true)) return true;
@@ -1502,8 +1533,9 @@ void host_events(Service& service) {
     const auto reply = old.call(Json{{"owner", owner}, {"tabs", Json{{"op", "list"}}}});
     bool plain = ok(reply);
     for (const auto& tab : plain ? reply.at("result").at("tabs").as_array() : Json::array{})
-      plain = plain && !tab.contains("opener") && !tab.contains("loading") &&
-              !tab.contains("canGoBack") && !tab.contains("canGoForward") && tab.contains("title");
+      plain = plain && !tab.contains("opener") && !tab.contains("popup") &&
+              !tab.contains("loading") && !tab.contains("canGoBack") &&
+              !tab.contains("canGoForward") && tab.contains("title");
     check(plain, "protocol 0 tabs carry only the fields they always had");
   }
 

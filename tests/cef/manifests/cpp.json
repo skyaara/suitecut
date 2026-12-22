@@ -236,6 +236,29 @@
     }
   },
   {
+    "id": "cpp.popup-and-screen",
+    "binary": "suitecut-native-popup_and_screen",
+    "timeout": 60,
+    "tags": ["agent", "network", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 22
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
+  },
+  {
     "id": "cpp.agent-reads",
     "binary": "suitecut-native-agent_reads",
     "timeout": 60,

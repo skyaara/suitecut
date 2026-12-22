@@ -14,6 +14,7 @@ bool ReadsNoDomWorld(const std::string& command) {
       "surfaceOutput", "layerView",      "cancel",
       "viewport",      "host",           "dialog",
       "bringToFront",  "input",          "frames",
+      "screen",
   };
   return commands.contains(command);
 }
@@ -85,7 +86,9 @@ bool KnownCommand(const std::string& command) {
       "recording",
       "recoverPage",
       "reload",
+      "requests",
       "responseBody",
+      "screen",
       "snapshotReferences",
       "streaming",
       "suggestLocator",
@@ -862,21 +865,16 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     if (!context_settings_ || !context_settings_->device_scale) scale_ = scale;
     // Cached old-view bytes must not acquire the new view's CSS geometry.
     frame_css_width_ = frame_css_height_ = 0;
-    browser_->GetHost()->NotifyScreenInfoChanged();
-    browser_->GetHost()->WasResized();
-    operation_sessions_[id] = "";
-    const auto params = context_settings_
-                            ? context_settings_->ViewportMetrics({width, height}, scale_)
-                            : suitecut::ContextSettings{}.ViewportMetrics({width, height}, scale_);
-    const double applied = params->GetDouble("deviceScaleFactor");
-    DevTools(id, "Emulation.setDeviceMetricsOverride", params,
-             [this, id, width, height, applied](bool ok, const std::string&) {
-               auto response = CefDictionaryValue::Create();
-               response->SetInt("width", width);
-               response->SetInt("height", height);
-               response->SetDouble("scale", applied);
-               Complete(id, ok, ok ? "" : "Native viewport resize failed", Json(response));
-             });
+    const double applied = ViewMetrics()->GetDouble("deviceScaleFactor");
+    SetViewMetrics(id, [this, id, width, height, applied](bool ok) {
+      auto response = CefDictionaryValue::Create();
+      response->SetInt("width", width);
+      response->SetInt("height", height);
+      response->SetDouble("scale", applied);
+      Complete(id, ok, ok ? "" : "Native viewport resize failed", Json(response));
+    });
+  } else if (command == "screen") {
+    ScreenCommand(id, message);
   } else if (command == "input") {
     if (message->GetString("kind") == "touch" && message->GetString("action") != "tap") {
       BeginTouch(id, message);
@@ -1451,6 +1449,15 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("initialHistoryEntry", initial_history_entry_);
     response->SetBool("touchEnabled", native_touch_ && native_touch_->enabled());
     response->SetBool("touchContactHeld", native_touch_ && native_touch_->held());
+    // A <select>'s open list: where in the view it is drawn, in CSS pixels.
+    if (show_popup_) {
+      auto list = CefDictionaryValue::Create();
+      list->SetInt("x", popup_rect_.x);
+      list->SetInt("y", popup_rect_.y);
+      list->SetInt("width", popup_rect_.width);
+      list->SetInt("height", popup_rect_.height);
+      response->SetDictionary("openList", list);
+    }
     Complete(id, true, "", Json(response));
   } else if (command == "locator") {
     const auto selector = suitecut::InboundDisplay(suitecut::InboundString(message, "selector"));
