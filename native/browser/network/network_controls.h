@@ -824,7 +824,9 @@ class NetworkControls {
     if (!*alive || disposed_) return;
     preflights_->Tick(now);
     if (!*alive || disposed_) return;
+    const auto waiting = deferred_.size();
     SettleDeferred();
+    if (deferred_.size() != waiting) Told("time", "", {{"now", std::to_string(now)}});
     request_extras_->Tick(now);
     if (!*alive || disposed_) return;
     response_extras_->Tick(now);

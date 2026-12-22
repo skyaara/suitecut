@@ -98,6 +98,15 @@ struct NetworkControlsView {
     const auto& bodies = c.bodies_->publication();
     return bodies.QueuedCursor() - bodies.PublishedCursor();
   }
+  // Requests that are over and that the engine's timer lets go.
+  static bool LetsGo(const NetworkControls& c) {
+    return !c.preflights_->pending() &&
+           std::any_of(c.deferred_.begin(), c.deferred_.end(), [&](const auto& id) {
+             return std::none_of(c.paused_.begin(), c.paused_.end(), [&](const auto& pause) {
+               return pause.second.request.logical_id == id;
+             });
+           });
+  }
   static bool Holds(const NetworkControls& c) { return c.preflights_->pending(); }
   static std::set<std::string> Sessions(const NetworkControls& c) { return c.sessions_; }
   static std::set<std::string> FrameSessions(const NetworkControls& c) { return c.frame_sessions_; }
@@ -1376,6 +1385,7 @@ struct World {
         Push("renderer " + frame_session, {.kind = Kind::Crashes, .session = frame_session});
       });
     if (scene.ends && worker == 'w') add("page   ends the worker", [this] { EndWorker(); });
+    if (View::LetsGo(*engine)) add("time   the engine's timer runs", [this] { engine->Tick(now); });
     if (scene.time && lines.empty() && replies.empty() && reads.empty() && !waits)
       add("time   half a minute passes", [this] {
         ++waits;
@@ -2641,7 +2651,7 @@ redirected, answered from the network or without it, asked for a login, called o
 left; a body is read, is not there, or takes its time; a page goes back; a page or a
 frame shows another document, a frame is removed, moves to another process or loses its
 process; a worker ends; the host sets or removes a route, continues, aborts or fulfills;
-Chromium's replies come late; and half a minute passes.
+Chromium's replies come late; the engine's timer runs; and half a minute passes.
 
 )";
   std::vector<std::vector<std::string>> rows{

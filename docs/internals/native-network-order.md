@@ -164,7 +164,7 @@ redirected, answered from the network or without it, asked for a login, called o
 left; a body is read, is not there, or takes its time; a page goes back; a page or a
 frame shows another document, a frame is removed, moves to another process or loses its
 process; a worker ends; the host sets or removes a route, continues, aborts or fulfills;
-Chromium's replies come late; and half a minute passes.
+Chromium's replies come late; the engine's timer runs; and half a minute passes.
 
 | Scene                                  | States searched | Walks | Steps  | Failures |
 | -------------------------------------- | --------------- | ----- | ------ | -------- |
@@ -172,59 +172,59 @@ Chromium's replies come late; and half a minute passes.
 | two fetches                            | 619             | 1500  | 20849  | 0        |
 | the page navigates                     | 539             | 1500  | 27528  | 0        |
 | the page navigates twice               | 704             | 1500  | 27765  | 0        |
-| a routed page navigates                | 637             | 1500  | 58988  | 0        |
+| a routed page navigates                | 637             | 1500  | 59017  | 0        |
 | a page with a frame navigates          | 625             | 1500  | 19503  | 0        |
 | a page with a worker navigates         | 617             | 1500  | 20358  | 0        |
-| a routed fetch                         | 676             | 1500  | 28408  | 0        |
+| a routed fetch                         | 676             | 1500  | 28396  | 0        |
 | a route is set and removed             | 718             | 1500  | 49690  | 0        |
 | two logins in a row                    | 428, all        | none  | 1162   | 0        |
 | a login after a while                  | 318, all        | none  | 618    | 0        |
 | the page leaves at a login             | 216, all        | none  | 444    | 0        |
-| a preflight beside a request           | 758             | 1500  | 21285  | 0        |
+| a preflight beside a request           | 758             | 1500  | 21784  | 0        |
 | a fetch that needs a login             | 820             | 1500  | 20061  | 0        |
-| a routed fetch without logins          | 632             | 1500  | 24930  | 0        |
-| a preflight without logins             | 711             | 1500  | 25041  | 0        |
+| a routed fetch without logins          | 632             | 1500  | 24913  | 0        |
+| a preflight without logins             | 711             | 1500  | 25036  | 0        |
 | a page comes back                      | 514             | 1500  | 32896  | 0        |
-| a routed page comes back               | 759             | 1500  | 43110  | 0        |
-| a redirect to itself                   | 933             | 1500  | 23610  | 0        |
+| a routed page comes back               | 759             | 1500  | 43274  | 0        |
+| a redirect to itself                   | 933             | 1500  | 23779  | 0        |
 | a route is set during redirects        | 4679, all       | none  | 10827  | 0        |
 | a frame navigates on                   | 8262, all       | none  | 24112  | 0        |
 | a frame goes during a cached redirect  | 2589, all       | none  | 5608   | 0        |
 | a worker ends during a cached redirect | 727, all        | none  | 1294   | 0        |
 | a cached redirect without logins       | 653, all        | none  | 1146   | 0        |
 | a frame leaves after a redirect        | 1345, all       | none  | 3020   | 0        |
-| a routed frame navigates on            | 641             | 1500  | 27934  | 0        |
+| a routed frame navigates on            | 641             | 1500  | 27973  | 0        |
 | a frame leaves the page's process      | 891             | 1500  | 36521  | 0        |
 | a frame asks before its document       | 566             | 1500  | 24133  | 0        |
 | a frame's document is late             | 807             | 1500  | 31296  | 0        |
 | a post                                 | 515             | 1500  | 24869  | 0        |
 | two posts                              | 556             | 1500  | 30615  | 0        |
-| a routed post                          | 510             | 1500  | 30528  | 0        |
+| a routed post                          | 510             | 1500  | 30565  | 0        |
 | a worker's post                        | 642             | 1500  | 18266  | 0        |
 | a frame's post                         | 513             | 1500  | 16679  | 0        |
 | a frame posts and navigates            | 509             | 1500  | 19065  | 0        |
 | a preflight                            | 1065            | 1500  | 16653  | 0        |
-| a routed preflight                     | 777             | 1500  | 29558  | 0        |
+| a routed preflight                     | 777             | 1500  | 29709  | 0        |
 | a worker                               | 917             | 1500  | 18762  | 0        |
-| a routed worker                        | 665             | 1500  | 20654  | 0        |
-| a worker's preflight                   | 6096, all       | none  | 11697  | 0        |
+| a routed worker                        | 665             | 1500  | 20674  | 0        |
+| a worker's preflight                   | 6118, all       | none  | 11885  | 0        |
 | a frame                                | 580             | 1500  | 17460  | 0        |
 | a frame with a process                 | 626             | 1500  | 15016  | 0        |
-| a routed frame                         | 590             | 1500  | 18897  | 0        |
+| a routed frame                         | 590             | 1500  | 18920  | 0        |
 | a frame navigates                      | 758             | 1500  | 16195  | 0        |
 | a frame navigates twice                | 603             | 1500  | 23794  | 0        |
 | a frame comes back                     | 498             | 1500  | 20172  | 0        |
-| a routed frame navigates               | 470             | 1500  | 24890  | 0        |
+| a routed frame navigates               | 470             | 1500  | 24832  | 0        |
 | a frame's worker                       | 898             | 1500  | 15963  | 0        |
 | a worker whose frame navigates         | 634             | 1500  | 20975  | 0        |
-| a frame's routed worker                | 669             | 1500  | 22610  | 0        |
-| everything on a page                   | none            | 1500  | 110480 | 0        |
-| everything on a routed page            | none            | 1500  | 99007  | 0        |
-| everything in a frame                  | none            | 1500  | 40190  | 0        |
-| everything in a routed frame           | none            | 1500  | 27759  | 0        |
-| everything in a worker                 | none            | 1500  | 43004  | 0        |
-| everything in a routed worker          | none            | 1500  | 34512  | 0        |
-| everything in a frame's worker         | none            | 1500  | 26445  | 0        |
+| a frame's routed worker                | 669             | 1500  | 22563  | 0        |
+| everything on a page                   | none            | 1500  | 110763 | 0        |
+| everything on a routed page            | none            | 1500  | 99126  | 0        |
+| everything in a frame                  | none            | 1500  | 40382  | 0        |
+| everything in a routed frame           | none            | 1500  | 27849  | 0        |
+| everything in a worker                 | none            | 1500  | 42912  | 0        |
+| everything in a routed worker          | none            | 1500  | 35106  | 0        |
+| everything in a frame's worker         | none            | 1500  | 26473  | 0        |
 
 ## What Chromium was seen to do
 
