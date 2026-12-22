@@ -592,6 +592,14 @@ void reader_resync(Service& service) {
   host.call("tabs.close", Json{{"page", page}});
 }
 
+// The last command of a kind the session sent the engine.
+Json last_command(const Service& service, const std::string& kind) {
+  Json found;
+  for (const auto& command : service.commands())
+    if (command.at("command") == Json(kind)) found = command;
+  return found;
+}
+
 #ifdef __APPLE__
 // A view's receiving end: a bootstrap name checked in, as an app does.
 class Receiver {
@@ -634,14 +642,6 @@ class Receiver {
   std::string name_;
   mach_port_t port_ = MACH_PORT_NULL;
 };
-
-// The last command of a kind the session sent the engine.
-Json last_command(const Service& service, const std::string& kind) {
-  Json found;
-  for (const auto& command : service.commands())
-    if (command.at("command") == Json(kind)) found = command;
-  return found;
-}
 
 // view.attach's scale, fps and format, and view.resize's scale.
 void view_options(Service& service) {
