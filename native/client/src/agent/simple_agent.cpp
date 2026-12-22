@@ -412,6 +412,15 @@ Json::array SimpleAgent::dialogs(Deadline deadline) {
     return {};  // A backend without a dialog list.
   }
 }
+Json SimpleAgent::unread(Json& out, const std::string& code, const std::string& message,
+                         Deadline deadline) {
+  auto open = dialogs(deadline);
+  if (open.empty()) return failure(code, message);
+  out["dialogs"] = std::move(open);
+  return Json{{"code", "dialogOpen"},
+              {"message", "A dialog is open and the page waits for its answer"},
+              {"recovery", "Answer it with the dialog action, then observe."}};
+}
 Json SimpleAgent::resolve(const std::string& alias) const {
   const auto found = refs_.find(alias);
   if (found == refs_.end())
@@ -495,7 +504,20 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
       }
     }
   };
-  auto tree = read(frame ? "frame_snapshot" : "snapshot", fields);
+  Json tree;
+  try {
+    tree = read(frame ? "frame_snapshot" : "snapshot", fields);
+  } catch (const std::exception&) {
+    // The read waited for the part it was asked for. Say so where that is all that was missing.
+    bool missing = false;
+    try {
+      missing = fields.contains("selector") && !matches(fields, Clock::now() + Timeout{500});
+    } catch (const std::exception&) {
+    }
+    if (!missing) throw;
+    throw std::runtime_error("Nothing on the page matches the scope " +
+                             fields.at("selector").dump());
+  }
   // Public document metadata only; no hidden task state or grader inspection.
   auto url = read("get", Json{{"kind", "url"}});
   auto title = read("get", Json{{"kind", "title"}});
@@ -579,8 +601,25 @@ Json SimpleAgent::observe(const Json& args, Deadline deadline) {
   out["title"] = std::move(title);
   return out;
 }
-Json SimpleAgent::observed_scope() const {
+int SimpleAgent::matches(const Json& scope, Deadline deadline) {
+  Json target{{"kind", "css"}, {"value", scope.at("selector")}};
+  for (const auto* name : {"frame", "framePath"})
+    if (scope.contains(name)) target[name] = scope.at(name);
+  return static_cast<int>(
+      invoke("get", Json{{"kind", "count"}, {"target", std::move(target)}}, deadline).as_int());
+}
+Json SimpleAgent::standing_scope(Deadline deadline) {
   auto scope = reader_.scope;
+  if (!scope.contains("selector")) return scope;
+  try {
+    if (!matches(scope, deadline)) scope.as_object().erase("selector");
+  } catch (const std::exception&) {
+    // The read that follows says what is the matter.
+  }
+  return scope;
+}
+Json SimpleAgent::observed_scope(Deadline deadline) {
+  auto scope = standing_scope(deadline);
   if (scope.contains("selector")) {
     scope["scope"] = scope.at("selector");
     scope.as_object().erase("selector");
@@ -699,7 +738,9 @@ void SimpleAgent::quiet(bool link, Deadline deadline, bool again) {
     }
   }
 }
-void SimpleAgent::fresh(Json& out, Deadline deadline) { fresh(out, deadline, observed_scope()); }
+void SimpleAgent::fresh(Json& out, Deadline deadline) {
+  fresh(out, deadline, observed_scope(deadline));
+}
 void SimpleAgent::fresh(Json& out, Deadline deadline, const Json& scope) {
   // A page a dialog has stopped cannot be read either: say so instead of waiting for it.
   if (auto open = dialogs(deadline); !open.empty()) {
@@ -726,7 +767,7 @@ void SimpleAgent::fresh(Json& out, Deadline deadline, const Json& scope) {
       out["error"]["alternatives"] = std::move(alternatives);
     }
   } catch (const std::exception& error) {
-    out["observationError"] = failure("observationFailed", error.what());
+    out["observationError"] = unread(out, "observationFailed", error.what(), deadline);
   }
 }
 bool SimpleAgent::condition(const Json& args, Deadline deadline) {
@@ -751,8 +792,9 @@ bool SimpleAgent::condition(const Json& args, Deadline deadline) {
         read("innerText").as_string().find(args.at("text").as_string()) == std::string::npos)
       return false;
   } else if (args.contains("text")) {
-    const bool framed = reader_.scope.contains("frame") || reader_.scope.contains("framePath");
-    const auto tree = invoke(framed ? "frame_snapshot" : "snapshot", reader_.scope, deadline);
+    const auto scope = standing_scope(deadline);
+    const bool framed = scope.contains("frame") || scope.contains("framePath");
+    const auto tree = invoke(framed ? "frame_snapshot" : "snapshot", scope, deadline);
     const auto needle = args.at("text").as_string();
     bool found = false;
     preorder(tree, [&](const Json& node) {
@@ -766,8 +808,9 @@ bool SimpleAgent::condition(const Json& args, Deadline deadline) {
   }
   if (args.contains("changed") && args.at("changed").as_bool()) {
     require(!reader_.baseline.is_null(), "Observe before waiting for a changed snapshot");
-    const bool framed = reader_.scope.contains("frame") || reader_.scope.contains("framePath");
-    if (strip_refs(invoke(framed ? "frame_snapshot" : "snapshot", reader_.scope, deadline)) ==
+    const auto scope = standing_scope(deadline);
+    const bool framed = scope.contains("frame") || scope.contains("framePath");
+    if (strip_refs(invoke(framed ? "frame_snapshot" : "snapshot", scope, deadline)) ==
         reader_.baseline)
       return false;
   }
@@ -797,7 +840,8 @@ Json SimpleAgent::wait(const Json& args, Deadline deadline, bool observation) {
       std::this_thread::sleep_for(std::min(Timeout{50}, left));
     }
   } catch (const std::exception& error) {
-    out["error"] = failure("conditionUnconfirmed", error.what());
+    out["error"] = unread(out, "conditionUnconfirmed", error.what(), deadline);
+    if (out.contains("dialogs")) return out;
   }
   if (observation) fresh(out, deadline);
   return out;
@@ -836,7 +880,7 @@ Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only) {
       out["delivered"] = true;
       out["execution"] = "completed";
     } catch (const std::exception& error) {
-      out["error"] = failure("readFailed", error.what());
+      out["error"] = unread(out, "readFailed", error.what(), deadline);
     }
     return out;
   }
@@ -1158,7 +1202,7 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
         // Reading again gives the ref to the element that took the place of the one that left,
         // if exactly one did.
         try {
-          observe(observed_scope(), action_deadline);
+          observe(observed_scope(action_deadline), action_deadline);
         } catch (const std::exception&) {
           std::rethrow_exception(original);
         }
@@ -1190,7 +1234,8 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
       } catch (const std::exception& error) {
         out["ok"] = false;
         out["effect"] = "unconfirmed";
-        out["error"] = failure("conditionUnconfirmed", error.what());
+        out["error"] = unread(out, "conditionUnconfirmed", error.what(), deadline);
+        if (out.contains("dialogs")) return out;
       }
     }
   } catch (const std::exception& error) {
@@ -1533,9 +1578,11 @@ Json SimpleAgent::call(const std::string& tool, const Json& args) {
     }
     return result;
   } catch (const std::exception& error) {
-    return Json{{"ok", false},
-                {"error", failure("invalidRequest", error.what())},
-                {"completion", "unverified"}};
+    Json out{{"ok", false}, {"completion", "unverified"}};
+    out["error"] = tool == "observe"
+                       ? unread(out, "invalidRequest", error.what(), Clock::now() + Timeout{1000})
+                       : failure("invalidRequest", error.what());
+    return out;
   }
 }
 }  // namespace suitecut

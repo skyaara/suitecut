@@ -526,6 +526,21 @@ int main() {
                 outline.dump().find("nested-password") == std::string::npos &&
                 outline.dump().find("typed-value") == std::string::npos,
             "Outline exposed a field's contents");
+      const auto grid_cell = [](const char* ref, bool focusable) {
+        Json node{{"role", "gridcell"}, {"name", "Q4 Cloud"}, {"text", "$11,000"}, {"ref", ref}};
+        if (focusable) node["focusable"] = true;
+        return node;
+      };
+      check(outline_observation(
+                Json::array{
+                    Json{{"role", "grid"},
+                         {"name", "Budget"},
+                         {"children", Json::array{grid_cell("e1", true), grid_cell("e2", false)}}}})
+                    .at("outline") == Json("- grid \"Budget\"\n"
+                                           "  - gridcell \"Q4 Cloud\" [ref=e1]\n"
+                                           "    - text \"$11,000\"\n"
+                                           "  - text \"$11,000\""),
+            "A cell that takes the focus is a control and still shows what is in it");
       suitecut::OutlineOptions lean;
       lean.interactive = true;
       lean.urls = true;

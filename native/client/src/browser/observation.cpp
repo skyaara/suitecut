@@ -712,6 +712,9 @@ Json outline_observation(const Json& forest, const OutlineOptions& options) {
       last_control = &names.back();
       if (!names.back().empty()) inner.said = &names.back();
       if (on(node, "select")) inner.select = inner.item;
+      // What it shows, where its name says something else: the amount in a cell labelled by its
+      // row, the count on a bell named "Notifications".
+      if (!own.empty() && !frame.draft && !holds_value(node)) say(own, inner, self);
     } else if (role == "heading" && !(name.empty() && squeezed(own).empty())) {
       if (name.empty()) name = squeezed(own);
       std::string line = "heading ";

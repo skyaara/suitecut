@@ -33,7 +33,7 @@ Agents:
     left out.
   - `observe` over MCP, and the CLI's `snapshot`, return the whole page the first
     time, and then what changed since the agent last read it in that form, and `notShown` counts the lines left
-    out. **Changed default:** `delta:false`, or `snapshot --outline`, reads the
+    out. **Changed default:** `delta:false`, or `snapshot --full`, reads the
     whole page again. A search in between no longer makes the next reply whole,
     and what a code script reads does not count as read by its agent.
   - A `<select>` has its options on one line, without refs, and says what is
@@ -42,6 +42,22 @@ Agents:
   - A line break inside a JSON string is `\n`, not `\u000a`.
   - `help GROUP` prints the tools as TypeScript, half as long as their schemas,
     which `tools GROUP` still prints.
+  - **Changed:** the CLI's `snapshot --full` is the whole page as an outline.
+    What it was, the JSON tree with every property, is `snapshot --detail`.
+- An open dialog no longer costs an agent's command its whole time limit. The
+  engine ends every command that waits for the page as the dialog opens, and
+  refuses new ones, with the code `dialogOpen`. The CLI and MCP turn this on; in
+  the SDK it is `LaunchOptions::dialogs_end_commands`, off by default. A click
+  that opens one answers in 0.1 seconds instead of 4.6, and a look, a wait or
+  an answer that meets the next dialog names it instead of timing out.
+- After an action or during a wait, the part of the page last looked at may be
+  gone: a dialog that closed, a panel that was replaced. The whole page is read
+  then; it used to be waited for until the time limit. An `observe` whose
+  `scope` matches nothing says so.
+- A grid's cell with a `tabindex` is a control with a ref, and a control whose
+  name and text differ shows both.
+- A `fill` that runs out of time while its own check of the field is running
+  waits a moment for the answer, so it can say that nothing was sent.
 - A sequence takes `get`, `read` and `tabs` steps, and so does `batch`.
 - Options inside an `<optgroup>` are in observations, ARIA snapshots and role
   locators. A closed `<select>` draws no group, so each was taken for hidden

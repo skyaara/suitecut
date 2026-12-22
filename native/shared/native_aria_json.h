@@ -81,7 +81,7 @@ inline constexpr char kSuiteCutNativeAriaJSON[] =
             if (options.mode === 'ai') {
                 if (actual.inputType !== undefined)
                     node.inputType = actual.inputType;
-                for (const key of ['readOnly', 'editable', 'select'])
+                for (const key of ['readOnly', 'editable', 'select', 'focusable'])
                     if (actual[key] !== undefined)
                         node[key] = actual[key];
             }

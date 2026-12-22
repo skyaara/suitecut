@@ -167,7 +167,7 @@ int main() {
       reply.as_object().erase("status");
       reply["results"] = Json::array{done, told, done};
       reply["observation"] = observation;
-      auto brief = brief_reply(reply, "snapshot --outline");
+      auto brief = brief_reply(reply, "snapshot --full");
       check(
           brief == Json{{"ok", true},
                         {"steps", 3},
@@ -180,7 +180,7 @@ int main() {
                               {"title", "X"},
                               {"untrustedWebsiteData", true},
                               {"notShown",
-                               "12 lines are as you last read them; snapshot --outline shows the "
+                               "12 lines are as you last read them; snapshot --full shows the "
                                "whole page"}}}},
           "A brief reply keeps what says nothing or loses what does");
       auto opened = done;

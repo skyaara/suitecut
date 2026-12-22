@@ -84,10 +84,12 @@ bool observation_option(const std::vector<std::string>& words, std::size_t& at, 
     if (at + 1 >= words.size()) throw std::invalid_argument("Missing value for " + words[at]);
     return words[++at];
   };
-  if (word == "--full" || word == "--compact" || word == "--outline") {
-    options["format"] = word.substr(2);
+  if (word == "--full" || word == "--outline") {
     // Asked for by name, the outline is the whole of it.
-    if (word == "--outline" && !options.contains("delta")) options["delta"] = false;
+    options["format"] = "outline";
+    if (!options.contains("delta")) options["delta"] = false;
+  } else if (word == "--detail" || word == "--compact") {
+    options["format"] = word == "--detail" ? "full" : "compact";
   } else if (word == "--interactive" || word == "--urls" || word == "--delta" || word == "--boxes")
     options[word.substr(2)] = true;
   else if (word == "--scope" || word == "--frame")
@@ -216,7 +218,7 @@ std::string cli_help() {
          "Then:  suitecut-native-control --session NAME COMMAND [ARGS]\n"
          "Core commands:\n"
          "  snapshot [--interactive] [--urls] [--scope CSS] [--find TEXT] [--frame ID]\n"
-         "           [--outline|--compact|--full] [--boxes]\n"
+         "           [--full|--compact|--detail] [--boxes]\n"
          "  find TEXT | click REF | click X Y | dblclick REF | dblclick X Y\n"
          "  fill REF TEXT | type REF TEXT | clear REF | hover REF | focus REF\n"
          "  check REF | uncheck REF | select REF VALUE... | press KEY [REF]\n"
@@ -241,7 +243,8 @@ std::string cli_help() {
          "control, heading, landmark and text. A control's line ends in [ref=eN]; pass eN.\n"
          "The first snapshot is the whole page. Later ones are what changed since you last read\n"
          "it (+ new lines, - gone lines, and the unmarked lines they sit inside), with a count\n"
-         "of the lines not shown and how to see them. --full and --compact are JSON.\n"
+         "of the lines not shown. --full is the whole page again; --compact and --detail are JSON,\n"
+         "several times longer, --detail with every node and property.\n"
          "--interactive leaves out text, except around controls that read the same;\n"
          "--find keeps matching lines and their containers.\n"
          "Output: one JSON line. --text is for reading: the outline follows as plain text, and\n"

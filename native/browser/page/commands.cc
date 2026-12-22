@@ -19,6 +19,18 @@ bool ReadsNoDomWorld(const std::string& command) {
   return commands.contains(command);
 }
 
+// Whether a command waits for the page itself: for its script, for it to take input or to load. A
+// page an open dialog has stopped does none of that until the dialog is answered.
+bool WaitsForPage(const std::string& command) {
+  static const std::set<std::string_view> commands{
+      "evaluate",       "queryEvaluate",      "locator",        "form",
+      "handle",         "snapshotReferences", "waitFor",        "input",
+      "navigate",       "navigateFrame",      "reload",         "historyBack",
+      "historyForward", "waitLoadState",      "waitNavigation", "waitFrameNavigation",
+  };
+  return commands.contains(command);
+}
+
 bool ElementState(const std::string& state) {
   static const std::set<std::string_view> states{"attached", "detached", "visible", "hidden",
                                                  "enabled",  "disabled", "checked", "editable"};
@@ -328,6 +340,17 @@ auto Source::Command(const std::string& line) -> void {
   if (command == "evaluate" || command == "queryEvaluate" || command == "locator" ||
       command == "input" || command == "form")
     network_publication_operations_.insert(id);
+  const bool waits = WaitsForPage(command) && !handle_disposal_control;
+  if (waits) page_waits_.insert(id);
+  // Input still goes by: a person's keys and mouse at a viewer. A navigation, or a wait for one,
+  // leaves the dialog behind.
+  if (waits && dialogs_ && dialogs_->Stops() &&
+      (command == "evaluate" || command == "queryEvaluate" || command == "locator" ||
+       command == "form" || command == "handle" || command == "snapshotReferences" ||
+       command == "waitFor")) {
+    DialogStopped(id);
+    return;
+  }
   if (!PrepareSnapshotReferenceScope(id, message)) return;
   if (message->HasKey("locatorHandlerOrigin")) {
     double cap = 0;

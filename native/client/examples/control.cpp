@@ -515,7 +515,7 @@ int main(int argc, char** argv) {
     options.events = events < 0 ? reads_events : events == 1;
     // An agent answers a page's alert, confirm or prompt with the dialog action; the engine
     // holds each one for it rather than answering by itself.
-    options.hold_dialogs = true;
+    options.hold_dialogs = options.dialogs_end_commands = true;
     if (!options.cdp_endpoint.empty() && options.backend == suitecut::BrowserBackend::cef)
       throw std::invalid_argument("--connect requires the chromium or firefox backend");
     std::shared_ptr<suitecut::CredentialVault> vault;
@@ -687,7 +687,7 @@ int main(int argc, char** argv) {
       if (text_output && output.empty() && (tool == "act" || tool == "wait" || tool == "observe") &&
           reply.is_object() && reply.contains("result"))
         reply["result"] =
-            suitecut::control::brief_reply(std::move(reply["result"]), "snapshot --outline");
+            suitecut::control::brief_reply(std::move(reply["result"]), "snapshot --full");
       std::string outline;
       const bool outlined = text_output && reply.is_object() && reply.contains("result") &&
                             take_outline(reply["result"], outline);

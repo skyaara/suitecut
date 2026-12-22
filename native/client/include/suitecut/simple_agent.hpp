@@ -105,6 +105,9 @@ class SimpleAgent {
             Deadline deadline);
   // The active page's dialogs that wait for an answer.
   Json::array dialogs(Deadline deadline);
+  // Why the page could not be read. Where an open dialog has stopped it, that is the reason, and
+  // the dialog goes into |out|.
+  Json unread(Json& out, const std::string& code, const std::string& message, Deadline deadline);
   Json resolve(const std::string& alias) const;
   void on_page(int page);
   void look(const Json& form);
@@ -119,7 +122,12 @@ class SimpleAgent {
   void settle(bool link, Deadline deadline, Json& result);
   void quiet(bool link, Deadline deadline, bool again = false);
   // The arguments that observe the same part of the page as the last observation did.
-  Json observed_scope() const;
+  // How many elements a scope's selector matches now.
+  int matches(const Json& scope, Deadline deadline);
+  // The part of the page last looked at, or all of it once that part is gone: a dialog that
+  // closed, a panel that was replaced, another page. As a snapshot takes it, and as observe does.
+  Json standing_scope(Deadline deadline);
+  Json observed_scope(Deadline deadline);
   Json present(Json result, const Json& arguments);
   AgentDriver& driver_;
   std::uint64_t next_alias_ = 1;

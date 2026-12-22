@@ -18,9 +18,9 @@ int main() {
   assert(failed.not_sent && failed.timed_out && failed.code == "covered");
   // Its own script may have changed the page while it runs, and not once it answered.
   outcomes.InPage(2, true);
-  assert(!outcomes.Failed(2, "", true).not_sent);
+  assert(!outcomes.Failed(2, "", true).not_sent && outcomes.Undecided(2));
   outcomes.InPage(2, false);
-  assert(outcomes.Failed(2, "", true).not_sent);
+  assert(outcomes.Failed(2, "", true).not_sent && !outcomes.Undecided(2));
   // A second Began, as a retry makes, does not forget what was sent.
   outcomes.Sent(2);
   outcomes.Began(2);

@@ -67,6 +67,17 @@ auto Source::LocatorTimeout(int id) -> std::string {
          (locator_waits_.contains(id) ? "\n - waiting for " + locator_waits_[id] : "");
 }
 
+auto Source::DialogStopped(int id) -> void {
+  action_outcomes_.Code(id, "dialogOpen");
+  Complete(id, false, "A dialog is open and the page waits for its answer");
+}
+
+auto Source::DialogOpened() -> void {
+  if (!dialogs_ || !dialogs_->Stops()) return;
+  const std::vector<int> waiting(page_waits_.begin(), page_waits_.end());
+  for (const int id : waiting) DialogStopped(id);
+}
+
 auto Source::Complete(int id, bool ok, const std::string& error, const std::string& json) -> void {
   // Deadlines noticed mid-step say only "timed out"; keep the call log so
   // the caller still learns what the action was waiting for.
@@ -160,6 +171,7 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
     if (failed.timed_out) failure->SetBool("timedOut", true);
     if (failed.not_sent) failure->SetString("input", "notSent");
   }
+  page_waits_.erase(id);
   const bool bookkeeping = bookkeeping_operations_.erase(id) > 0;
   if (!operations_.Finish(id)) return;
   // The page may hide once the grace after its last command ends. A body
@@ -404,6 +416,10 @@ auto Source::Deadlines() -> void {
     // one-second watchdog and remains immediately cancellable.
     const auto first = first_observations_.find(id);
     if (first != first_observations_.end() && Now() < first->second) continue;
+    // A script that may change the page answers within a moment, and its answer says whether it
+    // did. Without it the action could only be called uncertain. A client waits 100 ms longer than
+    // it asked for.
+    if (action_outcomes_.Undecided(id) && Now() < operations_.Get(id)->deadline_ms + 60) continue;
     const auto observed = expect_results_.find(id);
     if (observed != expect_results_.end()) {
       const auto snapshot = observed->second;

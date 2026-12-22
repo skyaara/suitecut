@@ -40,11 +40,20 @@ const char* const fixture = R"HTML(<!doctype html><meta charset="utf-8"><title>A
 <button id="ask">Ask</button>
 <button id="later">Later</button>
 <button id="gone">Gone</button>
+<button id="unfold">Open</button><div id="host"></div>
+<button id="twice">Twice</button>
+<table role="grid" aria-label="Budget"><tr><td role="gridcell" id="cell" tabindex="0"
+aria-label="Q4 Cloud">$11,000</td><td role="gridcell">Input</td></tr></table>
 <script>
 window.seen=[];
+unfold.onclick=()=>{host.innerHTML='<div role="dialog" aria-label="Edit"><button>Save</button></div>';
+host.querySelector('button').onclick=()=>{host.innerHTML='<p>Saved it</p>'}};
 for (const type of ['pointerdown','click','keydown','beforeinput','input','change'])
   addEventListener(type,e=>seen.push(type+':'+(e.target.id||e.target.tagName)),true);
 ask.onclick=()=>{window.answer=confirm('Sure?')};
+twice.onclick=async()=>{const n=prompt('Which?');await fetch('data:,x');alert('Done '+n);
+window.answer=n};
+cell.ondblclick=()=>{window.answer='edited'};
 later.onclick=()=>setTimeout(()=>{window.answer=confirm('Later?')},150);
 </script>)HTML";
 }  // namespace
@@ -75,7 +84,7 @@ int main(int argc, char** argv) {
     const auto url = "file://" + (out / "actions.html").string();
     suitecut::LaunchOptions options;
     options.executable = argv[1];
-    options.hold_dialogs = engine;
+    options.hold_dialogs = options.dialogs_end_commands = engine;
     options.backend = engine                  ? suitecut::BrowserBackend::cef
                       : backend == "chromium" ? suitecut::BrowserBackend::chromium
                                               : suitecut::BrowserBackend::firefox;
@@ -173,6 +182,38 @@ int main(int argc, char** argv) {
                 page.evaluate("document.getElementById('name').value") == Json("Ada"),
             done);
 
+      // A part of the page that an action removes: the reply shows the page, not a time limit.
+      const auto part = [&](const char* scope) {
+        act("click", "Open", Json::object{}, 5000);
+        return agent.call("observe",
+                          Json{{"format", "outline"}, {"scope", scope}, {"timeoutMs", 1500}});
+      };
+      outline = part("[role=dialog]").at("outline").as_string();
+      auto left = agent.call("act", Json{{"action", "click"},
+                                         {"ref", ref("Save")},
+                                         {"response", "outline"},
+                                         {"timeoutMs", 5000}});
+      check("after an action the reply shows the page once the part looked at is gone",
+            left.contains("observation") &&
+                left.at("observation").at("outline").as_string().find("Saved it") !=
+                    std::string::npos,
+            left);
+      outline = observed();
+      outline = part("[role=dialog]").at("outline").as_string();
+      left = agent.call(
+          "act", Json{{"actions", Json::array{Json{{"action", "click"}, {"ref", ref("Save")}},
+                                              Json{{"action", "wait"}, {"text", "Saved it"}}}},
+                      {"timeoutMs", 5000}});
+      check("and a wait looks for its text there", left.at("ok") == Json(true), left);
+      outline = observed();
+      const auto nowhere = part("#nowhere");
+      check("a scope that matches nothing is said to match nothing",
+            nowhere.at("ok") == Json(false) && nowhere.at("error").at("message").as_string().find(
+                                                   "matches the scope") != std::string::npos,
+            nowhere);
+      outline = observed();
+      page.evaluate("host.innerHTML='';seen=[]");
+
       if (engine) {
         // A dialog the action opened stops the page inside the action's own handler.
         const auto asked = act("click", "Ask", Json::object{}, 1500);
@@ -207,6 +248,51 @@ int main(int argc, char** argv) {
         done = act("click", "Plain", Json::object{}, 5000);
         check("after the answer the page takes input again", done.at("delivered") == Json(true),
               done);
+        // Nothing waits out its time behind a dialog: the click that opens one, the look after
+        // the answer that opens the next, a look of its own and a wait all say so as it opens.
+        const auto timed = [](const std::function<Json()>& run) {
+          const auto from = std::chrono::steady_clock::now();
+          auto answer = run();
+          answer["ms"] = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now() - from)
+                             .count();
+          return answer;
+        };
+        const auto names = [](const Json& answer, const char* error, const char* message) {
+          return answer.contains(error) && answer.at(error).at("code") == Json("dialogOpen") &&
+                 answer.at("dialogs").at(0).at("message") == Json(message) &&
+                 answer.at("ms").as_int() < 4000;
+        };
+        const auto first = timed([&] { return act("click", "Twice", Json::object{}, 15000); });
+        check("a click that opens a dialog answers as it opens", names(first, "error", "Which?"),
+              first);
+        const auto reply = timed([&] {
+          return agent.call("act", Json{{"action", "dialog"},
+                                        {"accept", true},
+                                        {"promptText", "v5"},
+                                        {"timeoutMs", 15000}});
+        });
+        check("an answer the page follows with another dialog does not wait it out",
+              reply.at("ok") == Json(true) && reply.at("ms").as_int() < 4000, reply);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        const auto look = timed([&] { return agent.call("observe", Json{{"timeoutMs", 15000}}); });
+        check("a look at a stopped page names the dialog", names(look, "error", "Done v5"), look);
+        const auto held =
+            timed([&] { return agent.call("wait", Json{{"text", "x"}, {"timeoutMs", 15000}}); });
+        check("and so does a wait", names(held, "error", "Done v5"), held);
+        agent.call("act", Json{{"action", "dialog"}, {"accept", true}, {"response", "none"}});
+        page.wait_for_function("window.answer==='v5'");
+        outline = observed();
+        check("a grid's cell that takes the focus has a ref and shows its value",
+              outline.find("gridcell \"Q4 Cloud\" [ref=") != std::string::npos &&
+                  outline.find("text \"$11,000\"") != std::string::npos &&
+                  outline.find("gridcell \"Input\"") == std::string::npos,
+              Json(outline));
+        done = act("doubleclick", "Q4 Cloud", Json::object{}, 5000);
+        check(
+            "and can be double-clicked",
+            done.at("delivered") == Json(true) && page.evaluate("window.answer") == Json("edited"),
+            done);
       }
     }
     browser.close();

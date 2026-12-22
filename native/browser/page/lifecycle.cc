@@ -275,6 +275,7 @@ auto Source::OnJSDialog(CefRefPtr<CefBrowser> browser, const CefString& origin, 
   if (dialogs_ && dialogs_->Show(name, origin, message, default_value, callback, Now())) {
     suppress = false;
     WakeDeadlines();
+    DialogOpened();
     return true;
   }
   suppress = true;
@@ -486,9 +487,11 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
   CredentialPrepare();
   // --suitecut-dialogs=hold: a dialog waits for the dialog command's answer whether or not a
   // client subscribes, for a program that asks what is open instead of listening.
-  static const bool hold_dialogs = [] {
+  // hold-end: and it ends the commands that wait for the page, for a program that has no other
+  // thread to answer from (SuiteCutDialogControls::Stops).
+  static const std::string held = [] {
     const auto line = CefCommandLine::GetGlobalCommandLine();
-    return line && line->GetSwitchValue("suitecut-dialogs") == "hold";
+    return line ? line->GetSwitchValue("suitecut-dialogs").ToString() : std::string();
   }();
   dialogs_ = std::make_unique<SuiteCutDialogControls>(
       [this](Dict event) {
@@ -504,7 +507,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
           if (event == name) waiters.push_back(id);
         for (const int id : waiters) Complete(id, true, "", json);
       },
-      hold_dialogs);
+      held == "hold" || held == "hold-end", held == "hold-end");
   PersonPromptsCreate();
   sockets_ = std::make_unique<suitecut::NativeWebSocketControls>(
       [this](Dict info, const std::vector<uint8_t>& bytes) {
@@ -556,10 +559,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
         }
         SendPacket(header, std::vector<uint8_t>(json.begin(), json.end()));
       },
-      [this](const std::string& error) { NetworkFatal(error); },
-      [this] {
-        WakeDeadlines();
-      },
+      [this](const std::string& error) { NetworkFatal(error); }, [this] { WakeDeadlines(); },
       [] { return Now(); },
       [this](uint64_t id, size_t offset, size_t total, std::span<const uint8_t> bytes,
              bool canceled) {
@@ -736,10 +736,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
         const auto json = Json(info);
         SendPacket(header, std::vector<uint8_t>(json.begin(), json.end()));
       },
-      [this] {
-        WakeDeadlines();
-      },
-      [] { return Now(); });
+      [this] { WakeDeadlines(); }, [] { return Now(); });
   std::string inherited_error;
   if (!engine_.contexts()->SeedPageBindings(page_id_, inherited_error)) {
     Error(inherited_error.c_str());

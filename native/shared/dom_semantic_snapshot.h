@@ -91,6 +91,8 @@ inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query
           node.readOnly=e.getAttribute('aria-readonly')==='true';
           node.editable=query([],e,{elementStateOnly:true},undefined,closedRoots).editable===true;
         }
+        // A cell its author made a focus stop is a control of the grid: it is edited or opened from there.
+        else if(ai&&['gridcell','cell','rowheader','columnheader'].includes(r)&&e.hasAttribute('tabindex'))node.focusable=true;
         if(Object.keys(states).length)node.states=states;
         const properties={};if(r==='link'&&e.hasAttribute('href'))properties.url=options.captureReferences===true?sameOriginPath(e.getAttribute('href')):e.getAttribute('href');
         if((e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement)&&(['textbox','searchbox'].includes(r)||aiGeneric)){if(!(e instanceof HTMLInputElement&&e.type==='password'))node.text=tools.normalize(e.value);const placeholder=e.getAttribute('placeholder');if(placeholder&&tools.normalize(placeholder)!==tools.normalize(node.name))properties.placeholder=placeholder;node.children=[];}

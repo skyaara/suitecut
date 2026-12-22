@@ -22,7 +22,8 @@ host supplies reasoning; the executable performs native browser operations.
    unmarked lines above them show where; `notShown` counts the lines that are
    as you last read them. After a navigation the reply is the whole outline
    with `reset`. The first `snapshot` is the whole page and later ones what
-   changed since you last read it, so nothing you have read is sent twice. A
+   changed since you last read it, so nothing you have read is sent twice
+   (`snapshot --full` is the whole page again). A
    ref names the same element until it leaves the page, so the refs you hold
    stay good; do not invent refs or use one whose line was removed.
 5. For already-known steps, use `batch JSON_ARRAY` to observe once, each step
@@ -39,8 +40,8 @@ host supplies reasoning; the executable performs native browser operations.
    an Edit button in every row), `find TEXT` (the matching lines and their
    containers) or `snapshot --scope CSS` (one part of the page). `snapshot
    --urls` adds link targets. Check the `truncated` and `reset` flags. Use
-   `snapshot --full`, `frames` or screenshot artifacts when the outline lacks
-   needed evidence.
+   `snapshot --detail` (JSON, several times longer), `frames` or screenshot
+   artifacts when the outline lacks needed evidence.
 7. Use `--tools GROUP call TOOL JSON_ARGUMENTS` only for advanced capabilities
    needed by the task. `help GROUP` lists a group's tools and their arguments.
    CLI artifacts are files: `screenshot --output /absolute/new.png` or

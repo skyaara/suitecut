@@ -405,6 +405,9 @@ class Source : public CefClient,
   void Complete(int id, bool ok, const std::string& error = "", const std::string& json = "");
   // A locator timeout with its call log, as Playwright reports it.
   std::string LocatorTimeout(int id);
+  // Ends a command that an open dialog keeps from being answered, and all of them as one opens.
+  void DialogStopped(int id);
+  void DialogOpened();
   void WakeDeadlines();
   // Posts the one deadline timer: 10 ms while work is pending, or a long
   // passive interval while only network retention records wait to expire.
@@ -634,6 +637,7 @@ class Source : public CefClient,
   // Body receipts and diagnostics reads in progress: the host's bookkeeping, which neither
   // shows a hidden page nor restarts a shown one's grace.
   std::set<int> bookkeeping_operations_;
+  std::set<int> page_waits_;  // Commands that wait for the page (WaitsForPage).
   bool deadlines_ticking_ = false;  // inside Deadlines(): wakes wait for its end
 
  public:

@@ -64,6 +64,11 @@ struct LaunchOptions {
   // the engine then answers each at once, as a browser with dialogs suppressed does (confirm
   // is false, prompt is null). The Chromium and Firefox backends always hold them.
   bool hold_dialogs = false;
+  // SuiteCut engine only, with hold_dialogs: a command that waits for the page (a click, a read,
+  // a wait) fails with the code "dialogOpen" as a dialog opens, and at once while one is open. For
+  // a program that does one thing at a time, such as an agent. Off by default: the command goes on
+  // when another thread has answered the dialog, and otherwise runs out of time.
+  bool dialogs_end_commands = false;
   // SuiteCut engine only: also send "host" packets (loading state, title,
   // cursor, IME composition range) for a window that shows its pages. Off by
   // default, so a client that does not read them never receives them.

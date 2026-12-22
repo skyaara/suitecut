@@ -29,6 +29,11 @@ class ActionOutcomes {
     if (const auto found = actions_.find(id); found != actions_.end())
       found->second.in_page = running;
   }
+  // Whether such a script is running now, so that only its answer tells what became of the action.
+  bool Undecided(int id) const {
+    const auto found = actions_.find(id);
+    return found != actions_.end() && !found->second.sent && found->second.in_page;
+  }
   // The next failure of |id| has this code. A command that did not Begin can have one too.
   void Code(int id, std::string code) { codes_[id] = std::move(code); }
   Failure Failed(int id, const std::string& waiting_for, bool expired) const {

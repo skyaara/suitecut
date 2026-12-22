@@ -583,7 +583,9 @@ struct Transport::Impl {
       args.insert(args.end(), options.arguments.begin(), options.arguments.end());
       args.push_back("--suitecut-width=" + std::to_string(options.width));
       if (options.host_events) args.push_back("--suitecut-host-events=1");
-      if (options.hold_dialogs) args.push_back("--suitecut-dialogs=hold");
+      if (options.hold_dialogs)
+        args.push_back(options.dialogs_end_commands ? "--suitecut-dialogs=hold-end"
+                                                    : "--suitecut-dialogs=hold");
       if (options.hide_background_pages) args.push_back("--suitecut-background-tabs=hidden");
       args.push_back("--suitecut-height=" + std::to_string(options.height));
       args.push_back("--suitecut-scale=" + std::to_string(options.scale));

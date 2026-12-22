@@ -47,7 +47,11 @@ int engine() {
     bool ok = true;
     std::string error;
     Json failure = Json::object{};
-    if (command == "snapshotReferences" && unsettled) {
+    if (command == "snapshotReferences" && dialog) {
+      ok = false;
+      error = "A dialog is open and the page waits for its answer";
+      failure = Json{{"code", "dialogOpen"}};
+    } else if (command == "snapshotReferences" && unsettled) {
       ++snapshots;
       ok = false;
       // A negative count stands for a failure that reading again cannot cure.
@@ -430,6 +434,14 @@ int main(int argc, char** argv) {
               opened.at("execution") == Json("outcomeUnknown") &&
               opened.at("dialogs").as_array().size() == 1,
           "An action stopped by its own dialog names it");
+    // Nor is the page read, and the answer to that names the dialog too.
+    const auto unseen = simple.call("observe", Json{{"scope", "#stopped"}});
+    check(unseen.at("error").at("code") == Json("dialogOpen") &&
+              unseen.at("dialogs").at(0).at("message") == Json("Sure?"),
+          "A page a dialog has stopped is not said to have timed out");
+    const auto stalled = simple.call("wait", Json{{"text", "Never"}, {"timeoutMs", 1000}});
+    check(stalled.at("error").at("code") == Json("dialogOpen") && stalled.contains("dialogs"),
+          "Nor is a wait");
     // From then on input is refused before it is sent, and says so.
     held = count();
     const auto refused = simple.call("act", Json{{"action", "press"}, {"key", "Tab"}});
