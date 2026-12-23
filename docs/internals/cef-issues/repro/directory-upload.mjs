@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument -- Standalone upstream CDP diagnostic intentionally has no SDK/schema dependencies; protocol replies are printed as evidence, not consumed by production code. */
 // Node >=22. No packages, SuiteCut SDK, or Playwright are required.
 // Run against a dedicated disposable CEF page with remote debugging enabled.
 import console from 'node:console'

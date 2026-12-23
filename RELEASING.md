@@ -67,17 +67,3 @@ hashes, archive SHA-256, fuzz seeds and counts, platform requirements and
 remaining backend limits in the release manifest. Passing finite fuzz tests
 does not establish whole-browser leak freedom; prebuilt CEF is not sanitizer
 instrumented by the client's sanitizer builds.
-
-## Website deployment
-
-Build and check the site before deploying to the existing Cloudflare Pages
-project:
-
-```sh
-pnpm site:check
-pnpm site:build
-wrangler pages deploy site/dist --project-name suitecut --branch main
-```
-
-Cloudflare builds use the default `https://suitecut.dev` origin and
-`/` base. Check the home page and `/docs` after publishing.

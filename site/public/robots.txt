@@ -1,3 +1,0 @@
-# Keep crawlers and AI agents out of the code explorer; the rest of the site is open.
-User-agent: *
-Disallow: /explore

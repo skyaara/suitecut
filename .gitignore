@@ -17,6 +17,7 @@ cmake_install.cmake
 CTestTestfile.cmake
 Testing/
 compile_commands.json
+.cache/
 *.dSYM/
 *.o
 *.obj
@@ -43,4 +44,3 @@ compile_commands.json
 __pycache__/
 *.py[cod]
 *.orig
-site/.astro/

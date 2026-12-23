@@ -28,14 +28,10 @@ After a change to `page/frame_ownership.h` or `network/network_controls.h` and t
 headers it uses, search further than CTest does before you commit; see
 [model checking](model-checking/README.md#run-it).
 
-The website and benchmark harness use Node.js 22+ and pnpm 11 as tools only:
+The benchmark scripts in `benchmarks/` run on Node.js 22+ and need one package:
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm lint
-pnpm format:check
-pnpm site:check
-pnpm site:build
+npm ci --prefix benchmarks
 ```
 
 ## Code boundaries
