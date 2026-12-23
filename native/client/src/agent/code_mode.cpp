@@ -158,7 +158,9 @@ Json code_tool(const Json& catalog) {
        "async function: call a tool with `await browser.NAME(args)`, use variables, loops and "
        "conditions, and `return` a JSON value. You get back {ok, result, logs, calls}: only what "
        "the code returns and what it logs with console.log reaches you, so return the facts you "
-       "need, not whole observations. A tool call that fails throws an Error; uncaught, it ends "
+       "need, not whole observations. A tool call that fails throws an Error, an act, wait or "
+       "observe that answers ok:false included (error.code, and error.result with the whole "
+       "answer); uncaught, it ends "
        "the run with ok:false, and what earlier calls already did on the page stays done, so "
        "look before repeating them. The code runs in an empty page of its own, never in the "
        "website: it has no document of the site and reaches pages only through browser.*. "
@@ -231,13 +233,17 @@ std::string bootstrap(const std::string& source) {
     next: () => new Promise((resolve) => {
       if (state.queue.length) resolve(state.queue.shift()); else state.waiter = resolve;
     }),
-    settle: (id, ok, text) => {
+    settle: (id, ok, text, result) => {
       const pending = state.pending.get(id);
       if (!pending) return;
       state.pending.delete(id);
       if (ok) { pending.resolve(text === undefined ? undefined : JSON.parse(text)); return; }
       // The failure is the tool's; the place is where the script called it.
       const error = new Error(text);
+      if (result !== undefined) {
+        error.result = JSON.parse(result);
+        error.code = error.result.error && error.result.error.code;
+      }
       error.trace = frames(pending.from.stack);
       error.stack = [String(error), ...error.trace].join('\n');
       pending.reject(error);
@@ -269,6 +275,28 @@ std::string own_page(const std::string& expression, bool running = true) {
   return std::string("location.href === 'about:blank'") +
          (running ? " && typeof globalThis.__suitecutRun === 'object'" : "") + " ? (" + expression +
          ") : '" + std::string(kLeft) + "'";
+}
+// observe, act and wait answer a failure instead of throwing it, for an agent that reads the
+// reply. A script would go on as if it had worked, so there it is an Error like any other tool's.
+// Only these three: another tool's result may hold the page's own data, with an `ok` of its own.
+bool refused(const std::string& tool, const Json& result) {
+  return (tool == "observe" || tool == "act" || tool == "wait") && result.is_object() &&
+         result.contains("ok") && result.at("ok") == Json(false);
+}
+std::string refusal(const std::string& tool, const Json& result) {
+  std::string out = tool + " failed";
+  if (result.contains("error") && result.at("error").is_object()) {
+    const auto& error = result.at("error");
+    if (error.contains("index"))
+      out += " at actions[" + std::to_string(error.at("index").as_int()) + "]";
+    for (const auto* key : {"code", "message"})
+      if (error.contains(key) && error.at(key).is_string()) out += ": " + error.at(key).as_string();
+  }
+  // Whether the page may have changed decides what a script, or the agent reading its error, does
+  // next.
+  if (result.contains("execution") && result.at("execution").is_string())
+    out += " (execution: " + result.at("execution").as_string() + ")";
+  return out;
 }
 bool left(const Json& answer) { return answer.is_string() && answer.as_string() == kLeft; }
 std::int64_t elapsed_ms(Clock::time_point start) {
@@ -439,7 +467,9 @@ Json CodeRunner::run(const Json& arguments, const Call& call) {
         const auto& tool = request.at("tool").as_string();
         if (tool == "code") throw std::invalid_argument("Code cannot start another run of code");
         const auto value = call(tool, request.at("arguments"));
-        settle = id + ",true," + Json(value.dump()).dump();
+        settle = refused(tool, value) ? id + ",false," + Json(refusal(tool, value)).dump() + "," +
+                                            Json(value.dump()).dump()
+                                      : id + ",true," + Json(value.dump()).dump();
       } catch (const std::exception& error) {
         settle = id + ",false," + Json(std::string(error.what())).dump();
       }

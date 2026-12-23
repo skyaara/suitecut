@@ -244,11 +244,17 @@ struct Transport::Impl {
     changed.notify_all();
   }
   void enqueue_locked(int id, std::string line) { outgoing.push_back({id, std::move(line), 0}); }
-  void cancel_locked(int target, const std::string& reason) {
+  void cancel_locked(int target, const std::string& reason, bool timed_out = false) {
     const auto found = pending.find(target);
     if (found == pending.end()) return;
     const int page = found->second.page;
-    found->second.promise.set_exception(std::make_exception_ptr(failure(reason)));
+    CommandError error(reason);
+    error.timed_out = timed_out;
+    if (timed_out) error.code = "timeout";
+    error.not_sent = std::any_of(outgoing.begin(), outgoing.end(), [&](const auto& line) {
+      return line.id == target && line.offset == 0;
+    });
+    found->second.promise.set_exception(std::make_exception_ptr(error));
     pending.erase(found);
     counters.pending = pending.size();
     // Unsent requests can be removed outright. A partial JSON line must finish
@@ -577,7 +583,9 @@ struct Transport::Impl {
       args.insert(args.end(), options.arguments.begin(), options.arguments.end());
       args.push_back("--suitecut-width=" + std::to_string(options.width));
       if (options.host_events) args.push_back("--suitecut-host-events=1");
-      if (options.hold_dialogs) args.push_back("--suitecut-dialogs=hold");
+      if (options.hold_dialogs)
+        args.push_back(options.dialogs_end_commands ? "--suitecut-dialogs=hold-end"
+                                                    : "--suitecut-dialogs=hold");
       if (options.hide_background_pages) args.push_back("--suitecut-background-tabs=hidden");
       args.push_back("--suitecut-height=" + std::to_string(options.height));
       args.push_back("--suitecut-scale=" + std::to_string(options.scale));
@@ -719,7 +727,7 @@ struct Transport::Impl {
     std::vector<int> expired;
     for (const auto& [id, item] : pending)
       if (Clock::now() >= item.deadline) expired.push_back(id);
-    for (const int id : expired) cancel_locked(id, "Native request timed out");
+    for (const int id : expired) cancel_locked(id, "Native request timed out", true);
   }
   void run() noexcept {
     // Only this private thread writes child stdin. Blocking SIGPIPE here avoids
@@ -950,7 +958,11 @@ Request Transport::submit_json(Json message, std::chrono::milliseconds timeout) 
   if (!message.contains("timeoutMs"))
     message["timeoutMs"] = static_cast<std::int64_t>(timeout.count());
   Impl::Pending pending;
-  pending.deadline = Clock::now() + timeout;
+  // The engine keeps the deadline, and its answer says what the command was still waiting for and
+  // whether any input went out. This one is for an engine that does not answer, so it leaves that
+  // answer the time to arrive, with the 150 ms the engine itself can wait for a script of its own.
+  // A short time limit still ends soon with an engine that does not answer.
+  pending.deadline = Clock::now() + timeout + std::min(std::chrono::milliseconds(250), timeout / 2);
   pending.page = static_cast<int>(page);
   Request request{id, pending.promise.get_future()};
   auto line = message.dump() + "\n";

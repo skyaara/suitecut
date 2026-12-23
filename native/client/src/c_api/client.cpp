@@ -51,6 +51,8 @@ sc_status boundary(sc_error* error, Fn fn) noexcept {
     return result(error, SC_OK);
   } catch (const std::invalid_argument& e) {
     return result(error, SC_INVALID_ARGUMENT, e.what());
+  } catch (const suitecut::CommandError& e) {
+    return result(error, e.timed_out ? SC_TIMEOUT : SC_ERROR, e.what());
   } catch (const std::exception& e) {
     return result(error, SC_ERROR, e.what());
   } catch (...) {

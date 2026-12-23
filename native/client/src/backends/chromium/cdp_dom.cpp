@@ -540,9 +540,15 @@ Json cdp_dom_command(CdpRuntime& rt, CdpPage& page, const Json& request, Deadlin
   ScopedModifiers modifiers(rt, page, *frame_scope, request, deadline, pointer);
   std::string last_reason = "element to be ready";
   for (;;) {
-    if (std::chrono::steady_clock::now() >= deadline)
-      throw std::runtime_error("Native DOM operation timed out waiting for " + last_reason);
-    auto state = operation(rt, page, "inspect", request, deadline, frame_scope.get());
+    if (std::chrono::steady_clock::now() >= deadline) {
+      CommandError late("Native DOM operation timed out waiting for " + last_reason);
+      late.code = "timeout";
+      late.waiting_for = last_reason;
+      late.timed_out = late.not_sent = true;
+      throw late;
+    }
+    auto state = before_input(
+        [&] { return operation(rt, page, "inspect", request, deadline, frame_scope.get()); });
     if (!state.at("ready").as_bool()) {
       last_reason = text(state, "reason", "element to be ready");
       pause(deadline);
@@ -588,7 +594,11 @@ Json cdp_dom_command(CdpRuntime& rt, CdpPage& page, const Json& request, Deadlin
     // Hover can alter layout, replace the target, or install an overlay. Resolve
     // again after input and require two equal geometry observations before down.
     pause(deadline);
-    auto after = operation(rt, page, "inspect", request, deadline, frame_scope.get());
+    const auto look = [&] {
+      return operation(rt, page, "inspect", request, deadline, frame_scope.get());
+    };
+    // For a hover the move was the action.
+    auto after = action == "hover" ? look() : before_input(look);
     if (!after.at("ready").as_bool()) {
       last_reason = text(after, "reason", "element to receive pointer events");
       continue;

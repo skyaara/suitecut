@@ -9,6 +9,7 @@ struct SnapshotReferenceCapture {
   uint64_t generation = 0, ticket = 0;
   SnapshotReferences::Document document;
   std::string capture;
+  std::string part;  // What it was scoped to, or empty for the whole document.
   size_t requests = 0;
   int depth = -1;
   bool boxes = false, json = false, interactive = false;

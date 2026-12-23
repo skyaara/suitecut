@@ -196,6 +196,10 @@ void SettingsStart() {
       TID_UI, new Task([self = CefRefPtr<Source>(this)] {
         if (self->closing_page_ || !self->browser_ || !self->settings_page_) return;
         auto plan = self->context_settings_->Plan(true, self->width_, self->height_, self->scale_);
+        // The size the page has: its context's viewport, or the one its opener gave a popup.
+        for (auto& step : plan)
+          if (step.method == "Emulation.setDeviceMetricsOverride")
+            step.params = self->ViewMetrics();
         plan.erase(std::remove_if(plan.begin(), plan.end(),
                                   [](const auto& step) {
                                     return step.method == "Emulation.setGeolocationOverride";

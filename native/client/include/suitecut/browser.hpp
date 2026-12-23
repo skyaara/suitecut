@@ -119,7 +119,9 @@ class Page {
   void mouse_move(double x, double y, int steps = 1) const;
   void mouse_down(const std::string& button = "left") const;
   void mouse_up(const std::string& button = "left") const;
+  // Turns the wheel where the pointer is, or at x,y in the page's viewport.
   void mouse_wheel(double delta_x, double delta_y) const;
+  void mouse_wheel(double delta_x, double delta_y, double x, double y) const;
   Frame frame(const std::string& frame_id) const;
   Frame frame_locator(const std::string& css) const;
   Json frames() const;

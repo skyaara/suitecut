@@ -166,8 +166,8 @@ suitecut-native-control --connect 9222 --mcp`
   </p>
   <Explainer explained={diagrams.simpleAgent} />
   <p>
-    Calls share one deadline, 5 seconds by default and capped at 30 seconds. Password values are
-    redacted.
+    Calls share one deadline, 5 seconds by default and up to 300. Typing a long text gets more by
+    default. Password values are redacted.
   </p>
   <CodeBlock code={simpleAgent} label="C++" lang="cpp" />
 
@@ -249,7 +249,7 @@ suitecut-native-control --connect 9222 --mcp`
     smaller. MCP sends the outline as a text block of its own, and the command line prints it after
     the reply with <code>--text</code>. The compact format and the full tree are one option away (<code
       >snapshot --compact</code
-    >, <code>--full</code>); the C++ <code>SimpleAgent</code> and the session protocol keep their earlier
+    >, <code>--detail</code>); the C++ <code>SimpleAgent</code> and the session protocol keep their earlier
     defaults.
   </p>
 

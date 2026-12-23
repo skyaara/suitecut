@@ -102,6 +102,8 @@ if(SUITECUT_SANITIZERS)
   add_link_options(-fsanitize=address,undefined)
 endif()
 add_executable(suitecut-control-test tests/control_test.cc)
+suitecut_check(action-outcome CXX20 ASSERTS STRICT SOURCES work/action_outcome_test.cc)
+suitecut_check(action-requests CXX20 ASSERTS STRICT SOURCES work/action_requests_test.cc)
 suitecut_check(control-schedule-fuzz CXX20 ASSERTS STRICT SOURCES tests/control_schedule_fuzz_test.cc ARGS 10000)
 suitecut_check(frame-ownership CXX20 ASSERTS STRICT SOURCES tests/frame_ownership_test.cc
   ARGS "${CMAKE_CURRENT_SOURCE_DIR}/tests/frame-events" "${suitecut_repository}/docs/internals/native-frame-ownership.md")

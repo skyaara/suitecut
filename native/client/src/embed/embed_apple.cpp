@@ -11,9 +11,13 @@
 #include <bsm/libbsm.h>
 #include <mach/mach.h>
 #include <servers/bootstrap.h>
+#include <signal.h>
+#include <sys/event.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 #include <atomic>
+#include <cerrno>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
@@ -61,6 +65,12 @@ class MachReceiver final : public FrameReceiver {
     if (checked != KERN_SUCCESS)
       throw std::runtime_error("Cannot check in the frame receiver: " +
                                std::string(bootstrap_strerror(checked)));
+    exits_ = ::kqueue();
+    if (exits_ < 0) {
+      mach_port_mod_refs(mach_task_self(), port_, MACH_PORT_RIGHT_RECEIVE, -1);
+      throw std::runtime_error(std::string("kqueue: ") + std::strerror(errno));
+    }
+    ::fcntl(exits_, F_SETFD, FD_CLOEXEC);
     thread_ = std::thread([this] { Loop(); });
   }
   ~MachReceiver() override {
@@ -70,12 +80,32 @@ class MachReceiver final : public FrameReceiver {
     if (newest_) drop(static_cast<IOSurfaceRef>(newest_->surface));
     // Dropping the receive right withdraws the bootstrap name too.
     mach_port_mod_refs(mach_task_self(), port_, MACH_PORT_RIGHT_RECEIVE, -1);
+    ::close(exits_);
   }
   std::string Name() const override { return name_; }
-  void ExpectSender(int pid) override { sender_ = pid; }
-  bool Next(std::chrono::milliseconds wait, sc_frame& out) override {
+  void ExpectSender(int pid) override {
+    if (sender_.exchange(pid) == pid || pid <= 0) return;
+    struct kevent exit;
+    EV_SET(&exit, static_cast<uintptr_t>(pid), EVFILT_PROC, EV_ADD | EV_ONESHOT, NOTE_EXIT, 0,
+           nullptr);
+    // A process that cannot be watched may still send frames; one that is already gone cannot.
+    if (::kevent(exits_, &exit, 1, nullptr, 0, nullptr) < 0 && errno == ESRCH &&
+        ::kill(pid, 0) < 0 && errno == ESRCH)
+      Ended(pid);
+  }
+  void Close() override {
+    std::lock_guard lock(mutex_);
+    closed_ = true;
+    if (newest_) drop(static_cast<IOSurfaceRef>(newest_->surface));
+    newest_.reset();
+    ready_.notify_all();
+  }
+  Got Next(std::chrono::milliseconds wait, sc_frame& out) override {
     std::unique_lock lock(mutex_);
-    if (!ready_.wait_for(lock, wait, [&] { return newest_.has_value(); })) return false;
+    const auto over = [&] { return closed_ || (ended_ > 0 && ended_ == sender_); };
+    if (!ready_.wait_for(lock, wait, [&] { return newest_.has_value() || over(); }))
+      return Got::nothing;
+    if (!newest_) return Got::closed;  // the engine's last frame is still handed out
     const auto size = out.struct_size;
     const auto version = out.abi_version;
     out = *newest_;
@@ -83,10 +113,15 @@ class MachReceiver final : public FrameReceiver {
     out.abi_version = version;
     out.received = received_;
     newest_.reset();  // the caller owns the surface's use count now
-    return true;
+    return Got::frame;
   }
 
  private:
+  void Ended(int pid) {
+    std::lock_guard lock(mutex_);
+    ended_ = pid;
+    ready_.notify_all();
+  }
   void Loop() {
     while (!stop_) {
       ReceiveBuffer buffer{};
@@ -95,7 +130,15 @@ class MachReceiver final : public FrameReceiver {
                                          MACH_RCV_TRAILER_TYPE(MACH_MSG_TRAILER_FORMAT_0) |
                                          MACH_RCV_TRAILER_ELEMENTS(MACH_RCV_TRAILER_AUDIT),
                                      0, sizeof buffer, port_, 100, MACH_PORT_NULL);
-      if (received == MACH_RCV_TIMED_OUT || received == MACH_RCV_INTERRUPTED) continue;
+      if (received == MACH_RCV_TIMED_OUT) {
+        // Looked at only once the port is empty, so frames sent before the exit come first.
+        struct kevent exit;
+        const timespec now{};
+        if (::kevent(exits_, nullptr, 0, &exit, 1, &now) == 1 && !(exit.flags & EV_ERROR))
+          Ended(static_cast<int>(exit.ident));
+        continue;
+      }
+      if (received == MACH_RCV_INTERRUPTED) continue;
       if (received != MACH_MSG_SUCCESS) continue;  // MACH_RCV_TOO_LARGE: the kernel destroyed it
       const auto& message = buffer.message;
       const bool shaped = message.header.msgh_size == sizeof(FrameMessage) &&
@@ -132,6 +175,10 @@ class MachReceiver final : public FrameReceiver {
       frame.timestamp_us = message.timestamp;
       frame.surface = const_cast<void*>(static_cast<const void*>(surface));
       std::lock_guard lock(mutex_);
+      if (closed_) {
+        drop(surface);
+        continue;
+      }
       ++received_;
       if (newest_) drop(static_cast<IOSurfaceRef>(newest_->surface));
       newest_ = frame;
@@ -147,6 +194,9 @@ class MachReceiver final : public FrameReceiver {
   std::condition_variable ready_;
   std::optional<sc_frame> newest_;
   std::uint64_t received_ = 0;
+  int exits_ = -1;  // a kqueue that reports the expected sender's exit
+  int ended_ = 0;   // the sender that exited; another may have been expected since
+  bool closed_ = false;
   std::thread thread_;
 };
 

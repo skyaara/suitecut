@@ -96,6 +96,10 @@ int main(int argc, char** argv) {
     require(first_status.load() == SC_OK, "Original waiter did not receive response");
     require(sc_request_wait(request.get(), 0, &packet, &error) == SC_ALREADY_CONSUMED,
             "A response must be consumed exactly once");
+    require(sc_client_call(client.get(), command, sizeof(command) - 1, 20, &packet, &error) ==
+                    SC_TIMEOUT &&
+                packet == nullptr,
+            "A call whose deadline passed is a timeout, not a general error");
     sc_request* surviving_raw = nullptr;
     require(sc_client_submit(client.get(), command, sizeof(command) - 1, 1500, &surviving_raw,
                              &error) == SC_OK,

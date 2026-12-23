@@ -17,8 +17,9 @@ install(EXPORT SuiteCutClientTargets NAMESPACE SuiteCut:: DESTINATION ${CMAKE_IN
 configure_package_config_file(cmake/SuiteCutClientConfig.cmake.in
   ${CMAKE_CURRENT_BINARY_DIR}/SuiteCutClientConfig.cmake
   INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SuiteCutClient)
+# Before 1.0 a new minor version may change the C++ API, so only patches are compatible.
 write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/SuiteCutClientConfigVersion.cmake
-  VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion)
+  VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/SuiteCutClientConfig.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/SuiteCutClientConfigVersion.cmake
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SuiteCutClient)

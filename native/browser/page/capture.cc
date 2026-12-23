@@ -201,6 +201,10 @@ auto Source::OnPopupShow(CefRefPtr<CefBrowser> browser, bool show) -> void {
 auto Source::OnPopupSize(CefRefPtr<CefBrowser> browser, const CefRect& rect) -> void {
   if (auto tab = AdoptedTab(browser)) return tab->OnPopupSize(browser, rect);
   popup_rect_ = rect;
+  popup_rect_.x = std::max(0, std::min(rect.x, width_ - rect.width));
+  popup_rect_.y = std::max(0, std::min(rect.y, height_ - rect.height));
+  popup_from_x_ = rect.x - popup_rect_.x;
+  popup_from_y_ = rect.y - popup_rect_.y;
 }
 
 auto Source::GetAudioParameters(CefRefPtr<CefBrowser> browser, CefAudioParameters& params) -> bool {

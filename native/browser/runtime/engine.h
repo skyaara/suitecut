@@ -23,7 +23,9 @@ class Engine {
   // offscreen one.
   bool CreatePage(int page, int context, CefRefPtr<CefRequestContext> request_context,
                   bool layer = false);
-  CefRefPtr<Source> PopupClient(int opener, int popup_id, const std::string& initial_url);
+  CefRefPtr<Source> PopupClient(int opener, int popup_id, const std::string& initial_url,
+                                CefLifeSpanHandler::WindowOpenDisposition disposition,
+                                bool user_gesture, const CefPopupFeatures& features);
   CefRefPtr<Source> TabClient(int context, int width, int height);
   bool PageCreated(int page, CefRefPtr<CefBrowser> browser);
   void PageClosed(int page);

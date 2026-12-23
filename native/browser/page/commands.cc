@@ -14,8 +14,40 @@ bool ReadsNoDomWorld(const std::string& command) {
       "surfaceOutput", "layerView",      "cancel",
       "viewport",      "host",           "dialog",
       "bringToFront",  "input",          "frames",
+      "screen",
   };
   return commands.contains(command);
+}
+
+// Whether a command waits for the page itself: for its script, for it to take input or to load. A
+// page an open dialog has stopped does none of that until the dialog is answered.
+bool WaitsForPage(const std::string& command) {
+  static const std::set<std::string_view> commands{
+      "evaluate",       "queryEvaluate",      "locator",        "form",
+      "handle",         "snapshotReferences", "waitFor",        "input",
+      "navigate",       "navigateFrame",      "reload",         "historyBack",
+      "historyForward", "waitLoadState",      "waitNavigation", "waitFrameNavigation",
+  };
+  return commands.contains(command);
+}
+
+bool ElementState(const std::string& state) {
+  static const std::set<std::string_view> states{"attached", "detached", "visible", "hidden",
+                                                 "enabled",  "disabled", "checked", "editable"};
+  return states.contains(state);
+}
+
+// Whether the element a selector names is in a state. One that is not there is detached, hidden
+// and disabled. |state| is the element's own, as the queries read it (dom_query.h).
+std::string ElementStateFunction(const std::string& name) {
+  return "function(nodes,state){const name='" + name + "',e=nodes[0];" + R"JS(
+if(!e)return ['detached','hidden','disabled'].includes(name);
+if(name==='attached')return true;if(name==='detached')return false;
+if(name==='hidden')return !state.visible;if(name==='disabled')return !state.enabled;
+if(name!=='checked')return state[name]===true;
+const c=e.localName==='label'&&e.control?e.control:e;if('checked' in c)return c.checked;
+const v=c.getAttribute('aria-checked');if(v==='true'||v==='false')return v==='true';
+throw new Error('Element is not a checkbox or radio button');})JS";
 }
 
 // Every command a page answers. Diagnostics count commands by name, and a name the page does
@@ -66,7 +98,9 @@ bool KnownCommand(const std::string& command) {
       "recording",
       "recoverPage",
       "reload",
+      "requests",
       "responseBody",
+      "screen",
       "snapshotReferences",
       "streaming",
       "suggestLocator",
@@ -75,6 +109,8 @@ bool KnownCommand(const std::string& command) {
       "viewport",
       "waitEvent",
       "waitEventPredicate",
+      "waitFor",
+      "waitForURL",
       "waitFrameNavigation",
       "waitLoadState",
       "waitNavigation",
@@ -265,7 +301,7 @@ auto Source::Command(const std::string& line) -> void {
   double timeout = 30000;
   if (message->HasKey("timeoutMs")) {
     if (message->GetType("timeoutMs") != VTYPE_INT || message->GetInt("timeoutMs") < 0 ||
-        message->GetInt("timeoutMs") > 120000) {
+        message->GetInt("timeoutMs") > 300000) {
       writer_.Reply(id, false, "Invalid native timeout");
       return;
     }
@@ -304,6 +340,17 @@ auto Source::Command(const std::string& line) -> void {
   if (command == "evaluate" || command == "queryEvaluate" || command == "locator" ||
       command == "input" || command == "form")
     network_publication_operations_.insert(id);
+  const bool waits = WaitsForPage(command) && !handle_disposal_control;
+  if (waits) page_waits_.insert(id);
+  // Input still goes by: a person's keys and mouse at a viewer. A navigation, or a wait for one,
+  // leaves the dialog behind.
+  if (waits && dialogs_ && dialogs_->Stops() &&
+      (command == "evaluate" || command == "queryEvaluate" || command == "locator" ||
+       command == "form" || command == "handle" || command == "snapshotReferences" ||
+       command == "waitFor")) {
+    DialogStopped(id);
+    return;
+  }
   if (!PrepareSnapshotReferenceScope(id, message)) return;
   if (message->HasKey("locatorHandlerOrigin")) {
     double cap = 0;
@@ -414,6 +461,31 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     Complete(id, false, "Invalid native scoped selector request");
     return;
   }
+  // A wait for an element's state is a read of it that is taken again until it holds.
+  if (command == "waitFor") {
+    const auto state = message->GetType("state") == VTYPE_STRING
+                           ? message->GetString("state").ToString()
+                           : std::string("visible");
+    if (state != "attached" && state != "detached" && state != "visible" && state != "hidden") {
+      Complete(id, false, "Invalid native locator wait state");
+      return;
+    }
+    locator_logs_[id] = "waiting until " + state + "\n - resolving " +
+                        suitecut::InboundDisplay(suitecut::InboundString(message, "selector"));
+    auto read = message->Copy(false);
+    read->SetString("command", "queryEvaluate");
+    read->SetBool("dom", true);
+    read->SetBool("all", true);
+    read->SetBool("elementState", true);
+    read->SetBool("elementWait", true);
+    read->SetBool("expectation", true);
+    read->SetBool("strictDiagnostics", true);
+    read->SetBool("isNot", false);
+    read->SetString("function", "function(nodes,state){return {matches:(" +
+                                    ElementStateFunction(state) + ")(nodes,state)};}");
+    DispatchCommand(id, read, "queryEvaluate", timeout);
+    return;
+  }
   if (command == "queryEvaluate") {
     if (message->HasKey("nativeAssertionKind") &&
         (message->GetType("nativeAssertionKind") != VTYPE_STRING ||
@@ -479,7 +551,12 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       return;
     }
     const bool count = message->GetBool("count");
-    if (!count && message->GetType("function") != VTYPE_STRING) {
+    const bool state = message->GetBool("elementState") && !message->HasKey("function");
+    if (state && !ElementState(message->GetString("state").ToString())) {
+      Complete(id, false, "Invalid native element state");
+      return;
+    }
+    if (!count && !state && message->GetType("function") != VTYPE_STRING) {
       Complete(id, false, "Native locator evaluation requires a function");
       return;
     }
@@ -492,6 +569,11 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       // This native mode has a fixed boolean result; arbitrary author
       // callbacks cannot be run against a replacement or absent document.
       config->SetString("function", "function(element,state){return !!state?.visible;}");
+    }
+    if (state) {
+      config->SetBool("dom", true);
+      config->SetBool("all", true);
+      config->SetString("function", ElementStateFunction(message->GetString("state").ToString()));
     }
     if (count) {
       if (message->GetBool("expectation") || message->HasKey("handles")) {
@@ -554,6 +636,8 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     auto response = CefDictionaryValue::Create();
     response->SetDictionary("frameTree", tree(main_frame_id_));
     Complete(id, true, "", Json(response));
+  } else if (command == "requests") {
+    ActionRequestsCommand(id, message);
   } else if (command == "dialog") {
     const auto action = message->GetString("action").ToString();
     if (action == "subscribe" && message->GetType("enabled") == VTYPE_BOOL) {
@@ -804,21 +888,16 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     if (!context_settings_ || !context_settings_->device_scale) scale_ = scale;
     // Cached old-view bytes must not acquire the new view's CSS geometry.
     frame_css_width_ = frame_css_height_ = 0;
-    browser_->GetHost()->NotifyScreenInfoChanged();
-    browser_->GetHost()->WasResized();
-    operation_sessions_[id] = "";
-    const auto params = context_settings_
-                            ? context_settings_->ViewportMetrics({width, height}, scale_)
-                            : suitecut::ContextSettings{}.ViewportMetrics({width, height}, scale_);
-    const double applied = params->GetDouble("deviceScaleFactor");
-    DevTools(id, "Emulation.setDeviceMetricsOverride", params,
-             [this, id, width, height, applied](bool ok, const std::string&) {
-               auto response = CefDictionaryValue::Create();
-               response->SetInt("width", width);
-               response->SetInt("height", height);
-               response->SetDouble("scale", applied);
-               Complete(id, ok, ok ? "" : "Native viewport resize failed", Json(response));
-             });
+    const double applied = ViewMetrics()->GetDouble("deviceScaleFactor");
+    SetViewMetrics(id, [this, id, width, height, applied](bool ok) {
+      auto response = CefDictionaryValue::Create();
+      response->SetInt("width", width);
+      response->SetInt("height", height);
+      response->SetDouble("scale", applied);
+      Complete(id, ok, ok ? "" : "Native viewport resize failed", Json(response));
+    });
+  } else if (command == "screen") {
+    ScreenCommand(id, message);
   } else if (command == "input") {
     if (message->GetString("kind") == "touch" && message->GetString("action") != "tap") {
       BeginTouch(id, message);
@@ -826,7 +905,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     }
     BeginInput(id, operation->generation, message);
   } else if (command == "navigateFrame" || command == "reload" || command == "historyBack" ||
-             command == "historyForward" || command == "waitLoadState" ||
+             command == "historyForward" || command == "waitLoadState" || command == "waitForURL" ||
              command == "waitFrameNavigation") {
     BeginNavigation(id, message, command, static_cast<int>(timeout));
   } else if (command == "responseBody") {
@@ -1393,6 +1472,15 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("initialHistoryEntry", initial_history_entry_);
     response->SetBool("touchEnabled", native_touch_ && native_touch_->enabled());
     response->SetBool("touchContactHeld", native_touch_ && native_touch_->held());
+    // A <select>'s open list: where in the view it is drawn, in CSS pixels.
+    if (show_popup_) {
+      auto list = CefDictionaryValue::Create();
+      list->SetInt("x", popup_rect_.x);
+      list->SetInt("y", popup_rect_.y);
+      list->SetInt("width", popup_rect_.width);
+      list->SetInt("height", popup_rect_.height);
+      response->SetDictionary("openList", list);
+    }
     Complete(id, true, "", Json(response));
   } else if (command == "locator") {
     const auto selector = suitecut::InboundDisplay(suitecut::InboundString(message, "selector"));
@@ -1435,6 +1523,10 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       Complete(id, false, "Invalid native action hook identity");
       return;
     }
+    if (action == "click" || action == "tap" || action == "hover" || action == "fill" ||
+        action == "clear" || action == "focus" || action == "press" || action == "type" ||
+        action == "sendKeys")
+      action_outcomes_.Began(id);
     locator_logs_[id] = action + " action" + (config->GetBool("trial") ? " (trial run)" : "") +
                         "\n - resolving " + selector;
     if (action == "click" && config->HasKey("fallbackAfterMs") && !config->GetBool("trial"))

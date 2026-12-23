@@ -294,19 +294,22 @@ auto Source::QueryNodesInWorld(int id, Dict message, bool to_utility,
 }
 
 auto Source::QueryInspect(int id, Dict message, const std::string& body, bool utility,
-                          bool by_value, DevToolsCallback callback) -> void {
-  QueryNodesInWorld(
-      id, message, utility,
-      [this, id, body, by_value, callback = std::move(callback)](const std::string& nodes) mutable {
-        auto params = CefDictionaryValue::Create();
-        params->SetString("objectId", nodes);
-        params->SetString("functionDeclaration", "async function(){const nodes=this;" + body + "}");
-        params->SetBool("awaitPromise", true);
-        params->SetBool("returnByValue", by_value);
-        params->SetString("objectGroup", "suitecut-automation-" + std::to_string(id));
-        DevTools(id, "Runtime.callFunctionOn", params, std::move(callback), std::nullopt, false,
-                 !by_value);
-      });
+                          bool by_value, DevToolsCallback callback, std::function<void()> sending)
+    -> void {
+  QueryNodesInWorld(id, message, utility,
+                    [this, id, body, by_value, callback = std::move(callback),
+                     sending = std::move(sending)](const std::string& nodes) mutable {
+                      auto params = CefDictionaryValue::Create();
+                      params->SetString("objectId", nodes);
+                      params->SetString("functionDeclaration",
+                                        "async function(){const nodes=this;" + body + "}");
+                      params->SetBool("awaitPromise", true);
+                      params->SetBool("returnByValue", by_value);
+                      params->SetString("objectGroup", "suitecut-automation-" + std::to_string(id));
+                      if (sending) sending();
+                      DevTools(id, "Runtime.callFunctionOn", params, std::move(callback),
+                               std::nullopt, false, !by_value);
+                    });
 }
 
 auto Source::QueryOptionsExpression(bool metadata) -> std::string {
@@ -418,6 +421,32 @@ auto Source::EvaluateFixedNode(int id, Dict config, const std::string& expressio
       true);
 }
 
+std::string Source::DetachedWait(Dict config) {
+  return QueryHasSnapshotReferences(config)
+             ? "element to be attached (the element this snapshot ref named is no longer in the "
+               "page; take a new snapshot)"
+             : "element to be attached";
+}
+// A snapshot ref names one element. Out of the page for a quarter of a
+// second, it is not coming back: fail now, so the agent reads the page
+// again instead of waiting out its whole timeout. A node a re-render
+// moves is detached for a frame or two at most; one that is replaced
+// never returns, and the agent layer finds its replacement by reading
+// the page again, so every moment waited here is added to that.
+bool Source::SnapshotReferenceGone(int id) {
+  const auto wait = locator_waits_[id];
+  if (!wait.starts_with("element to be attached (the element this snapshot ref")) {
+    stale_reference_since_.erase(id);
+    return false;
+  }
+  const auto since = stale_reference_since_.try_emplace(id, Now()).first->second;
+  if (Now() - since < 250) return false;
+  Complete(id, false,
+           "The element this snapshot ref named is no longer in the page; take a new "
+           "snapshot\nCall log:\n - " +
+               locator_logs_[id] + "\n - waiting for " + wait);
+  return true;
+}
 auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& selector,
                            const std::string& action, const std::string& text, Dict config,
                            std::shared_ptr<InputWork> pointer_work) -> void {
@@ -535,12 +564,11 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
                                    !config->GetBool("resumeBeforeStable");
   config->Remove("resumeBeforeStable");
   const char* alignments[] = {"'center'", "'end'", "'start'", "'nearest'"};
+  static_assert(kNearestAlignment == 3);
   const auto alignment = pointer_work ? "'nearest'" : alignments[locator_attempts_[id]++ % 4];
-  const std::string detached =
-      QueryHasSnapshotReferences(config)
-          ? "'element to be attached (the element this snapshot ref named is no longer in the "
-            "page; take a new snapshot)'"
-          : "'element to be attached'";
+  const auto dragged = drag_work_.find(id);
+  const bool held = dragged != drag_work_.end() && dragged->second->held;
+  const std::string detached = "'" + DetachedWait(config) + "'";
   const bool one_element = config->HasKey("nativeHandle") || config->HasKey("formNode");
   // Authored DOM logic: inspect current state on each attempt. C++ owns the
   // operation, deadline, retry scheduling and input dispatch.
@@ -615,8 +643,8 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       "if(textNode){if(!rectangles().some(r=>r.width>0&&r.height>0&&r.right>0&&r.bottom>0&&r.left<"
       "innerWidth&&r.top<innerHeight))return {ready:false,textScroll:true};}else "
       "e.scrollIntoView({block:" +
-      std::string(config->HasKey("position") ? "'start'" : alignment) +
-      ",inline:" + std::string(config->HasKey("position") ? "'start'" : "'nearest'") +
+      std::string(config->HasKey("position") && !held ? "'start'" : alignment) +
+      ",inline:" + std::string(config->HasKey("position") && !held ? "'start'" : "'nearest'") +
       ",behavior:'instant'});"
       "const position=" +
       (config->GetDictionary("position") ? Json(config->GetDictionary("position")) : "null") +
@@ -729,6 +757,9 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
   DevToolsCallback callback = [this, id, generation, selector, action, text, config, pointer_work](
                                   bool ok, const std::string& json) {
     if (!operations_.IsCurrent(id, generation)) return;
+    // An answer, an exception's included, says the script is over; one that changed the page
+    // answers done. No answer, and it may have.
+    if (ok) action_outcomes_.InPage(id, false);
     if ((action == "fill" || action == "clear") && operations_.IsExpired(id, generation, Now())) {
       Complete(id, false, action + ": Native operation timed out");
       return;
@@ -741,6 +772,11 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       std::string error = exception ? exception->GetString("description").ToString()
                                     : "Native locator evaluation failed";
       error = error.substr(0, error.find('\n'));
+      if (exception)
+        action_outcomes_.Code(
+            id, error.find("Strict locator matched multiple elements") != std::string::npos
+                    ? "ambiguous"
+                    : "notApplicable");
       Complete(id, false, action + ": " + error + "\nCall log:\n - resolving " + selector);
       return;
     }
@@ -751,6 +787,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       return;
     }
     if (state->GetType("strictError") == VTYPE_STRING) {
+      action_outcomes_.Code(id, "ambiguous");
       if (operations_.IsExpired(id, generation, Now()))
         Complete(id, false, action + ": Native operation timed out");
       else
@@ -818,24 +855,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
                      wait);
         return;
       }
-      // A snapshot ref names one element. Out of the page for a quarter of a
-      // second, it is not coming back: fail now, so the agent reads the page
-      // again instead of waiting out its whole timeout. A node a re-render
-      // moves is detached for a frame or two at most; one that is replaced
-      // never returns, and the agent layer finds its replacement by reading
-      // the page again, so every moment waited here is added to that.
-      if (wait.starts_with("element to be attached (the element this snapshot ref")) {
-        const auto since = stale_reference_since_.try_emplace(id, Now()).first->second;
-        if (Now() - since >= 250) {
-          Complete(id, false,
-                   "The element this snapshot ref named is no longer in the page; take a new "
-                   "snapshot\nCall log:\n - " +
-                       locator_logs_[id] + "\n - waiting for " + wait);
-          return;
-        }
-      } else {
-        stale_reference_since_.erase(id);
-      }
+      if (SnapshotReferenceGone(id)) return;
       if (pointer_work) {
         // No button has been pressed. Yield the mouse lane so an overlay's
         // locator handler (or another queued gesture) can run before retrying
@@ -893,6 +913,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
         Complete(id, false, action + ": Native operation timed out");
         return;
       }
+      action_outcomes_.Sent(id);
       CefKeyEvent key;
       key.type = KEYEVENT_RAWKEYDOWN;
       key.windows_key_code = 8;
@@ -979,14 +1000,23 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
           });
     }
   };
-  if (config->HasKey("formNode"))
+  // Finding the element changes nothing, and the deadline can end the action there.
+  const auto sending = [this, id, action] {
+    if (action == "fill" || action == "clear") action_outcomes_.InPage(id, true);
+  };
+  if (config->HasKey("formNode")) {
+    sending();
     FormNodeEvaluate(id, config, expression, std::move(callback));
-  else if (config->HasKey("nativeHandle"))
+  } else if (config->HasKey("nativeHandle")) {
+    sending();
     EvaluateFixedNode(id, config, expression, std::move(callback));
-  else if (QueryNeedsMainWorld(config) || QueryHasSnapshotReferences(config))
-    QueryInspect(id, config, "return await(" + expression + ");", true, true, std::move(callback));
-  else
-    Evaluate(id, expression, std::move(callback), FrameId(config), !QueryNeedsMainWorld(config));
+  } else if (QueryNeedsMainWorld(config) || QueryHasSnapshotReferences(config)) {
+    QueryInspect(id, config, "return await(" + expression + ");", true, true, std::move(callback),
+                 sending);
+  } else {
+    Evaluate(id, expression, std::move(callback), FrameId(config), !QueryNeedsMainWorld(config), "",
+             sending);
+  }
 }
 
 auto Source::ValidateVisibilitySelectors(int id, uint64_t generation, Dict message) -> void {
@@ -1231,6 +1261,16 @@ auto Source::QueryEvaluate(int id, uint64_t generation, Dict message) -> void {
     auto value = remote ? remote->GetDictionary("value") : nullptr;
     first_observations_.erase(id);
     if (!result || result->HasKey("exceptionDetails") || !value) {
+      // A caller reads an exception out of the value it asked for; a wait has no value.
+      if (message->GetBool("elementWait")) {
+        const auto details = result ? result->GetDictionary("exceptionDetails") : nullptr;
+        const auto thrown = details ? details->GetDictionary("exception") : nullptr;
+        const auto text = thrown ? thrown->GetString("description").ToString() : std::string();
+        Complete(
+            id, false,
+            text.empty() ? "Native element state is unavailable" : text.substr(0, text.find('\n')));
+        return;
+      }
       Complete(id, true, "", json);
       return;
     }
@@ -1271,7 +1311,8 @@ auto Source::QueryEvaluate(int id, uint64_t generation, Dict message) -> void {
       if (observation->GetBool("matches") == message->GetBool("isNot")) {
         auto snapshot = Json(result);
         if (AssertionDeadlineExpire(id, generation)) return;
-        expect_results_[id] = std::move(snapshot);
+        // At its deadline an assertion answers with what it last saw; a wait has failed.
+        if (!message->GetBool("elementWait")) expect_results_[id] = std::move(snapshot);
         if (selector_waits_ && selector_waits_->Contains(id)) {
           RetryContext(id);
           return;

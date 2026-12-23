@@ -105,6 +105,8 @@ class Source : public CefClient,
   void OnContextMenuDismissed(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>) override;
   void GetViewRect(CefRefPtr<CefBrowser>, CefRect& rect) override;
   bool GetScreenInfo(CefRefPtr<CefBrowser>, CefScreenInfo& info) override;
+  bool GetScreenPoint(CefRefPtr<CefBrowser>, int view_x, int view_y, int& screen_x,
+                      int& screen_y) override;
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   void NativeStartContextHeaders();
   void NativeStartContextHAR();
@@ -285,6 +287,7 @@ class Source : public CefClient,
   void MainContextInUse(FrameState& frame);
   struct Navigation {
     std::string frame, url, wait, loader, previous_loader, api;
+    std::string wanted_url;  // waitForURL: the address the frame must have as well
     int timeout = 30000;
     uint64_t after = 0, history_candidate = 0, native_download_after = 0;
     std::string download_abort, download_abort_url;
@@ -307,6 +310,7 @@ class Source : public CefClient,
     double started;
     // The document that made the request; empty when DevTools names none.
     std::string loader;
+    std::string request;  // "METHOD url"
     // A frame's own document request. The browser process ends one that never commits; one
     // whose document committed ends with that document (FrameDocument).
     bool navigation = false;
@@ -408,6 +412,9 @@ class Source : public CefClient,
   void Complete(int id, bool ok, const std::string& error = "", const std::string& json = "");
   // A locator timeout with its call log, as Playwright reports it.
   std::string LocatorTimeout(int id);
+  // Ends a command that an open dialog keeps from being answered, and all of them as one opens.
+  void DialogStopped(int id);
+  void DialogOpened();
   void WakeDeadlines();
   // Posts the one deadline timer: 10 ms while work is pending, or a long
   // passive interval while only network retention records wait to expire.
@@ -423,9 +430,11 @@ class Source : public CefClient,
   void DevTools(int owner, const std::string& method, Dict params, DevToolsCallback callback,
                 std::optional<std::string> target_session = std::nullopt,
                 bool retained_control = false, bool lossless_scalars = false);
+  // |sending| runs right before the script goes to the page, once its document is found. The
+  // deadline can end a command before that, and then the page saw nothing of it.
   void Evaluate(int owner, const std::string& expression, DevToolsCallback callback,
                 const std::string& frame = "", bool utility = false,
-                const std::string& assertion_matcher = "");
+                const std::string& assertion_matcher = "", std::function<void()> sending = {});
   void ResolveFramePath(int id, uint64_t generation, Dict message, size_t index,
                         const std::string& frame, std::function<void(Dict)> done,
                         std::function<void()> unavailable = {});
@@ -440,7 +449,7 @@ class Source : public CefClient,
   void QueryNodesInWorld(int id, Dict message, bool to_utility,
                          std::function<void(const std::string&)> done);
   void QueryInspect(int id, Dict message, const std::string& body, bool utility, bool by_value,
-                    DevToolsCallback callback);
+                    DevToolsCallback callback, std::function<void()> sending = {});
   std::string QueryOptionsExpression(bool metadata = false);
   // All callers execute this expression over the already selected utility
   // nodes. Candidate aliases use only authored builtin engines and a single
@@ -459,6 +468,10 @@ class Source : public CefClient,
 #include "controllers/input/dispatch_event.inc"
 #include "controllers/debugger/pristine_dispatch_actions.inc"
 #include "controllers/input/input_value.inc"
+  // What an action whose element is not in the page waits for, and whether the
+  // wait is over because a snapshot ref named it; then the operation has failed.
+  std::string DetachedWait(Dict config);
+  bool SnapshotReferenceGone(int id);
   void LocatorAction(int id, std::uint64_t generation, const std::string& selector,
                      const std::string& action, const std::string& text, Dict config,
                      std::shared_ptr<InputWork> pointer_work = nullptr);
@@ -598,12 +611,27 @@ class Source : public CefClient,
                                       "suitecut-frame-transport") != "on-demand";
   int frame_width_ = 0, frame_height_ = 0, popup_width_ = 0, popup_height_ = 0, navigation_ = 0;
   int reported_view_width_ = 0, reported_view_height_ = 0;
+  // The display a host shows this page on and where on it, in CSS pixels from the display's top
+  // left corner's own coordinates. Without one the page's screen is its view.
+  struct Screen {
+    CefRect whole, available;
+    int view_x = 0, view_y = 0;
+  };
+  std::optional<Screen> host_screen_;
+  Screen ScreenOfPage() const;
+  // The device metrics the page is given at its size, its context's, on the host's screen.
+  Dict ViewMetrics() const;
+  void SetViewMetrics(int id, std::function<void(bool)> done);
+  void ScreenCommand(int id, Dict message);
   int frame_css_width_ = 0, frame_css_height_ = 0;
   bool renderer_failed_ = false;
   bool show_popup_ = false, ready_ = false, initial_loaded_ = false, deadline_timer_active_ = false;
   bool deadline_timer_passive_ = false;
   uint64_t deadline_timer_generation_ = 0;
+  // Where a <select>'s open list is drawn, and how far that is from where Chromium has it: the
+  // list opens where it fits on the page's screen, which can be larger than the view.
   CefRect popup_rect_;
+  int popup_from_x_ = 0, popup_from_y_ = 0;
   std::vector<uint8_t> view_, popup_;
   uint64_t capture_clock_sequence_ = 0;
   SuiteCutCaptureClock native_paint_clocks_[2];
@@ -624,6 +652,7 @@ class Source : public CefClient,
   // Body receipts and diagnostics reads in progress: the host's bookkeeping, which neither
   // shows a hidden page nor restarts a shown one's grace.
   std::set<int> bookkeeping_operations_;
+  std::set<int> page_waits_;  // Commands that wait for the page (WaitsForPage).
   bool deadlines_ticking_ = false;  // inside Deadlines(): wakes wait for its end
 
  public:
@@ -691,8 +720,17 @@ class Source : public CefClient,
   std::map<int, int> lost_context_retries_;
   std::map<int, Dict> artifact_configs_;
   std::map<int, uint64_t> artifact_attempts_;
+  // How an element is scrolled into view, by attempt; this one leaves one that is in view.
+  static constexpr uint64_t kNearestAlignment = 3;
   std::map<int, uint64_t> locator_attempts_;
   std::map<int, std::string> locator_logs_, locator_waits_;
+  suitecut::ActionOutcomes action_outcomes_;
+  // What an action set off (command "requests"), and the commands that wait for it to be answered.
+  suitecut::ActionRequests action_requests_;
+  std::map<int, double> action_request_waits_;
+  std::map<int, Dict> action_request_messages_;
+  void ActionRequestsCommand(int id, Dict message);
+  void CheckActionRequests();
   // When a click asked to fall back to element.click() stops waiting.
   std::map<int, double> click_fallback_at_;
   // When an action's snapshot ref was first seen out of the page.

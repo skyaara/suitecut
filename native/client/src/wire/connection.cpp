@@ -289,6 +289,7 @@ Endpoint endpoint(const std::string& text, bool browser = true) {
   Endpoint result;
   if (std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; })) {
     result.port = port_number(text);
+    result.path = "/";
     return result;
   }
   std::size_t begin;

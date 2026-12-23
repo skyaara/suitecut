@@ -164,6 +164,23 @@ return {items, count: await browser.get({kind: 'count', selector: '#list li'})};
             value("try { await browser.get({kind: 'unsupported'}); } catch (error) {"
                   " return [error instanceof Error, await browser.get({kind: 'title'})]; }") ==
                 Json(Json::array{true, "Code mode proof"}));
+      ran = run("await browser.act({action: 'click', ref: 'e999'});\nconsole.log('went on');");
+      check("an act that fails ends a script that does not look at its answer",
+            ran.at("ok") == Json(false) && ran.at("logs").as_array().empty() &&
+                has(ran.at("error").as_string(), "act failed") &&
+                has(ran.at("error").as_string(), "execution: notSent") &&
+                has(ran.at("error").as_string(), "at code:1:"),
+            ran);
+      const auto caught = value(
+          "try { await browser.wait({text: 'never there', timeoutMs: 300}); } catch (error) {"
+          " return [error instanceof Error, error.code, error.result.ok, "
+          "error.result.effect]; }");
+      check("and one that catches it has the code and the whole answer",
+            caught == Json(Json::array{true, "conditionUnconfirmed", false, "unconfirmed"}),
+            caught);
+      check("a page's own ok:false is a value",
+            value("return await browser.evaluate({expression: '({ok: false})'});") ==
+                Json{{"ok", false}});
       ran = run("await browser.network({fields: {action: 'routes'}});");
       check("a tool outside the selected groups is refused",
             ran.at("ok") == Json(false) && has(ran.at("error").as_string(), "outside the selected"),

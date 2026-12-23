@@ -3,6 +3,7 @@
 #include "suitecut/image.hpp"
 #include "credential_login.hpp"
 #include "document_reads.hpp"
+#include "page_rows.hpp"
 #include <filesystem>
 #include <fstream>
 #ifndef _WIN32
@@ -148,6 +149,60 @@ Locator target(const Page& page, const Json& a) {
   }
   if (a.contains("ref")) return page.get_by_ref(a.at("ref").as_string());
   return page.locator(a.at("selector").as_string());
+}
+// read: the page's text, or the rows of its tables and lists (page_rows.hpp).
+Json read_page(const Page& page, const Json& args) {
+  const auto as = text(args, "as", "text");
+  const bool targeted =
+      args.contains("target") || args.contains("ref") || args.contains("selector");
+  if (as == "text") {
+    for (const auto* rows_only : {"scroll", "match", "find", "columns", "urls"})
+      if (args.contains(rows_only))
+        throw std::invalid_argument(std::string(rows_only) + " needs as:\"table\" or as:\"list\"");
+    if (!targeted)
+      return detail::read_current_document(
+          page, "({url:location.href,title:document.title,text:document.body?.innerText||''})");
+    return target(page, args)
+        .evaluate("e=>({url:location.href,title:document.title,text:e.innerText??e.textContent})");
+  }
+  const auto lowered = [&](const char* key) {
+    auto value = text(args, key);
+    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
+      return static_cast<char>(c < 128 ? std::tolower(c) : c);
+    });
+    return value;
+  };
+  if (args.contains("find") && args.contains("match"))
+    throw std::invalid_argument("Choose find or match");
+  const Timeout budget{std::clamp(integer(args, "timeoutMs", page.timeout().count()),
+                                  std::int64_t{1},
+                                  static_cast<std::int64_t>(page.timeout().count()))};
+  // What the page has read by then is worth more than a timeout.
+  const auto reading = budget - std::min(Timeout{500}, budget / 5);
+  Json options{{"as", as},
+               {"targeted", targeted},
+               {"budget", static_cast<std::int64_t>(reading.count())},
+               {"scroll", args.contains("scroll") && args.at("scroll").as_bool()},
+               {"urls", args.contains("urls") && args.at("urls").as_bool()},
+               {"match", lowered("match")},
+               {"find", lowered("find")}};
+  if (args.contains("columns")) options["columns"] = args.at("columns");
+  std::string script = detail::kPageRows;
+  script.replace(script.find("OPTIONS"), 7, options.dump());
+  const auto view = page.with_timeout(budget);
+  auto out = (targeted ? target(view, args) : view.locator("html")).evaluate(script);
+  if (out.at("groups").as_array().empty())
+    throw std::runtime_error(
+        as == "table" ? "No table is shown there; as:\"list\" reads repeated items that "
+                        "are not in a table"
+                      : "No list of like items is shown there; as:\"table\" reads tables");
+  auto groups = std::move(out.at("groups"));
+  out.as_object().erase("groups");
+  if (as == "table")
+    out["tables"] = std::move(groups);
+  else
+    for (auto& [key, value] : groups.as_array().front().as_object()) out[key] = std::move(value);
+  return out;
 }
 Json schema(const std::string& type) { return Json{{"type", type}}; }
 Json tool(std::string name, std::string description, Json properties, Json::array required = {}) {
@@ -427,8 +482,23 @@ Json AgentDriver::tools() {
                      {"action"}));
   out.push_back(tool(
       "read",
-      "Read rendered page text with its actual URL and title; no separate fetch or navigation.",
-      Json::object{}));
+      "Read rendered page text with its actual URL and title; no separate fetch or navigation. "
+      "as:\"table\" gives every table (or the one target/ref is in) as {name, columns, rows}, "
+      "as:\"list\" the page's main list, or the one target/ref is in, as rows of text lines; "
+      "both with field values. scroll:true moves through a virtual or endless list to read rows "
+      "the page does not hold yet, then puts it back. match keeps rows with that text, columns "
+      "those columns, urls adds each row's link. find stops at the first row with that text and "
+      "leaves it in view, so observe then has its controls. complete:false means there may be "
+      "more rows than were read.",
+      Json{{"as", Json{{"type", "string"}, {"enum", Json::array{"text", "table", "list"}}}},
+           {"target", target_schema},
+           {"ref", str},
+           {"scroll", Json{{"type", "boolean"}}},
+           {"match", str},
+           {"find", str},
+           {"columns", Json{{"type", "array"}, {"items", str}}},
+           {"urls", Json{{"type", "boolean"}}},
+           {"timeoutMs", number}}));
   out.push_back(tool("upload",
                      "Set actual local files on a file input; an empty files array clears it.",
                      Json{{"target", target_schema},
@@ -494,7 +564,8 @@ Json AgentDriver::tools() {
                 {"maxDurationMs", number}},
            {"actions"}));
   out.push_back(tool("pages",
-                     "List, create, switch or close pages. Launched Chrome shares its default "
+                     "List, create, switch or close pages; a list gives each page's title and "
+                     "url. Launched Chrome shares its default "
                      "context; attached Chrome creates SDK-owned isolated contexts to preserve "
                      "caller ownership. On SuiteCut's engine a new page can open in a saved "
                      "profile (profile) or incognito. Page IDs remain stable within this driver.",
@@ -677,6 +748,14 @@ Json AgentDriver::tools() {
   return out;
 }
 
+Timeout typing_time(const std::string& name, const Json& args) {
+  if (name != "type" && !(name == "keyboard" && text(args, "action") == "type")) return Timeout{0};
+  // Each key waits for the page to take it: about 2 ms on a page that does little with it.
+  constexpr std::int64_t per_byte = 10;
+  const auto bytes = static_cast<std::int64_t>(text(args, "text").size());
+  return Timeout{std::min<std::int64_t>(bytes, 300000 / per_byte) * per_byte};
+}
+
 Json AgentDriver::call_with_timeout(const std::string& name, const Json& args, Timeout timeout) {
   if (timeout.count() < 1 || timeout.count() > 300000)
     throw std::invalid_argument("Tool timeout must be within 1..300000 milliseconds");
@@ -704,7 +783,8 @@ Json AgentDriver::call_with_timeout(const std::string& name, const Json& args, T
   const auto remaining = std::chrono::ceil<Timeout>(deadline - std::chrono::steady_clock::now());
   if (remaining.count() < 1)
     throw std::runtime_error("Agent tool time budget exhausted before dispatch");
-  const auto capped = std::min(saved, remaining);
+  // Typing is a key at a time, so a long text may take longer than the page's own timeout.
+  const auto capped = std::min(std::max(saved, typing_time(name, args)), remaining);
   Json adjusted = args;
   const auto cap_argument = [&](const char* key, std::int64_t fallback) {
     const auto requested = integer(args, key, fallback);
@@ -727,6 +807,24 @@ Json AgentDriver::call_with_timeout(const std::string& name, const Json& args, T
     restore();
     throw;
   }
+}
+
+Json AgentDriver::page_requests(const Json& fields, Timeout timeout) const {
+  return pages_.at(active_).with_timeout(timeout).command("requests", fields);
+}
+
+Json AgentDriver::field_after(const Json& where, const std::string& wanted, bool whole,
+                              Timeout timeout) const {
+  std::string script = R"JS(e => {
+  const wanted = WANTED.replace(/\r\n?/g, '\n'), whole = WHOLE;
+  const secret = e.type === 'password' || /(^|\s)(cc-|current-password|new-password|one-time-code)/.test(e.autocomplete || '');
+  const held = String('value' in e ? e.value : e.isContentEditable ? e.innerText : '').replace(/\r\n?/g, '\n');
+  const kept = whole ? held === wanted || (!('value' in e) && held.trim() === wanted.trim()) : held.includes(wanted);
+  return kept ? {kept} : secret ? {kept, length: held.length} : {kept, value: held};
+})JS";
+  script.replace(script.find("WHOLE"), 5, whole ? "true" : "false");
+  script.replace(script.find("WANTED"), 6, Json(wanted).dump());
+  return target(pages_.at(active_).with_timeout(timeout), Json{{"target", where}}).evaluate(script);
 }
 
 void AgentDriver::set_files_root(std::shared_ptr<const FilesRoot> root) {
@@ -982,15 +1080,19 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
       page.mouse_down(button);
     else if (action == "up")
       page.mouse_up(button);
-    else if (action == "wheel")
-      page.mouse_wheel(get(args, "deltaX", 0).as_double(), get(args, "deltaY", 0).as_double());
-    else
+    else if (action == "wheel") {
+      const double dx = get(args, "deltaX", 0).as_double(), dy = get(args, "deltaY", 0).as_double();
+      if (args.contains("x") != args.contains("y"))
+        throw std::invalid_argument("A wheel's point needs both x and y");
+      if (args.contains("x"))
+        page.mouse_wheel(dx, dy, args.at("x").as_double(), args.at("y").as_double());
+      else
+        page.mouse_wheel(dx, dy);
+    } else
       throw std::invalid_argument("Unknown mouse action");
     return Json{};
   }
-  if (name == "read")
-    return detail::read_current_document(
-        page, "({url:location.href,title:document.title,text:document.body?.innerText||''})");
+  if (name == "read") return read_page(page, args);
   if (name == "upload") {
     const auto& paths = args.at("files").as_array();
     std::vector<std::string> files;
@@ -1272,20 +1374,35 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
     // driver's until it is listed: an explicit list asks the browser for the pages of the
     // default context and takes the ones it does not have. A shared session's host adopts
     // such pages itself, to the driver of the tab that opened them, and never asks here.
-    if (!attached_ && action == "list" && args.contains("action")) try {
-        const auto open = browser_.pages();
+    // The same answer says what each page shows; the pages of other contexts are asked for too.
+    std::map<int, Json> shown;
+    const auto ask = [&](const auto& owner, bool adopt) {
+      try {
+        const auto open = owner.pages();
         for (const auto& entry : (open.is_array() ? open : open.at("pages")).as_array()) {
           const auto raw = entry.is_integer() ? entry.as_int() : entry.at("pageId").as_int();
           const int id = static_cast<int>(raw);
-          if (id > 1 && !pages_.contains(id)) pages_.emplace(id, browser_.page(id));
+          if (adopt && id > 1 && !pages_.contains(id)) pages_.emplace(id, browser_.page(id));
+          if (entry.is_object()) shown[id] = entry;
         }
       } catch (const std::exception&) {
         // A backend that cannot list pages keeps the ones the driver made.
       }
+    };
+    if (action == "list" && args.contains("action")) {
+      ask(browser_, !attached_);
+      for (const auto& [id, context] : contexts_) ask(context, false);
+      for (const auto& [profile, context] : profiles_) ask(context, false);
+      if (incognito_) ask(*incognito_, false);
+    }
     Json::array listed;
     for (const auto& [id, unused] : pages_) {
       (void)unused;
-      listed.emplace_back(Json{{"pageId", id}, {"active", id == active_}});
+      Json row{{"pageId", id}, {"active", id == active_}};
+      if (const auto found = shown.find(id); found != shown.end())
+        for (const auto* key : {"title", "url"})
+          if (found->second.contains(key)) row[key] = found->second.at(key);
+      listed.emplace_back(std::move(row));
     }
     return Json{{"pages", std::move(listed)}, {"activePageId", active_}};
   }

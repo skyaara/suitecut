@@ -37,7 +37,7 @@ int engine() {
   int unsettled = 0, settles = 0;
   // Each re-render gives the page's elements new refs and makes the ones before it stale.
   int generation = 0;
-  bool extra = false;
+  bool extra = false, dialog = false;
   Json last;
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -46,7 +46,12 @@ int engine() {
     Json result;
     bool ok = true;
     std::string error;
-    if (command == "snapshotReferences" && unsettled) {
+    Json failure = Json::object{};
+    if (command == "snapshotReferences" && dialog) {
+      ok = false;
+      error = "A dialog is open and the page waits for its answer";
+      failure = Json{{"code", "dialogOpen"}};
+    } else if (command == "snapshotReferences" && unsettled) {
       ++snapshots;
       ok = false;
       // A negative count stands for a failure that reading again cannot cure.
@@ -123,9 +128,34 @@ int engine() {
                                                   : Json("Visible text")}}}};
     } else if (command == "frames")
       result = Json::array{Json{{"id", "frame_1"}}};
-    else if (command == "dialog")
-      result = Json::array{};
-    else if (command == "artifact")
+    else if (command == "dialog") {
+      if (q.at("action") == Json("handle")) dialog = false;
+      auto open = Json::array{};
+      if (dialog) open.push_back(Json{{"id", "1"}, {"type", "confirm"}, {"message", "Sure?"}});
+      result = Json{{"dialogs", std::move(open)}};
+    } else if (command == "requests") {
+      // What an action set off, as the engine tells it; the page's own requests are among it.
+      if (q.at("action") == Json("watch"))
+        result = Json{{"watch", 1}};
+      else {
+        const auto row = [](const char* method, const char* url, const char* type, int status) {
+          return Json{{"method", method}, {"url", url}, {"type", type}, {"status", status}};
+        };
+        Json::array rows;
+        if (last.contains("key") && last.at("key") == Json("S")) {
+          rows = {row("POST", "https://fixture.test/api/save?token=abc", "Fetch", 200),
+                  row("POST", "https://fixture.test/api/save?token=abd", "Fetch", 200),
+                  row("GET", "https://fixture.test/list", "Fetch", 200),
+                  row("GET", "https://api.other.test/me", "XHR", 401),
+                  row("POST", "https://fixture.test/beacon", "Ping", 204)};
+          rows.push_back(Json{{"method", "GET"},
+                              {"url", "https://fixture.test/slow"},
+                              {"type", "Fetch"},
+                              {"pending", true}});
+        }
+        result = Json{{"waited", false}, {"requests", std::move(rows)}};
+      }
+    } else if (command == "artifact")
       result = Json{{"data", "iVBORw0KGgo="}};
     else if (command != "cancel" && generation && q.dump().find("native_") != std::string::npos &&
              q.dump().find("native_g" + std::to_string(generation) + "_") == std::string::npos) {
@@ -134,6 +164,17 @@ int engine() {
       error =
           "The element this snapshot ref named is no longer in the page; take a new "
           "snapshot\nCall log:\n - fixture";
+      failure = Json{{"code", "staleReference"}, {"input", "notSent"}};
+    } else if (q.contains("key") &&
+               (q.at("key") == Json("COVERED") || q.at("key") == Json("COVERED_DIALOG"))) {
+      // Refused after the wait, before input: another control was in the way throughout.
+      if (q.at("key") == Json("COVERED_DIALOG")) dialog = true;
+      ok = false;
+      error = "press: Native operation timed out";
+      failure = Json{{"code", "covered"},
+                     {"waitingFor", "another element covers it"},
+                     {"timedOut", true},
+                     {"input", "notSent"}};
     } else if (command != "cancel") {
       ++mutations;
       last = q;
@@ -141,9 +182,16 @@ int engine() {
         ok = false;
         error = "Fixture input failed after dispatch";
       }
+      if (q.contains("key") && q.at("key") == Json("DIALOG")) {
+        dialog = true;
+        ok = false;
+        error = "Fixture input stopped by a dialog";
+      }
       if (q.contains("key") && q.at("key") == Json("SLOW")) std::this_thread::sleep_for(150ms);
     }
-    packet(Json{{"type", "response"}, {"id", q.at("id")}, {"ok", ok}, {"error", error}}, result);
+    Json head{{"type", "response"}, {"id", q.at("id")}, {"ok", ok}, {"error", error}};
+    if (!failure.as_object().empty()) head["failure"] = failure;
+    packet(std::move(head), result);
   }
   return 0;
 }
@@ -371,6 +419,57 @@ int main(int argc, char** argv) {
               failure.at("error").at("cause") == Json("Fixture input failed after dispatch") &&
               failure.contains("observation"),
           "Original failure preserved with uncertainty and fresh observation");
+    // What the engine refused before input is not an unknown outcome.
+    const auto count = [&] {
+      return driver.call("evaluate", Json{{"expression", "report"}}).at("mutations");
+    };
+    auto held = count();
+    const auto covered = simple.call("act", Json{{"action", "press"}, {"key", "COVERED"}});
+    check(!covered.at("ok").as_bool() && covered.at("execution") == Json("notSent") &&
+              covered.at("delivered") == Json(false) && count() == held,
+          "An action refused before input says that nothing was sent");
+    // A dialog the action opened: what it did is unknown until the dialog is answered.
+    const auto opened = simple.call("act", Json{{"action", "press"}, {"key", "DIALOG"}});
+    check(opened.at("error").at("code") == Json("dialogOpen") &&
+              opened.at("execution") == Json("outcomeUnknown") &&
+              opened.at("dialogs").as_array().size() == 1,
+          "An action stopped by its own dialog names it");
+    // Nor is the page read, and the answer to that names the dialog too.
+    const auto unseen = simple.call("observe", Json{{"scope", "#stopped"}});
+    check(unseen.at("error").at("code") == Json("dialogOpen") &&
+              unseen.at("dialogs").at(0).at("message") == Json("Sure?"),
+          "A page a dialog has stopped is not said to have timed out");
+    const auto stalled = simple.call("wait", Json{{"text", "Never"}, {"timeoutMs", 1000}});
+    check(stalled.at("error").at("code") == Json("dialogOpen") && stalled.contains("dialogs"),
+          "Nor is a wait");
+    // From then on input is refused before it is sent, and says so.
+    held = count();
+    const auto refused = simple.call("act", Json{{"action", "press"}, {"key", "Tab"}});
+    check(refused.at("error").at("code") == Json("dialogOpen") &&
+              refused.at("execution") == Json("notSent") &&
+              refused.at("delivered") == Json(false) &&
+              refused.at("dialogs").at(0).at("message") == Json("Sure?") && count() == held,
+          "No input is sent to a page a dialog has stopped");
+    check(simple.call("act", Json{{"action", "dialog"}, {"accept", true}}).at("ok").as_bool() &&
+              simple.call("act", Json{{"action", "press"}, {"key", "Tab"}}).at("ok").as_bool(),
+          "The dialog's answer lets the page take input again");
+    // One that opened by itself while the action waited: the action still sent nothing.
+    const auto overtaken = simple.call("act", Json{{"action", "press"}, {"key", "COVERED_DIALOG"}});
+    check(overtaken.at("error").at("code") == Json("dialogOpen") &&
+              overtaken.at("execution") == Json("notSent"),
+          "A dialog that overtook an unsent action does not make it delivered");
+    simple.call("act", Json{{"action", "dialog"}, {"accept", false}});
+    const auto saved =
+        simple.call("act", Json{{"action", "press"}, {"key", "S"}, {"response", "outline"}});
+    check(
+        saved.at("ok").as_bool() &&
+            saved.at("requests") == Json(Json::array{Json("POST /api/save 200 (2 times)"),
+                                                     Json("GET https://api.other.test/me 401")}) &&
+            saved.at("unsettled") == Json(Json::array{Json("GET /slow")}),
+        "An action lists the requests that changed something, failed or are unanswered");
+    check(!simple.call("act", Json{{"action", "press"}, {"key", "A"}, {"response", "outline"}})
+               .contains("requests"),
+          "An action without such requests lists none");
     const auto confirmed =
         simple.call("act", Json{{"action", "press"},
                                 {"key", "Tab"},
@@ -404,6 +503,93 @@ int main(int argc, char** argv) {
               after.at("mutations").as_int() == baseline.at("mutations").as_int() + 3 &&
               after.at("snapshots").as_int() == baseline.at("snapshots").as_int() + 1,
           "Known sequence gets exactly one final observation");
+    // A step can read the page or wait for it: what a snapshot read is in its own result, or
+    // the sequence's observation when it is the last step.
+    const auto report = [&] { return driver.call("evaluate", Json{{"expression", "report"}}); };
+    const auto reads = report().at("snapshots").as_int();
+    const Json tab{{"action", "press"}, {"key", "Tab"}};
+    auto looked = simple.call(
+        "act",
+        Json{{"response", "changes"},
+             {"actions", Json::array{Json{{"action", "wait"}, {"url", "https://fixture.test/"}},
+                                     tab, Json{{"action", "snapshot"}}, tab}}});
+    check(looked.at("ok").as_bool() && looked.at("delivered").as_bool() &&
+              looked.at("results").at(2).at("observation").at("outline").as_string().find("Run") !=
+                  std::string::npos &&
+              !looked.at("results").at(1).contains("observation") &&
+              looked.at("observation").at("format") == Json("changes") &&
+              report().at("snapshots").as_int() == reads + 2,
+          "A snapshot step reads the page where it stands");
+    looked = simple.call(
+        "act", Json{{"response", "none"},
+                    {"actions", Json::array{tab, Json{{"action", "snapshot"}, {"query", "run"}}}}});
+    check(looked.at("ok").as_bool() &&
+              looked.at("observation").at("outline").as_string().find("Run") != std::string::npos &&
+              !looked.at("results").at(1).contains("observation") &&
+              report().at("snapshots").as_int() == reads + 3,
+          "A last snapshot step is the sequence's one observation");
+    const auto sent = report().at("mutations");
+    for (const auto& step :
+         {Json{{"action", "snapshot"}, {"mode", "screenshot"}},
+          Json{{"action", "snapshot"}, {"x", 1}}, Json{{"action", "wait"}},
+          Json{{"action", "snapshot"}, {"maxControls", -1}},
+          Json{{"action", "wait"}, {"text", "x"}, {"timeoutMs", 5}},
+          Json(Json::array{"click", "e1"}), Json{{"tool", "click"}},
+          Json{{"action", "mouse"}, {"event", "wheel"}, {"deltaY", 5}, {"x", 1}}})
+      check(!simple.call("act", Json{{"actions", Json::array{tab, step}}}).at("ok").as_bool() &&
+                report().at("mutations") == sent,
+            "A step that cannot run stops the sequence before its first action");
+    const auto shape = simple.call("act", Json{{"actions", Json::array{Json{{"tool", "click"}}}}});
+    check(shape.at("error").at("message").as_string().find(R"({"action":"fill")") !=
+                  std::string::npos &&
+              simple.call("act", Json{{"action", "fill"}, {"ref", "e1"}, {"text", "a"}})
+                      .at("error")
+                      .at("message")
+                      .as_string()
+                      .find("value") != std::string::npos,
+          "A step or action of the wrong shape says what shape it has");
+    const auto unmet = simple.call(
+        "act", Json{{"timeoutMs", 400},
+                    {"response", "none"},
+                    {"actions",
+                     Json::array{Json{{"action", "wait"}, {"url", "https://other.test/"}}, tab}}});
+    check(!unmet.at("ok").as_bool() && unmet.at("error").at("index") == Json(0) &&
+              unmet.at("results").at(1).at("status") == Json("skipped") &&
+              report().at("mutations") == sent,
+          "A wait that is not met stops the sequence");
+    // A wheel turns at the point it is given, or where the pointer is.
+    simple.call("act", Json{{"action", "mouse"},
+                            {"event", "wheel"},
+                            {"deltaY", 50},
+                            {"x", 30},
+                            {"y", 40},
+                            {"response", "none"}});
+    check(report().at("last").at("x").as_double() == 30 &&
+              report().at("last").at("y").as_double() == 40,
+          "A wheel's point reaches the engine");
+    simple.call(
+        "act", Json{{"action", "mouse"}, {"event", "wheel"}, {"deltaY", 50}, {"response", "none"}});
+    check(!report().at("last").contains("x"), "A wheel without a point stays where the pointer is");
+    // Typing gets time for its text, one command's worth; anything else keeps the usual time.
+    const std::string essay(20000, 'a');
+    simple.call(
+        "act",
+        Json{{"action", "keyboard"}, {"event", "type"}, {"value", essay}, {"response", "none"}});
+    check(report().at("last").at("timeoutMs").as_int() > 150000, "A long text gets time to type");
+    simple.call("act", Json{{"action", "keyboard"},
+                            {"event", "insertText"},
+                            {"value", essay},
+                            {"response", "none"}});
+    check(report().at("last").at("timeoutMs").as_int() <= 5000,
+          "A text sent in one go keeps the usual time");
+    simple.call("act", Json{{"action", "keyboard"},
+                            {"event", "type"},
+                            {"value", essay},
+                            {"timeoutMs", 3000},
+                            {"response", "none"}});
+    check(report().at("last").at("timeoutMs").as_int() <= 3000,
+          "A caller's own timeout holds for typing too");
+    observed = simple.call("observe");
     const auto preflight = driver.call("evaluate", Json{{"expression", "report"}}).at("mutations");
     const auto invalid = simple.call(
         "act", Json{{"actions", Json::array{Json{{"action", "press"}, {"key", "Enter"}},
@@ -608,6 +794,48 @@ int main(int argc, char** argv) {
       check(pressed.at("observation").at("format") == Json("changes") &&
                 pressed.at("observation").at("outline") == Json(""),
             "An action's outline did not keep the interactive form asked for");
+      // Looking something up in between does not cost the page's own reading: what an action
+      // changed is still told against the outline last read in that form.
+      simple.call("observe", Json{{"format", "outline"}});
+      const auto again = [&] {
+        return simple.call("observe", Json{{"format", "outline"}, {"delta", true}});
+      };
+      simple.call("observe", Json{{"format", "outline"}, {"query", "run"}});
+      check(again().at("format") == Json("changes") && again().at("outline") == Json("") &&
+                again().at("unchanged").as_int() > 0,
+            "A search between two readings made the second one whole");
+      // What a script read, its agent did not: each is told what changed since its own last look.
+      simple.switch_reader();
+      check(!simple.looked(), "A script counts as having looked at what its agent read");
+      simple.call("act", Json{{"action", "press"}, {"key", "Tab"}, {"response", "none"}});
+      simple.call("observe", Json{{"format", "outline"}, {"query", "run"}});
+      check(!simple.looked(), "An action or a search counts as a look at the page");
+      check(again().at("reset") == Json(true) && simple.looked(),
+            "A script was told its agent's changes");
+      driver.call("evaluate", Json{{"expression", "extra"}});
+      check(again().at("added") == Json(1), "A script's second reading was not its changes");
+      simple.switch_reader();
+      const auto unseen = again();
+      check(unseen.at("format") == Json("changes") && unseen.at("added") == Json(1),
+            "An agent was not told of a change only its script had read");
+      driver.call("evaluate", Json{{"expression", "plain"}});
+      // A step can ask for a value or the tabs, and says when it could not.
+      const auto asked = simple.call(
+          "act", Json{{"response", "none"},
+                      {"actions", Json::array{Json{{"action", "tabs"}},
+                                              Json{{"action", "get"}, {"kind", "url"}},
+                                              Json{{"action", "get"}, {"kind", "nonsense"}}}}});
+      check(!asked.at("ok").as_bool() && asked.at("error").at("index") == Json(2) &&
+                asked.at("results").at(0).at("result").contains("activePageId") &&
+                asked.at("results").at(1).at("result") == Json("https://fixture.test/"),
+            "A sequence's reading steps did not answer");
+      check(!simple
+                 .call("act", Json{{"actions",
+                                    Json::array{Json{
+                                        {"action", "get"}, {"kind", "value"}, {"ref", "e99999"}}}}})
+                 .at("ok")
+                 .as_bool(),
+            "A reading step took an unknown ref");
       simple.call("observe", Json{{"format", "outline"}});
     }
     {

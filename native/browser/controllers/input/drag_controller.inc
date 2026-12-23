@@ -130,6 +130,9 @@ void NativeDragTarget(std::shared_ptr<NativeDragWork> work) {
         },
         main_frame_id_);
   };
+  // The button is down on the source. A target in view is not scrolled at first
+  // ("nearest"), which would move the source from under the pointer.
+  locator_attempts_[work->owner] = kNearestAlignment;
   LocatorAction(work->owner, work->generation,
                 suitecut::InboundDisplay(suitecut::InboundString(work->target, "selector")),
                 "hover", "", work->target);

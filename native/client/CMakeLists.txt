@@ -46,7 +46,8 @@ foreach(module IN LISTS suitecut_client_modules)
   target_sources(suitecut_client PRIVATE $<TARGET_OBJECTS:${module}>)
 endforeach()
 set_target_properties(suitecut_client PROPERTIES
-  EXPORT_NAME Client VERSION ${PROJECT_VERSION} SOVERSION 0)
+  EXPORT_NAME Client VERSION ${PROJECT_VERSION}
+  SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR})
 target_compile_features(suitecut_client PUBLIC cxx_std_20)
 target_include_directories(suitecut_client PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

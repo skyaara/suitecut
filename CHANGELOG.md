@@ -23,6 +23,173 @@ Three of 0.1.2's known issues, which the EBA benchmark found, are fixed on
   on every card: each keeps the text of the smallest part of the page around
   it that has any and holds no other of them. Other text is still left out.
 
+Agents:
+
+- Wherever a ref goes, a control's role and name do too, as the outline prints
+  them: `click 'button "Save"'`. `button "Open" in "EX-2"` is the one in the
+  row, card, dialog or region that says EX-2, or under that heading. A name is
+  looked up when its step comes, so one sequence or script can go on to pages
+  and dialogs not read yet. The whole name goes before a part of one, and a
+  name that fits several controls sends nothing: the error (`ambiguous`) lists
+  each with its ref and where it is. When the name was only a part, the
+  reply's `matched` says which control it was.
+- Refs stay good after a look at one part of the page (`scope`) or at another
+  tab. The engine and the agent each forgot the refs of the rest.
+- A sequence goes on when a step opens a dialog and the next one is the
+  `dialog` action that answers it.
+- `check`, `select`, an upload and a drag of an element that left the page say
+  `staleReference` at once, or follow the element that took its place, as a
+  click did. They waited out their whole time. A box the page draws anew when
+  it is clicked is no longer reported as not ticked.
+- A `fill` or `select` whose time ran out while the engine was looking for the
+  field says that nothing was sent. It was sometimes reported as uncertain.
+- `wait` for a text finds it when the page has it in several elements side by
+  side, as the outline prints it.
+- A drag no longer starts beside its source on a page that scrolls: the target
+  was scrolled to an edge or the middle although it was in view, which moved
+  the source from under the pointer.
+- Replies are shorter. Of the text 52 benchmark tasks read, a quarter said that
+  things had gone as asked:
+  - Over MCP, and in the CLI with `--text`, a reply holds only what did not go
+    as asked and what the page did. A sequence lists only the steps with
+    something to say. Without `--text`, and in the C++ and C APIs, nothing is
+    left out.
+  - `observe` over MCP, and the CLI's `snapshot`, return the whole page the first
+    time, and then what changed since the agent last read it in that form, and `notShown` counts the lines left
+    out. **Changed default:** `delta:false`, or `snapshot --full`, reads the
+    whole page again. A search in between no longer makes the next reply whole,
+    and what a code script reads does not count as read by its agent.
+  - A `<select>` has its options on one line, without refs, and says what is
+    `selected` itself. `type` and `editable` are left out where the role says
+    as much. This changes the outline in every API.
+  - A line break inside a JSON string is `\n`, not `\u000a`.
+  - `help GROUP` prints the tools as TypeScript, half as long as their schemas,
+    which `tools GROUP` still prints.
+  - **Changed:** the CLI's `snapshot --full` is the whole page as an outline.
+    What it was, the JSON tree with every property, is `snapshot --detail`.
+- A script that calls a tool it does not have is told which one, whether another
+  group has it, and the tools it can call.
+- An open dialog no longer costs an agent's command its whole time limit. The
+  engine ends every command that waits for the page as the dialog opens, and
+  refuses new ones, with the code `dialogOpen`. The CLI and MCP turn this on; in
+  the SDK it is `LaunchOptions::dialogs_end_commands`, off by default. A click
+  that opens one answers in 0.1 seconds instead of 4.6, and a look, a wait or
+  an answer that meets the next dialog names it instead of timing out.
+- After an action or during a wait, the part of the page last looked at may be
+  gone: a dialog that closed, a panel that was replaced. The whole page is read
+  then; it used to be waited for until the time limit. An `observe` whose
+  `scope` matches nothing says so.
+- A grid's cell with a `tabindex` is a control with a ref, and a control whose
+  name and text differ shows both.
+- A `fill` that runs out of time while its own check of the field is running
+  waits a moment for the answer, so it can say that nothing was sent.
+- A sequence takes `get`, `read` and `tabs` steps, and so does `batch`.
+- Options inside an `<optgroup>` are in observations, ARIA snapshots and role
+  locators. A closed `<select>` draws no group, so each was taken for hidden
+  with all it held, and an agent never saw those options.
+- In code mode an `act`, `wait` or `observe` that answers `ok:false` throws in
+  the script, as the documentation said every failed call does. A script used
+  to go on as if the action had worked. The error has the answer's `code`, and
+  the whole answer as `result`.
+- `read` takes `as:"table"` and `as:"list"` and returns rows: tables and ARIA
+  grids with their column names, and a page's repeated items whatever their
+  markup. `scroll:true` reads all of a virtual or endless list in one call
+  (3,000 rows in about 6 seconds), `find` stops at a row and leaves it in view, and
+  `complete:false` says that rows may be missing. The CLI has
+  `read table|list [REF] [scroll] [find TEXT | match TEXT]`.
+- After an action `act` waits for the answers to the requests it started, up to
+  two seconds, before it reads the page. The result lists the `requests` that
+  changed something or failed (`POST /api/events 200`), those still `unsettled`,
+  and whether a filled `field` kept its value, with the value it has now if not
+  (only the length of a password, card number or code). A sequence is waited for
+  in the same way; one that ended in a click on a link or in Enter used to be
+  read before the page it led to.
+- A pointer position left of or above a view is sent as it is, so that a drag
+  out of the view keeps scrolling and selecting; it used to be moved to the edge.
+- A tab whose host disconnects without detaching its view gets its own scale
+  back, and the next host can attach to it without `replace`.
+- With the SuiteCut engine a click on a link no longer waits for a navigation
+  that does not come: that took 4.4 seconds for a download or an answer without
+  a page, and 1.6 for a link that opens a tab or that the page handles itself.
+  A page that is slow to answer is still waited for.
+- `wait_for` works on the SuiteCut engine for text, a selector and a URL, as it
+  did on Chrome. The engine did not know these waits and answered `Unknown
+  native command`. The same holds for the C++ API's `wait_for`,
+  `wait_for_selector`, `wait_for_text`, `wait_for_url`, and for `is_visible`,
+  `is_checked` and the other element states, which `get` with `visible` reads.
+- A wheel turns at the `x`,`y` it is given. The point was accepted and dropped,
+  by `act` and by the engine, so the page scrolled instead of the list under
+  it. In C++ it is `Page::mouse_wheel(dx, dy, x, y)`.
+- `pages` with `action:"list"`, and the CLI's `tabs`, give each page's `title`
+  and `url`; they gave only ids. On Firefox it is the `url` alone.
+- Typing a long text gets time for its length: 10 ms a byte on top of the usual
+  5 seconds, when the call sets no `timeoutMs`. Typing goes a key at a time, and
+  20,000 characters failed at 5 seconds. `timeoutMs` goes up to 300000 for
+  `act`, `wait` and `observe`, and the engine takes as much; they stopped at
+  30000 and 120000.
+- A sequence of `act` takes `{"action":"snapshot"}` and `{"action":"wait"}`
+  steps, and the CLI's `batch` takes steps written as commands
+  (`[["fill","e5","Ada"],["snapshot"]]`). A step of another shape is answered
+  with an example of the right one.
+- On Chrome a tab takes input whether or not it is the one in front. Input to
+  one behind another, such as after `tabs switch`, waited until its deadline
+  and failed. Such a tab now counts as visible, as on the SuiteCut engine, so
+  its animations keep running.
+- `--connect PORT` attaches to a running Chrome again. The request for its
+  WebSocket address had an empty path, which Chrome answers with nothing; a
+  full `http://` or `ws://` address worked.
+- `select` is offered only for a `<select>`. A combobox or list box that a page
+  built itself used to be offered it too, and always refused it.
+- A failed action has an `error.code` of its own (`covered`, `disabled`,
+  `readOnly` and so on, listed in the README), what it was `waitingFor`, and
+  advice for that case, in place of `actionFailed` and one fixed text.
+- An action that failed before any input went out says so: `act` and the C++
+  batch helper answer `notSent`, not `outcomeUnknown`, when the control stayed
+  covered, disabled, moving, hidden or read-only until the deadline, or had left
+  the page. The engine tells them: a failed command's header has a `failure`
+  with a `code`, what the action was `waitingFor`, `timedOut` and
+  `input: "notSent"`. In C++ it is a `CommandError`. The engine kept that
+  answer, but the client gave up at the same instant and never saw it; the
+  client now waits up to 250 ms longer for an answer to a command that ran out
+  of time.
+- `act` refuses at once, with `dialogOpen` and `notSent`, while a dialog is
+  open. It used to try until its deadline and then report that the action was
+  delivered, when nothing had been.
+- `sc_client_call` returns `SC_TIMEOUT` for a command that got no answer by its
+  deadline, not `SC_ERROR`.
+
+Embedding (`embed.h`):
+
+- An app built with the 0.1.0 to 0.1.2 header and linked to a newer shared
+  library no longer has its stack overwritten: `sc_pointer_event_init` and
+  `sc_wheel_event_init` wrote the size `main` gives those structs, which has
+  grown. The functions now write the first size. In C and C++ the names are
+  also macros over `sc_…_init_sized`, which is told the header's own size, so
+  source code needs no change; a binding that cannot use a macro, Swift's for
+  one, calls the `_sized` function with the size of its struct.
+- A struct from any release is taken, not only the first and the newest, and
+  only the fields its size covers are read.
+- `sc_view_options` keeps its new `menus` field out of what was the first
+  struct's padding, which an older app could leave uninitialised.
+- `sc_view_next_frame` returns `SC_CLOSED` when no frame can come any more
+  (the view was detached, the session handle closed or the engine exited) and
+  returns at once if it was waiting. It used to time out for ever.
+- `sc_session_close` no longer waits for a thread in `sc_session_next_event`,
+  which could take the length of its poll. That call now returns `SC_CLOSED`.
+- `find_package(SuiteCutClient 0.1)` no longer accepts 0.2 and later, and a
+  shared library's soname has the minor version: before 1.0 a minor version may
+  change the C++ API.
+- A popup has the size its page gave `window.open`, no larger than the free
+  part of the page's screen; it always had its opener's. Its tab in
+  `sc_tab_list` has a `popup` with how the page asked for it: `disposition`
+  (`tab`, `backgroundTab`, `popup` or `window`), `userGesture`, and the
+  position and size it gave (the capability `tab.popup`).
+- `sc_view_set_screen` tells a page which display its view is on and where:
+  `window.screen`, `screenX`, `screenY` and an event's `screenX` are the
+  display's, not the view's own size at 0,0 (the capability `view.screen`).
+  Chromium gives the page the whole display as `availWidth` and `availHeight`;
+  the free part the app names bounds popups.
+
 Iframes that move between processes:
 
 - An iframe no longer disappears from every snapshot when something looks into it

@@ -72,7 +72,9 @@ page's structure rather than its markup. A container's name is printed when its
 author gave one (a landmark, dialog, table or list) and not when it is only the
 text inside it (a row or list item). Text already said by the control, heading
 or container around it is not repeated, text broken up by inline markup is one
-line, and a lone separator is dropped. Field values are never printed and
+line, and a lone separator is dropped. A `<select>` says what is `selected` and
+lists its options on one line without refs, since `select` sets it by name.
+`type` and `editable` are left out where the role says as much. Field values are never printed and
 nothing inside a password field is read. `interactive:true` leaves out images
 and text, except around controls with one role and name (an "Edit" in every
 row, an "Add to cart" on every card), which keep the text of their own row,
@@ -105,8 +107,12 @@ had been sent, so nothing is repeated. Otherwise it fails and the agent chooses
 again from a new observation.
 
 After an action an agent needs to know what the action did, not to read the
-page again. `act` and `wait` with `response:"changes"` (the CLI and MCP
-default), and `observe` with `delta:true`, return only that:
+page again. `act` and `wait` with `response:"changes"`, and `observe` with
+`delta:true`, return only that. Both are the default in the CLI and over MCP
+once the agent has looked at the page a first time, which is always the whole of it;
+`snapshot --full` and `delta:false` read it whole again. A
+`query` always returns its matches, and a code script's `observe` the whole
+page:
 
 ```text
   - banner
@@ -118,10 +124,12 @@ default), and `observe` with `delta:true`, return only that:
 
 Lines marked `+` are new, lines marked `-` are gone, and the unmarked lines
 above them are the unchanged lines they sit inside; the rest of the page is as
-the agent last read it. The reply has `format:"changes"` with `added` and
-`removed` counts, and an empty outline when nothing changed. It compares with
-the outline last read in the same form (scope, `interactive`, `urls`, `query`
-and limits); the outlines after actions keep the `interactive` and `urls` an
+the agent last read it. The reply has `format:"changes"` with `added`,
+`removed` and `unchanged` line counts, and an empty outline when nothing
+changed. It compares with the outline last read in the same form (scope,
+`interactive`, `urls`, `query` and limits), whatever was read in other forms
+since; what a code script reads does not count as read by the agent. The
+outlines after actions keep the `interactive` and `urls` an
 observation asked for. When there is nothing to compare with, or the changes
 would be most of the page (a navigation), the reply is the whole outline with
 `reset:true`. `previousUrl` is present when the address changed. On GitHub,
@@ -137,9 +145,43 @@ changes nothing and as long as the navigation takes when one began, within the
 action's deadline. `response:"none"` skips both the wait and the outline, and
 `expect` replaces the wait with the caller's own condition.
 
+With the SuiteCut engine `act` then waits, for up to two seconds, for the
+answers to the requests the action started, and to those their answers led to,
+since what a page shows often depends on them. It waits for calls and scripts,
+not for pictures, beacons, streams or a request the page keeps repeating. With
+`response:"none"` nothing is read, so nothing is waited for. The result says
+what the action did beside the outline:
+
+- `requests`: those that changed something or failed, such as
+  `["POST /api/events 200"]`, without their query. A press on "Save" with no
+  request in the list saved nothing on a server.
+- `unsettled`: those still without an answer. Observe again before relying on
+  the outline.
+- `field`: after `fill` and `type`, `{"kept":true}`, or `kept:false` with the
+  `value` the field has now, when the page reformatted, refused or cut the
+  text. A password, card number or one-time code gives only its `length`.
+
+An action the page did not take has an `error.code` (`covered`, `hidden`,
+`disabled`, `offscreen`, `moving`, `readOnly`, `notFocusable`, `optionMissing`,
+`optionDisabled`, `notApplicable`, `staleReference`, `dialogOpen`),
+`error.waitingFor` with what was in the way, and `error.recovery` with what to
+do about it. `execution:"notSent"` means that the page got no input.
+
 `observe` reads the page and every frame in it as one snapshot. While the
 document or one of its frames is loading or being replaced the engine refuses
 the read; `observe` reads again until it settles or the deadline comes.
+
+`read` returns the page's text. For data, `read({"as":"table"})` returns every
+table shown (or the one a `target` or `ref` is in) as `name`, `columns` and
+`rows`, and `read({"as":"list"})` the page's main list of like items, whatever
+its markup. Grouped headers are joined, spans filled in, and fields give their
+value, except passwords, card numbers and one-time codes. `match` keeps the
+rows with a text, `columns` some columns, `urls` adds each row's link.
+`scroll:true` moves through a list that holds only the rows in view, or loads
+more at its end, reads every row once and puts the list back; `find` stops at
+the first row with a text and leaves it in view, so that the next `observe` has
+its controls. When rows may be missing (the time ran out, or the page says it
+has more) the answer has `complete:false`.
 
 `observe({"format":"compact"})` returns the same controls as JSON, for a
 program rather than a model: interactive controls with
@@ -176,6 +218,33 @@ the post-action snapshot and their browser round trips. Inspect the UI before tr
 coordinate drag accepts `from:{x,y}`, `to:{x,y}`, and `steps` (default 20, at
 least 1); mouse `event:doubleclick` is also supported.
 
+A sequence of `act` can also read: `{"action":"get","kind":"value","ref"}`,
+`{"action":"read",...}` and `{"action":"tabs","do":"switch","pageId"}` answer in
+that step's result what the `get`, `read` and `pages` tools do. A step that opens a
+dialog ends the sequence, unless the next step is the `dialog` action that answers
+it.
+
+Wherever `act`, `wait`, `get`, `read` or a driver tool takes a short ref, it also
+takes a control's name as the outline prints it: `button "Save"`, `"Save"`, or
+`button "Open" in "EX-2"` for the one in the row, list item, article or dialog
+that says EX-2, under the heading EX-2, or in the region called so. `in` also takes a
+role (`in dialog`), a role and a name (`in region "Refunds"`) or a ref (`in e12`),
+and can be repeated. The name is looked up on the whole page when its step comes,
+and the page is given a moment to bring the control, so a sequence can go on to
+pages it has not read. A name that is the whole of a control's goes before one that is
+a part; a part is taken only when it fits one control, and `matched` then says which. A
+name that fits several fails with `ambiguous`, one that fits none with `notFound`; both
+list the candidates with their refs and send nothing. Only controls that take the
+action count: `fill` passes over a button of the same name.
+
+Over MCP, and in the CLI with `--text`, these replies are shortened for a model:
+fields that say an action went as asked (`delivered`, `execution`, `effect`,
+`completion`, a kept `field`) and program counters are left out, a sequence's
+`results` holds only the steps with something to say, each with its `index`,
+beside the number of `steps` (and `done`, when not all were), and `notShown` says how
+many unchanged lines were left out and how to read the whole page. Without
+`--text`, and in the C++ and C APIs, every field is there.
+
 ## Native command-line sessions
 
 The installed executable also supports one command per invocation. A named
@@ -188,7 +257,7 @@ suitecut-native-control --session shopping snapshot
 suitecut-native-control --session shopping --response none fill e12 'Ada'
 # With response none, the other refs from that observation remain available.
 suitecut-native-control --session shopping click e15
-suitecut-native-control --session shopping snapshot --scope '#checkout' --delta
+suitecut-native-control --session shopping snapshot --scope '#checkout'
 suitecut-native-control --session shopping screenshot --output /tmp/checkout.png
 suitecut-native-control --session shopping close
 ```
@@ -196,7 +265,10 @@ suitecut-native-control --session shopping close
 Use `help`, `help debug`, `tools`, or `profiles` for discovery without launching
 a browser. Commands include ref/coordinate input, interpolated drag, conditional
 waits, batches, tabs, viewport changes, frame inspection and text search. `call
-TOOL JSON_ARGUMENTS` exposes an explicitly selected advanced native tool. Use
+TOOL JSON_ARGUMENTS` exposes an explicitly selected advanced native tool. A
+`batch` takes a JSON array of steps, each written as its command
+(`["fill","e5","Ada"]`) or as `act`'s fields; `wait`, `snapshot` and `find` are
+steps too. `tabs` lists each tab's title and address (Firefox: the address). Use
 `--` before arguments that begin with `--`; text is passed literally without a
 shell. `--output FILE` saves JSON or screenshots in an exclusively created
 mode-0600 file and returns its path and size. A screenshot without `--output`
@@ -374,7 +446,10 @@ the same result as the tool; `sleep(ms)` waits; `console.log`, `warn` and
 - `result` is what the script returned, as JSON (`null` when it returned
   nothing). A value that is not JSON fails the run.
 - A tool call that fails throws an `Error` with the tool's message, which the
-  script may catch. Uncaught, it ends the run with `ok:false` and `error`: the
+  script may catch. So does an `act`, `wait` or `observe` whose answer is
+  `ok:false`: the error has its `code`, and `result` is the whole answer, with
+  `execution` and the observation. Uncaught, an error ends the run with
+  `ok:false` and `error`: the
   message and the script's own frames, such as `at inner (code:2:26)`. What
   earlier calls already did on the page stays done; nothing is retried.
 - `calls` counts the tool calls made. Calls a script did not `await` still
@@ -1020,9 +1095,10 @@ auto structured_result = result.json();
 
 The complete action list is validated before execution. Execution stops on the
 first failure; subsequent actions are marked skipped. Acknowledged successes
-are marked completed. A failure after dispatch is conservatively marked
-`outcomeUnknown`, because the current facade does not expose whether input
-reached the page. Inspect the page before repeating a mutation. Actions are
+are marked completed. A failed action is `notSent` when the engine says that
+no input went out, for example because the control stayed covered or disabled
+until the deadline: it can be repeated. Any other failure is `outcomeUnknown`.
+Inspect the page before repeating that one. Actions are
 sequential, not an atomic transaction, and the helper does not retry them.
 These are C++ helpers; the C ABI continues to expose individual raw commands.
 

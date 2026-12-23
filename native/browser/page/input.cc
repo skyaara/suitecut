@@ -79,6 +79,11 @@ auto Source::DispatchCefMouse(Dict params) -> void {
   CefMouseEvent event;
   event.x = static_cast<int>(std::lround(Number(params, "x")));
   event.y = static_cast<int>(std::lround(Number(params, "y")));
+  if (show_popup_ && event.x >= popup_rect_.x && event.x < popup_rect_.x + popup_rect_.width &&
+      event.y >= popup_rect_.y && event.y < popup_rect_.y + popup_rect_.height) {
+    event.x += popup_from_x_;
+    event.y += popup_from_y_;
+  }
   const int keys = params->GetInt("modifiers"), buttons = params->GetInt("buttons");
   event.modifiers = (keys & 1 ? EVENTFLAG_ALT_DOWN : 0) | (keys & 2 ? EVENTFLAG_CONTROL_DOWN : 0) |
                     (keys & 4 ? EVENTFLAG_COMMAND_DOWN : 0) |
@@ -119,6 +124,10 @@ auto Source::DispatchCefMouse(Dict params) -> void {
 
 auto Source::InputCall(std::shared_ptr<InputWork> work, const std::string& method, Dict params,
                        std::function<void()> done) -> void {
+  // A click's way to its target is not the click; everything else sent is what was asked for.
+  if (method != "Input.dispatchMouseEvent" || !params || work->action != "click" ||
+      params->GetString("type") != "mouseMoved")
+    action_outcomes_.Sent(work->owner);
   TargetedKeyboardSubmitted(work, method, params);
   // The app's input (backend cef; agents' comes through DevTools): a layer
   // page's native menus open only in answer to a person's press or key.
@@ -256,6 +265,7 @@ auto Source::InputStep(std::shared_ptr<InputWork> work) -> void {
     }
     if (work->action == "tap") {
       work->busy = true;
+      action_outcomes_.Sent(id);
       BeginTouch(id, work->message);
       return;
     }
@@ -324,6 +334,11 @@ auto Source::InputStep(std::shared_ptr<InputWork> work) -> void {
                   }
                 });
       return;
+    }
+    // A wheel turns where the caller says, or where the pointer already is.
+    if (work->action == "wheel") {
+      if (work->message->HasKey("x")) mouse_x_ = Number(work->message, "x");
+      if (work->message->HasKey("y")) mouse_y_ = Number(work->message, "y");
     }
     auto params = MousePacket(work->action == "down" ? "mousePressed"
                               : work->action == "up" ? "mouseReleased"

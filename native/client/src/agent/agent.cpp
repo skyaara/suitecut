@@ -405,6 +405,9 @@ AgentBatchResult Agent::run(const Page& page, const Json& actions, AgentBatchOpt
       }
     } catch (const std::exception& failure) {
       item.status = AgentActionStatus::failed;
+      if (const auto* command = dynamic_cast<const CommandError*>(&failure);
+          command && command->not_sent && phase == AgentPhase::action)
+        item.execution = AgentExecution::not_sent;
       const bool budget = dynamic_cast<const BudgetExceeded*>(&failure) || Clock::now() >= deadline;
       const auto code = budget                              ? AgentErrorCode::budget_exceeded
                         : phase == AgentPhase::verification ? AgentErrorCode::verification_failed

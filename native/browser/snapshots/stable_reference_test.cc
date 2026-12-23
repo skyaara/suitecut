@@ -13,10 +13,11 @@ struct Harness {
   static Registry::Document Doc() {
     return {"frame", "session", "loader", "mainUnique", "utilityUnique", 1, 2, 3};
   }
-  uint64_t Stage(std::vector<int> backends, Registry::Document doc = Doc()) {
+  uint64_t Stage(std::vector<int> backends, Registry::Document doc = Doc(), std::string part = {}) {
     std::vector<Registry::Node> nodes;
     for (int backend : backends) nodes.push_back({backend, 1});
-    const auto ticket = refs.Begin(1, 1, std::move(doc), std::move(nodes), 10000, 0);
+    const auto ticket =
+        refs.Begin(1, 1, std::move(doc), std::move(nodes), 10000, 0, std::move(part));
     assert(ticket && refs.Dispatched(ticket) && refs.Installed(ticket, true, "retained-array", 0));
     return ticket;
   }
@@ -25,6 +26,13 @@ struct Harness {
     assert(refs.Commit(ticket, 1));
     return ticket;
   }
+  uint64_t Part(std::vector<int> backends, std::string part) {
+    const auto ticket = Stage(std::move(backends), Doc(), std::move(part));
+    assert(refs.CommitBatch({ticket}, 1));
+    AckAll();
+    return ticket;
+  }
+  bool Has(const std::string& ref) { return static_cast<bool>(refs.Lookup(ref, Doc())); }
   void AckAll() {
     for (size_t i = 0; i < releases.size(); ++i)
       if (releases[i]) {
@@ -160,6 +168,40 @@ int main() {
     assert(h.refs.Commit(two, 2) && !h.refs.Commit(one, 3));
     h.AckAll();
     assert(h.refs.Lookup(ref, Harness::Doc()) && h.refs.Groups() == 1);
+    ++groups;
+  }
+  {
+    // A snapshot of a part leaves the references of the rest.
+    Harness h;
+    const auto whole = h.Publish({10, 20});
+    const auto ten = h.refs.Reference(whole, 0), twenty = h.refs.Reference(whole, 1);
+    const auto a = h.Part({20, 30}, "a");
+    const auto thirty = h.refs.Reference(a, 1);
+    assert(h.refs.Reference(a, 0) == twenty && h.Has(ten) && h.Has(twenty) && h.Has(thirty));
+    // 30 is also in b; 40 is in a alone, and gone from it the next time.
+    const auto b = h.Part({30}, "b");
+    assert(h.refs.Reference(b, 0) == thirty);
+    const auto again = h.Part({30, 40}, "a");
+    const auto forty = h.refs.Reference(again, 1);
+    assert(h.refs.Reference(again, 0) == thirty && h.Has(forty) && h.refs.Groups() == 3);
+    h.Part({20}, "a");
+    assert(h.Has(thirty) && !h.Has(forty) && h.Has(twenty) && h.Has(ten));
+    h.Part({}, "a");
+    assert(h.Has(thirty) && h.Has(twenty) && h.refs.Groups() == 2);
+    // The whole document again: what it does not have is gone, parts included.
+    h.Publish({20});
+    h.AckAll();
+    assert(h.Has(twenty) && !h.Has(ten) && !h.Has(thirty) && h.refs.Groups() == 1 &&
+           h.refs.Active() == 1 && h.refs.Resident() == 1);
+    // Another document in the frame takes everything with it, whatever its part.
+    auto next = Harness::Doc();
+    next.loader = "next";
+    const auto other = h.Stage({20}, next, "a");
+    assert(h.refs.Commit(other, 2));
+    h.AckAll();
+    assert(!h.Has(twenty) && h.refs.Groups() == 1);
+    h.refs.InvalidateFrame("frame", 3);
+    h.AckAll();
     ++groups;
   }
   assert(Registry::GlobalResident() == 0 && Registry::GlobalInstallPhysical() == 0 &&

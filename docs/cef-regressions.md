@@ -75,6 +75,12 @@ not a substitute for building the chosen binaries from the intended source.
 | `cpp.hidden-pages`         | `suitecut-native-cef_hidden_pages`        | Hidden background pages: hiding after the grace, a tab switch with no stale frame, captures, the agent's tools, navigation, reload, close, restart and dialogs on hidden pages, with attach and input latencies |
 | `cpp.hidden-media`         | `suitecut-native-cef_hidden_media`        | Hidden pages with media: tabs playing sound hide and keep playing, video resumes, which sound a recording that asks for it gets, a recording started on a hidden page, two sinks on one page; needs FFmpeg |
 | `cpp.tracking-contract`    | `suitecut-native-cef_tracking_contract`   | Console and request tracking as a host sees it, with request events on and off: the console record per frame (own-site, other-site, added late, worker, popup), navigation answers and failures, network-idle waits, request events, extra headers, offline and HTTP credentials in every frame, routes, a HAR started late, twelve other-site frames, and a page left alone until it hides |
+| `cpp.agent-actions`        | `suitecut-native-agent_actions`           | What the agent's actions say when they fail: a code, what they waited for, whether input was sent |
+| `cpp.agent-names`          | `suitecut-native-agent_names`             | Controls named instead of read first: which one is taken, what a collision says, refs that outlast a partial look |
+| `cpp.agent-effects`        | `suitecut-native-agent_effects`           | What an action reports of the page's work: requests, unsettled calls, a filled field, link clicks that lead to no page |
+| `cpp.agent-reads`          | `suitecut-native-agent_reads`             | `read` of tables and lists, virtual and endless ones included                  |
+| `cpp.element-waits`        | `suitecut-native-element_waits`           | Waits for an element, text or a URL, and an element's states, through the C++ API and `wait_for` |
+| `cpp.popup-and-screen`     | `suitecut-native-popup_and_screen`        | The size a page gave its popup and what its event says of it; a host's display as the page's screen |
 
 Each case declares its report file, success predicates and minimum assertion
 inventory in the manifest; see [the evidence contract](../tests/cef/CONTRIBUTING.md#evidence-contract).

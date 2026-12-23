@@ -295,6 +295,7 @@ auto Source::NativeFrameRequestSession(const std::string& request, const std::st
     document.mapped().session = session;
     documents_.insert(std::move(document));  // Kept as it is if it moved before.
   }
+  action_requests_.Moved(old_key, new_key);
   if (auto active = active_requests_.extract(old_key); !active.empty()) {
     active.key() = new_key;
     active_requests_.insert(std::move(active));
@@ -346,12 +347,25 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
     if (network_ && !network_->Going(request)) return;
     const auto frame = data->GetString("frameId").ToString();
     const auto loader = data->GetString("loaderId").ToString();
-    active_requests_[key] = {frame, Now(), loader, request == loader};
+    const auto info = data->GetDictionary("request");
+    const auto method_url =
+        info ? info->GetString("method").ToString() + " " + info->GetString("url").ToString()
+             : std::string();
+    active_requests_[key] = {frame, Now(), loader, method_url, request == loader};
     NetworkActivity(frame);
+    if (info) {
+      const auto redirect = data->GetDictionary("redirectResponse");
+      const auto main = frame_states_.find(main_frame_id_);
+      action_requests_.Started(
+          key,
+          {info->GetString("method"), info->GetString("url"), data->GetString("type"), loader,
+           frame == main_frame_id_ && data->GetString("type") == "Document"},
+          main == frame_states_.end() ? std::string() : main->second.origin,
+          redirect ? redirect->GetInt("status") : 0, Now());
+    }
     // A navigation answers with its document's response; any other record is kept for a body
     // read by request id, which a host that is sent no request events cannot ask for.
     if (data->GetString("type") == "Document" || engine_.network_events()) {
-      auto info = data->GetDictionary("request");
       if (!info) return;
       documents_[key] = {frame,
                          request,
@@ -365,6 +379,9 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
                          data->GetString("type") == "Document"};
     }
   } else if (method == "Network.responseReceived") {
+    if (const auto response = data->GetDictionary("response"))
+      action_requests_.Answered(key, response->GetInt("status"),
+                                response->GetString("mimeType").ToString());
     const auto document = documents_.find(key);
     if (document != documents_.end()) {
       auto response = data->GetDictionary("response");
@@ -373,6 +390,9 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
       document->second.response = response ? response->Copy(false) : nullptr;
     }
   } else {
+    action_requests_.Ended(key, method == "Network.loadingFailed"
+                                    ? data->GetString("errorText").ToString()
+                                    : std::string());
     const auto active = active_requests_.find(key);
     if (active != active_requests_.end()) {
       NetworkActivity(active->second.frame);
@@ -399,6 +419,70 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
   }
   CheckNavigations();
   CheckBodies();
+  CheckActionRequests();
+}
+
+// {action:"watch"} starts over and answers {watch}. {action:"settled",watch,waitMs} answers once no
+// request of the watch is waited for any more, or after waitMs: {waited,requests:[{method,url,type,
+// status?,error?,pending?}]}. waited says whether there was anything to wait for. {end:true} ends
+// the watch with that answer.
+auto Source::ActionRequestsCommand(int id, Dict message) -> void {
+  const auto action = message->GetString("action").ToString();
+  auto response = CefDictionaryValue::Create();
+  if (action == "watch") {
+    std::set<std::string> loaders, active;
+    for (const auto& [frame, state] : frame_states_)
+      if (!state.loader.empty()) loaders.insert(state.loader);
+    for (const auto& [key, request] : active_requests_) active.insert(request.request);
+    response->SetInt("watch", action_requests_.Watch(Now(), std::move(loaders), std::move(active)));
+    Complete(id, true, "", Json(response));
+    return;
+  }
+  const int wait = message->GetType("waitMs") == VTYPE_INT ? message->GetInt("waitMs") : 0;
+  if (action != "settled" || message->GetType("watch") != VTYPE_INT || wait < 0) {
+    Complete(id, false, "Invalid native requests command");
+    return;
+  }
+  if (!action_requests_.Current(message->GetInt("watch"))) {
+    Complete(id, false, "This watch of the page's requests has ended");
+    return;
+  }
+  message->SetBool("waited", action_requests_.Pending());
+  action_request_messages_[id] = message;
+  action_request_waits_[id] = Now() + wait;
+  CheckActionRequests();
+}
+
+auto Source::CheckActionRequests() -> void {
+  if (action_request_waits_.empty()) return;
+  const bool pending = action_requests_.Pending();
+  std::vector<int> ready;
+  for (const auto& [id, until] : action_request_waits_)
+    if (!pending || Now() >= until) ready.push_back(id);
+  for (const int id : ready) {
+    const auto message = action_request_messages_.extract(id).mapped();
+    action_request_waits_.erase(id);
+    if (!action_requests_.Current(message->GetInt("watch"))) {
+      Complete(id, false, "This watch of the page's requests has ended");
+      continue;
+    }
+    auto rows = CefListValue::Create();
+    for (const auto& request : action_requests_.List()) {
+      auto row = CefDictionaryValue::Create();
+      row->SetString("method", request.method);
+      suitecut::InboundSetString(row, "url", request.url);
+      row->SetString("type", request.type);
+      if (request.status) row->SetInt("status", request.status);
+      if (!request.error.empty()) row->SetString("error", request.error);
+      if (request.waited && !request.done) row->SetBool("pending", true);
+      rows->SetDictionary(rows->GetSize(), row);
+    }
+    auto response = CefDictionaryValue::Create();
+    response->SetBool("waited", message->GetBool("waited"));
+    response->SetList("requests", rows);
+    if (message->GetBool("end")) action_requests_.End();
+    Complete(id, true, "", Json(response));
+  }
 }
 
 }  // namespace suitecut::browser
