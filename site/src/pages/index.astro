@@ -46,12 +46,12 @@ const guides: { name: string; text: string; href: string }[] = [
   {
     name: 'Examples',
     text: 'Small programs that do one thing each, ready to build and run.',
-    href: '/docs/examples',
+    href: '/examples',
   },
 ]
 
 // Each job an app has when it embeds Chromium: the issue CEF alone leaves you with, and
-// how Suitecut solves it. The last row's Suitecut side is the CMake code itself.
+// what Suitecut does about it. The last row's Suitecut side is the CMake code itself.
 const versus: { job: string; cef: string; ours: string }[] = [
   {
     job: 'Your code',
@@ -61,12 +61,12 @@ const versus: { job: string; cef: string; ours: string }[] = [
   {
     job: 'Drawing',
     cef: 'Off-screen frames land in OnPaint; getting them into your view is up to you',
-    ours: 'Frames arrive in your view as IOSurfaces',
+    ours: 'On macOS, frames arrive in your view as IOSurfaces',
   },
   {
     job: 'Sound',
     cef: 'CefAudioHandler hands you raw audio, with nothing to keep it in step with the picture',
-    ours: 'Sound comes with the frames, on the same clock',
+    ours: 'Sound plays from the engine; recordings and streams take it on the frames’ clock',
   },
   {
     job: 'Shipping',
@@ -123,7 +123,7 @@ const compareRows: { label: string; cells: Cell[] }[] = [
   {
     label: 'Inside your own native app',
     cells: [
-      { yes: true, text: 'Yes, in your views' },
+      { yes: true, text: 'Yes, in your views (macOS)' },
       { yes: true, text: 'Yes' },
       { no: true, text: 'Your app becomes Electron' },
       { yes: true, text: 'Yes' },
@@ -163,7 +163,7 @@ const compareRows: { label: string; cells: Cell[] }[] = [
   {
     label: 'A person and an agent in one tab',
     cells: [
-      { yes: true, text: 'Yes, with hand-off' },
+      { yes: true, text: 'Yes, with hand-off (macOS)' },
       { no: true, text: 'You build it' },
       { no: true, text: 'You build it' },
       { no: true, text: 'You build it' },
@@ -249,22 +249,22 @@ const gives: { name: string; text: string }[] = [
   },
   {
     name: 'A person can take over',
-    text: 'The agent and your user share one tab, its cookies and storage. Whoever holds it acts; the other is refused.',
+    text: 'The agent and your user share one tab, its cookies and storage. When a person takes the tab, the agent’s next action is refused until they hand it back.',
   },
   {
-    name: 'Every run on video',
+    name: 'Runs on video',
     text: 'Record or stream what the agent did, with the page’s sound, straight from the renderer.',
   },
   {
     name: 'Inside your product',
-    text: 'The tab lives in your app, not in a browser beside it, so your users see the agent work.',
+    text: 'On macOS the tab draws in your app’s own views, so your users see the agent work.',
   },
 ]
 ---
 
 <BaseLayout
   title="Suitecut · agent-first Chromium in your app"
-  description="Suitecut is an agent-first Chromium engine on CEF: AI agents work in real tabs inside your app over MCP or C++, people can take over, and every run is recorded with its sound."
+  description="Suitecut is a Chromium engine on CEF, built for AI agents: agents work in real tabs inside your app over MCP or C++, people can take over, and any run can be recorded with its sound."
   current="home"
 >
   <div class="home">
@@ -272,9 +272,9 @@ const gives: { name: string; text: string }[] = [
       <div class="hero-text">
         <h1 class="hero-title">Agent-first Chromium, in your app.</h1>
         <p class="hero-lede">
-          Suitecut is a Chromium engine built for AI agents first. Your agent works in real tabs
-          inside your product, your users can watch it and take over, and every run is recorded with
-          its sound.
+          Suitecut is a Chromium engine on CEF, built for AI agents. Your agent works in real tabs
+          inside your product, your users can watch it and take over, and any run can be recorded or
+          streamed with its sound.
         </p>
         <p class="hero-actions">
           <a class="tag tag-lg" href={sitePath('/docs')}>
@@ -292,10 +292,12 @@ const gives: { name: string; text: string }[] = [
 
     <section class="section" id="why">
       <header class="section-head" data-reveal>
-        <h2>Most apps drive Chromium from the outside</h2>
+        <h2>Not a browser steered from outside</h2>
         <p>
-          Puppeteer, Playwright and most agent tools run a bundled Chromium next to your product and
-          steer it over the DevTools protocol. Suitecut runs it inside your app instead.
+          Puppeteer, Playwright and most agent tools launch Chromium and steer it over the DevTools
+          protocol, and video comes back as compressed screenshots. Suitecut’s engine ships with
+          your app, takes commands over a private pipe, and hands you frames and sound straight from
+          CEF.
         </p>
       </header>
       <CompareFlow />
@@ -303,10 +305,10 @@ const gives: { name: string; text: string }[] = [
 
     <section class="section" id="simpler">
       <header class="section-head" data-reveal>
-        <h2>Just use CEF instead, right?</h2>
+        <h2>What CEF alone leaves to you</h2>
         <p>
-          CEF gets Chromium into your app, but leaves the hard parts to you. These are the issues
-          you’d run into, and how Suitecut solves each one.
+          CEF gets Chromium into your app and leaves the rest to you. This is that rest, and what
+          Suitecut does about each part.
         </p>
       </header>
       <div class="versus-scroll" data-reveal>
@@ -314,8 +316,8 @@ const gives: { name: string; text: string }[] = [
           <thead>
             <tr>
               <th scope="col"><span class="visually-hidden">Job</span></th>
-              <th scope="col" class="versus-cef">The issue with CEF</th>
-              <th scope="col" class="versus-ours">How Suitecut solves it</th>
+              <th scope="col" class="versus-cef">With CEF alone</th>
+              <th scope="col" class="versus-ours">What Suitecut does</th>
             </tr>
           </thead>
           <tbody>
@@ -345,10 +347,11 @@ const gives: { name: string; text: string }[] = [
 
     <section class="section" id="agents">
       <header class="section-head" data-reveal>
-        <h2>Agents do the work. People stay in control.</h2>
+        <h2>An agent works the tab, a person can take it</h2>
         <p>
-          An agent works in a real Chromium tab through three tools. Your users watch it, take over
-          when they want, and can play every run back.
+          An agent reads the page as a short outline and acts through observe, act and wait, or
+          writes one script against them in code mode. Your users watch it, take the tab when they
+          want, and can play back any run you record.
         </p>
       </header>
       <div data-reveal>
@@ -388,7 +391,7 @@ const gives: { name: string; text: string }[] = [
     <section class="section" id="compare">
       <header class="section-head" data-reveal>
         <h2>How it compares</h2>
-        <p>Every other way to get Chromium into a product gives up at least one of these.</p>
+        <p>Where each way of getting a browser into a product stands.</p>
       </header>
       <div class="compare-scroll" data-reveal>
         <table class="compare">

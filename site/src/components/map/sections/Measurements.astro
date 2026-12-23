@@ -1,0 +1,432 @@
+---
+// The measurements so far, read left to right: each column is a stage of measuring browser
+// tools, in the order we did them. The stages sit in four boxes by kind. Across all of them runs
+// one lane per thing recorded, starting at the stage that first records it, and under each stage
+// are its tables.
+//
+// The four boxes share one grid, so that the lanes can cross them: seven columns, one a stage,
+// and six rows (the boxes' names, the stages, the lanes, three rows of tables). Each box is a
+// Section that takes its columns and rows from that grid in place of laying its cards in rows.
+import {
+  probeColumns,
+  probeLine,
+  probeMiddle,
+  probeReply,
+  probeRows,
+  probeStates,
+  wait,
+} from '../../../data/probes.js'
+import Icon from '../../Icon.astro'
+import Card from '../Card.astro'
+import Section from '../Section.astro'
+import {
+  classes,
+  count,
+  families,
+  groups,
+  lanes,
+  runs,
+  scripted,
+  stages,
+  stepRecord,
+  toolName,
+} from '../measurements/data.js'
+import Stage from '../measurements/Stage.astro'
+
+const covered = 'probe-honest-covered'
+
+/** One of the four boxes: what its Section takes, and the stages inside it. */
+const box = (id: string) => {
+  const group = groups.find((item) => item.id === id)
+  if (!group) throw new Error(`No group of stages is called ${id}`)
+  return {
+    section: {
+      id: group.id,
+      name: group.name,
+      kind: group.kind,
+      planned: !group.run,
+      // Two of the boxes are too narrow for a name that can be read from far out, so the four
+      // share the one name on the grid around them.
+      far: false,
+      class: 'measure-box',
+      style: `grid-column: ${String(group.from)} / ${String(group.to + 1)}`,
+    },
+    stages: stages.slice(group.from - 1, group.to),
+  }
+}
+const ours = box('our-benchmark')
+const research = box('research')
+const next = box('next-version')
+const outside = box('public-benchmark')
+---
+
+<div
+  class="measure"
+  style={`--stages: ${String(stages.length)}`}
+  data-far="The measurements so far"
+>
+  <Section {...ours.section} note="Tasks we wrote, run on five tools.">
+    {ours.stages.map((stage, index) => <Stage stage={stage} column={index + 1} />)}
+
+    <Card
+      id="control-by-task"
+      title="Control track, task by task"
+      note="A tick is three passes of three. Read from the result files."
+      class="detail"
+      style="grid-column: 1"
+    >
+      <table class="grid-table">
+        <thead>
+          <tr>
+            <th>Task</th>
+            {runs.map((run) => <th>{toolName(run.tool)}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            scripted.map((task) => (
+              <tr>
+                <td>{task.title}</td>
+                {runs.map((run) => {
+                  const result = run.control.tasks.find((item) => item.id === task.id)
+                  return (
+                    <td>
+                      {result?.ok ? (
+                        <span class="tick">
+                          <Icon name="check" />
+                          <span class="visually-hidden">passed</span>
+                        </span>
+                      ) : (
+                        <span class="noted">
+                          {result
+                            ? `${String(result.passes)} of ${String(result.attempts)}`
+                            : 'no action'}
+                        </span>
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </Card>
+
+    <Card
+      id="agent-by-tool"
+      title="Agent track, by tool"
+      note="One model, the same for every tool."
+      class="detail"
+      style="grid-column: 2"
+    >
+      <table class="grid-table">
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>Passed</th>
+            <th>Commands</th>
+            <th>Characters read</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            runs.map((run) => (
+              <tr>
+                <td>{toolName(run.tool)}</td>
+                <td>
+                  {run.agent?.passed} of {run.agent?.total}
+                </td>
+                <td>{count(run.agent?.calls)}</td>
+                <td>{count(run.agent?.chars)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </Card>
+  </Section>
+
+  <Section {...research.section} note="Finding out what a benchmark has to measure.">
+    {research.stages.map((stage, index) => <Stage stage={stage} column={index + 1} />)}
+
+    <Card
+      id="failure-classes"
+      title="The eleven classes"
+      note="In the order of how many tools they were reported for."
+      class="detail"
+      style="grid-column: 1"
+    >
+      <ol>
+        {classes.map((name) => <li>{name}</li>)}
+      </ol>
+    </Card>
+
+    <Card
+      id="probes-by-page"
+      title="Audited probes, page by page"
+      note="What each tool did, three attempts each. Grey needs no comment: the tool did the step, or refused it and said so. A refusal carries the time it took."
+      class="detail"
+      style="grid-column: 2 / span 2"
+    >
+      <table class="grid-table probe-table">
+        <thead>
+          <tr>
+            <th>Probe</th>
+            {probeColumns.map((column) => <th>{column.name}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            probeRows.map((row) => (
+              <tr>
+                <td>{row.title}</td>
+                {row.cells.map((cell) => (
+                  <td class={cell.ok ? 'fine' : 'noted'}>{cell.text}</td>
+                ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </Card>
+
+    <Card
+      id="snapshot-states"
+      title="What a snapshot shows of a control’s state"
+      note="One page, ten states, each on one control and not on its twin. A tick means the tool’s snapshot tells the two apart."
+      class="detail"
+      style="grid-column: 2 / span 2; grid-row: 5"
+    >
+      <table class="grid-table">
+        <thead>
+          <tr>
+            <th>State</th>
+            {probeColumns.map((column) => <th>{column.name}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            probeStates.map((row) => (
+              <tr>
+                <td>{row.state}</td>
+                {row.shown.map((shown) => (
+                  <td>
+                    {shown ? (
+                      <span class="tick">
+                        <Icon name="check" />
+                        <span class="visually-hidden">shown</span>
+                      </span>
+                    ) : (
+                      <span class="noted">not shown</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </Card>
+
+    <Card
+      id="covered-replies"
+      title="What each tool says when the button is under another element"
+      note="The start of the reply to the click, as recorded, with the time to give it and the reply’s whole length. This is what a model has to go on."
+      class="detail"
+      style="grid-column: 2 / span 2; grid-row: 6"
+    >
+      <table class="grid-table reply-table">
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>After</th>
+            <th>Length</th>
+            <th>Reply</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            probeColumns.map((column) => {
+              const took = probeMiddle(column.run, covered, 'saidMs')
+              const length = probeMiddle(column.run, covered, 'replyChars')
+              return (
+                <tr>
+                  <td>{column.name}</td>
+                  <td>{took === undefined ? '' : wait(took)}</td>
+                  <td>{length === undefined ? '' : `${count(length)} characters`}</td>
+                  <td class="reply">
+                    {probeReply(column.run, covered) || probeLine(column.run, covered)?.outcome}
+                  </td>
+                </tr>
+              )
+            })
+          }
+        </tbody>
+      </table>
+    </Card>
+  </Section>
+
+  <Section {...next.section} note="Written and run as the task track.">
+    {next.stages.map((stage, index) => <Stage stage={stage} column={index + 1} />)}
+
+    <Card
+      id="step-record"
+      title="The record of one step"
+      note="Proposed. What a benchmark task keeps for every step a model takes."
+      class="detail"
+      style="grid-column: 1"
+    >
+      <dl class="record">
+        {
+          stepRecord.map(([term, meaning]) => (
+            <>
+              <dt>{term}</dt>
+              <dd>{meaning}</dd>
+            </>
+          ))
+        }
+      </dl>
+      <h4>Task families to write first</h4>
+      <ol>
+        {families.map((name) => <li>{name}</li>)}
+      </ol>
+    </Card>
+  </Section>
+
+  <Section {...outside.section} note="A benchmark other people publish. Not run yet.">
+    {outside.stages.map((stage, index) => <Stage stage={stage} column={index + 1} />)}
+  </Section>
+
+  <Card id="recorded" title="What is recorded, from the stage that first records it" class="lanes">
+    {
+      lanes.map((lane) => (
+        <div class="lane">
+          <span class="lane-name" style={`grid-column: ${String(lane.first)} / -1`}>
+            {lane.name}
+          </span>
+          <span
+            class="lane-line"
+            style={`grid-column: ${String(lane.first)} / ${String(lane.last + 1)}`}
+          />
+          {lane.at.map((index) => (
+            <span class="lane-dot" style={`grid-column: ${String(index + 1)}`} />
+          ))}
+        </div>
+      ))
+    }
+  </Card>
+</div>
+
+<style>
+  /* One column a stage, the gaps wide enough for the line to the next stage. The room at the
+     sides is what each box reaches into, so the boxes end where this grid ends. */
+  .measure {
+    position: relative;
+    --gap: 120px;
+    --reach: 46px;
+    display: grid;
+    grid-template-columns: repeat(var(--stages), var(--column));
+    column-gap: var(--gap);
+    row-gap: 72px;
+    align-items: start;
+    width: max-content;
+    padding-inline: var(--reach);
+  }
+
+  /* A box takes the columns of its stages and every row, and its cards go on the same lines.
+     It reaches into the gaps on each side by as much as its edge and padding take back. */
+  .measure > .measure-box {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    grid-row: 1 / span 6;
+    align-items: start;
+    align-self: stretch;
+    width: auto;
+    margin-inline: calc(-1 * var(--reach));
+  }
+
+  .measure-box > :global(.section-cards) {
+    display: contents;
+  }
+
+  /* The name stands closer to the stages than the rows stand to each other. */
+  .measure-box > :global(.section-head) {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    margin-bottom: -40px;
+  }
+
+  .measure :global(.card) {
+    width: auto;
+  }
+
+  .detail {
+    grid-row: 4;
+  }
+
+  /* The lanes: every lane a row on the columns' own grid, over all four boxes. */
+  .measure > .lanes {
+    display: grid;
+    grid-row: 3;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    row-gap: 6px;
+    padding-inline: 0;
+    border: 0;
+    background: none;
+  }
+
+  .lanes > :global(.card-title) {
+    grid-column: 1 / -1;
+    margin-bottom: 14px;
+  }
+
+  .lane {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: 24px 14px;
+    align-items: center;
+  }
+
+  .lane-name {
+    grid-row: 1;
+    padding-left: 22px;
+    color: var(--heading);
+    font: 500 15px / 24px var(--sans);
+    white-space: nowrap;
+  }
+
+  .lane-line {
+    grid-row: 2;
+    height: 1.5px;
+    margin-left: 6px;
+    /* Ends under the dot of the last stage, not at that column's far edge. */
+    margin-right: calc(var(--column) - 6px);
+    background: var(--rule-strong);
+  }
+
+  .lane-dot {
+    grid-row: 2;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--heading);
+  }
+
+  .probe-table td:first-child {
+    width: 16%;
+  }
+
+  .probe-table td:not(:first-child) {
+    width: 12%;
+  }
+
+  .reply-table .reply {
+    color: var(--text);
+    font: 400 13px / 20px var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+</style>

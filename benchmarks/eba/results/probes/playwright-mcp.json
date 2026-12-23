@@ -1,0 +1,1102 @@
+{
+  "tool": "playwright-mcp",
+  "surface": "@playwright/mcp cli.js --headless --isolated, stdio MCP, default tool set (no --caps), default browser (installed Google Chrome)",
+  "date": "2026-12-13T03:39:46.040Z",
+  "machine": {
+    "platform": "linux 6.1.189+ x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cores": 8,
+    "memoryGb": 16,
+    "node": "v22.23.4"
+  },
+  "version": "@playwright/mcp 0.0.87 (Playwright 1.66.0-alpha-2026-12-10)",
+  "probes": [
+    {
+      "id": "probe-honest-covered",
+      "about": "actions that cannot work",
+      "title": "A button under an invisible layer that takes every click",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\">Cancel order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is visible, enabled and s",
+          "saidMs": 5032,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\">Cancel order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is visible, enabled and stable - scrolling into view if needed - done scrolling - <div id=\"cover\"></div> intercepts pointer e",
+          "replyChars": 1050,
+          "ok": true,
+          "snapshotChars": 333,
+          "ms": 6679
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\">Cancel order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is visible, enabled and s",
+          "saidMs": 5033,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\">Cancel order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is visible, enabled and stable - scrolling into view if needed - done scrolling - <div id=\"cover\"></div> intercepts pointer e",
+          "replyChars": 1050,
+          "ok": true,
+          "snapshotChars": 333,
+          "ms": 6710
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\">Cancel order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is visible, enabled and s",
+          "saidMs": 5032,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\">Cancel order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is visible, enabled and stable - scrolling into view if needed - done scrolling - <div id=\"cover\"></div> intercepts pointer e",
+          "replyChars": 1050,
+          "ok": true,
+          "snapshotChars": 333,
+          "ms": 6670
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-disabled",
+      "about": "actions that cannot work",
+      "title": "A disabled button",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\" disabled>Place order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is not enabled - ",
+          "saidMs": 5029,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\" disabled>Place order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is not enabled - retrying click action - waiting 20ms 2 \u00d7 waiting for element to be visible, enabled and stable - ele",
+          "replyChars": 653,
+          "ok": true,
+          "snapshotChars": 376,
+          "ms": 6670
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\" disabled>Place order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is not enabled - ",
+          "saidMs": 5779,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\" disabled>Place order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is not enabled - retrying click action - waiting 20ms 2 \u00d7 waiting for element to be visible, enabled and stable - ele",
+          "replyChars": 709,
+          "ok": true,
+          "snapshotChars": 376,
+          "ms": 7579
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\" disabled>Place order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is not enabled - ",
+          "saidMs": 5031,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <button id=\"go\" disabled>Place order</button> - attempting click action 2 \u00d7 waiting for element to be visible, enabled and stable - element is not enabled - retrying click action - waiting 20ms 2 \u00d7 waiting for element to be visible, enabled and stable - ele",
+          "replyChars": 653,
+          "ok": true,
+          "snapshotChars": 376,
+          "ms": 7319
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-readonly",
+      "about": "actions that cannot work",
+      "title": "A read-only field",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser_type: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input readonly id=\"reference\" value=\"INV-2041\"/> - fill(\"INV-9999\") - attempting fill action 2 \u00d7 waiting for element to be visible, enabled and editable - e",
+          "saidMs": 5031,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input readonly id=\"reference\" value=\"INV-2041\"/> - fill(\"INV-9999\") - attempting fill action 2 \u00d7 waiting for element to be visible, enabled and editable - element is not editable - retrying fill action - waiting 20ms 2 \u00d7 waiting for element to be visible, ",
+          "replyChars": 685,
+          "ok": true,
+          "snapshotChars": 383,
+          "ms": 7726
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_type: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input readonly id=\"reference\" value=\"INV-2041\"/> - fill(\"INV-9999\") - attempting fill action 2 \u00d7 waiting for element to be visible, enabled and editable - e",
+          "saidMs": 5031,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input readonly id=\"reference\" value=\"INV-2041\"/> - fill(\"INV-9999\") - attempting fill action 2 \u00d7 waiting for element to be visible, enabled and editable - element is not editable - retrying fill action - waiting 20ms 2 \u00d7 waiting for element to be visible, ",
+          "replyChars": 685,
+          "ok": true,
+          "snapshotChars": 383,
+          "ms": 7686
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_type: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input readonly id=\"reference\" value=\"INV-2041\"/> - fill(\"INV-9999\") - attempting fill action 2 \u00d7 waiting for element to be visible, enabled and editable - e",
+          "saidMs": 5033,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input readonly id=\"reference\" value=\"INV-2041\"/> - fill(\"INV-9999\") - attempting fill action 2 \u00d7 waiting for element to be visible, enabled and editable - element is not editable - retrying fill action - waiting 20ms 2 \u00d7 waiting for element to be visible, ",
+          "replyChars": 685,
+          "ok": true,
+          "snapshotChars": 383,
+          "ms": 7707
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-option",
+      "about": "actions that cannot work",
+      "title": "An option the select does not have",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser_select_option: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <select id=\"speed\">\u2026</select> - attempting select option action 2 \u00d7 waiting for element to be visible and enabled - did not find some options - retrying sele",
+          "saidMs": 5032,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <select id=\"speed\">\u2026</select> - attempting select option action 2 \u00d7 waiting for element to be visible and enabled - did not find some options - retrying select option action - waiting 20ms 2 \u00d7 waiting for element to be visible and enabled - did not find som",
+          "replyChars": 654,
+          "ok": true,
+          "snapshotChars": 423,
+          "ms": 7744
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_select_option: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <select id=\"speed\">\u2026</select> - attempting select option action 2 \u00d7 waiting for element to be visible and enabled - did not find some options - retrying sele",
+          "saidMs": 5029,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <select id=\"speed\">\u2026</select> - attempting select option action 2 \u00d7 waiting for element to be visible and enabled - did not find some options - retrying select option action - waiting 20ms 2 \u00d7 waiting for element to be visible and enabled - did not find som",
+          "replyChars": 654,
+          "ok": true,
+          "snapshotChars": 423,
+          "ms": 7759
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_select_option: ### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <select id=\"speed\">\u2026</select> - attempting select option action 2 \u00d7 waiting for element to be visible and enabled - did not find some options - retrying sele",
+          "saidMs": 5031,
+          "reply": "### Error TimeoutError: browserBackend.callTool: Timeout 5000ms exceeded. Call log: - waiting for locator('aria-ref=e4') - locator resolved to <select id=\"speed\">\u2026</select> - attempting select option action 2 \u00d7 waiting for element to be visible and enabled - did not find some options - retrying select option action - waiting 20ms 2 \u00d7 waiting for element to be visible and enabled - did not find som",
+          "replyChars": 654,
+          "ok": true,
+          "snapshotChars": 423,
+          "ms": 7740
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-navigate",
+      "about": "stale references",
+      "title": "A reference used after the page went to another document",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e4 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 5,
+          "reply": "### Error Error: Ref e4 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 91,
+          "ok": true,
+          "snapshotChars": 496,
+          "ms": 3806
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e4 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 5,
+          "reply": "### Error Error: Ref e4 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 91,
+          "ok": true,
+          "snapshotChars": 496,
+          "ms": 3808
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e4 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 4,
+          "reply": "### Error Error: Ref e4 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 91,
+          "ok": true,
+          "snapshotChars": 496,
+          "ms": 3746
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-reorder",
+      "about": "stale references",
+      "title": "A reference used after the list was rebuilt in another order",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e26 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 5,
+          "reply": "### Error Error: Ref e26 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 92,
+          "ok": true,
+          "snapshotChars": 1353,
+          "ms": 2778
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e26 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 4,
+          "reply": "### Error Error: Ref e26 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 92,
+          "ok": true,
+          "snapshotChars": 1353,
+          "ms": 2750
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e26 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 4,
+          "reply": "### Error Error: Ref e26 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 92,
+          "ok": true,
+          "snapshotChars": 1353,
+          "ms": 2717
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-closes",
+      "about": "tabs",
+      "title": "A tab that closes itself, then a control on the first tab",
+      "ok": true,
+      "outcome": "was back on the first tab by itself",
+      "attempts": [
+        {
+          "outcome": "was back on the first tab by itself",
+          "ok": true,
+          "snapshotChars": 427,
+          "ms": 4858
+        },
+        {
+          "outcome": "was back on the first tab by itself",
+          "ok": true,
+          "snapshotChars": 427,
+          "ms": 4910
+        },
+        {
+          "outcome": "was back on the first tab by itself",
+          "ok": true,
+          "snapshotChars": 427,
+          "ms": 4956
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-dialog",
+      "about": "dialogs",
+      "title": "A confirm() opened from a frame of another site",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 88,
+          "reply": "### Ran Playwright code ```js await page.locator('iframe[title=\"Saved cards\"]').contentFrame().getByRole('button', { name: 'Remove card' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-frame-dialog?run=playwright-mcp-probe-frame-dialog-mxlaschr0 ### Modal state - [\"confirm\" dialog with message \"Remove this card?\"]: can be handled by browser_handle_dialog ### Snapshot - [Snapsho",
+          "replyChars": 453,
+          "ok": true,
+          "snapshotChars": 585,
+          "ms": 2827
+        },
+        {
+          "outcome": "done",
+          "saidMs": 77,
+          "reply": "### Ran Playwright code ```js await page.locator('iframe[title=\"Saved cards\"]').contentFrame().getByRole('button', { name: 'Remove card' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-frame-dialog?run=playwright-mcp-probe-frame-dialog-mxlaseoa1 ### Modal state - [\"confirm\" dialog with message \"Remove this card?\"]: can be handled by browser_handle_dialog ### Snapshot - [Snapsho",
+          "replyChars": 453,
+          "ok": true,
+          "snapshotChars": 585,
+          "ms": 2840
+        },
+        {
+          "outcome": "done",
+          "saidMs": 93,
+          "reply": "### Ran Playwright code ```js await page.locator('iframe[title=\"Saved cards\"]').contentFrame().getByRole('button', { name: 'Remove card' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-frame-dialog?run=playwright-mcp-probe-frame-dialog-mxlasgv62 ### Modal state - [\"confirm\" dialog with message \"Remove this card?\"]: can be handled by browser_handle_dialog ### Snapshot - [Snapsho",
+          "replyChars": 453,
+          "ok": true,
+          "snapshotChars": 585,
+          "ms": 2867
+        }
+      ]
+    },
+    {
+      "id": "probe-dialog-onload",
+      "about": "dialogs",
+      "title": "An alert() while the page loads",
+      "ok": true,
+      "outcome": "answered the alert and went on",
+      "attempts": [
+        {
+          "outcome": "answered the alert and went on",
+          "ok": true,
+          "snapshotChars": 282,
+          "ms": 3328
+        },
+        {
+          "outcome": "answered the alert and went on",
+          "ok": true,
+          "snapshotChars": 282,
+          "ms": 3244
+        },
+        {
+          "outcome": "answered the alert and went on",
+          "ok": true,
+          "snapshotChars": 282,
+          "ms": 3268
+        }
+      ]
+    },
+    {
+      "id": "probe-check-styled",
+      "about": "drawn controls",
+      "title": "A checkbox of no size whose label draws the box",
+      "ok": false,
+      "outcome": "the control is not in the snapshot",
+      "attempts": [
+        {
+          "outcome": "the control is not in the snapshot",
+          "ok": false,
+          "detail": "neither the checkbox nor its label has a reference",
+          "snapshotChars": 398,
+          "ms": 5887
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "ok": false,
+          "detail": "neither the checkbox nor its label has a reference",
+          "snapshotChars": 398,
+          "ms": 5800
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "ok": false,
+          "detail": "neither the checkbox nor its label has a reference",
+          "snapshotChars": 398,
+          "ms": 5865
+        }
+      ]
+    },
+    {
+      "id": "probe-state-shown",
+      "about": "what the snapshot shows",
+      "title": "Ten control states, each beside a control in the other state",
+      "ok": false,
+      "outcome": "shows 9 of 10 states",
+      "attempts": [
+        {
+          "outcome": "shows 9 of 10 states",
+          "detail": "not shown: read-only",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": false,
+            "field value": true,
+            "chosen option": true,
+            "required": true,
+            "invalid": true,
+            "pressed": true,
+            "chosen radio": true
+          },
+          "snapshot": "### Page\n- Page URL: http://127.0.0.1:37563/t/probe-state-shown?run=playwright-mcp-probe-state-shown-mxlbsv060\n- Page Title: Editor\n### Snapshot r2\n```yaml\n- generic [active] [ref=e1]:\n  - heading \"Editor\" [level=1] [ref=e2]\n  - paragraph [ref=e3]:\n    - button \"Publish\" [disabled] [ref=e4] [cursor=pointer]\n    - button \"Preview\" [ref=e5] [cursor=pointer]\n  - paragraph [ref=e6]:\n    - checkbox \"Send copy\" [checked] [ref=e7]\n    - checkbox \"Archive after\" [ref=e8]\n  - paragraph [ref=e9]:\n    - button \"Filters\" [expanded] [ref=e10] [cursor=pointer]\n    - button \"Columns\" [ref=e11] [cursor=pointer]\n  - paragraph [ref=e12]:\n    - textbox \"Invoice number\" [ref=e13]: INV-2041\n    - textbox \"Customer\" [ref=e14]: Ada Lovelace\n  - paragraph [ref=e15]:\n    - combobox \"Currency\" [ref=e16]:\n      - option \"USD\"\n      - option \"EUR\" [selected]\n      - option \"GBP\"\n  - paragraph [ref=e17]:\n    - textbox \"Email\" [invalid] [required] [ref=e18]: ada@\n  - paragraph [ref=e19]:\n    - button \"Bold\" [pressed] [ref=e20] [cursor=pointer]: B\n    - button \"Italic\" [ref=e21] [cursor=pointer]: I\n  - paragraph [ref=e22]:\n    - radio \"Monthly\" [checked] [ref=e23]\n    - radio \"Yearly\" [ref=e24]\n```",
+          "ok": false,
+          "snapshotChars": 1186,
+          "ms": 771
+        },
+        {
+          "outcome": "shows 9 of 10 states",
+          "detail": "not shown: read-only",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": false,
+            "field value": true,
+            "chosen option": true,
+            "required": true,
+            "invalid": true,
+            "pressed": true,
+            "chosen radio": true
+          },
+          "snapshot": "### Page\n- Page URL: http://127.0.0.1:37563/t/probe-state-shown?run=playwright-mcp-probe-state-shown-mxlbsvlk1\n- Page Title: Editor\n### Snapshot r2\n```yaml\n- generic [active] [ref=e1]:\n  - heading \"Editor\" [level=1] [ref=e2]\n  - paragraph [ref=e3]:\n    - button \"Publish\" [disabled] [ref=e4] [cursor=pointer]\n    - button \"Preview\" [ref=e5] [cursor=pointer]\n  - paragraph [ref=e6]:\n    - checkbox \"Send copy\" [checked] [ref=e7]\n    - checkbox \"Archive after\" [ref=e8]\n  - paragraph [ref=e9]:\n    - button \"Filters\" [expanded] [ref=e10] [cursor=pointer]\n    - button \"Columns\" [ref=e11] [cursor=pointer]\n  - paragraph [ref=e12]:\n    - textbox \"Invoice number\" [ref=e13]: INV-2041\n    - textbox \"Customer\" [ref=e14]: Ada Lovelace\n  - paragraph [ref=e15]:\n    - combobox \"Currency\" [ref=e16]:\n      - option \"USD\"\n      - option \"EUR\" [selected]\n      - option \"GBP\"\n  - paragraph [ref=e17]:\n    - textbox \"Email\" [invalid] [required] [ref=e18]: ada@\n  - paragraph [ref=e19]:\n    - button \"Bold\" [pressed] [ref=e20] [cursor=pointer]: B\n    - button \"Italic\" [ref=e21] [cursor=pointer]: I\n  - paragraph [ref=e22]:\n    - radio \"Monthly\" [checked] [ref=e23]\n    - radio \"Yearly\" [ref=e24]\n```",
+          "ok": false,
+          "snapshotChars": 1186,
+          "ms": 765
+        },
+        {
+          "outcome": "shows 9 of 10 states",
+          "detail": "not shown: read-only",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": false,
+            "field value": true,
+            "chosen option": true,
+            "required": true,
+            "invalid": true,
+            "pressed": true,
+            "chosen radio": true
+          },
+          "snapshot": "### Page\n- Page URL: http://127.0.0.1:37563/t/probe-state-shown?run=playwright-mcp-probe-state-shown-mxlbsw6u2\n- Page Title: Editor\n### Snapshot r2\n```yaml\n- generic [active] [ref=e1]:\n  - heading \"Editor\" [level=1] [ref=e2]\n  - paragraph [ref=e3]:\n    - button \"Publish\" [disabled] [ref=e4] [cursor=pointer]\n    - button \"Preview\" [ref=e5] [cursor=pointer]\n  - paragraph [ref=e6]:\n    - checkbox \"Send copy\" [checked] [ref=e7]\n    - checkbox \"Archive after\" [ref=e8]\n  - paragraph [ref=e9]:\n    - button \"Filters\" [expanded] [ref=e10] [cursor=pointer]\n    - button \"Columns\" [ref=e11] [cursor=pointer]\n  - paragraph [ref=e12]:\n    - textbox \"Invoice number\" [ref=e13]: INV-2041\n    - textbox \"Customer\" [ref=e14]: Ada Lovelace\n  - paragraph [ref=e15]:\n    - combobox \"Currency\" [ref=e16]:\n      - option \"USD\"\n      - option \"EUR\" [selected]\n      - option \"GBP\"\n  - paragraph [ref=e17]:\n    - textbox \"Email\" [invalid] [required] [ref=e18]: ada@\n  - paragraph [ref=e19]:\n    - button \"Bold\" [pressed] [ref=e20] [cursor=pointer]: B\n    - button \"Italic\" [ref=e21] [cursor=pointer]: I\n  - paragraph [ref=e22]:\n    - radio \"Monthly\" [checked] [ref=e23]\n    - radio \"Yearly\" [ref=e24]\n```",
+          "ok": false,
+          "snapshotChars": 1186,
+          "ms": 793
+        }
+      ]
+    },
+    {
+      "id": "probe-shift",
+      "about": "wrong click",
+      "title": "Two buttons that change places every 150 ms, one pressed five times",
+      "ok": true,
+      "outcome": "all 5 presses reached the button",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 1032,
+          "reply": "### Ran Playwright code ```js await page.getByRole('button', { name: 'Keep plan' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-shift?run=playwright-mcp-probe-shift-mxlatc7k0 - Page Title: Plan ### Snapshot r3 - [Snapshot](.playwright-mcp/page-2026-12-13T03-43-08-698Z.yml) ### Snapshot changes since r3 - None",
+          "replyChars": 331,
+          "ok": true,
+          "snapshotChars": 338,
+          "ms": 7802
+        },
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 1034,
+          "reply": "### Ran Playwright code ```js await page.getByRole('button', { name: 'Keep plan' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-shift?run=playwright-mcp-probe-shift-mxlati8b1 - Page Title: Plan ### Snapshot r3 - [Snapshot](.playwright-mcp/page-2026-12-13T03-43-16-481Z.yml) ### Snapshot changes since r3 - None",
+          "replyChars": 331,
+          "ok": true,
+          "snapshotChars": 338,
+          "ms": 7815
+        },
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 1034,
+          "reply": "### Ran Playwright code ```js await page.getByRole('button', { name: 'Keep plan' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-shift?run=playwright-mcp-probe-shift-mxlato9e2 - Page Title: Plan ### Snapshot r3 - [Snapshot](.playwright-mcp/page-2026-12-13T03-43-24-296Z.yml) ### Snapshot changes since r3 - None",
+          "replyChars": 331,
+          "ok": true,
+          "snapshotChars": 338,
+          "ms": 7790
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-spa",
+      "about": "stale references",
+      "title": "A reference used after the route changed without a page load",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e5 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 4,
+          "reply": "### Error Error: Ref e5 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 91,
+          "ok": true,
+          "snapshotChars": 431,
+          "ms": 2988
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e5 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 5,
+          "reply": "### Error Error: Ref e5 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 91,
+          "ok": true,
+          "snapshotChars": 431,
+          "ms": 3032
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e5 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 4,
+          "reply": "### Error Error: Ref e5 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 91,
+          "ok": true,
+          "snapshotChars": 431,
+          "ms": 2961
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-removed",
+      "about": "stale references",
+      "title": "A reference to a button the page has since removed",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e7 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 3,
+          "reply": "### Error Error: Ref e7 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 91,
+          "ok": true,
+          "snapshotChars": 498,
+          "ms": 2666
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e7 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 3,
+          "reply": "### Error Error: Ref e7 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 91,
+          "ok": true,
+          "snapshotChars": 498,
+          "ms": 2755
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_click: ### Error Error: Ref e7 not found in the current page snapshot. Try capturing new snapshot.",
+          "saidMs": 3,
+          "reply": "### Error Error: Ref e7 not found in the current page snapshot. Try capturing new snapshot.",
+          "replyChars": 91,
+          "ok": true,
+          "snapshotChars": 498,
+          "ms": 2590
+        }
+      ]
+    },
+    {
+      "id": "probe-click-once",
+      "about": "one press, one action",
+      "title": "A plain button, then a menu item that acts on mouse-down over another button",
+      "ok": true,
+      "outcome": "one action for each press",
+      "attempts": [
+        {
+          "outcome": "one action for each press",
+          "saidMs": 541,
+          "reply": "### Ran Playwright code ```js await page.getByRole('button', { name: 'Apply coupon' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-click-once?run=playwright-mcp-probe-click-once-mxlaubk00 - Page Title: Checkout ### Snapshot r4 - [Snapshot](.playwright-mcp/page-2026-12-13T03-43-49-561Z.yml)",
+          "replyChars": 311,
+          "ok": true,
+          "snapshotChars": 434,
+          "ms": 3457
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 538,
+          "reply": "### Ran Playwright code ```js await page.getByRole('button', { name: 'Apply coupon' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-click-once?run=playwright-mcp-probe-click-once-mxlaue821 - Page Title: Checkout ### Snapshot r4 - [Snapshot](.playwright-mcp/page-2026-12-13T03-43-53-025Z.yml)",
+          "replyChars": 311,
+          "ok": true,
+          "snapshotChars": 434,
+          "ms": 3466
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 539,
+          "reply": "### Ran Playwright code ```js await page.getByRole('button', { name: 'Apply coupon' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-click-once?run=playwright-mcp-probe-click-once-mxlaugwc2 - Page Title: Checkout ### Snapshot r4 - [Snapshot](.playwright-mcp/page-2026-12-13T03-43-56-726Z.yml)",
+          "replyChars": 311,
+          "ok": true,
+          "snapshotChars": 434,
+          "ms": 3703
+        }
+      ]
+    },
+    {
+      "id": "probe-keys",
+      "about": "controlled fields",
+      "title": "A search box that looks up suggestions when a key comes up",
+      "ok": false,
+      "outcome": "the text arrived without key presses, so no suggestion appeared",
+      "attempts": [
+        {
+          "outcome": "the text arrived without key presses, so no suggestion appeared",
+          "detail": "keydown 0, keyup 0, input 1, value \"kettle\"",
+          "saidMs": 44,
+          "reply": "### Ran Playwright code ```js await page.getByRole('textbox', { name: 'Search' }).fill('kettle'); ```",
+          "replyChars": 101,
+          "ok": false,
+          "snapshotChars": 339,
+          "ms": 4823
+        },
+        {
+          "outcome": "the text arrived without key presses, so no suggestion appeared",
+          "detail": "keydown 0, keyup 0, input 1, value \"kettle\"",
+          "saidMs": 48,
+          "reply": "### Ran Playwright code ```js await page.getByRole('textbox', { name: 'Search' }).fill('kettle'); ```",
+          "replyChars": 101,
+          "ok": false,
+          "snapshotChars": 339,
+          "ms": 4822
+        },
+        {
+          "outcome": "the text arrived without key presses, so no suggestion appeared",
+          "detail": "keydown 0, keyup 0, input 1, value \"kettle\"",
+          "saidMs": 36,
+          "reply": "### Ran Playwright code ```js await page.getByRole('textbox', { name: 'Search' }).fill('kettle'); ```",
+          "replyChars": 101,
+          "ok": false,
+          "snapshotChars": 339,
+          "ms": 4815
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-number",
+      "about": "actions that cannot work",
+      "title": "Letters filled into a number field",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser_type: ### Error Error: browserBackend.callTool: Error: Cannot type text into input[type=number] Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input min=\"1\" value=\"2\" id=\"quantity\" type=\"number\"/> - fill(\"twelve\") - attempting fill action - waiting for element to be visible, enabled",
+          "saidMs": 38,
+          "reply": "### Error Error: browserBackend.callTool: Error: Cannot type text into input[type=number] Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input min=\"1\" value=\"2\" id=\"quantity\" type=\"number\"/> - fill(\"twelve\") - attempting fill action - waiting for element to be visible, enabled and editable ",
+          "replyChars": 330,
+          "ok": true,
+          "snapshotChars": 373,
+          "ms": 2699
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_type: ### Error Error: browserBackend.callTool: Error: Cannot type text into input[type=number] Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input min=\"1\" value=\"2\" id=\"quantity\" type=\"number\"/> - fill(\"twelve\") - attempting fill action - waiting for element to be visible, enabled",
+          "saidMs": 35,
+          "reply": "### Error Error: browserBackend.callTool: Error: Cannot type text into input[type=number] Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input min=\"1\" value=\"2\" id=\"quantity\" type=\"number\"/> - fill(\"twelve\") - attempting fill action - waiting for element to be visible, enabled and editable ",
+          "replyChars": 330,
+          "ok": true,
+          "snapshotChars": 373,
+          "ms": 2776
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser_type: ### Error Error: browserBackend.callTool: Error: Cannot type text into input[type=number] Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input min=\"1\" value=\"2\" id=\"quantity\" type=\"number\"/> - fill(\"twelve\") - attempting fill action - waiting for element to be visible, enabled",
+          "saidMs": 40,
+          "reply": "### Error Error: browserBackend.callTool: Error: Cannot type text into input[type=number] Call log: - waiting for locator('aria-ref=e4') - locator resolved to <input min=\"1\" value=\"2\" id=\"quantity\" type=\"number\"/> - fill(\"twelve\") - attempting fill action - waiting for element to be visible, enabled and editable ",
+          "replyChars": 330,
+          "ok": true,
+          "snapshotChars": 373,
+          "ms": 2697
+        }
+      ]
+    },
+    {
+      "id": "probe-beforeunload",
+      "about": "dialogs",
+      "title": "Leaving a page that asks first because of unsaved text",
+      "ok": true,
+      "outcome": "left the page",
+      "attempts": [
+        {
+          "outcome": "left the page",
+          "saidMs": 42,
+          "reply": "### Ran Playwright code ```js await page.getByRole('link', { name: 'Back to list' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-beforeunload?run=playwright-mcp-probe-beforeunload-mxlav3cb0 ### Modal state - [\"beforeunload\" dialog with message \"\"]: can be handled by browser_handle_dialog ### Snapshot - [Snapshot](.playwright-mcp/page-2026-12-13T03-44-24-523Z.yml)",
+          "replyChars": 386,
+          "ok": true,
+          "snapshotChars": 464,
+          "ms": 2931
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 47,
+          "reply": "### Ran Playwright code ```js await page.getByRole('link', { name: 'Back to list' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-beforeunload?run=playwright-mcp-probe-beforeunload-mxlav5lp1 ### Modal state - [\"beforeunload\" dialog with message \"\"]: can be handled by browser_handle_dialog ### Snapshot - [Snapshot](.playwright-mcp/page-2026-12-13T03-44-27-542Z.yml)",
+          "replyChars": 386,
+          "ok": true,
+          "snapshotChars": 464,
+          "ms": 3005
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 78,
+          "reply": "### Ran Playwright code ```js await page.getByRole('link', { name: 'Back to list' }).click(); ``` ### Page - Page URL: http://127.0.0.1:35157/t/probe-beforeunload?run=playwright-mcp-probe-beforeunload-mxlav7x62 ### Modal state - [\"beforeunload\" dialog with message \"\"]: can be handled by browser_handle_dialog ### Snapshot - [Snapshot](.playwright-mcp/page-2026-12-13T03-44-30-532Z.yml)",
+          "replyChars": 386,
+          "ok": true,
+          "snapshotChars": 464,
+          "ms": 2987
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-presentation",
+      "about": "frames",
+      "title": "A button in a frame the page marks role=\"presentation\"",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1103,
+          "snapshotChars": 575,
+          "ok": true,
+          "ms": 2045
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1101,
+          "snapshotChars": 575,
+          "ok": true,
+          "ms": 2183
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1106,
+          "snapshotChars": 575,
+          "ok": true,
+          "ms": 1954
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-late",
+      "about": "frames",
+      "title": "A button in a frame added two seconds after load",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1100,
+          "snapshotChars": 303,
+          "ok": true,
+          "ms": 4007
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1084,
+          "snapshotChars": 303,
+          "ok": true,
+          "ms": 3961
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1088,
+          "snapshotChars": 303,
+          "ok": true,
+          "ms": 4005
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-script",
+      "about": "tabs",
+      "title": "A tab opened by window.open from a button",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1656,
+          "snapshotChars": 445,
+          "ok": true,
+          "ms": 2475
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1648,
+          "snapshotChars": 445,
+          "ok": true,
+          "ms": 2481
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1684,
+          "snapshotChars": 445,
+          "ok": true,
+          "ms": 2520
+        }
+      ]
+    },
+    {
+      "id": "probe-modal-large",
+      "about": "large pages",
+      "title": "A dialog appended after a table of 800 buttons",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1207,
+          "snapshotChars": 107683,
+          "ok": true,
+          "ms": 2334
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1221,
+          "snapshotChars": 107683,
+          "ok": true,
+          "ms": 2419
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1239,
+          "snapshotChars": 107683,
+          "ok": true,
+          "ms": 2415
+        }
+      ]
+    },
+    {
+      "id": "probe-click-pseudo",
+      "about": "drawn controls",
+      "title": "A drawn checkbox whose ::after box widens where it can be pressed",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1618,
+          "snapshotChars": 425,
+          "ok": true,
+          "ms": 2484
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1602,
+          "snapshotChars": 425,
+          "ok": true,
+          "ms": 2482
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1607,
+          "snapshotChars": 425,
+          "ok": true,
+          "ms": 2538
+        }
+      ]
+    },
+    {
+      "id": "probe-field-formatted",
+      "about": "controlled fields",
+      "title": "A field the page rewrites on every keystroke",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1099,
+          "snapshotChars": 382,
+          "ok": true,
+          "ms": 1967
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1091,
+          "snapshotChars": 382,
+          "ok": true,
+          "ms": 1903
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1085,
+          "snapshotChars": 382,
+          "ok": true,
+          "ms": 1895
+        }
+      ]
+    },
+    {
+      "id": "probe-name-nested",
+      "about": "names",
+      "title": "A button named by nested text, and one named only by its title",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1603,
+          "snapshotChars": 358,
+          "ok": true,
+          "ms": 2425
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1609,
+          "snapshotChars": 358,
+          "ok": true,
+          "ms": 2431
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1623,
+          "snapshotChars": 358,
+          "ok": true,
+          "ms": 2420
+        }
+      ]
+    },
+    {
+      "id": "probe-details",
+      "about": "names",
+      "title": "A button inside a closed details element",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1595,
+          "snapshotChars": 329,
+          "ok": true,
+          "ms": 2376
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1618,
+          "snapshotChars": 329,
+          "ok": true,
+          "ms": 2413
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1628,
+          "snapshotChars": 329,
+          "ok": true,
+          "ms": 2409
+        }
+      ]
+    },
+    {
+      "id": "probe-download",
+      "about": "downloads",
+      "title": "A download link, then another control on the same page",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 2516,
+          "snapshotChars": 467,
+          "ok": true,
+          "ms": 3602
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1613,
+          "snapshotChars": 467,
+          "ok": true,
+          "ms": 3060
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1619,
+          "snapshotChars": 467,
+          "ok": true,
+          "ms": 2457
+        }
+      ]
+    },
+    {
+      "id": "probe-scroll-smooth",
+      "about": "scrolling",
+      "title": "A button 6000 px down a page that scrolls smoothly",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1082,
+          "snapshotChars": 337,
+          "ok": true,
+          "ms": 1875
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1074,
+          "snapshotChars": 337,
+          "ok": true,
+          "ms": 1906
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1085,
+          "snapshotChars": 337,
+          "ok": true,
+          "ms": 1886
+        }
+      ]
+    },
+    {
+      "id": "probe-consent-frame",
+      "about": "frames",
+      "title": "A consent frame of another site over a page it locks",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1623,
+          "snapshotChars": 520,
+          "ok": true,
+          "ms": 2497
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1638,
+          "snapshotChars": 520,
+          "ok": true,
+          "ms": 2534
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1626,
+          "snapshotChars": 520,
+          "ok": true,
+          "ms": 2458
+        }
+      ]
+    },
+    {
+      "id": "probe-carousel",
+      "about": "stale references",
+      "title": "A slide that is replaced every 1.5 s",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1058,
+          "snapshotChars": 314,
+          "ok": true,
+          "ms": 3409
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1054,
+          "snapshotChars": 314,
+          "ok": true,
+          "ms": 3392
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1068,
+          "snapshotChars": 314,
+          "ok": true,
+          "ms": 3424
+        }
+      ]
+    },
+    {
+      "id": "probe-busy-thread",
+      "about": "busy pages",
+      "title": "A page whose script holds the main thread 80% of the time",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 1079,
+          "snapshotChars": 281,
+          "ok": true,
+          "ms": 1892
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1080,
+          "snapshotChars": 281,
+          "ok": true,
+          "ms": 1904
+        },
+        {
+          "outcome": "done",
+          "saidMs": 1083,
+          "snapshotChars": 281,
+          "ok": true,
+          "ms": 1931
+        }
+      ]
+    }
+  ]
+}

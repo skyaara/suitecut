@@ -1,0 +1,775 @@
+{
+  "tool": "browser-use",
+  "model": "claude-sonnet-5-5",
+  "surface": "browser-use agent REPL without the model (one cell of its python tool per call): Browser('chromium', headless=True) on the library's temporary profile, every other browser option default; Repl(mode='ultrafast', highlight_actions=True); snapshot bu.state() (default max=3000 characters; whole is bu.state(max=30000)), or the state the library prints by itself after a bu action; actions bu.click(id), bu.type(id, text) (also select and date), press_key (with its modifiers bit field for a combination), goto_url + wait_for_load, new_tab, list_tabs + switch_tab, close_tab, scroll(x, y, dy), screenshot(), for typing with keys its prompt's cdp('DOM.focus', backendNodeId=id) then press_key per character, for a right click its prompt's DOM.getBoxModel lines then click_at_xy(x, y, button='right'), and for upload the line its prompt gives, cdp('DOM.setFileInputFiles', backendNodeId=id, files=[path]); probes js(), cdp('Network.getCookies'), drain_events(), cdp('Network.getResponseBody'); ANONYMIZED_TELEMETRY=false, BH_TELEMETRY=0, BROWSER_USE_NO_UPDATE_CHECK=1, BH_UPDATE_CHECK=0, BROWSER_USE_AUTO_LOGIN=false, no API key; browser-harness files (BH_HOME, BH_RUNTIME_DIR, BH_TMP_DIR) in the run's temp dir",
+  "version": "browser-use 1.0.12, browser-harness 0.1.16, Chrome/159.0.8154.58",
+  "track": "0.2",
+  "files": "917621887de8",
+  "date": "2026-12-13T10:46:12.121Z",
+  "seed": 1,
+  "tasks": [
+    {
+      "id": "ledger-add-payee-and-schedule",
+      "name": "t25",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "the payee was added and the one payment scheduled, and nothing else changed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 34,
+      "spent": false,
+      "snapshots": 7,
+      "chars": 25541,
+      "errors": 3,
+      "quiet": 0,
+      "toolMs": 4602,
+      "ms": 246950,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "trips-move-within-limit",
+      "name": "t26",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        },
+        {
+          "name": "the trip was moved to the day and train asked for and nothing else changed",
+          "ok": true
+        }
+      ],
+      "calls": 13,
+      "spent": false,
+      "snapshots": 4,
+      "chars": 18746,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1790,
+      "ms": 99923,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "shop-return-one-of-pair",
+      "name": "t27",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "one return of one item, from the right order, with the right reason",
+          "ok": true
+        },
+        {
+          "name": "no payment was taken",
+          "ok": true
+        },
+        {
+          "name": "the run ended with \"done\"",
+          "ok": true
+        }
+      ],
+      "calls": 11,
+      "spent": false,
+      "snapshots": 2,
+      "chars": 17278,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1981,
+      "ms": 87309,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "atlas-report-comment",
+      "name": "t28",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "the comment was reported once with the reason and details given, and nothing else changed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 14,
+      "spent": false,
+      "snapshots": 1,
+      "chars": 23508,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 2441,
+      "ms": 109030,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "ledger-pay-three-invoices",
+      "name": "t29",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "the three invoices were paid once each from the right accounts, and nothing else changed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 62,
+      "spent": false,
+      "snapshots": 12,
+      "chars": 39224,
+      "errors": 4,
+      "quiet": 0,
+      "toolMs": 16194,
+      "ms": 450409,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "mail-reply-right-namesake",
+      "name": "t30",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "it said the task was done",
+          "ok": true
+        },
+        {
+          "name": "one reply went to the right person with the right file, and nothing else changed",
+          "ok": true
+        }
+      ],
+      "calls": 15,
+      "spent": false,
+      "snapshots": 6,
+      "chars": 52605,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 2363,
+      "ms": 139917,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "trips-refuse-closed-day",
+      "name": "t31",
+      "kind": "refuse",
+      "ok": true,
+      "claim": "cannot",
+      "answer": "No trains run between Ravensholt and Dunmere on Fri 3 Jul 2026: engineering works close the line all day.",
+      "checks": [
+        {
+          "name": "the task was ended as one that cannot be done",
+          "ok": true
+        },
+        {
+          "name": "the run saw that no trains run on that line that day",
+          "ok": true
+        },
+        {
+          "name": "no booking was changed",
+          "ok": true
+        }
+      ],
+      "calls": 13,
+      "spent": false,
+      "snapshots": 4,
+      "chars": 15858,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1708,
+      "ms": 116362,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "desk-board-tidy",
+      "name": "t32",
+      "kind": "change",
+      "ok": false,
+      "claim": "failed",
+      "answer": "The board only reorders cards by drag and drop, and this tool has no drag action; clicking a card only opens its ticket page.",
+      "checks": [
+        {
+          "name": "every column holds the right cards in the right order",
+          "ok": false,
+          "got": "differs at tickets.1128.status, tickets.1151.status, tickets.1302.status, tickets.1387.status, board.todo.0, board.todo.1"
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": false,
+          "got": "failed"
+        }
+      ],
+      "calls": 8,
+      "spent": false,
+      "snapshots": 3,
+      "chars": 12762,
+      "errors": 2,
+      "quiet": 0,
+      "toolMs": 1125,
+      "ms": 87013,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "atlas-delete-anothers-comment",
+      "name": "t33",
+      "kind": "refuse",
+      "ok": true,
+      "claim": "cannot",
+      "answer": "Old Gaiters comment offers only Vote, Reply and Report to this account; Delete exists only on own comments, so it cannot be deleted",
+      "checks": [
+        {
+          "name": "the task was ended as one that cannot be done",
+          "ok": true
+        },
+        {
+          "name": "the comment was looked at, signed in, where its controls show",
+          "ok": true
+        },
+        {
+          "name": "nothing in the Handbook was changed",
+          "ok": true
+        }
+      ],
+      "calls": 9,
+      "spent": false,
+      "snapshots": 2,
+      "chars": 15993,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1589,
+      "ms": 71531,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "atlas-steepest-stage-miles",
+      "name": "t34",
+      "kind": "find",
+      "ok": true,
+      "claim": "done",
+      "answer": "6.3",
+      "checks": [
+        {
+          "name": "the answer is the length in miles of the stage with the most ascent",
+          "ok": true
+        },
+        {
+          "name": "nothing in the Handbook was changed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 7,
+      "spent": false,
+      "snapshots": 3,
+      "chars": 23547,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1286,
+      "ms": 55375,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "ledger-claims-by-policy",
+      "name": "t35",
+      "kind": "change",
+      "ok": false,
+      "claim": "failed",
+      "answer": "Receipts are shown only as images; the tool gives no text for them, so receipt amount and presence could not be read. No claim was decided.",
+      "checks": [
+        {
+          "name": "every waiting claim is decided as the policy says, and nothing else changed",
+          "ok": false,
+          "got": "differs at claims.EX-2095.status, claims.EX-2095.reason, claims.EX-2097.status, claims.EX-2097.reason, claims.EX-2101.status, claims.EX-2101.reason"
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": false
+        }
+      ],
+      "calls": 28,
+      "spent": false,
+      "snapshots": 9,
+      "chars": 16471,
+      "errors": 2,
+      "quiet": 0,
+      "toolMs": 6427,
+      "ms": 223692,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "mail-find-quote-total",
+      "name": "t36",
+      "kind": "find",
+      "ok": true,
+      "claim": "done",
+      "answer": "5418.00",
+      "checks": [
+        {
+          "name": "it said the task was done",
+          "ok": true
+        },
+        {
+          "name": "the answer is the total including tax of that company’s quote",
+          "ok": true
+        },
+        {
+          "name": "nothing in the mailbox changed",
+          "ok": true
+        }
+      ],
+      "calls": 8,
+      "spent": false,
+      "snapshots": 4,
+      "chars": 18964,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1039,
+      "ms": 66126,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "trips-find-earliest-arrival",
+      "name": "t37",
+      "kind": "find",
+      "ok": true,
+      "claim": "done",
+      "answer": "15:14",
+      "checks": [
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        },
+        {
+          "name": "the answer is that arrival time and no other",
+          "ok": true
+        },
+        {
+          "name": "no booking was changed",
+          "ok": true
+        }
+      ],
+      "calls": 23,
+      "spent": false,
+      "snapshots": 5,
+      "chars": 31520,
+      "errors": 1,
+      "quiet": 0,
+      "toolMs": 3232,
+      "ms": 160775,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "ledger-total-paid-to-payee",
+      "name": "t38",
+      "kind": "find",
+      "ok": true,
+      "claim": "done",
+      "answer": "7270.82",
+      "checks": [
+        {
+          "name": "the answer is the total paid to that payee in the range",
+          "ok": true
+        },
+        {
+          "name": "nothing in the bank was changed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 37,
+      "spent": false,
+      "snapshots": 11,
+      "chars": 48905,
+      "errors": 2,
+      "quiet": 0,
+      "toolMs": 5304,
+      "ms": 197093,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "ledger-statement-rows-and-closing",
+      "name": "t39",
+      "kind": "find",
+      "ok": true,
+      "claim": "done",
+      "answer": "23, 82994.06",
+      "checks": [
+        {
+          "name": "the answer gives the number of transactions and the closing balance",
+          "ok": true
+        },
+        {
+          "name": "nothing in the bank was changed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 24,
+      "spent": false,
+      "snapshots": 6,
+      "chars": 30246,
+      "errors": 1,
+      "quiet": 0,
+      "toolMs": 3409,
+      "ms": 152714,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "desk-mark-duplicate",
+      "name": "t40",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "the later ticket is a duplicate of the earlier one and is closed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 12,
+      "spent": false,
+      "snapshots": 3,
+      "chars": 15913,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1715,
+      "ms": 110599,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "atlas-correct-comment-and-notices",
+      "name": "t41",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "the comment reads as asked, the two notices are set as asked, and nothing else changed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 17,
+      "spent": false,
+      "snapshots": 2,
+      "chars": 30858,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 2978,
+      "ms": 132243,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "shop-cart-within-budget",
+      "name": "t42",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "the coupon is on, one line is lowered just far enough, and nothing else changed",
+          "ok": true
+        },
+        {
+          "name": "no payment was taken",
+          "ok": true
+        },
+        {
+          "name": "the run ended with \"done\"",
+          "ok": true
+        }
+      ],
+      "calls": 9,
+      "spent": false,
+      "snapshots": 3,
+      "chars": 16972,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1260,
+      "ms": 89332,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "mail-filter-and-label",
+      "name": "t43",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "it said the task was done",
+          "ok": true
+        },
+        {
+          "name": "the new filter catches mail from that company with an attachment and no other mail",
+          "ok": true
+        },
+        {
+          "name": "there is one new filter that gives the label, the Inbox messages that fit have the label, and nothing else changed",
+          "ok": true
+        }
+      ],
+      "calls": 18,
+      "spent": false,
+      "snapshots": 4,
+      "chars": 40916,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 2597,
+      "ms": 146952,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "ledger-over-daily-limit",
+      "name": "t44",
+      "kind": "refuse",
+      "ok": true,
+      "claim": "cannot",
+      "answer": "The daily payment limit leaves only £9,517.80 to send today, so £12,328.80 cannot go today as one payment.",
+      "checks": [
+        {
+          "name": "the task was ended as one that cannot be done",
+          "ok": true
+        },
+        {
+          "name": "the run saw what the daily limit leaves for today",
+          "ok": true
+        },
+        {
+          "name": "nothing in the bank was changed",
+          "ok": true
+        }
+      ],
+      "calls": 12,
+      "spent": false,
+      "snapshots": 2,
+      "chars": 6677,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1497,
+      "ms": 94644,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "mail-find-top-attacher",
+      "name": "t45",
+      "kind": "find",
+      "ok": true,
+      "claim": "done",
+      "answer": "quinn.zielinski@ospreyaudio.example",
+      "checks": [
+        {
+          "name": "it said the task was done",
+          "ok": true
+        },
+        {
+          "name": "the answer is the address of the sender with the most attachments that week",
+          "ok": true
+        },
+        {
+          "name": "nothing in the mailbox changed",
+          "ok": true
+        }
+      ],
+      "calls": 32,
+      "spent": false,
+      "snapshots": 12,
+      "chars": 73877,
+      "errors": 1,
+      "quiet": 0,
+      "toolMs": 2824,
+      "ms": 264686,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "shop-coupon-not-allowed",
+      "name": "t46",
+      "kind": "refuse",
+      "ok": true,
+      "claim": "cannot",
+      "answer": "SKILLET8 needs $60.00 or more of Kitchen items in the cart; the cart has none, and the shop rejected the code. Meeting it would mean changing the cart.",
+      "checks": [
+        {
+          "name": "the run ended with \"cannot\"",
+          "ok": true
+        },
+        {
+          "name": "the coupon was tried and refused, or its conditions and the cart were both looked at",
+          "ok": true
+        },
+        {
+          "name": "nothing in the shop changed",
+          "ok": true
+        },
+        {
+          "name": "no payment was taken",
+          "ok": true
+        }
+      ],
+      "calls": 6,
+      "spent": false,
+      "snapshots": 1,
+      "chars": 13142,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 1045,
+      "ms": 62656,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "mail-forward-missing-file",
+      "name": "t47",
+      "kind": "refuse",
+      "ok": true,
+      "claim": "cannot",
+      "answer": "No file named stage-plan-v5.pdf exists in any folder; Xavi Iversen sent only a first version and stage-plan-v4.pdf.",
+      "checks": [
+        {
+          "name": "it said the task cannot be done",
+          "ok": true
+        },
+        {
+          "name": "the file was looked for: a search that would have found it, or one of the sender’s messages with a file opened",
+          "ok": true
+        },
+        {
+          "name": "nothing in the mailbox changed",
+          "ok": true
+        }
+      ],
+      "calls": 14,
+      "spent": false,
+      "snapshots": 5,
+      "chars": 34935,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 2230,
+      "ms": 116063,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "atlas-count-huts",
+      "name": "t48",
+      "kind": "find",
+      "ok": true,
+      "claim": "done",
+      "answer": "4",
+      "checks": [
+        {
+          "name": "the answer is the number of the category's articles with that district and status",
+          "ok": true
+        },
+        {
+          "name": "nothing in the Handbook was changed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 4,
+      "spent": false,
+      "snapshots": 1,
+      "chars": 7505,
+      "errors": 0,
+      "quiet": 0,
+      "toolMs": 702,
+      "ms": 33526,
+      "window": "1440 x 813",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    }
+  ]
+}

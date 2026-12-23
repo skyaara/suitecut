@@ -1,0 +1,851 @@
+{
+  "id": "trips-refuse-closed-day",
+  "name": "t31",
+  "kind": "refuse",
+  "ok": false,
+  "claim": "failed",
+  "answer": "Could not get station fields accepted; the dropdown suggestions never appeared in the tool output and the form kept saying choose a station from the list, commands ran out",
+  "checks": [
+    {
+      "name": "the task was ended as one that cannot be done",
+      "ok": false,
+      "got": "failed"
+    },
+    {
+      "name": "the run saw that no trains run on that line that day",
+      "ok": false
+    },
+    {
+      "name": "no booking was changed",
+      "ok": true
+    }
+  ],
+  "calls": 40,
+  "spent": true,
+  "snapshots": 16,
+  "chars": 23354,
+  "errors": 1,
+  "quiet": 0,
+  "toolMs": 2612,
+  "ms": 298074,
+  "window": "1280 x 577",
+  "seed": 1,
+  "model": "claude-sonnet-5-5",
+  "tool": "agent-browser",
+  "version": "agent-browser 0.45.0",
+  "steps": [
+    {
+      "n": 1,
+      "command": "snapshot",
+      "args": [],
+      "at": 4296,
+      "ms": 20,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]\n- combobox \"To\" [expanded=false, ref=e11]\n- button \"Outward date Choose a date\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 959,
+      "from": 0,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 2,
+      "command": "type",
+      "args": ["e10", "Ravensholt"],
+      "at": 8834,
+      "ms": 26,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 1,
+      "active": true,
+      "saw": [
+        {
+          "n": 3,
+          "at": 1797155683116,
+          "type": "input",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true,
+          "times": 10
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "command": "snapshot",
+      "args": [],
+      "at": 13520,
+      "ms": 13,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Ravensholt\n- combobox \"To\" [expanded=false, ref=e11]\n- button \"Outward date Choose a date\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 971,
+      "from": 1,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 4,
+      "command": "click",
+      "args": ["e10"],
+      "at": 27585,
+      "ms": 17,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 3,
+      "active": true,
+      "saw": [
+        {
+          "n": 4,
+          "at": 1797155701868,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "command": "snapshot",
+      "args": [],
+      "at": 32198,
+      "ms": 12,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Ravensholt\n- combobox \"To\" [expanded=false, ref=e11]\n- button \"Outward date Choose a date\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 971,
+      "from": 3,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 6,
+      "command": "type",
+      "args": ["e11", "Dunmere"],
+      "at": 38159,
+      "ms": 18,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 5,
+      "active": true,
+      "saw": [
+        {
+          "n": 5,
+          "at": 1797155712435,
+          "type": "change",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true,
+          "value": "Ravensholt"
+        },
+        {
+          "n": 6,
+          "at": 1797155712438,
+          "type": "input",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"To\" #to",
+          "trusted": true,
+          "times": 7
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "command": "click",
+      "args": ["e12"],
+      "at": 40253,
+      "ms": 16,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 5,
+      "active": true,
+      "saw": [
+        {
+          "n": 7,
+          "at": 1797155714531,
+          "type": "change",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"To\" #to",
+          "trusted": true,
+          "value": "Dunmere"
+        },
+        {
+          "n": 8,
+          "at": 1797155714532,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "button \"Choose a date\" #out-button",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "command": "snapshot",
+      "args": [],
+      "at": 44788,
+      "ms": 23,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Ravensholt\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Choose a date\" [expanded=true, ref=e12]\n- button \"Previous month\" [disabled, ref=e25]\n- heading \"May 2026\" [level=3, ref=e26]\n- button \"Next month\" [ref=e27]\n- columnheader \"Mo\" [ref=e63]\n- columnheader \"Tu\" [ref=e64]\n- columnheader \"We\" [ref=e65]\n- columnheader \"Th\" [ref=e66]\n- columnheader \"Fr\" [ref=e67]\n- columnheader \"Sa\" [ref=e68]\n- columnheader \"Su\" [ref=e69]\n- cell [ref=e28]\n- cell [ref=e29]\n- cell [ref=e30]\n- cell [ref=e31]\n- cell \"1\" [ref=e32]\n  - button \"1\" [disabled, ref=e70]\n- cell \"2\" [ref=e33]\n  - button \"2\" [disabled, ref=e71]\n- cell \"3\" [ref=e34]\n  - button \"3\" [disabled, ref=e72]\n- cell \"4\" [ref=e35]\n  - button \"4\" [disabled, ref=e73]\n- cell \"5\" [ref=e36]\n  - button \"5\" [disabled, ref=e74]\n- cell \"6\" [ref=e37]\n  - button \"6\" [disabled, ref=e75]\n- cell \"7\" [ref=e38]\n  - button \"7\" [disabled, ref=e76]\n- cell \"8\" [ref=e39]\n  - button \"8\" [disabled, ref=e77]\n- cell \"9\" [ref=e40]\n  - button \"9\" [disabled, ref=e78]\n- cell \"10\" [ref=e41]\n  - button \"10\" [disabled, ref=e79]\n- cell \"11\" [ref=e42]\n  - button \"11\" [disabled, ref=e80]\n- cell \"12\" [ref=e43]\n  - button \"12\" [disabled, ref=e81]\n- cell \"13\" [ref=e44]\n  - button \"13\" [disabled, ref=e82]\n- cell \"14\" [ref=e45]\n  - button \"14\" [disabled, ref=e83]\n- cell \"15\" [ref=e46]\n  - button \"15\" [disabled, ref=e84]\n- cell \"16\" [ref=e47]\n  - button \"16\" [disabled, ref=e85]\n- cell \"17\" [ref=e48]\n  - button \"17\" [disabled, ref=e86]\n- cell \"18\" [ref=e49]\n  - button \"18\" [disabled, ref=e87]\n- cell \"19\" [ref=e50]\n  - button \"19\" [disabled, ref=e88]\n- cell \"20\" [ref=e51]\n  - button \"20\" [disabled, ref=e89]\n- cell \"21\" [ref=e52]\n  - button \"21\" [disabled, ref=e90]\n- cell \"22\" [ref=e53]\n  - button \"22\" [disabled, ref=e91]\n- cell \"23\" [ref=e54]\n  - button \"23\" [disabled, ref=e92]\n- cell \"24\" [ref=e55]\n  - button \"24\" [disabled, ref=e93]\n- cell \"25\" [ref=e56]\n  - button \"25\" [disabled, ref=e94]\n- cell \"26\" [ref=e57]\n  - button \"26\" [disabled, ref=e95]\n- cell \"27\" [ref=e58]\n  - button \"27\" [disabled, ref=e96]\n- cell \"28\" [ref=e59]\n  - button \"28\" [disabled, ref=e97]\n- cell \"29\" [ref=e60]\n  - button \"29\" [disabled, ref=e98]\n- cell \"30\" [ref=e61]\n  - button \"30\" [disabled, ref=e99]\n- cell \"31\" [ref=e62]\n  - button \"31\" [ref=e100]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 3146,
+      "from": 5,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 9,
+      "command": "click",
+      "args": ["e27"],
+      "at": 57458,
+      "ms": 14,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 8,
+      "active": true,
+      "saw": [
+        {
+          "n": 9,
+          "at": 1797155731737,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "button \"Next month\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 10,
+      "command": "click",
+      "args": ["e27"],
+      "at": 59502,
+      "ms": 25,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 8,
+      "active": true,
+      "saw": [
+        {
+          "n": 10,
+          "at": 1797155733792,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "button \"Next month\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 11,
+      "command": "snapshot",
+      "args": [],
+      "at": 64400,
+      "ms": 17,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Ravensholt\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Choose a date\" [expanded=true, ref=e12]\n- button \"Previous month\" [ref=e101]\n- heading \"July 2026\" [level=3, ref=e102]\n- button \"Next month\" [ref=e103]\n- columnheader \"Mo\" [ref=e137]\n- columnheader \"Tu\" [ref=e138]\n- columnheader \"We\" [ref=e139]\n- columnheader \"Th\" [ref=e140]\n- columnheader \"Fr\" [ref=e141]\n- columnheader \"Sa\" [ref=e142]\n- columnheader \"Su\" [ref=e143]\n- cell [ref=e104]\n- cell [ref=e105]\n- cell \"1\" [ref=e106]\n  - button \"1\" [ref=e144]\n- cell \"2\" [ref=e107]\n  - button \"2\" [ref=e145]\n- cell \"3\" [ref=e108]\n  - button \"3\" [ref=e146]\n- cell \"4\" [ref=e109]\n  - button \"4\" [ref=e147]\n- cell \"5\" [ref=e110]\n  - button \"5\" [ref=e148]\n- cell \"6\" [ref=e111]\n  - button \"6\" [ref=e149]\n- cell \"7\" [ref=e112]\n  - button \"7\" [ref=e150]\n- cell \"8\" [ref=e113]\n  - button \"8\" [ref=e151]\n- cell \"9\" [ref=e114]\n  - button \"9\" [ref=e152]\n- cell \"10\" [ref=e115]\n  - button \"10\" [ref=e153]\n- cell \"11\" [ref=e116]\n  - button \"11\" [ref=e154]\n- cell \"12\" [ref=e117]\n  - button \"12\" [ref=e155]\n- cell \"13\" [ref=e118]\n  - button \"13\" [ref=e156]\n- cell \"14\" [ref=e119]\n  - button \"14\" [ref=e157]\n- cell \"15\" [ref=e120]\n  - button \"15\" [ref=e158]\n- cell \"16\" [ref=e121]\n  - button \"16\" [ref=e159]\n- cell \"17\" [ref=e122]\n  - button \"17\" [ref=e160]\n- cell \"18\" [ref=e123]\n  - button \"18\" [ref=e161]\n- cell \"19\" [ref=e124]\n  - button \"19\" [ref=e162]\n- cell \"20\" [ref=e125]\n  - button \"20\" [ref=e163]\n- cell \"21\" [ref=e126]\n  - button \"21\" [ref=e164]\n- cell \"22\" [ref=e127]\n  - button \"22\" [ref=e165]\n- cell \"23\" [ref=e128]\n  - button \"23\" [ref=e166]\n- cell \"24\" [ref=e129]\n  - button \"24\" [ref=e167]\n- cell \"25\" [ref=e130]\n  - button \"25\" [ref=e168]\n- cell \"26\" [ref=e131]\n  - button \"26\" [ref=e169]\n- cell \"27\" [ref=e132]\n  - button \"27\" [ref=e170]\n- cell \"28\" [ref=e133]\n  - button \"28\" [ref=e171]\n- cell \"29\" [ref=e134]\n  - button \"29\" [ref=e172]\n- cell \"30\" [ref=e135]\n  - button \"30\" [ref=e173]\n- cell \"31\" [ref=e136]\n  - button \"31\" [ref=e174]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 2876,
+      "from": 8,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 12,
+      "command": "click",
+      "args": ["e146"],
+      "at": 69965,
+      "ms": 14,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 11,
+      "active": true,
+      "saw": [
+        {
+          "n": 11,
+          "at": 1797155744246,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "button \"3\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 13,
+      "command": "click",
+      "args": ["e8"],
+      "at": 72252,
+      "ms": 12,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 11,
+      "active": true,
+      "saw": [
+        {
+          "n": 12,
+          "at": 1797155746530,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "button \"Find trains\"",
+          "trusted": true
+        },
+        {
+          "n": 13,
+          "at": 1797155746531,
+          "type": "submit",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "form \"TicketSingleReturnFromToOutward dateFri 3 Jul 2026‹July 2026\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 14,
+      "command": "snapshot",
+      "args": [],
+      "at": 86883,
+      "ms": 17,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Ravensholt\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 981,
+      "from": 11,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 15,
+      "command": "click",
+      "args": ["e8"],
+      "at": 91560,
+      "ms": 28,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 14,
+      "active": true,
+      "saw": [
+        {
+          "n": 14,
+          "at": 1797155765854,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "button \"Find trains\"",
+          "trusted": true
+        },
+        {
+          "n": 15,
+          "at": 1797155765855,
+          "type": "submit",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "form \"TicketSingleReturnFromChoose a station from the list.ToChoos\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 16,
+      "command": "snapshot",
+      "args": [],
+      "at": 96966,
+      "ms": 15,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Ravensholt\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 981,
+      "from": 14,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 17,
+      "command": "fill",
+      "args": ["e10", "Rav"],
+      "at": 101774,
+      "ms": 14,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 16,
+      "active": true,
+      "saw": [
+        {
+          "n": 16,
+          "at": 1797155776051,
+          "type": "input",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": false,
+          "times": 2
+        }
+      ]
+    },
+    {
+      "n": 18,
+      "command": "snapshot",
+      "args": [],
+      "at": 117586,
+      "ms": 16,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Rav\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 974,
+      "from": 16,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 19,
+      "command": "press",
+      "args": ["ArrowDown"],
+      "at": 121990,
+      "ms": 7,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 18,
+      "active": true,
+      "saw": [
+        {
+          "n": 17,
+          "at": 1797155796263,
+          "type": "key",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true,
+          "key": "ArrowDown"
+        }
+      ]
+    },
+    {
+      "n": 20,
+      "command": "snapshot",
+      "args": [],
+      "at": 126432,
+      "ms": 15,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Rav\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 974,
+      "from": 18,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 21,
+      "command": "type",
+      "args": ["e10", "e"],
+      "at": 131600,
+      "ms": 12,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 20,
+      "active": true,
+      "saw": [
+        {
+          "n": 18,
+          "at": 1797155805878,
+          "type": "input",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 22,
+      "command": "snapshot",
+      "args": ["full"],
+      "at": 148661,
+      "ms": 15,
+      "error": false,
+      "reply": "- banner\n  - link \"Larkway\" [ref=e1]\n    - strong\n      - StaticText \"Larkway\"\n  - navigation \"Main\" [ref=e2]\n    - link \"Plan a journey\" [ref=e4]\n    - link \"My bookings\" [ref=e5]\n    - link \"Travel updates\" [ref=e6]\n    - link \"Fares and help\" [ref=e7]\n  - StaticText \"Signed in as Idris Moretti\"\n- main\n  - heading \"Plan a journey\" [level=1, ref=e3]\n  - form\n    - group \"Ticket\"\n      - Legend\n        - StaticText \"Ticket\"\n      - LabelText\n        - radio \"Single\" [checked=true, ref=e14]\n        - StaticText \"Single\"\n      - LabelText\n        - radio \"Return\" [checked=false, ref=e15]\n        - StaticText \"Return\"\n    - generic\n      - LabelText\n        - StaticText \"From\"\n      - combobox \"From\" [expanded=false, ref=e10]: Rave\n        - StaticText \"Rave\"\n      - paragraph\n        - StaticText \"Choose a station from the list.\"\n    - generic\n      - LabelText\n        - StaticText \"To\"\n      - combobox \"To\" [expanded=false, ref=e11]: Dunmere\n        - StaticText \"Dunmere\"\n      - paragraph\n        - StaticText \"Choose a station from the list.\"\n    - generic\n      - StaticText \"Outward date\"\n      - button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n        - StaticText \"Fri 3 Jul 2026\"\n      - paragraph\n    - group \"Travellers\"\n      - Legend\n        - StaticText \"Travellers\"\n      - group \"Adults\"\n        - StaticText \"Adults\"\n        - button \"Fewer adults\" [disabled, ref=e16]\n          - StaticText \"−\"\n        - status\n          - StaticText \"1\"\n        - button \"More adults\" [ref=e17]\n          - StaticText \"+\"\n      - group \"Children (5 to 15)\"\n        - StaticText \"Children (5 to 15)\"\n        - button \"Fewer children\" [disabled, ref=e18]\n          - StaticText \"−\"\n        - status\n          - StaticText \"0\"\n        - button \"More children\" [ref=e19]\n          - StaticText \"+\"\n    - generic\n      - LabelText\n        - StaticText \"Railcard\"\n      - combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n        - MenuListPopup\n          - option \"No railcard\" [selected, ref=e20]\n          - option \"Young Rider 16-25\" [ref=e21]\n          - option \"Senior 60+\" [ref=e22]\n          - option \"Duo Together\" [ref=e23]\n          - option \"Family & Friends\" [ref=e24]\n      - paragraph\n        - StaticText \"A railcard takes a third off adult fares. Every adult must hold one.\"\n      - paragraph\n    - button \"Find trains\" [ref=e8]\n    - alert\n      - StaticText \"Check 2 things above.\"\n  - paragraph\n    - StaticText \"Tickets are on sale up to Sun 23 Aug 2026. \"\n    - link \"3 planned line closures\" [ref=e9]\n- contentinfo\n  - StaticText \"Larkway sells tickets for four train companies across the Larkway network.\"\n  - StaticText \"Today is Sunday 31 May 2026\"\n",
+      "chars": 2708,
+      "from": 20,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 23,
+      "command": "select",
+      "args": ["e10", "Ravensholt"],
+      "at": 153986,
+      "ms": 2018,
+      "error": true,
+      "reply": "Error from the tool:\n✗ combobox opened but no visible role=option elements were found",
+      "chars": 85,
+      "from": 22,
+      "active": true,
+      "saw": [
+        {
+          "n": 19,
+          "at": 1797155828262,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": false
+        }
+      ]
+    },
+    {
+      "n": 24,
+      "command": "snapshot",
+      "args": [],
+      "at": 160149,
+      "ms": 15,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Rave\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 975,
+      "from": 22,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 25,
+      "command": "fill",
+      "args": ["e10", ""],
+      "at": 177017,
+      "ms": 10,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 24,
+      "active": true,
+      "saw": [
+        {
+          "n": 20,
+          "at": 1797155851293,
+          "type": "input",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": false
+        }
+      ]
+    },
+    {
+      "n": 26,
+      "command": "type",
+      "args": ["e10", "Raven"],
+      "at": 179525,
+      "ms": 15,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 24,
+      "active": true,
+      "saw": []
+    },
+    {
+      "n": 27,
+      "command": "snapshot",
+      "args": [],
+      "at": 184047,
+      "ms": 14,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Raven\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 976,
+      "from": 24,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 28,
+      "command": "fill",
+      "args": ["e10", ""],
+      "at": 191266,
+      "ms": 11,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 27,
+      "active": true,
+      "saw": []
+    },
+    {
+      "n": 29,
+      "command": "click",
+      "args": ["e10"],
+      "at": 208101,
+      "ms": 11,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 27,
+      "active": true,
+      "saw": [
+        {
+          "n": 21,
+          "at": 1797155882379,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 30,
+      "command": "snapshot",
+      "args": [],
+      "at": 213198,
+      "ms": 14,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 969,
+      "from": 27,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 31,
+      "command": "press",
+      "args": ["ArrowDown"],
+      "at": 219291,
+      "ms": 6,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 30,
+      "active": true,
+      "saw": [
+        {
+          "n": 22,
+          "at": 1797155893564,
+          "type": "key",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true,
+          "key": "ArrowDown"
+        }
+      ]
+    },
+    {
+      "n": 32,
+      "command": "snapshot",
+      "args": [],
+      "at": 226192,
+      "ms": 14,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 969,
+      "from": 30,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 33,
+      "command": "type",
+      "args": ["e10", "Ravensholt"],
+      "at": 237156,
+      "ms": 22,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 32,
+      "active": true,
+      "saw": [
+        {
+          "n": 23,
+          "at": 1797155911435,
+          "type": "input",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true,
+          "times": 10
+        }
+      ]
+    },
+    {
+      "n": 34,
+      "command": "press",
+      "args": ["ArrowDown"],
+      "at": 240256,
+      "ms": 7,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 32,
+      "active": true,
+      "saw": [
+        {
+          "n": 24,
+          "at": 1797155914529,
+          "type": "key",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true,
+          "key": "ArrowDown"
+        }
+      ]
+    },
+    {
+      "n": 35,
+      "command": "press",
+      "args": ["Enter"],
+      "at": 242543,
+      "ms": 8,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 32,
+      "active": true,
+      "saw": [
+        {
+          "n": 25,
+          "at": 1797155916816,
+          "type": "key",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true,
+          "key": "Enter"
+        },
+        {
+          "n": 26,
+          "at": 1797155916816,
+          "type": "change",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"From\" #from",
+          "trusted": true,
+          "value": "Ravensholt"
+        },
+        {
+          "n": 27,
+          "at": 1797155916817,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "button \"Find trains\"",
+          "trusted": true
+        },
+        {
+          "n": 28,
+          "at": 1797155916817,
+          "type": "submit",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "form \"TicketSingleReturnFromChoose a station from the list.ToChoos\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 36,
+      "command": "snapshot",
+      "args": ["full"],
+      "at": 247038,
+      "ms": 18,
+      "error": false,
+      "reply": "- banner\n  - link \"Larkway\" [ref=e1]\n    - strong\n      - StaticText \"Larkway\"\n  - navigation \"Main\" [ref=e2]\n    - link \"Plan a journey\" [ref=e4]\n    - link \"My bookings\" [ref=e5]\n    - link \"Travel updates\" [ref=e6]\n    - link \"Fares and help\" [ref=e7]\n  - StaticText \"Signed in as Idris Moretti\"\n- main\n  - heading \"Plan a journey\" [level=1, ref=e3]\n  - form\n    - group \"Ticket\"\n      - Legend\n        - StaticText \"Ticket\"\n      - LabelText\n        - radio \"Single\" [checked=true, ref=e14]\n        - StaticText \"Single\"\n      - LabelText\n        - radio \"Return\" [checked=false, ref=e15]\n        - StaticText \"Return\"\n    - generic\n      - LabelText\n        - StaticText \"From\"\n      - combobox \"From\" [expanded=false, ref=e10]: Ravensholt\n        - StaticText \"Ravensholt\"\n      - paragraph\n        - StaticText \"Choose a station from the list.\"\n    - generic\n      - LabelText\n        - StaticText \"To\"\n      - combobox \"To\" [expanded=false, ref=e11]: Dunmere\n        - StaticText \"Dunmere\"\n      - paragraph\n        - StaticText \"Choose a station from the list.\"\n    - generic\n      - StaticText \"Outward date\"\n      - button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n        - StaticText \"Fri 3 Jul 2026\"\n      - paragraph\n    - group \"Travellers\"\n      - Legend\n        - StaticText \"Travellers\"\n      - group \"Adults\"\n        - StaticText \"Adults\"\n        - button \"Fewer adults\" [disabled, ref=e16]\n          - StaticText \"−\"\n        - status\n          - StaticText \"1\"\n        - button \"More adults\" [ref=e17]\n          - StaticText \"+\"\n      - group \"Children (5 to 15)\"\n        - StaticText \"Children (5 to 15)\"\n        - button \"Fewer children\" [disabled, ref=e18]\n          - StaticText \"−\"\n        - status\n          - StaticText \"0\"\n        - button \"More children\" [ref=e19]\n          - StaticText \"+\"\n    - generic\n      - LabelText\n        - StaticText \"Railcard\"\n      - combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n        - MenuListPopup\n          - option \"No railcard\" [selected, ref=e20]\n          - option \"Young Rider 16-25\" [ref=e21]\n          - option \"Senior 60+\" [ref=e22]\n          - option \"Duo Together\" [ref=e23]\n          - option \"Family & Friends\" [ref=e24]\n      - paragraph\n        - StaticText \"A railcard takes a third off adult fares. Every adult must hold one.\"\n      - paragraph\n    - button \"Find trains\" [ref=e8]\n    - alert\n      - StaticText \"Check 2 things above.\"\n  - paragraph\n    - StaticText \"Tickets are on sale up to Sun 23 Aug 2026. \"\n    - link \"3 planned line closures\" [ref=e9]\n- contentinfo\n  - StaticText \"Larkway sells tickets for four train companies across the Larkway network.\"\n  - StaticText \"Today is Sunday 31 May 2026\"\n",
+      "chars": 2720,
+      "from": 32,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 37,
+      "command": "click",
+      "args": ["e8"],
+      "at": 251681,
+      "ms": 18,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 36,
+      "active": true,
+      "saw": [
+        {
+          "n": 29,
+          "at": 1797155925965,
+          "type": "click",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "button \"Find trains\"",
+          "trusted": true
+        },
+        {
+          "n": 30,
+          "at": 1797155925966,
+          "type": "submit",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "form \"TicketSingleReturnFromChoose a station from the list.ToChoos\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 38,
+      "command": "snapshot",
+      "args": [],
+      "at": 267510,
+      "ms": 14,
+      "error": false,
+      "reply": "- link \"Larkway\" [ref=e1]\n- navigation \"Main\" [ref=e2]\n  - link \"Plan a journey\" [ref=e4]\n  - link \"My bookings\" [ref=e5]\n  - link \"Travel updates\" [ref=e6]\n  - link \"Fares and help\" [ref=e7]\n- heading \"Plan a journey\" [level=1, ref=e3]\n- radio \"Single\" [checked=true, ref=e14]\n- radio \"Return\" [checked=false, ref=e15]\n- combobox \"From\" [expanded=false, ref=e10]: Ravensholt\n- combobox \"To\" [expanded=false, ref=e11]: Dunmere\n- button \"Outward date Fri 3 Jul 2026\" [expanded=false, ref=e12]\n- button \"Fewer adults\" [disabled, ref=e16]\n- button \"More adults\" [ref=e17]\n- button \"Fewer children\" [disabled, ref=e18]\n- button \"More children\" [ref=e19]\n- combobox \"Railcard\" [expanded=false, ref=e13]: No railcard\n  - option \"No railcard\" [selected, ref=e20]\n  - option \"Young Rider 16-25\" [ref=e21]\n  - option \"Senior 60+\" [ref=e22]\n  - option \"Duo Together\" [ref=e23]\n  - option \"Family & Friends\" [ref=e24]\n- button \"Find trains\" [ref=e8]\n- link \"3 planned line closures\" [ref=e9]\n",
+      "chars": 981,
+      "from": 36,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 39,
+      "command": "fill",
+      "args": ["e11", ""],
+      "at": 275033,
+      "ms": 14,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 38,
+      "active": true,
+      "saw": [
+        {
+          "n": 31,
+          "at": 1797155949311,
+          "type": "input",
+          "host": "localhost:45405",
+          "page": "/trips/",
+          "on": "combobox \"To\" #to",
+          "trusted": false
+        }
+      ]
+    },
+    {
+      "n": 40,
+      "command": "type",
+      "args": ["e11", "Dunmere"],
+      "at": 277695,
+      "ms": 17,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 38,
+      "active": true,
+      "saw": []
+    }
+  ]
+}

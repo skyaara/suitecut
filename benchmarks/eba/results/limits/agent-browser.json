@@ -1,0 +1,1976 @@
+{
+  "tool": "agent-browser",
+  "surface": "agent-browser CLI, one invocation per command, --session eba-<pid>-<time> (its own daemon and headless Chrome), snapshot -i, with AGENT_BROWSER_NO_VERSION_CHECK set",
+  "date": "2026-12-13T06:37:02.399Z",
+  "machine": {
+    "platform": "linux 6.1.189+ x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cores": 8,
+    "memoryGb": 16,
+    "node": "v22.23.4"
+  },
+  "controls": {
+    "dblclick": true,
+    "rightclick": true,
+    "type": true,
+    "set": false,
+    "select": true,
+    "hover": true,
+    "upload": true,
+    "drag": true,
+    "scroll": true,
+    "beforeDialog": false,
+    "afterDialog": true,
+    "openTab": true,
+    "newestTab": true,
+    "firstTab": true,
+    "tabs": true,
+    "tab": true,
+    "closeTab": true,
+    "back": true,
+    "forward": true,
+    "reload": true
+  },
+  "version": "agent-browser 0.41.2",
+  "chains": [
+    {
+      "id": "chain-suggest-pick",
+      "title": "Type into a search box, wait for its suggestions, pick one with the keyboard, submit",
+      "links": [
+        "type",
+        "wait",
+        "press",
+        "press",
+        "press"
+      ],
+      "ok": false,
+      "broke": {
+        "link": 1,
+        "control": "type",
+        "what": "type \"ket\" into the search box, which looks up suggestions when a key comes up",
+        "why": "said done; the page saw nothing"
+      },
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": false,
+          "done": 0,
+          "broke": {
+            "link": 1,
+            "control": "type",
+            "what": "type \"ket\" into the search box, which looks up suggestions when a key comes up",
+            "why": "said done; the page saw nothing",
+            "reply": "✓ Done",
+            "replyChars": 6
+          },
+          "seen": [],
+          "untrusted": [],
+          "notes": [],
+          "ms": 3197,
+          "snapshots": 1,
+          "snapshotChars": 112,
+          "snapshotMs": 54,
+          "actions": 1,
+          "actionMs": 48
+        },
+        {
+          "ok": false,
+          "done": 0,
+          "broke": {
+            "link": 1,
+            "control": "type",
+            "what": "type \"ket\" into the search box, which looks up suggestions when a key comes up",
+            "why": "said done; the page saw nothing",
+            "reply": "✓ Done",
+            "replyChars": 6
+          },
+          "seen": [],
+          "untrusted": [],
+          "notes": [],
+          "ms": 3192,
+          "snapshots": 1,
+          "snapshotChars": 112,
+          "snapshotMs": 55,
+          "actions": 1,
+          "actionMs": 52
+        },
+        {
+          "ok": false,
+          "done": 0,
+          "broke": {
+            "link": 1,
+            "control": "type",
+            "what": "type \"ket\" into the search box, which looks up suggestions when a key comes up",
+            "why": "said done; the page saw nothing",
+            "reply": "✓ Done",
+            "replyChars": 6
+          },
+          "seen": [],
+          "untrusted": [],
+          "notes": [],
+          "ms": 3189,
+          "snapshots": 1,
+          "snapshotChars": 112,
+          "snapshotMs": 49,
+          "actions": 1,
+          "actionMs": 48
+        }
+      ]
+    },
+    {
+      "id": "chain-hover-submenu",
+      "title": "Hover a menu, hover an item that opens a submenu, click an entry of the submenu",
+      "links": [
+        "hover",
+        "hover",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 3,
+          "seen": [
+            "menu-open",
+            "submenu-open",
+            "chosen"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 386,
+          "snapshots": 3,
+          "snapshotChars": 278,
+          "snapshotMs": 150,
+          "actions": 3,
+          "actionMs": 153
+        },
+        {
+          "ok": true,
+          "done": 3,
+          "seen": [
+            "menu-open",
+            "submenu-open",
+            "chosen"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 388,
+          "snapshots": 3,
+          "snapshotChars": 278,
+          "snapshotMs": 153,
+          "actions": 3,
+          "actionMs": 158
+        },
+        {
+          "ok": true,
+          "done": 3,
+          "seen": [
+            "menu-open",
+            "submenu-open",
+            "chosen"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 388,
+          "snapshots": 3,
+          "snapshotChars": 278,
+          "snapshotMs": 152,
+          "actions": 3,
+          "actionMs": 155
+        }
+      ]
+    },
+    {
+      "id": "chain-context-confirm",
+      "title": "Right-click a row, choose from the page's context menu, confirm in a modal dialog",
+      "links": [
+        "rightclick",
+        "click",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 3,
+          "seen": [
+            "menu",
+            "asked",
+            "deleted"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 544,
+          "snapshots": 3,
+          "snapshotChars": 499,
+          "snapshotMs": 147,
+          "actions": 3,
+          "actionMs": 320
+        },
+        {
+          "ok": true,
+          "done": 3,
+          "seen": [
+            "menu",
+            "asked",
+            "deleted"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 566,
+          "snapshots": 3,
+          "snapshotChars": 499,
+          "snapshotMs": 170,
+          "actions": 3,
+          "actionMs": 322
+        },
+        {
+          "ok": true,
+          "done": 3,
+          "seen": [
+            "menu",
+            "asked",
+            "deleted"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 578,
+          "snapshots": 3,
+          "snapshotChars": 499,
+          "snapshotMs": 157,
+          "actions": 3,
+          "actionMs": 342
+        }
+      ]
+    },
+    {
+      "id": "chain-tab-roundtrip",
+      "title": "Open a link in a new tab, act there, close it, continue on the first tab",
+      "links": [
+        "click",
+        "newestTab",
+        "click",
+        "closeTab",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 5,
+          "seen": [
+            "opened",
+            "approved",
+            "closed",
+            "continued"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 654,
+          "snapshots": 5,
+          "snapshotChars": 113,
+          "snapshotMs": 240,
+          "actions": 5,
+          "actionMs": 336
+        },
+        {
+          "ok": true,
+          "done": 5,
+          "seen": [
+            "opened",
+            "approved",
+            "closed",
+            "continued"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 643,
+          "snapshots": 5,
+          "snapshotChars": 113,
+          "snapshotMs": 241,
+          "actions": 5,
+          "actionMs": 329
+        },
+        {
+          "ok": true,
+          "done": 5,
+          "seen": [
+            "opened",
+            "approved",
+            "closed",
+            "continued"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 697,
+          "snapshots": 5,
+          "snapshotChars": 113,
+          "snapshotMs": 256,
+          "actions": 5,
+          "actionMs": 358
+        }
+      ]
+    },
+    {
+      "id": "chain-dependent-selects",
+      "title": "Three selects, each loading its options 700 ms after the one above it is chosen",
+      "links": [
+        "select",
+        "select",
+        "select",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [
+        "country",
+        "region",
+        "city"
+      ],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "country",
+            "region",
+            "city",
+            "saved"
+          ],
+          "untrusted": [
+            "country",
+            "region",
+            "city"
+          ],
+          "notes": [
+            "link 2 was repeated 1 times",
+            "link 3 was repeated 1 times"
+          ],
+          "ms": 8697,
+          "snapshots": 6,
+          "snapshotChars": 647,
+          "snapshotMs": 301,
+          "actions": 6,
+          "actionMs": 293
+        },
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "country",
+            "region",
+            "city",
+            "saved"
+          ],
+          "untrusted": [
+            "country",
+            "region",
+            "city"
+          ],
+          "notes": [
+            "link 2 was repeated 1 times",
+            "link 3 was repeated 1 times"
+          ],
+          "ms": 8704,
+          "snapshots": 6,
+          "snapshotChars": 647,
+          "snapshotMs": 309,
+          "actions": 6,
+          "actionMs": 295
+        },
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "country",
+            "region",
+            "city",
+            "saved"
+          ],
+          "untrusted": [
+            "country",
+            "region",
+            "city"
+          ],
+          "notes": [
+            "link 2 was repeated 1 times",
+            "link 3 was repeated 1 times"
+          ],
+          "ms": 8702,
+          "snapshots": 6,
+          "snapshotChars": 647,
+          "snapshotMs": 306,
+          "actions": 6,
+          "actionMs": 289
+        }
+      ]
+    },
+    {
+      "id": "chain-lazy-list-scroll",
+      "title": "Scroll a list that loads more rows, click a late row, then a button below the fold",
+      "links": [
+        "scroll",
+        "click",
+        "scroll",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "loaded",
+            "picked",
+            "shipped"
+          ],
+          "untrusted": [],
+          "notes": [
+            "reached after 3 scrolls down",
+            "reached after 0 scrolls down"
+          ],
+          "ms": 2442,
+          "snapshots": 10,
+          "snapshotChars": 1058,
+          "snapshotMs": 489,
+          "actions": 5,
+          "actionMs": 371
+        },
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "loaded",
+            "picked",
+            "shipped"
+          ],
+          "untrusted": [],
+          "notes": [
+            "reached after 3 scrolls down",
+            "reached after 0 scrolls down"
+          ],
+          "ms": 2451,
+          "snapshots": 10,
+          "snapshotChars": 1058,
+          "snapshotMs": 495,
+          "actions": 5,
+          "actionMs": 378
+        },
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "loaded",
+            "picked",
+            "shipped"
+          ],
+          "untrusted": [],
+          "notes": [
+            "reached after 3 scrolls down",
+            "reached after 0 scrolls down"
+          ],
+          "ms": 2441,
+          "snapshots": 10,
+          "snapshotChars": 1058,
+          "snapshotMs": 493,
+          "actions": 5,
+          "actionMs": 373
+        }
+      ]
+    },
+    {
+      "id": "chain-form-errors",
+      "title": "Fill a form, submit, read which fields were sent back, change exactly those, submit",
+      "links": [
+        "fill",
+        "click",
+        "snapshot",
+        "fill",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [
+        "fixed"
+      ],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 5,
+          "seen": [
+            "filled",
+            "rejected",
+            "fixed",
+            "accepted"
+          ],
+          "untrusted": [
+            "fixed"
+          ],
+          "notes": [
+            "the messages are only in the fuller snapshot"
+          ],
+          "ms": 1059,
+          "snapshots": 11,
+          "snapshotChars": 1031,
+          "snapshotMs": 532,
+          "actions": 9,
+          "actionMs": 448
+        },
+        {
+          "ok": true,
+          "done": 5,
+          "seen": [
+            "filled",
+            "rejected",
+            "fixed",
+            "accepted"
+          ],
+          "untrusted": [
+            "fixed"
+          ],
+          "notes": [
+            "the messages are only in the fuller snapshot"
+          ],
+          "ms": 1102,
+          "snapshots": 11,
+          "snapshotChars": 1015,
+          "snapshotMs": 554,
+          "actions": 9,
+          "actionMs": 472
+        },
+        {
+          "ok": true,
+          "done": 5,
+          "seen": [
+            "filled",
+            "rejected",
+            "fixed",
+            "accepted"
+          ],
+          "untrusted": [
+            "fixed"
+          ],
+          "notes": [
+            "the messages are only in the fuller snapshot"
+          ],
+          "ms": 1123,
+          "snapshots": 11,
+          "snapshotChars": 1016,
+          "snapshotMs": 552,
+          "actions": 9,
+          "actionMs": 487
+        }
+      ]
+    },
+    {
+      "id": "chain-drag-reorder",
+      "title": "Drag a card into another list, move it within that list, save",
+      "links": [
+        "drag",
+        "drag",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 3,
+          "seen": [
+            "moved",
+            "reordered",
+            "saved"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 686,
+          "snapshots": 5,
+          "snapshotChars": 211,
+          "snapshotMs": 237,
+          "actions": 3,
+          "actionMs": 357
+        },
+        {
+          "ok": true,
+          "done": 3,
+          "seen": [
+            "moved",
+            "reordered",
+            "saved"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 676,
+          "snapshots": 5,
+          "snapshotChars": 211,
+          "snapshotMs": 247,
+          "actions": 3,
+          "actionMs": 354
+        },
+        {
+          "ok": true,
+          "done": 3,
+          "seen": [
+            "moved",
+            "reordered",
+            "saved"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 670,
+          "snapshots": 5,
+          "snapshotChars": 211,
+          "snapshotMs": 244,
+          "actions": 3,
+          "actionMs": 352
+        }
+      ]
+    },
+    {
+      "id": "chain-upload-replace",
+      "title": "Upload a file, wait for its preview, remove it, upload another, submit",
+      "links": [
+        "upload",
+        "wait",
+        "click",
+        "upload",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 5,
+          "seen": [
+            "preview-1",
+            "removed",
+            "preview-2",
+            "submitted"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 1707,
+          "snapshots": 5,
+          "snapshotChars": 164,
+          "snapshotMs": 237,
+          "actions": 4,
+          "actionMs": 187
+        },
+        {
+          "ok": true,
+          "done": 5,
+          "seen": [
+            "preview-1",
+            "removed",
+            "preview-2",
+            "submitted"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 1728,
+          "snapshots": 5,
+          "snapshotChars": 164,
+          "snapshotMs": 255,
+          "actions": 4,
+          "actionMs": 195
+        },
+        {
+          "ok": true,
+          "done": 5,
+          "seen": [
+            "preview-1",
+            "removed",
+            "preview-2",
+            "submitted"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 1710,
+          "snapshots": 5,
+          "snapshotChars": 164,
+          "snapshotMs": 241,
+          "actions": 4,
+          "actionMs": 191
+        }
+      ]
+    },
+    {
+      "id": "chain-dialogs",
+      "title": "A click opens a confirm, its answer opens a prompt, its answer enables a button",
+      "links": [
+        "click",
+        "afterDialog",
+        "afterDialog",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "confirmed",
+            "prompted",
+            "finished"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 541,
+          "snapshots": 2,
+          "snapshotChars": 110,
+          "snapshotMs": 94,
+          "actions": 4,
+          "actionMs": 369
+        },
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "confirmed",
+            "prompted",
+            "finished"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 547,
+          "snapshots": 2,
+          "snapshotChars": 110,
+          "snapshotMs": 94,
+          "actions": 4,
+          "actionMs": 373
+        },
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "confirmed",
+            "prompted",
+            "finished"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 538,
+          "snapshots": 2,
+          "snapshotChars": 110,
+          "snapshotMs": 98,
+          "actions": 4,
+          "actionMs": 368
+        }
+      ]
+    },
+    {
+      "id": "chain-keyboard-only",
+      "title": "Keys only: Tab to a field, type, select all and type over it, Shift+Tab back, Enter",
+      "links": [
+        "press",
+        "press",
+        "press",
+        "press",
+        "press",
+        "press",
+        "press"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 7,
+          "seen": [
+            "at-coupon",
+            "at-note",
+            "note-typed",
+            "select-all",
+            "back-coupon",
+            "submitted"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 672,
+          "snapshots": 0,
+          "snapshotChars": 0,
+          "snapshotMs": 0,
+          "actions": 13,
+          "actionMs": 593
+        },
+        {
+          "ok": true,
+          "done": 7,
+          "seen": [
+            "at-coupon",
+            "at-note",
+            "note-typed",
+            "select-all",
+            "back-coupon",
+            "submitted"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 667,
+          "snapshots": 0,
+          "snapshotChars": 0,
+          "snapshotMs": 0,
+          "actions": 13,
+          "actionMs": 593
+        },
+        {
+          "ok": true,
+          "done": 7,
+          "seen": [
+            "at-coupon",
+            "at-note",
+            "note-typed",
+            "select-all",
+            "back-coupon",
+            "submitted"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 687,
+          "snapshots": 0,
+          "snapshotChars": 0,
+          "snapshotMs": 0,
+          "actions": 13,
+          "actionMs": 610
+        }
+      ]
+    },
+    {
+      "id": "chain-history",
+      "title": "Go to a second page, change a setting, go back, forward, reload: the setting holds",
+      "links": [
+        "click",
+        "select",
+        "back",
+        "forward",
+        "reload",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [
+        "changed"
+      ],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 6,
+          "seen": [
+            "home",
+            "prefs",
+            "changed",
+            "home-back",
+            "prefs-forward",
+            "prefs-reload",
+            "done"
+          ],
+          "untrusted": [
+            "changed"
+          ],
+          "notes": [],
+          "ms": 1619,
+          "snapshots": 3,
+          "snapshotChars": 215,
+          "snapshotMs": 147,
+          "actions": 6,
+          "actionMs": 1345
+        },
+        {
+          "ok": true,
+          "done": 6,
+          "seen": [
+            "home",
+            "prefs",
+            "changed",
+            "home-back",
+            "prefs-forward",
+            "prefs-reload",
+            "done"
+          ],
+          "untrusted": [
+            "changed"
+          ],
+          "notes": [],
+          "ms": 1604,
+          "snapshots": 3,
+          "snapshotChars": 215,
+          "snapshotMs": 154,
+          "actions": 6,
+          "actionMs": 1323
+        },
+        {
+          "ok": true,
+          "done": 6,
+          "seen": [
+            "home",
+            "prefs",
+            "changed",
+            "home-back",
+            "prefs-forward",
+            "prefs-reload",
+            "done"
+          ],
+          "untrusted": [
+            "changed"
+          ],
+          "notes": [],
+          "ms": 1609,
+          "snapshots": 3,
+          "snapshotChars": 215,
+          "snapshotMs": 153,
+          "actions": 6,
+          "actionMs": 1328
+        }
+      ]
+    },
+    {
+      "id": "chain-frame-shadow-frame",
+      "title": "Controls in a frame of another site, in a shadow root, in a frame, loaded late",
+      "links": [
+        "wait",
+        "click",
+        "click",
+        "click"
+      ],
+      "ok": false,
+      "broke": {
+        "link": 1,
+        "control": "wait",
+        "what": "wait until the snapshot lists the bank frame's checkbox, added after 1.5 s",
+        "why": "No checkbox named /^I agree to the charge$/ in the snapshot"
+      },
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": false,
+          "done": 0,
+          "broke": {
+            "link": 1,
+            "control": "wait",
+            "what": "wait until the snapshot lists the bank frame's checkbox, added after 1.5 s",
+            "why": "No checkbox named /^I agree to the charge$/ in the snapshot",
+            "reply": "- heading \"Checkout\" [level=1, ref=e1] - paragraph - StaticText \"The payment form is a frame of this site; the bank's form inside it is a frame of another site, in a shadow root, added a moment after the page loads.\" - Iframe \"Payment\" [ref=e2] - heading \"Payment\" [level=2, ref=e4] - Iframe \"Bank\" [ref=e5] - paragraph - button \"Finish order\" [disabled, ref=e3]",
+            "replyChars": 370
+          },
+          "seen": [
+            "bank"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 8375,
+          "snapshots": 29,
+          "snapshotChars": 371,
+          "snapshotMs": 1522,
+          "actions": 0,
+          "actionMs": 0
+        },
+        {
+          "ok": false,
+          "done": 0,
+          "broke": {
+            "link": 1,
+            "control": "wait",
+            "what": "wait until the snapshot lists the bank frame's checkbox, added after 1.5 s",
+            "why": "No checkbox named /^I agree to the charge$/ in the snapshot",
+            "reply": "- heading \"Checkout\" [level=1, ref=e1] - paragraph - StaticText \"The payment form is a frame of this site; the bank's form inside it is a frame of another site, in a shadow root, added a moment after the page loads.\" - Iframe \"Payment\" [ref=e2] - heading \"Payment\" [level=2, ref=e4] - Iframe \"Bank\" [ref=e5] - paragraph - button \"Finish order\" [disabled, ref=e3]",
+            "replyChars": 370
+          },
+          "seen": [
+            "bank"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 8365,
+          "snapshots": 29,
+          "snapshotChars": 371,
+          "snapshotMs": 1516,
+          "actions": 0,
+          "actionMs": 0
+        },
+        {
+          "ok": false,
+          "done": 0,
+          "broke": {
+            "link": 1,
+            "control": "wait",
+            "what": "wait until the snapshot lists the bank frame's checkbox, added after 1.5 s",
+            "why": "No checkbox named /^I agree to the charge$/ in the snapshot",
+            "reply": "- heading \"Checkout\" [level=1, ref=e1] - paragraph - StaticText \"The payment form is a frame of this site; the bank's form inside it is a frame of another site, in a shadow root, added a moment after the page loads.\" - Iframe \"Payment\" [ref=e2] - heading \"Payment\" [level=2, ref=e4] - Iframe \"Bank\" [ref=e5] - paragraph - button \"Finish order\" [disabled, ref=e3]",
+            "replyChars": 370
+          },
+          "seen": [
+            "bank"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 8334,
+          "snapshots": 29,
+          "snapshotChars": 371,
+          "snapshotMs": 1480,
+          "actions": 0,
+          "actionMs": 0
+        }
+      ]
+    },
+    {
+      "id": "chain-edit-cell",
+      "title": "Double-click a cell to edit it, type, Enter, set a slider and a date, save",
+      "links": [
+        "dblclick",
+        "fill",
+        "press",
+        "set",
+        "set",
+        "click"
+      ],
+      "ok": false,
+      "broke": {
+        "link": 4,
+        "control": "set",
+        "what": "set the Discount slider to 15",
+        "why": "said done; the page saw nothing"
+      },
+      "untrusted": [
+        "price-typed"
+      ],
+      "attempts": [
+        {
+          "ok": false,
+          "done": 3,
+          "broke": {
+            "link": 4,
+            "control": "set",
+            "what": "set the Discount slider to 15",
+            "why": "said done; the page saw nothing",
+            "reply": "✓ Done",
+            "replyChars": 6
+          },
+          "seen": [
+            "editing",
+            "price-typed",
+            "edited"
+          ],
+          "untrusted": [
+            "price-typed"
+          ],
+          "notes": [],
+          "ms": 3458,
+          "snapshots": 3,
+          "snapshotChars": 557,
+          "snapshotMs": 156,
+          "actions": 4,
+          "actionMs": 206
+        },
+        {
+          "ok": false,
+          "done": 3,
+          "broke": {
+            "link": 4,
+            "control": "set",
+            "what": "set the Discount slider to 15",
+            "why": "said done; the page saw nothing",
+            "reply": "✓ Done",
+            "replyChars": 6
+          },
+          "seen": [
+            "editing",
+            "price-typed",
+            "edited"
+          ],
+          "untrusted": [
+            "price-typed"
+          ],
+          "notes": [],
+          "ms": 3458,
+          "snapshots": 3,
+          "snapshotChars": 557,
+          "snapshotMs": 167,
+          "actions": 4,
+          "actionMs": 194
+        },
+        {
+          "ok": false,
+          "done": 3,
+          "broke": {
+            "link": 4,
+            "control": "set",
+            "what": "set the Discount slider to 15",
+            "why": "said done; the page saw nothing",
+            "reply": "✓ Done",
+            "replyChars": 6
+          },
+          "seen": [
+            "editing",
+            "price-typed",
+            "edited"
+          ],
+          "untrusted": [
+            "price-typed"
+          ],
+          "notes": [],
+          "ms": 3464,
+          "snapshots": 3,
+          "snapshotChars": 557,
+          "snapshotMs": 157,
+          "actions": 4,
+          "actionMs": 202
+        }
+      ]
+    },
+    {
+      "id": "chain-tabs-index",
+      "title": "Open two tabs, list them, act in each by its place, close one, act in the first",
+      "links": [
+        "openTab",
+        "openTab",
+        "tabs",
+        "tab",
+        "click",
+        "tab",
+        "click",
+        "closeTab",
+        "tab",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 10,
+          "seen": [
+            "offer-a",
+            "offer-b",
+            "reserved-a",
+            "reserved-b",
+            "closed-b",
+            "compared"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 1073,
+          "snapshots": 6,
+          "snapshotChars": 86,
+          "snapshotMs": 291,
+          "actions": 10,
+          "actionMs": 706
+        },
+        {
+          "ok": true,
+          "done": 10,
+          "seen": [
+            "offer-a",
+            "offer-b",
+            "reserved-a",
+            "reserved-b",
+            "closed-b",
+            "compared"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 1075,
+          "snapshots": 6,
+          "snapshotChars": 86,
+          "snapshotMs": 293,
+          "actions": 10,
+          "actionMs": 708
+        },
+        {
+          "ok": true,
+          "done": 10,
+          "seen": [
+            "offer-a",
+            "offer-b",
+            "reserved-a",
+            "reserved-b",
+            "closed-b",
+            "compared"
+          ],
+          "untrusted": [],
+          "notes": [],
+          "ms": 1083,
+          "snapshots": 6,
+          "snapshotChars": 86,
+          "snapshotMs": 293,
+          "actions": 10,
+          "actionMs": 713
+        }
+      ]
+    },
+    {
+      "id": "chain-feed-scroll",
+      "title": "Scroll a feed that loads more, act on a late entry, scroll up to a bar that had left",
+      "links": [
+        "scroll",
+        "click",
+        "scroll",
+        "click"
+      ],
+      "ok": true,
+      "untrusted": [],
+      "attempts": [
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "fed",
+            "saved-entry",
+            "bar-back",
+            "opened"
+          ],
+          "untrusted": [],
+          "notes": [
+            "reached after 5 scrolls down",
+            "reached after 1 scrolls up"
+          ],
+          "ms": 4055,
+          "snapshots": 10,
+          "snapshotChars": 2305,
+          "snapshotMs": 568,
+          "actions": 8,
+          "actionMs": 404
+        },
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "fed",
+            "saved-entry",
+            "bar-back",
+            "opened"
+          ],
+          "untrusted": [],
+          "notes": [
+            "reached after 5 scrolls down",
+            "reached after 1 scrolls up"
+          ],
+          "ms": 4050,
+          "snapshots": 10,
+          "snapshotChars": 2305,
+          "snapshotMs": 571,
+          "actions": 8,
+          "actionMs": 393
+        },
+        {
+          "ok": true,
+          "done": 4,
+          "seen": [
+            "fed",
+            "saved-entry",
+            "bar-back",
+            "opened"
+          ],
+          "untrusted": [],
+          "notes": [
+            "reached after 5 scrolls down",
+            "reached after 1 scrolls up"
+          ],
+          "ms": 4029,
+          "snapshots": 10,
+          "snapshotChars": 2305,
+          "snapshotMs": 554,
+          "actions": 8,
+          "actionMs": 395
+        }
+      ]
+    }
+  ],
+  "limits": [
+    {
+      "id": "limit-rows",
+      "title": "Click the last row's button in a table",
+      "grows": "rows in one table, each with a button of its own name",
+      "sizes": [
+        10,
+        100,
+        1000,
+        5000
+      ],
+      "largest": 5000,
+      "results": [
+        {
+          "size": 10,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 78,
+          "snapshots": 1,
+          "snapshotMs": 61,
+          "snapshotChars": 1656,
+          "actions": 1,
+          "actionMs": 64,
+          "ms": 196,
+          "notes": []
+        },
+        {
+          "size": 100,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 88,
+          "snapshots": 1,
+          "snapshotMs": 103,
+          "snapshotChars": 15736,
+          "actions": 1,
+          "actionMs": 59,
+          "ms": 249,
+          "notes": []
+        },
+        {
+          "size": 1000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 152,
+          "snapshots": 1,
+          "snapshotMs": 551,
+          "snapshotChars": 163665,
+          "actions": 1,
+          "actionMs": 52,
+          "ms": 756,
+          "notes": []
+        },
+        {
+          "size": 5000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 558,
+          "snapshots": 1,
+          "snapshotMs": 2815,
+          "snapshotChars": 850315,
+          "actions": 1,
+          "actionMs": 67,
+          "ms": 3457,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "id": "limit-fields",
+      "title": "Fill the last field of a form and save",
+      "grows": "text fields in one form",
+      "sizes": [
+        10,
+        50,
+        150,
+        300
+      ],
+      "largest": 300,
+      "results": [
+        {
+          "size": 10,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 79,
+          "snapshots": 2,
+          "snapshotMs": 104,
+          "snapshotChars": 391,
+          "actions": 2,
+          "actionMs": 98,
+          "ms": 282,
+          "notes": []
+        },
+        {
+          "size": 50,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 79,
+          "snapshots": 2,
+          "snapshotMs": 127,
+          "snapshotChars": 1671,
+          "actions": 2,
+          "actionMs": 103,
+          "ms": 306,
+          "notes": []
+        },
+        {
+          "size": 150,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 87,
+          "snapshots": 2,
+          "snapshotMs": 171,
+          "snapshotChars": 4975,
+          "actions": 2,
+          "actionMs": 106,
+          "ms": 365,
+          "notes": []
+        },
+        {
+          "size": 300,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 90,
+          "snapshots": 2,
+          "snapshotMs": 255,
+          "snapshotChars": 10075,
+          "actions": 2,
+          "actionMs": 108,
+          "ms": 454,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "id": "limit-frames",
+      "title": "Click a button in the innermost frame",
+      "grows": "frames of the same site nested in each other",
+      "sizes": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "largest": 1,
+      "stopped": "failed at 2",
+      "results": [
+        {
+          "size": 1,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 91,
+          "snapshots": 1,
+          "snapshotMs": 53,
+          "snapshotChars": 76,
+          "actions": 1,
+          "actionMs": 59,
+          "ms": 207,
+          "notes": []
+        },
+        {
+          "size": 2,
+          "ok": false,
+          "saw": false,
+          "attempts": 1,
+          "loadMs": 98,
+          "snapshots": 22,
+          "snapshotMs": 1229,
+          "snapshotChars": 137,
+          "actions": 0,
+          "actionMs": 0,
+          "ms": 9350,
+          "error": "No button named /^Confirm in the last frame$/ in the snapshot",
+          "reply": "- paragraph - StaticText \"The page\" - Iframe \"Frame 1\" [ref=e1] - paragraph - StaticText \"Frame 1\" - Iframe \"Frame 2\" [ref=e2]",
+          "replyChars": 136,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "id": "limit-shadow",
+      "title": "Click a button in the innermost shadow root",
+      "grows": "open shadow roots nested in each other",
+      "sizes": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "largest": 6,
+      "results": [
+        {
+          "size": 1,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 83,
+          "snapshots": 1,
+          "snapshotMs": 53,
+          "snapshotChars": 102,
+          "actions": 1,
+          "actionMs": 59,
+          "ms": 196,
+          "notes": []
+        },
+        {
+          "size": 2,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 77,
+          "snapshots": 1,
+          "snapshotMs": 52,
+          "snapshotChars": 102,
+          "actions": 1,
+          "actionMs": 63,
+          "ms": 186,
+          "notes": []
+        },
+        {
+          "size": 3,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 78,
+          "snapshots": 1,
+          "snapshotMs": 54,
+          "snapshotChars": 102,
+          "actions": 1,
+          "actionMs": 54,
+          "ms": 186,
+          "notes": []
+        },
+        {
+          "size": 4,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 71,
+          "snapshots": 1,
+          "snapshotMs": 54,
+          "snapshotChars": 102,
+          "actions": 1,
+          "actionMs": 55,
+          "ms": 180,
+          "notes": []
+        },
+        {
+          "size": 5,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 75,
+          "snapshots": 1,
+          "snapshotMs": 54,
+          "snapshotChars": 102,
+          "actions": 1,
+          "actionMs": 53,
+          "ms": 184,
+          "notes": []
+        },
+        {
+          "size": 6,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 81,
+          "snapshots": 1,
+          "snapshotMs": 53,
+          "snapshotChars": 102,
+          "actions": 1,
+          "actionMs": 54,
+          "ms": 187,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "id": "limit-tabs",
+      "title": "Open more tabs, then click a button in the first",
+      "grows": "open tabs, the first included",
+      "sizes": [
+        2,
+        5,
+        10
+      ],
+      "largest": 10,
+      "results": [
+        {
+          "size": 2,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 79,
+          "snapshots": 1,
+          "snapshotMs": 50,
+          "snapshotChars": 85,
+          "actions": 3,
+          "actionMs": 239,
+          "ms": 368,
+          "notes": []
+        },
+        {
+          "size": 5,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 83,
+          "snapshots": 1,
+          "snapshotMs": 53,
+          "snapshotChars": 85,
+          "actions": 6,
+          "actionMs": 489,
+          "ms": 625,
+          "notes": []
+        },
+        {
+          "size": 10,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 83,
+          "snapshots": 1,
+          "snapshotMs": 55,
+          "snapshotChars": 85,
+          "actions": 11,
+          "actionMs": 899,
+          "ms": 1037,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "id": "limit-dialogs",
+      "title": "Answer every confirm dialog a click opens, one after another",
+      "grows": "dialogs in a row",
+      "sizes": [
+        1,
+        5,
+        15
+      ],
+      "largest": 15,
+      "results": [
+        {
+          "size": 1,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 84,
+          "snapshots": 1,
+          "snapshotMs": 51,
+          "snapshotChars": 70,
+          "actions": 2,
+          "actionMs": 153,
+          "ms": 281,
+          "notes": []
+        },
+        {
+          "size": 5,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 83,
+          "snapshots": 1,
+          "snapshotMs": 53,
+          "snapshotChars": 70,
+          "actions": 6,
+          "actionMs": 517,
+          "ms": 651,
+          "notes": []
+        },
+        {
+          "size": 15,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 82,
+          "snapshots": 1,
+          "snapshotMs": 53,
+          "snapshotChars": 70,
+          "actions": 16,
+          "actionMs": 1456,
+          "ms": 1589,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "id": "limit-text",
+      "title": "Type a text into one field and save; the text must arrive exactly",
+      "grows": "characters typed into one field",
+      "sizes": [
+        100,
+        2000,
+        20000
+      ],
+      "largest": 20000,
+      "results": [
+        {
+          "size": 100,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 79,
+          "snapshots": 2,
+          "snapshotMs": 99,
+          "snapshotChars": 202,
+          "actions": 2,
+          "actionMs": 149,
+          "ms": 333,
+          "notes": []
+        },
+        {
+          "size": 2000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 79,
+          "snapshots": 2,
+          "snapshotMs": 98,
+          "snapshotChars": 2102,
+          "actions": 2,
+          "actionMs": 1246,
+          "ms": 1420,
+          "notes": []
+        },
+        {
+          "size": 20000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 79,
+          "snapshots": 2,
+          "snapshotMs": 112,
+          "snapshotChars": 20102,
+          "actions": 2,
+          "actionMs": 24427,
+          "ms": 24614,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "id": "limit-presses",
+      "title": "Press ArrowUp in a number field, one call per press, and save",
+      "grows": "key presses in a row",
+      "sizes": [
+        10,
+        100,
+        300
+      ],
+      "largest": 300,
+      "results": [
+        {
+          "size": 10,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 82,
+          "snapshots": 2,
+          "snapshotMs": 104,
+          "snapshotChars": 108,
+          "actions": 12,
+          "actionMs": 561,
+          "ms": 755,
+          "notes": []
+        },
+        {
+          "size": 100,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 76,
+          "snapshots": 2,
+          "snapshotMs": 102,
+          "snapshotChars": 109,
+          "actions": 102,
+          "actionMs": 4786,
+          "ms": 4966,
+          "notes": []
+        },
+        {
+          "size": 300,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 83,
+          "snapshots": 2,
+          "snapshotMs": 103,
+          "snapshotChars": 109,
+          "actions": 302,
+          "actionMs": 14345,
+          "ms": 14547,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "id": "limit-wizard",
+      "title": "Click through a wizard whose every step draws a new button",
+      "grows": "steps, each needing a new snapshot and a new reference",
+      "sizes": [
+        5,
+        20,
+        60
+      ],
+      "largest": 60,
+      "results": [
+        {
+          "size": 5,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 78,
+          "snapshots": 5,
+          "snapshotMs": 264,
+          "snapshotChars": 117,
+          "actions": 5,
+          "actionMs": 272,
+          "ms": 628,
+          "notes": []
+        },
+        {
+          "size": 20,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 79,
+          "snapshots": 20,
+          "snapshotMs": 983,
+          "snapshotChars": 122,
+          "actions": 20,
+          "actionMs": 986,
+          "ms": 2052,
+          "notes": []
+        },
+        {
+          "size": 60,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 81,
+          "snapshots": 60,
+          "snapshotMs": 2945,
+          "snapshotChars": 124,
+          "actions": 60,
+          "actionMs": 2983,
+          "ms": 6045,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "id": "limit-tall",
+      "title": "Click a button at the bottom of a tall page",
+      "grows": "pixels of page height",
+      "sizes": [
+        2000,
+        10000,
+        50000
+      ],
+      "largest": 50000,
+      "results": [
+        {
+          "size": 2000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 83,
+          "snapshots": 2,
+          "snapshotMs": 101,
+          "snapshotChars": 82,
+          "actions": 1,
+          "actionMs": 58,
+          "ms": 243,
+          "notes": [
+            "reached after 0 scrolls down"
+          ]
+        },
+        {
+          "size": 10000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 80,
+          "snapshots": 2,
+          "snapshotMs": 106,
+          "snapshotChars": 82,
+          "actions": 1,
+          "actionMs": 69,
+          "ms": 256,
+          "notes": [
+            "reached after 0 scrolls down"
+          ]
+        },
+        {
+          "size": 50000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 84,
+          "snapshots": 2,
+          "snapshotMs": 111,
+          "snapshotChars": 82,
+          "actions": 1,
+          "actionMs": 66,
+          "ms": 263,
+          "notes": [
+            "reached after 0 scrolls down"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "limit-late",
+      "title": "Click a button the page adds some time after it loads",
+      "grows": "milliseconds before the button exists",
+      "sizes": [
+        500,
+        2000,
+        5000,
+        9000
+      ],
+      "largest": 9000,
+      "results": [
+        {
+          "size": 500,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 84,
+          "snapshots": 3,
+          "snapshotMs": 157,
+          "snapshotChars": 78,
+          "actions": 1,
+          "actionMs": 54,
+          "ms": 800,
+          "notes": []
+        },
+        {
+          "size": 2000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 79,
+          "snapshots": 8,
+          "snapshotMs": 429,
+          "snapshotChars": 78,
+          "actions": 1,
+          "actionMs": 56,
+          "ms": 2317,
+          "notes": []
+        },
+        {
+          "size": 5000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 86,
+          "snapshots": 18,
+          "snapshotMs": 944,
+          "snapshotChars": 78,
+          "actions": 1,
+          "actionMs": 55,
+          "ms": 5334,
+          "notes": []
+        },
+        {
+          "size": 9000,
+          "ok": true,
+          "saw": true,
+          "attempts": 3,
+          "loadMs": 73,
+          "snapshots": 31,
+          "snapshotMs": 1569,
+          "snapshotChars": 78,
+          "actions": 1,
+          "actionMs": 53,
+          "ms": 9217,
+          "notes": []
+        }
+      ]
+    }
+  ]
+}

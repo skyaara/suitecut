@@ -53,7 +53,7 @@ suitecut-native-control --session shop snapshot
 suitecut-native-control --session shop --response none fill e12 'mechanical keyboard'
 suitecut-native-control --session shop press Enter
 suitecut-native-control --session shop snapshot --scope '#srp-river-results' --delta
-# Saved in the session's files root: shop.files in the session directory.
+# In the folder you are in with 0.1.2, in the session's files root with a later source build.
 suitecut-native-control --session shop screenshot --output results.png
 suitecut-native-control --session shop close`
 
@@ -102,6 +102,12 @@ suitecut-native-control api media`
 const recordingTool = `suitecut-native-control --session demo --tools media call recording \\
   '{"fields":{"action":"start","path":"/abs/new.mp4","audio":true}}'`
 
+const byName = `suitecut-native-control --session shop click 'button "Save"'
+suitecut-native-control --session shop click 'button "Open" in "EX-2"'`
+
+const readRows = `suitecut-native-control --session shop read table
+suitecut-native-control --session shop read list scroll find 'Order 1042'`
+
 const toolGroups = `suitecut-native-control --browser /usr/bin/chromium --mcp --tools core,network
 suitecut-native-control --backend firefox --browser /usr/bin/firefox --mcp
 suitecut-native-control --backend cef --browser /absolute/path/to/suitecut-browser --mcp
@@ -115,10 +121,10 @@ suitecut-native-control --connect 9222 --mcp`
 >
   <h1>Agents and MCP</h1>
   <p>
-    <code>SuiteCut::Client</code> is a C++20 library with a stable C ABI that you link into your own program.
-    It controls Suitecut's CEF engine, installed Chrome or Chromium, or Firefox, without CEF headers or
-    an automation library. Its <code>suitecut-native-control</code> executable is the same driver as a
-    command-line tool and an MCP server. No model is embedded; your host brings the agent.
+    <code>SuiteCut::Client</code> is a C++20 library with a versioned C ABI that you link into your own
+    program. It controls Suitecut's CEF engine, installed Chrome or Chromium, or Firefox, without CEF
+    headers or an automation library. Its <code>suitecut-native-control</code> executable is the same
+    driver as a command-line tool and an MCP server. No model is embedded; your host brings the agent.
   </p>
 
   <h2 id="how">How it fits together</h2>
@@ -166,8 +172,8 @@ suitecut-native-control --connect 9222 --mcp`
   </p>
   <Explainer explained={diagrams.simpleAgent} />
   <p>
-    Calls share one deadline, 5 seconds by default and up to 300. Typing a long text gets more by
-    default. Password values are redacted.
+    Calls share one deadline, 5 seconds by default. In 0.1.2 it goes up to 30 seconds; in the source
+    after it, up to 300, and typing a long text gets more by default. Password values are redacted.
   </p>
   <CodeBlock code={simpleAgent} label="C++" lang="cpp" />
 
@@ -180,8 +186,9 @@ suitecut-native-control --connect 9222 --mcp`
   <p>
     An action's reply holds <a href="#changes">what changed on the page</a>, and
     <code>--response none</code> skips it. In 0.1.1 the reply was a new observation with new refs. Use
-    <code>help</code>, <code>tools</code> or <code>profiles</code> to explore without launching a browser.
-    Files written with <code>--output</code> are created with mode 0600. Named sessions need POSIX.
+    <code>help</code>, <code>tools</code>, <code>profiles</code> or <code>api</code> to explore without
+    launching a browser. Files written with <code>--output</code> are created with mode 0600. Named sessions
+    need POSIX.
   </p>
 
   <h2 id="mcp">MCP server</h2>
@@ -197,7 +204,8 @@ suitecut-native-control --connect 9222 --mcp`
     The default <code>core</code> group has the three agent tools, <code>profiles</code> and eight navigation,
     reading, tab, frame, viewport, upload and history tools. Add <code>network</code>,
     <code>state</code>, <code>debug</code>, <code>media</code> or <code>devtools</code>, or use
-    <code>all</code> for the full 53-tool driver. Groups limit what's advertised; they aren't a sandbox.
+    <code>all</code> for the full 53-tool driver. Groups decide which tools an agent is offered and may
+    call; they aren't a sandbox.
     <a href={sitePath('/docs/opt-ins')}>Opt-ins</a> lists each group's tools and what it lets an agent
     read.
   </p>
@@ -222,8 +230,9 @@ suitecut-native-control --connect 9222 --mcp`
     <li>
       <code>interactive</code>
       <span class="ui-detail"
-        >Leaves out images and text. Controls that read the same, such as an Edit button in every
-        row, keep the text of their own row, list item or card</span
+        >Leaves out images and text. In 0.1.2 that includes a table's text, so an Edit button in
+        every row looks the same; in the source after 0.1.2 each keeps the text of its own row, list
+        item or card</span
       >
     </li>
     <li>
@@ -247,10 +256,10 @@ suitecut-native-control --connect 9222 --mcp`
     On the benchmark's pages the default outline is two to five times smaller than the compact
     format and also carries the page's paragraphs; the interactive outline is four to six times
     smaller. MCP sends the outline as a text block of its own, and the command line prints it after
-    the reply with <code>--text</code>. The compact format and the full tree are one option away (<code
-      >snapshot --compact</code
-    >, <code>--detail</code>); the C++ <code>SimpleAgent</code> and the session protocol keep their earlier
-    defaults.
+    the reply with <code>--text</code>. The compact format and the full tree are one option away:
+    <code>snapshot --compact</code> and, in 0.1.2, <code>--full</code>, which the source after it
+    calls <code>--detail</code>. The C++ <code>SimpleAgent</code> and the session protocol keep their
+    earlier defaults.
   </p>
 
   <h3 id="stable-refs">Refs are stable</h3>
@@ -328,8 +337,9 @@ suitecut-native-control --connect 9222 --mcp`
         >The command line and MCP start the engine holding every alert, confirm and prompt.
         <code>observe</code> with <code>mode: "dialogs"</code> lists the ones waiting, and
         <code>act</code> with <code>action: "dialog"</code> answers the oldest. One nobody answers is
-        dismissed after 30 seconds. A click whose handler opens a dialog fails with the code
-        <code>dialogOpen</code> and lists it.</span
+        dismissed after 30 seconds. In 0.1.2 a click whose handler opens a dialog fails with the code
+        <code>dialogOpen</code> only when its deadline runs out; in the source after 0.1.2 it fails as
+        soon as the dialog opens.</span
       >
     </li>
     <li>
@@ -385,15 +395,103 @@ suitecut-native-control --connect 9222 --mcp`
     <code>--simple</code>) starts the Suitecut engine with less. Without <code>network</code>,
     <code>devtools</code> or <code>all</code> the engine keeps no response bodies, so there is no second
     network session on each page. Without those and without <code>debug</code>, which has the
-    <code>events</code> tool, it sends no events either. Going without both saved about 2 to 3.5 seconds
-    of browser main-thread time over the benchmark's pages and tasks. A named session picks its tools
-    per command and keeps both. <code>--response-bodies</code>, <code>--events</code> and their <code
-      >--no-</code
-    > forms choose when the engine is launched; <code>--no-events</code> drops the whole event queue,
-    paused routes included.
+    <code>events</code> tool, it sends no events either. Dropping response bodies saved about 2 to 3.5
+    seconds of browser main-thread time over the EBA benchmark's pages and tasks, and dropping events
+    kept the session from growing. A named session picks its tools per command and keeps both. <code
+      >--response-bodies</code
+    >, <code>--events</code> and their <code>--no-</code> forms choose when the engine is launched; <code
+      >--no-events</code
+    > drops the whole event queue, paused routes included.
     <a href={sitePath('/docs/opt-ins#events')}>Opt-ins</a> has what each one costs.
-    <code>--fps</code> sets the engine's frame rate. <code>observe</code> also reads again when the engine
+    <code>--fps</code> sets the engine's frame rate. <code>observe</code> reads again when the engine
     refuses a read on a loading document, and gives an unresponsive child frame two seconds of a snapshot
     at most.
+  </p>
+
+  <h2 id="next">In the source after 0.1.2</h2>
+  <p>
+    The 0.1.2 archives have none of what this section describes. A build from <code>main</code> does.
+  </p>
+
+  <h3 id="names">Controls by name</h3>
+  <p>
+    Wherever a ref goes, a control's role and name do too, as the outline prints them.
+    <code>in</code> picks the one in the row, card, dialog or region that says a text, or under that heading.
+  </p>
+  <CodeBlock code={byName} label="Terminal" lang="bash" />
+  <p>
+    A name is looked up when its step comes, so one sequence or script can go on to pages and
+    dialogs the agent has not read yet. A whole name goes before a part of one. A name that fits
+    several controls sends nothing: the error, <code>ambiguous</code>, lists each with its ref and
+    where it is.
+  </p>
+  <p>
+    A sequence written ahead can still meet a page that is not as expected. Before a step that can't
+    be undone, have the agent wait for the text that shows it is in the right place.
+  </p>
+
+  <h3 id="rows">Tables and lists as rows</h3>
+  <p>
+    <code>read</code> with <code>as: "table"</code> returns tables and ARIA grids with their column names,
+    and <code>as: "list"</code> a page's repeated items, whatever their markup.
+    <code>scroll</code> reads all of a virtual or endless list in one call, <code>find</code> stops at
+    a row and leaves it in view, and <code>complete: false</code> says that rows may be missing.
+  </p>
+  <CodeBlock code={readRows} label="Terminal" lang="bash" />
+
+  <h3 id="shorter">Shorter replies</h3>
+  <p>
+    Over MCP, and in the command line with <code>--text</code>, a reply holds what the page did and
+    what did not go as asked. <code>observe</code> over MCP and the command line's
+    <code>snapshot</code> return the whole page the first time and then only what changed, with
+    <code>notShown</code> counting the lines left out. <code>delta: false</code>, or
+    <code>snapshot --full</code>, reads the whole page again. The C++ and C APIs leave nothing out.
+  </p>
+
+  <h3 id="failures">Failures that say why</h3>
+  <ul class="ui-rows">
+    <li>
+      <code>error.code</code>
+      <span class="ui-detail"
+        >Why the action failed, such as <code>covered</code>, <code>disabled</code>,
+        <code>readOnly</code> or <code>staleReference</code>, with what it was waiting for and what
+        to do about it</span
+      >
+    </li>
+    <li>
+      <code>notSent</code>
+      <span class="ui-detail"
+        >The page got no input, so it is safe to try again; 0.1.2 reported some of these as
+        uncertain</span
+      >
+    </li>
+    <li>
+      <code>requests</code>, <code>unsettled</code>
+      <span class="ui-detail"
+        >On the engine, the requests an action started that changed something or failed, and those
+        still without an answer after two seconds</span
+      >
+    </li>
+    <li>
+      <code>field</code>
+      <span class="ui-detail"
+        >Whether a filled field kept its value, and the value it has now if not; a password, card
+        number or one-time code gives only its length</span
+      >
+    </li>
+    <li>
+      <code>dialogOpen</code>
+      <span class="ui-detail"
+        >Comes as the dialog opens, on a click, a read or a wait. A sequence goes on when its next
+        step is the one that answers the dialog</span
+      >
+    </li>
+  </ul>
+
+  <h3 id="files-root">An agent's files stay in one directory</h3>
+  <p>
+    What an agent uploads, downloads, records or saves is in its files root, and a path outside it
+    is refused. MCP, named command-line sessions and a shared session's agents each have one;
+    <a href={sitePath('/docs/opt-ins#files')}>Opt-ins</a> says where it is and how a host changes it.
   </p>
 </DocsLayout>

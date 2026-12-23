@@ -7,9 +7,6 @@
     "node": ">=22.0.0"
   },
   "packageManager": "pnpm@11.21.0",
-  "workspaces": [
-    "site"
-  ],
   "license": "MIT",
   "repository": {
     "type": "git",

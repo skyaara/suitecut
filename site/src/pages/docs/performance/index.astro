@@ -19,8 +19,9 @@ const reproduce = `python3 scripts/verify-native-macos-recording.py \\
 >
   <h1>Performance</h1>
   <p>
-    Latest valid measurements for the CEF 156 engine. Each result names its commit, host and
-    workload. The full record, including earlier runs and limits, is in
+    The recording measurements below are from the engine's earlier CEF 156.0.7 pin, before 0.1.0,
+    followed by the checks made for the 0.1.2 release on CEF 156.0.30. Each result names its commit,
+    host and workload. The full record, including earlier runs and limits, is in
     <a href="https://github.com/skyaara/suitecut/blob/main/docs/benchmarks.md">docs/benchmarks.md</a
     >. Native client latency and memory are on the
     <a href={sitePath('/benchmarks')}>benchmarks page</a>.
@@ -29,7 +30,7 @@ const reproduce = `python3 scripts/verify-native-macos-recording.py \\
   <p>
     Measured 2026-10-23 at commit <code>4694aa1</code> on an Apple M4 (16 GB, macOS 27.0.1). IOSurface
     capture, Metal NV12 conversion and <code>h264_videotoolbox</code> MP4, with 48 kHz page audio, the
-    per-frame canvas-reallocation fixture and five CPU load workers.
+    a page that draws a new canvas every frame and five CPU load workers.
   </p>
   <div class="table-scroll">
     <table>
@@ -70,8 +71,8 @@ const reproduce = `python3 scripts/verify-native-macos-recording.py \\
   <p>
     The recorder dropped and coalesced no frames; held paints are frames CEF never delivered. The
     strict sustained 120 FPS gate did not pass on the longer runs on this busy host. An earlier run
-    of the same command on 2026-10-20, before the runtime modularization and on a quieter host,
-    measured 120.00 distinct FPS over 120 s with no held paints.
+    of the same command on 2026-10-20, at commit <code>c75d579</code> on a quieter host, measured 120.00
+    distinct FPS over 120 s with no held paints.
   </p>
   <h2 id="release-recordings">0.1.2 release recordings</h2>
   <p>
@@ -79,7 +80,7 @@ const reproduce = `python3 scripts/verify-native-macos-recording.py \\
     <code>.mp4</code>, {recordingChecks.mp4}. In <code>.webm</code>, {recordingChecks.webm}. Asked
     for 120 FPS, software VP9 has kept between 44 and 110 distinct frames per second at 3840×2160
     across runs, depending on load; the
-    <a href={sitePath('/docs/recording#known-issues')}>known issues</a> have the details.
+    <a href={sitePath('/docs/recording#checks')}>release checks</a> have the details.
   </p>
   <h2 id="reproduce">Reproduce</h2>
   <CodeBlock label="Terminal" code={reproduce} />

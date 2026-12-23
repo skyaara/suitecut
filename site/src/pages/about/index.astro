@@ -1,5 +1,4 @@
 ---
-import ComponentRows from '../../components/ComponentRows.astro'
 import Explainer from '../../components/Explainer.astro'
 import { diagrams } from '../../data/diagrams.js'
 import { release } from '../../data/release.js'
@@ -11,15 +10,15 @@ const repo = 'https://github.com/skyaara/suitecut'
 
 <ArticleLayout
   title="About"
-  description="What Suitecut is, how its CEF engine works, and the native components it ships."
+  description="What Suitecut is, how its engine works, what it ships and where it stands."
   current="about"
 >
   <h1>About Suitecut</h1>
   <p>
-    Suitecut is CEF, the Chromium Embedded Framework, packaged so you can build a browser into your
-    own software, the way libghostty is a terminal you build into yours. It is native code: an
-    engine on a pinned CEF build, a C++ SDK with a C ABI that needs no CEF headers, a command line
-    that is also an MCP server, and a kit for putting the engine inside a Mac app.
+    Suitecut is a Chromium engine on CEF, the Chromium Embedded Framework, built for AI agents and
+    made to go inside your own software. It is native code: an engine on a pinned CEF build, a C++
+    SDK with a C ABI that needs no CEF headers, a command line that is also an MCP server, and a kit
+    for putting the engine inside a Mac app.
   </p>
 
   <h2 id="what">What it does</h2>
@@ -28,7 +27,7 @@ const repo = 'https://github.com/skyaara/suitecut'
       <dt>Record</dt>
       <dd>
         Capture what the page really draws and plays into WebM, or hardware H.264 MP4 on macOS, with
-        counts of every real and held frame.
+        a count of new and repeated frames.
       </dd>
     </div>
     <div>
@@ -54,8 +53,7 @@ const repo = 'https://github.com/skyaara/suitecut'
   <h2 id="how">How it works</h2>
   <p>
     Suitecut ships its own Chromium Embedded Framework runtime, pinned to CEF 156.0.30. Video comes
-    straight from the renderer's paint callback and audio from its audio stream, so there's no
-    screenshot loop, browser extension or open debugging port in the capture path.
+    from CEF's paint callbacks, on the GPU on macOS, and audio from its audio stream.
   </p>
   <p>
     Your code talks to the engine over a pipe: JSON commands in, binary packets out. Frames and
@@ -75,7 +73,10 @@ const repo = 'https://github.com/skyaara/suitecut'
   </p>
 
   <h2 id="components">Components</h2>
-  <ComponentRows />
+  <p>
+    The engine and the three ways to use it, the command line, the C++ SDK and the Mac embed kit,
+    each have a page under <a href={sitePath('/components')}>Components</a>.
+  </p>
 
   <h2 id="status">Where things stand</h2>
   <ul>
@@ -89,18 +90,20 @@ const repo = 'https://github.com/skyaara/suitecut'
       published to a package registry.
     </li>
     <li>
-      Linux x64 builds from source but wasn't tested for {release.version}. Every push builds and
-      tests the client SDK on Linux x64 and macOS ARM64 and builds the engine in
-      <a href={`${repo}/blob/main/docs/ci.md`}>GitHub Actions</a>. Windows runtime packaging isn't
-      implemented yet.
+      Linux x64 builds and passes its checks in CI, but has no {release.version} archive and was not tested
+      for it. In <a href={`${repo}/blob/main/docs/ci.md`}>GitHub Actions</a> every pull request builds
+      and tests the client SDK and the engine on Linux x64, and every push to <code>main</code> does so
+      on Linux x64 and macOS ARM64. Windows isn't supported yet.
     </li>
     <li>
-      The <a href={`${repo}/blob/main/CHANGELOG.md`}>changelog</a> lists what changed since 0.1.1. Each
-      docs page that describes a change has a section headed New in {release.version}.
+      The <a href={`${repo}/blob/main/CHANGELOG.md`}>changelog</a> lists each release and, under Unreleased,
+      what is new in the source since {release.version}. A docs page that describes a change has a
+      section headed New in {release.version}, or In the source after {release.version} for what no release
+      has yet; <a href={sitePath('/docs#next')}>getting started</a> lists the latter.
     </li>
     <li>
       The earlier Node.js packages, including the npm package and the video renderer, were removed
-      on 2026-11-22.
+      on 2026-11-22. Their code is kept on the <code>archive/node</code> branch.
     </li>
     <li>
       Every published <a href={sitePath('/benchmarks')}>benchmark</a> names its host, commit and the command

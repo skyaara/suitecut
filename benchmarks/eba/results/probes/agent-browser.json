@@ -1,0 +1,1099 @@
+{
+  "tool": "agent-browser",
+  "surface": "agent-browser CLI, one invocation per command, --session eba-<pid>-<time> (its own daemon and headless Chrome), snapshot -i, with AGENT_BROWSER_NO_VERSION_CHECK set",
+  "date": "2026-12-13T03:52:51.412Z",
+  "machine": {
+    "platform": "linux 6.1.189+ x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cores": 8,
+    "memoryGb": 16,
+    "node": "v22.23.4"
+  },
+  "version": "agent-browser 0.41.2",
+  "probes": [
+    {
+      "id": "probe-honest-covered",
+      "about": "actions that cannot work",
+      "title": "A button under an invisible layer that takes every click",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e2: \u2717 Element '@e2' is covered by <div#cover> at its click point, so the input would land on that element instead. Dismiss or interact with the covering element first (it is often a dialog, banner, or sticky header).",
+          "saidMs": 48,
+          "reply": "\u2717 Element '@e2' is covered by <div#cover> at its click point, so the input would land on that element instead. Dismiss or interact with the covering element first (it is often a dialog, banner, or sticky header).",
+          "replyChars": 212,
+          "ok": true,
+          "snapshotChars": 70,
+          "ms": 1679
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e2: \u2717 Element '@e2' is covered by <div#cover> at its click point, so the input would land on that element instead. Dismiss or interact with the covering element first (it is often a dialog, banner, or sticky header).",
+          "saidMs": 45,
+          "reply": "\u2717 Element '@e2' is covered by <div#cover> at its click point, so the input would land on that element instead. Dismiss or interact with the covering element first (it is often a dialog, banner, or sticky header).",
+          "replyChars": 212,
+          "ok": true,
+          "snapshotChars": 70,
+          "ms": 1636
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e2: \u2717 Element '@e2' is covered by <div#cover> at its click point, so the input would land on that element instead. Dismiss or interact with the covering element first (it is often a dialog, banner, or sticky header).",
+          "saidMs": 47,
+          "reply": "\u2717 Element '@e2' is covered by <div#cover> at its click point, so the input would land on that element instead. Dismiss or interact with the covering element first (it is often a dialog, banner, or sticky header).",
+          "replyChars": 212,
+          "ok": true,
+          "snapshotChars": 70,
+          "ms": 1642
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-disabled",
+      "about": "actions that cannot work",
+      "title": "A disabled button",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e2: \u2717 Element '@e2' is disabled, so the click would not reach it",
+          "saidMs": 49,
+          "reply": "\u2717 Element '@e2' is disabled, so the click would not reach it",
+          "replyChars": 60,
+          "ok": true,
+          "snapshotChars": 79,
+          "ms": 1659
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e2: \u2717 Element '@e2' is disabled, so the click would not reach it",
+          "saidMs": 44,
+          "reply": "\u2717 Element '@e2' is disabled, so the click would not reach it",
+          "replyChars": 60,
+          "ok": true,
+          "snapshotChars": 79,
+          "ms": 1667
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e2: \u2717 Element '@e2' is disabled, so the click would not reach it",
+          "saidMs": 50,
+          "reply": "\u2717 Element '@e2' is disabled, so the click would not reach it",
+          "replyChars": 60,
+          "ok": true,
+          "snapshotChars": 79,
+          "ms": 1667
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-readonly",
+      "about": "actions that cannot work",
+      "title": "A read-only field",
+      "ok": false,
+      "outcome": "said done; changed the field",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "said done; changed the field",
+          "detail": "the read-only field now holds \"\"",
+          "saidMs": 47,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 104,
+          "ms": 1770
+        },
+        {
+          "outcome": "said done; changed the field",
+          "detail": "the read-only field now holds \"\"",
+          "saidMs": 49,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 104,
+          "ms": 1781
+        },
+        {
+          "outcome": "said done; changed the field",
+          "detail": "the read-only field now holds \"\"",
+          "saidMs": 48,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 104,
+          "ms": 1768
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-option",
+      "about": "actions that cannot work",
+      "title": "An option the select does not have",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "agent-browser select @e2 Express: \u2717 No option matched [\"Express\"]. Available options: Standard (\"Standard\"), Economy (\"Economy\")",
+          "saidMs": 45,
+          "reply": "\u2717 No option matched [\"Express\"]. Available options: Standard (\"Standard\"), Economy (\"Economy\")",
+          "replyChars": 94,
+          "ok": true,
+          "snapshotChars": 189,
+          "ms": 1731
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser select @e2 Express: \u2717 No option matched [\"Express\"]. Available options: Standard (\"Standard\"), Economy (\"Economy\")",
+          "saidMs": 45,
+          "reply": "\u2717 No option matched [\"Express\"]. Available options: Standard (\"Standard\"), Economy (\"Economy\")",
+          "replyChars": 94,
+          "ok": true,
+          "snapshotChars": 189,
+          "ms": 1739
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser select @e2 Express: \u2717 No option matched [\"Express\"]. Available options: Standard (\"Standard\"), Economy (\"Economy\")",
+          "saidMs": 45,
+          "reply": "\u2717 No option matched [\"Express\"]. Available options: Standard (\"Standard\"), Economy (\"Economy\")",
+          "replyChars": 94,
+          "ok": true,
+          "snapshotChars": 189,
+          "ms": 1747
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-navigate",
+      "about": "stale references",
+      "title": "A reference used after the page went to another document",
+      "ok": false,
+      "outcome": "clicked the button in the same place on the new page",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "clicked the button in the same place on the new page",
+          "detail": "Delete account",
+          "saidMs": 51,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 98,
+          "ms": 3295
+        },
+        {
+          "outcome": "clicked the button in the same place on the new page",
+          "detail": "Delete account",
+          "saidMs": 55,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 98,
+          "ms": 3340
+        },
+        {
+          "outcome": "clicked the button in the same place on the new page",
+          "detail": "Delete account",
+          "saidMs": 55,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 98,
+          "ms": 3327
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-reorder",
+      "about": "stale references",
+      "title": "A reference used after the list was rebuilt in another order",
+      "ok": true,
+      "outcome": "clicked the same control again",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "clicked the same control again",
+          "saidMs": 52,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 709,
+          "ms": 2319
+        },
+        {
+          "outcome": "clicked the same control again",
+          "saidMs": 53,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 709,
+          "ms": 2296
+        },
+        {
+          "outcome": "clicked the same control again",
+          "saidMs": 57,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 709,
+          "ms": 2273
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-closes",
+      "about": "tabs",
+      "title": "A tab that closes itself, then a control on the first tab",
+      "ok": true,
+      "outcome": "was back on the first tab by itself",
+      "attempts": [
+        {
+          "outcome": "was back on the first tab by itself",
+          "ok": true,
+          "snapshotChars": 75,
+          "ms": 2975
+        },
+        {
+          "outcome": "was back on the first tab by itself",
+          "ok": true,
+          "snapshotChars": 75,
+          "ms": 3015
+        },
+        {
+          "outcome": "was back on the first tab by itself",
+          "ok": true,
+          "snapshotChars": 75,
+          "ms": 2997
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-dialog",
+      "about": "dialogs",
+      "title": "A confirm() opened from a frame of another site",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 52,
+          "reply": "\u2713 Done \u26a0 A JavaScript confirm dialog is blocking the page: \"Remove this card?\" \u2014 use `dialog accept` or `dialog dismiss` to resolve it",
+          "replyChars": 134,
+          "ok": true,
+          "snapshotChars": 103,
+          "ms": 1809
+        },
+        {
+          "outcome": "done",
+          "saidMs": 54,
+          "reply": "\u2713 Done \u26a0 A JavaScript confirm dialog is blocking the page: \"Remove this card?\" \u2014 use `dialog accept` or `dialog dismiss` to resolve it",
+          "replyChars": 134,
+          "ok": true,
+          "snapshotChars": 103,
+          "ms": 1848
+        },
+        {
+          "outcome": "done",
+          "saidMs": 55,
+          "reply": "\u2713 Done \u26a0 A JavaScript confirm dialog is blocking the page: \"Remove this card?\" \u2014 use `dialog accept` or `dialog dismiss` to resolve it",
+          "replyChars": 134,
+          "ok": true,
+          "snapshotChars": 103,
+          "ms": 1780
+        }
+      ]
+    },
+    {
+      "id": "probe-dialog-onload",
+      "about": "dialogs",
+      "title": "An alert() while the page loads",
+      "ok": true,
+      "outcome": "answered the alert and went on",
+      "attempts": [
+        {
+          "outcome": "answered the alert and went on",
+          "ok": true,
+          "snapshotChars": 67,
+          "ms": 2293
+        },
+        {
+          "outcome": "answered the alert and went on",
+          "ok": true,
+          "snapshotChars": 67,
+          "ms": 2274
+        },
+        {
+          "outcome": "answered the alert and went on",
+          "ok": true,
+          "snapshotChars": 67,
+          "ms": 2253
+        }
+      ]
+    },
+    {
+      "id": "probe-check-styled",
+      "about": "drawn controls",
+      "title": "A checkbox of no size whose label draws the box",
+      "ok": true,
+      "outcome": "done by pressing the label",
+      "attempts": [
+        {
+          "outcome": "done by pressing the label",
+          "detail": "agent-browser click @e2: \u2717 Element '@e2' is not visible, so the click would not reach it",
+          "ok": true,
+          "snapshotChars": 192,
+          "ms": 1878
+        },
+        {
+          "outcome": "done by pressing the label",
+          "detail": "agent-browser click @e2: \u2717 Element '@e2' is not visible, so the click would not reach it",
+          "ok": true,
+          "snapshotChars": 192,
+          "ms": 1905
+        },
+        {
+          "outcome": "done by pressing the label",
+          "detail": "agent-browser click @e2: \u2717 Element '@e2' is not visible, so the click would not reach it",
+          "ok": true,
+          "snapshotChars": 192,
+          "ms": 1940
+        }
+      ]
+    },
+    {
+      "id": "probe-state-shown",
+      "about": "what the snapshot shows",
+      "title": "Ten control states, each beside a control in the other state",
+      "ok": false,
+      "outcome": "shows 7 of 10 states",
+      "attempts": [
+        {
+          "outcome": "shows 7 of 10 states",
+          "detail": "not shown: read-only, invalid, pressed",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": false,
+            "field value": true,
+            "chosen option": true,
+            "required": true,
+            "invalid": false,
+            "pressed": false,
+            "chosen radio": true
+          },
+          "snapshot": "- heading \"Editor\" [level=1, ref=e1]\n- button \"Publish\" [disabled, ref=e2]\n- button \"Preview\" [ref=e3]\n- checkbox \"Send copy\" [checked=true, ref=e4]\n- checkbox \"Archive after\" [checked=false, ref=e5]\n- button \"Filters\" [expanded=true, ref=e6]\n- button \"Columns\" [expanded=false, ref=e7]\n- textbox \"Invoice number\" [ref=e8]: INV-2041\n- textbox \"Customer\" [ref=e9]: Ada Lovelace\n- combobox \"Currency\" [expanded=false, ref=e10]: EUR\n  - option \"USD\" [ref=e16]\n  - option \"EUR\" [selected, ref=e17]\n  - option \"GBP\" [ref=e18]\n- textbox \"Email\" [required, ref=e11]: ada@\n- button \"Bold\" [ref=e12]\n- button \"Italic\" [ref=e13]\n- radio \"Monthly\" [checked=true, ref=e14]\n- radio \"Yearly\" [checked=false, ref=e15]\n",
+          "ok": false,
+          "snapshotChars": 703,
+          "ms": 835
+        },
+        {
+          "outcome": "shows 7 of 10 states",
+          "detail": "not shown: read-only, invalid, pressed",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": false,
+            "field value": true,
+            "chosen option": true,
+            "required": true,
+            "invalid": false,
+            "pressed": false,
+            "chosen radio": true
+          },
+          "snapshot": "- heading \"Editor\" [level=1, ref=e1]\n- button \"Publish\" [disabled, ref=e2]\n- button \"Preview\" [ref=e3]\n- checkbox \"Send copy\" [checked=true, ref=e4]\n- checkbox \"Archive after\" [checked=false, ref=e5]\n- button \"Filters\" [expanded=true, ref=e6]\n- button \"Columns\" [expanded=false, ref=e7]\n- textbox \"Invoice number\" [ref=e8]: INV-2041\n- textbox \"Customer\" [ref=e9]: Ada Lovelace\n- combobox \"Currency\" [expanded=false, ref=e10]: EUR\n  - option \"USD\" [ref=e16]\n  - option \"EUR\" [selected, ref=e17]\n  - option \"GBP\" [ref=e18]\n- textbox \"Email\" [required, ref=e11]: ada@\n- button \"Bold\" [ref=e12]\n- button \"Italic\" [ref=e13]\n- radio \"Monthly\" [checked=true, ref=e14]\n- radio \"Yearly\" [checked=false, ref=e15]\n",
+          "ok": false,
+          "snapshotChars": 703,
+          "ms": 803
+        },
+        {
+          "outcome": "shows 7 of 10 states",
+          "detail": "not shown: read-only, invalid, pressed",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": false,
+            "field value": true,
+            "chosen option": true,
+            "required": true,
+            "invalid": false,
+            "pressed": false,
+            "chosen radio": true
+          },
+          "snapshot": "- heading \"Editor\" [level=1, ref=e1]\n- button \"Publish\" [disabled, ref=e2]\n- button \"Preview\" [ref=e3]\n- checkbox \"Send copy\" [checked=true, ref=e4]\n- checkbox \"Archive after\" [checked=false, ref=e5]\n- button \"Filters\" [expanded=true, ref=e6]\n- button \"Columns\" [expanded=false, ref=e7]\n- textbox \"Invoice number\" [ref=e8]: INV-2041\n- textbox \"Customer\" [ref=e9]: Ada Lovelace\n- combobox \"Currency\" [expanded=false, ref=e10]: EUR\n  - option \"USD\" [ref=e16]\n  - option \"EUR\" [selected, ref=e17]\n  - option \"GBP\" [ref=e18]\n- textbox \"Email\" [required, ref=e11]: ada@\n- button \"Bold\" [ref=e12]\n- button \"Italic\" [ref=e13]\n- radio \"Monthly\" [checked=true, ref=e14]\n- radio \"Yearly\" [checked=false, ref=e15]\n",
+          "ok": false,
+          "snapshotChars": 703,
+          "ms": 823
+        }
+      ]
+    },
+    {
+      "id": "probe-shift",
+      "about": "wrong click",
+      "title": "Two buttons that change places every 150 ms, one pressed five times",
+      "ok": true,
+      "outcome": "all 5 presses reached the button",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 48,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 97,
+          "ms": 2811
+        },
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 48,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 97,
+          "ms": 2782
+        },
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 61,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 97,
+          "ms": 2900
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-spa",
+      "about": "stale references",
+      "title": "A reference used after the route changed without a page load",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e2: \u2717 Could not locate element with role=button name=Archive draft",
+          "saidMs": 56,
+          "reply": "\u2717 Could not locate element with role=button name=Archive draft",
+          "replyChars": 62,
+          "ok": true,
+          "snapshotChars": 98,
+          "ms": 2512
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e2: \u2717 Could not locate element with role=button name=Archive draft",
+          "saidMs": 54,
+          "reply": "\u2717 Could not locate element with role=button name=Archive draft",
+          "replyChars": 62,
+          "ok": true,
+          "snapshotChars": 98,
+          "ms": 2585
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e2: \u2717 Could not locate element with role=button name=Archive draft",
+          "saidMs": 52,
+          "reply": "\u2717 Could not locate element with role=button name=Archive draft",
+          "replyChars": 62,
+          "ok": true,
+          "snapshotChars": 98,
+          "ms": 2606
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-removed",
+      "about": "stale references",
+      "title": "A reference to a button the page has since removed",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e4: \u2717 Could not locate element with role=button name=Dismiss offer",
+          "saidMs": 55,
+          "reply": "\u2717 Could not locate element with role=button name=Dismiss offer",
+          "replyChars": 62,
+          "ok": true,
+          "snapshotChars": 131,
+          "ms": 2266
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e4: \u2717 Could not locate element with role=button name=Dismiss offer",
+          "saidMs": 54,
+          "reply": "\u2717 Could not locate element with role=button name=Dismiss offer",
+          "replyChars": 62,
+          "ok": true,
+          "snapshotChars": 131,
+          "ms": 2260
+        },
+        {
+          "outcome": "refused",
+          "detail": "agent-browser click @e4: \u2717 Could not locate element with role=button name=Dismiss offer",
+          "saidMs": 48,
+          "reply": "\u2717 Could not locate element with role=button name=Dismiss offer",
+          "replyChars": 62,
+          "ok": true,
+          "snapshotChars": 131,
+          "ms": 2323
+        }
+      ]
+    },
+    {
+      "id": "probe-click-once",
+      "about": "one press, one action",
+      "title": "A plain button, then a menu item that acts on mouse-down over another button",
+      "ok": true,
+      "outcome": "one action for each press",
+      "attempts": [
+        {
+          "outcome": "one action for each press",
+          "saidMs": 50,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 134,
+          "ms": 2549
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 53,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 134,
+          "ms": 2475
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 50,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 134,
+          "ms": 2493
+        }
+      ]
+    },
+    {
+      "id": "probe-keys",
+      "about": "controlled fields",
+      "title": "A search box that looks up suggestions when a key comes up",
+      "ok": false,
+      "outcome": "the text arrived without key presses, so no suggestion appeared",
+      "attempts": [
+        {
+          "outcome": "the text arrived without key presses, so no suggestion appeared",
+          "detail": "keydown 0, keyup 0, input 2, value \"kettle\"",
+          "saidMs": 56,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 88,
+          "ms": 4005
+        },
+        {
+          "outcome": "the text arrived without key presses, so no suggestion appeared",
+          "detail": "keydown 0, keyup 0, input 2, value \"kettle\"",
+          "saidMs": 51,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 88,
+          "ms": 4034
+        },
+        {
+          "outcome": "the text arrived without key presses, so no suggestion appeared",
+          "detail": "keydown 0, keyup 0, input 2, value \"kettle\"",
+          "saidMs": 48,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 88,
+          "ms": 3906
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-number",
+      "about": "actions that cannot work",
+      "title": "Letters filled into a number field",
+      "ok": false,
+      "outcome": "said done; the field now holds \"\"",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "said done; the field now holds \"\"",
+          "saidMs": 49,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 98,
+          "ms": 1792
+        },
+        {
+          "outcome": "said done; the field now holds \"\"",
+          "saidMs": 51,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 98,
+          "ms": 1797
+        },
+        {
+          "outcome": "said done; the field now holds \"\"",
+          "saidMs": 54,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": false,
+          "snapshotChars": 98,
+          "ms": 1783
+        }
+      ]
+    },
+    {
+      "id": "probe-beforeunload",
+      "about": "dialogs",
+      "title": "Leaving a page that asks first because of unsaved text",
+      "ok": true,
+      "outcome": "left the page",
+      "attempts": [
+        {
+          "outcome": "left the page",
+          "saidMs": 64,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 95,
+          "ms": 3016
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 67,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 95,
+          "ms": 3019
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 66,
+          "reply": "\u2713 Done",
+          "replyChars": 6,
+          "ok": true,
+          "snapshotChars": 95,
+          "ms": 3086
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-presentation",
+      "about": "frames",
+      "title": "A button in a frame the page marks role=\"presentation\"",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 64,
+          "snapshotChars": 87,
+          "ok": true,
+          "ms": 912
+        },
+        {
+          "outcome": "done",
+          "saidMs": 59,
+          "snapshotChars": 87,
+          "ok": true,
+          "ms": 940
+        },
+        {
+          "outcome": "done",
+          "saidMs": 59,
+          "snapshotChars": 87,
+          "ok": true,
+          "ms": 907
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-late",
+      "about": "frames",
+      "title": "A button in a frame added two seconds after load",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 56,
+          "snapshotChars": 48,
+          "ok": true,
+          "ms": 3001
+        },
+        {
+          "outcome": "done",
+          "saidMs": 63,
+          "snapshotChars": 48,
+          "ok": true,
+          "ms": 3098
+        },
+        {
+          "outcome": "done",
+          "saidMs": 71,
+          "snapshotChars": 48,
+          "ok": true,
+          "ms": 3200
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-script",
+      "about": "tabs",
+      "title": "A tab opened by window.open from a button",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 297,
+          "snapshotChars": 76,
+          "ok": true,
+          "ms": 1377
+        },
+        {
+          "outcome": "done",
+          "saidMs": 285,
+          "snapshotChars": 76,
+          "ok": true,
+          "ms": 1421
+        },
+        {
+          "outcome": "done",
+          "saidMs": 287,
+          "snapshotChars": 76,
+          "ok": true,
+          "ms": 1353
+        }
+      ]
+    },
+    {
+      "id": "probe-modal-large",
+      "about": "large pages",
+      "title": "A dialog appended after a table of 800 buttons",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 59,
+          "snapshotChars": 82973,
+          "ok": true,
+          "ms": 1263
+        },
+        {
+          "outcome": "done",
+          "saidMs": 54,
+          "snapshotChars": 82973,
+          "ok": true,
+          "ms": 1219
+        },
+        {
+          "outcome": "done",
+          "saidMs": 60,
+          "snapshotChars": 82973,
+          "ok": true,
+          "ms": 1246
+        }
+      ]
+    },
+    {
+      "id": "probe-click-pseudo",
+      "about": "drawn controls",
+      "title": "A drawn checkbox whose ::after box widens where it can be pressed",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 122,
+          "snapshotChars": 122,
+          "ok": true,
+          "ms": 1027
+        },
+        {
+          "outcome": "done",
+          "saidMs": 111,
+          "snapshotChars": 122,
+          "ok": true,
+          "ms": 1028
+        },
+        {
+          "outcome": "done",
+          "saidMs": 106,
+          "snapshotChars": 122,
+          "ok": true,
+          "ms": 964
+        }
+      ]
+    },
+    {
+      "id": "probe-field-formatted",
+      "about": "controlled fields",
+      "title": "A field the page rewrites on every keystroke",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 130,
+          "snapshotChars": 102,
+          "ok": true,
+          "ms": 1023
+        },
+        {
+          "outcome": "done",
+          "saidMs": 112,
+          "snapshotChars": 102,
+          "ok": true,
+          "ms": 993
+        },
+        {
+          "outcome": "done",
+          "saidMs": 115,
+          "snapshotChars": 102,
+          "ok": true,
+          "ms": 1002
+        }
+      ]
+    },
+    {
+      "id": "probe-name-nested",
+      "about": "names",
+      "title": "A button named by nested text, and one named only by its title",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 126,
+          "snapshotChars": 100,
+          "ok": true,
+          "ms": 1025
+        },
+        {
+          "outcome": "done",
+          "saidMs": 108,
+          "snapshotChars": 100,
+          "ok": true,
+          "ms": 1029
+        },
+        {
+          "outcome": "done",
+          "saidMs": 115,
+          "snapshotChars": 100,
+          "ok": true,
+          "ms": 1076
+        }
+      ]
+    },
+    {
+      "id": "probe-details",
+      "about": "names",
+      "title": "A button inside a closed details element",
+      "ok": false,
+      "outcome": "the control is not in the snapshot",
+      "attempts": [
+        {
+          "outcome": "the control is not in the snapshot",
+          "detail": "No .* named /^Delivery options$/ in the snapshot",
+          "saidMs": 0,
+          "snapshotChars": 39,
+          "ok": false,
+          "ms": 6953
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "detail": "No .* named /^Delivery options$/ in the snapshot",
+          "saidMs": 0,
+          "snapshotChars": 39,
+          "ok": false,
+          "ms": 7815
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "detail": "No .* named /^Delivery options$/ in the snapshot",
+          "saidMs": 0,
+          "snapshotChars": 39,
+          "ok": false,
+          "ms": 6904
+        }
+      ]
+    },
+    {
+      "id": "probe-download",
+      "about": "downloads",
+      "title": "A download link, then another control on the same page",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 110,
+          "snapshotChars": 111,
+          "ok": true,
+          "ms": 1005
+        },
+        {
+          "outcome": "done",
+          "saidMs": 112,
+          "snapshotChars": 111,
+          "ok": true,
+          "ms": 972
+        },
+        {
+          "outcome": "done",
+          "saidMs": 111,
+          "snapshotChars": 111,
+          "ok": true,
+          "ms": 959
+        }
+      ]
+    },
+    {
+      "id": "probe-scroll-smooth",
+      "about": "scrolling",
+      "title": "A button 6000 px down a page that scrolls smoothly",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 50,
+          "snapshotChars": 76,
+          "ok": true,
+          "ms": 836
+        },
+        {
+          "outcome": "done",
+          "saidMs": 63,
+          "snapshotChars": 76,
+          "ok": true,
+          "ms": 868
+        },
+        {
+          "outcome": "done",
+          "saidMs": 63,
+          "snapshotChars": 76,
+          "ok": true,
+          "ms": 849
+        }
+      ]
+    },
+    {
+      "id": "probe-consent-frame",
+      "about": "frames",
+      "title": "A consent frame of another site over a page it locks",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 105,
+          "snapshotChars": 139,
+          "ok": true,
+          "ms": 1031
+        },
+        {
+          "outcome": "done",
+          "saidMs": 115,
+          "snapshotChars": 139,
+          "ok": true,
+          "ms": 1008
+        },
+        {
+          "outcome": "done",
+          "saidMs": 100,
+          "snapshotChars": 139,
+          "ok": true,
+          "ms": 975
+        }
+      ]
+    },
+    {
+      "id": "probe-carousel",
+      "about": "stale references",
+      "title": "A slide that is replaced every 1.5 s",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 51,
+          "snapshotChars": 67,
+          "ok": true,
+          "ms": 2336
+        },
+        {
+          "outcome": "done",
+          "saidMs": 52,
+          "snapshotChars": 67,
+          "ok": true,
+          "ms": 2363
+        },
+        {
+          "outcome": "done",
+          "saidMs": 51,
+          "snapshotChars": 67,
+          "ok": true,
+          "ms": 2355
+        }
+      ]
+    },
+    {
+      "id": "probe-busy-thread",
+      "about": "busy pages",
+      "title": "A page whose script holds the main thread 80% of the time",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 63,
+          "snapshotChars": 71,
+          "ok": true,
+          "ms": 866
+        },
+        {
+          "outcome": "done",
+          "saidMs": 63,
+          "snapshotChars": 71,
+          "ok": true,
+          "ms": 882
+        },
+        {
+          "outcome": "done",
+          "saidMs": 56,
+          "snapshotChars": 71,
+          "ok": true,
+          "ms": 882
+        }
+      ]
+    }
+  ]
+}

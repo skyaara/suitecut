@@ -1,0 +1,322 @@
+---
+// What the judges found: who they were and what they were asked, the counts, the blockers, one
+// card a judge with every finding and what was done about it, and the findings that were not
+// fixed outright. All of it comes from data/findings.ts. A finding's row has the id other cards
+// and other pages link to it by.
+import {
+  anchor,
+  blockers,
+  findings,
+  judges,
+  open,
+  outcomeName,
+  outcomes,
+  severities,
+  severityName,
+  tally,
+  type Finding,
+} from '../../../data/findings.js'
+import Icon from '../../Icon.astro'
+import Card from '../Card.astro'
+import Section from '../Section.astro'
+import Spans from '../Spans.astro'
+
+const words = new Intl.ListFormat('en-GB', { style: 'long', type: 'conjunction' })
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
+const total = findings.length
+/** How many judges there were, as a word. */
+const many =
+  ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][judges.length] ?? String(judges.length)
+const stillOpen = open.reduce((sum, outcome) => sum + outcome.findings.length, 0)
+/** How the findings ended, as the parts of a sentence. */
+const ended = outcomes.map((outcome) => {
+  const count = tally(undefined, outcome.key)
+  const were = count === 1 ? 'was' : 'were'
+  if (outcome.key === 'limit')
+    return `${String(count)} ${count === 1 ? 'is' : 'are'} stated as ${count === 1 ? 'a limit' : 'limits'} in the track’s README`
+  if (outcome.key === 'kept')
+    return `${String(count)} ${were} kept because ${count === 1 ? 'it is' : 'they are'} the behaviour under test`
+  return `${String(count)} ${were} ${lower(outcome.name)}`
+})
+
+/** Where a finding was: the kind of fault, the app, and the task when it names one. */
+const where = (finding: Finding) =>
+  [
+    `Kind of fault: ${finding.area}.`,
+    `App: ${finding.app}.`,
+    finding.task ? `Task: ${finding.task}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+---
+
+<Section
+  id="judges"
+  name="What the judges found"
+  kind="ours"
+  columns={8}
+  note={`Reviewers who were told nothing of the design were asked to break the benchmark. They found ${String(total)} things, and ${String(stillOpen)} of them are not fixed outright.`}
+>
+  <Card
+    id="judges-asked"
+    title={`${many} judges were asked to break the benchmark`}
+    note="Who they were, what they were asked, and what came of it."
+    width={2}
+  >
+    <p>
+      {many} reviewers were each given the benchmark’s files and no account of how or why it was designed.
+      They were asked to break it: to find wrong work that a grader accepts, right work that it rejects,
+      ways to cheat, unfairness between tools, and things that change from one run to the next. Each ran
+      as a separate agent that started with nothing in its context. They did not run as a separate session
+      of the app. Each has a card here under its name: {
+        judges.map((judge) => judge.name).join(', ')
+      }.
+    </p>
+    <p>
+      They found {total} things. {words.format(ended)}. After the fixes every task was proven again
+      on five seeds, with the storage of frames kept apart, and in two window sizes.
+    </p>
+    <table class="grid-table counts">
+      <thead>
+        <tr>
+          <th>Severity</th>
+          {outcomes.map((outcome) => <th>{outcome.name}</th>)}
+          <th>All</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          severities.map((severity) => (
+            <tr>
+              <td>{severity.name}</td>
+              {outcomes.map((outcome) => {
+                const count = tally(severity.key, outcome.key)
+                return <td class:list={{ fine: count === 0 }}>{count}</td>
+              })}
+              <td>{tally(severity.key)}</td>
+            </tr>
+          ))
+        }
+        <tr>
+          <td>All</td>
+          {outcomes.map((outcome) => <td>{tally(undefined, outcome.key)}</td>)}
+          <td>{total}</td>
+        </tr>
+      </tbody>
+    </table>
+    <h4>The {blockers.length} blockers, and what was done about each</h4>
+    <ul class="found">
+      {
+        blockers.map((finding) => (
+          <li>
+            <a href={`#${anchor(finding)}`}>
+              <Spans text={finding.title} />
+            </a>
+            <span class="did">
+              {finding.judge}. {outcomeName(finding)}: <Spans text={finding.did} />
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </Card>
+
+  {
+    judges.map((judge, index) => (
+      <Card
+        id={judge.id}
+        title={`Judge: ${judge.name}`}
+        note={`${String(judge.findings.length)} findings: ${words.format(judge.counts.map((severity) => `${String(severity.count)} ${severity.count === 1 ? lower(severity.name) : severity.many}`))}. Under each is how the judge showed it and the fix the judge asked for.`}
+        width={index === 0 ? 6 : 4}
+      >
+        <table class:list={['grid-table', 'finding-table', { wide: index === 0 }]}>
+          <thead>
+            <tr>
+              <th>Severity</th>
+              <th>What was wrong</th>
+              <th>What was done</th>
+              <th>Outcome</th>
+            </tr>
+          </thead>
+          <tbody>
+            {judge.findings.map((finding) => (
+              <tr data-anchor={anchor(finding)}>
+                <td
+                  class:list={{
+                    noted: finding.severity === 'blocker',
+                    fine: finding.severity === 'minor',
+                  }}
+                >
+                  {severityName(finding)}
+                </td>
+                <td>
+                  <Spans text={finding.title} />
+                  <details>
+                    <summary>How it was shown, and what was asked</summary>
+                    <p>{where(finding)}</p>
+                    <p>
+                      <Spans text={finding.evidence} />
+                    </p>
+                    <p>
+                      The judge asked: <Spans text={finding.asked} />
+                    </p>
+                  </details>
+                </td>
+                <td>
+                  <Spans text={finding.did} />
+                </td>
+                <td>
+                  {finding.outcome === 'fixed' ? (
+                    <span class="fixed">
+                      <span class="tick">
+                        <Icon name="check" />
+                      </span>
+                      {outcomeName(finding)}
+                    </span>
+                  ) : (
+                    <span class="noted">{outcomeName(finding)}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    ))
+  }
+
+  <Card
+    id="still-open"
+    title="What is still open"
+    note={`The ${String(stillOpen)} findings that were not fixed outright. Someone reading a result from this track has to know them.`}
+    width={4}
+  >
+    {
+      open.map((outcome) => (
+        <>
+          <h4>
+            {outcome.long}: {outcome.findings.length}
+          </h4>
+          <ul class="found">
+            {outcome.findings.map((finding) => (
+              <li>
+                <a href={`#${anchor(finding)}`}>
+                  <Spans text={finding.title} />
+                </a>
+                <span class="did">
+                  {finding.judge}, {lower(severityName(finding))}. <Spans text={finding.did} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ))
+    }
+  </Card>
+</Section>
+
+<style>
+  /* The counts: a narrow column a number. */
+  .counts {
+    margin: 16px 0 6px;
+  }
+
+  .counts th:not(:first-child),
+  .counts td:not(:first-child) {
+    text-align: right;
+  }
+
+  .counts tr:last-child td {
+    border-bottom: 0;
+    color: var(--heading);
+    font-weight: 500;
+  }
+
+  /* A list of findings: what was wrong, and under it what was done. */
+  .found {
+    padding: 0;
+    list-style: none;
+  }
+
+  .found li {
+    padding: 10px 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .found li + li {
+    margin-top: 0;
+  }
+
+  .found a {
+    color: var(--heading);
+    font-weight: 500;
+  }
+
+  .did {
+    display: block;
+    margin-top: 2px;
+  }
+
+  /* A judge's findings: what was wrong takes half, what was done a third. */
+  .finding-table {
+    table-layout: fixed;
+  }
+
+  .finding-table td {
+    padding-right: 20px;
+  }
+
+  .finding-table th:nth-child(1) {
+    width: 5.5rem;
+  }
+
+  .finding-table th:nth-child(3) {
+    width: 31%;
+  }
+
+  .finding-table th:nth-child(4) {
+    width: 10.5rem;
+  }
+
+  .finding-table td:nth-child(2) {
+    color: var(--heading);
+  }
+
+  .fixed {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+  }
+
+  /* How a finding was shown, closed until it is asked for. */
+  details {
+    margin-top: 4px;
+    color: var(--text);
+  }
+
+  summary {
+    width: fit-content;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  summary:hover {
+    color: var(--heading);
+  }
+
+  summary:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  details p {
+    max-width: 62rem;
+    margin: 8px 0 0;
+  }
+
+  details > :last-child {
+    margin-bottom: 8px;
+  }
+</style>

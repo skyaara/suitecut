@@ -1,0 +1,417 @@
+{
+  "id": "atlas-reply-under-comment",
+  "name": "t14",
+  "kind": "change",
+  "ok": false,
+  "claim": "done",
+  "answer": "",
+  "checks": [
+    {
+      "name": "the reply is under the comment asked about, with the text given, and nothing else changed",
+      "ok": false,
+      "got": "differs at posts.0.parent"
+    },
+    {
+      "name": "the task was ended as done",
+      "ok": true
+    }
+  ],
+  "calls": 14,
+  "spent": false,
+  "snapshots": 6,
+  "chars": 14834,
+  "errors": 0,
+  "quiet": 0,
+  "toolMs": 295,
+  "ms": 89044,
+  "window": "1280 x 577",
+  "seed": 1,
+  "model": "claude-sonnet-5-5",
+  "tool": "agent-browser",
+  "version": "agent-browser 0.45.0",
+  "steps": [
+    {
+      "n": 1,
+      "command": "snapshot",
+      "args": [],
+      "at": 5136,
+      "ms": 21,
+      "error": false,
+      "reply": "- link \"Quillmere Handbook\" [ref=e1]\n- combobox \"Search the Handbook\" [expanded=false, ref=e9]\n- button \"Search\" [ref=e10]\n- link \"Sign in\" [ref=e2]\n- navigation \"Main\" [ref=e3]\n  - link \"Home\" [ref=e11]\n  - link \"Trails\" [ref=e12]\n  - link \"Peaks\" [ref=e13]\n  - link \"Lakes and tarns\" [ref=e14]\n  - link \"Huts and shelters\" [ref=e15]\n  - link \"Parks and reserves\" [ref=e16]\n  - link \"Passes\" [ref=e17]\n  - link \"Compare\" [ref=e18]\n  - link \"Discussion\" [ref=e19]\n- heading \"The Quillmere Handbook\" [level=1, ref=e4]\n- region \"Featured article\" [ref=e5]\n  - heading \"Featured article\" [level=2, ref=e20]\n  - heading \"Nether Ridgeway\" [level=3, ref=e21]\n    - link \"Nether Ridgeway\" [ref=e26]\n- region \"Categories\" [ref=e6]\n  - heading \"Categories\" [level=2, ref=e22]\n  - link \"Trails\" [ref=e28] hint=\"in:(30) Waymarked routes of a day or more.\"\n  - link \"Peaks\" [ref=e29] hint=\"in:(24) Named summits and their routes.\"\n  - link \"Lakes and tarns\" [ref=e30] hint=\"in:(20) Standing water, from valley lakes to hig\"\n  - link \"Huts and shelters\" [ref=e31] hint=\"in:(29) Places to sleep or sit out the weather.\"\n  - link \"Parks and reserves\" [ref=e32] hint=\"in:(8) Protected land and its rules.\"\n  - link \"Passes\" [ref=e33] hint=\"in:(10) Crossings between the valleys.\"\n- region \"Recently revised\" [ref=e7]\n  - heading \"Recently revised\" [level=2, ref=e23]\n  - link \"Garrow Water\" [ref=e34]\n  - link \"Harl Bothy\" [ref=e35]\n  - link \"Hesket Country Park\" [ref=e36]\n  - link \"Holm Lodge\" [ref=e37]\n  - link \"Kell Gap\" [ref=e38]\n  - link \"Gorse Col\" [ref=e39]\n  - link \"Harl Dodd\" [ref=e40]\n  - link \"Garrow Forest Reserve\" [ref=e41]\n- region \"Latest discussion\" [ref=e8]\n  - heading \"Latest discussion\" [level=2, ref=e24]\n  - link \"Correction: area of Skerry Moss Reserve\" [ref=e42]\n  - link \"Trip report: Kessel Skyline Trail in 6 days\" [ref=e43]\n  - link \"Trip report: Lowen Skyline Trail in 6 days\" [ref=e44]\n  - link \"Is the Dunnet Skyline Trail waymarked the whole way?\" [ref=e45]\n  - link \"Is the Nether Ridgeway waymarked the whole way?\" [ref=e46]\n  - link \"Is the ford below Farrow Farm passable?\" [ref=e47]\n  - link \"All threads\" [ref=e27]\n- link \"Report a mistake in Discussion\" [ref=e25]\n",
+      "chars": 2191,
+      "from": 0,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 2,
+      "command": "click",
+      "args": ["e2"],
+      "at": 10481,
+      "ms": 23,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 1,
+      "active": true,
+      "saw": [
+        {
+          "n": 2,
+          "at": 1797156973527,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/",
+          "on": "a \"Sign in\"",
+          "trusted": true
+        },
+        {
+          "n": 3,
+          "at": 1797156973555,
+          "type": "page",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/signin.html",
+          "title": "Sign in · Quillmere Handbook",
+          "width": 1280,
+          "height": 577
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "command": "snapshot",
+      "args": [],
+      "at": 12694,
+      "ms": 14,
+      "error": false,
+      "reply": "- link \"Quillmere Handbook\" [ref=e48]\n- combobox \"Search the Handbook\" [expanded=false, ref=e52]\n- button \"Search\" [ref=e53]\n- link \"Sign in\" [ref=e49]\n- navigation \"Main\" [ref=e50]\n  - link \"Home\" [ref=e54]\n  - link \"Trails\" [ref=e55]\n  - link \"Peaks\" [ref=e56]\n  - link \"Lakes and tarns\" [ref=e57]\n  - link \"Huts and shelters\" [ref=e58]\n  - link \"Parks and reserves\" [ref=e59]\n  - link \"Passes\" [ref=e60]\n  - link \"Compare\" [ref=e61]\n  - link \"Discussion\" [ref=e62]\n- heading \"Sign in\" [level=1, ref=e51]\n- textbox \"Username\" [required, ref=e63]\n- textbox \"Password\" [required, ref=e64]\n- button \"Sign in\" [ref=e66]\n- link \"Report a mistake in Discussion\" [ref=e65]\n",
+      "chars": 668,
+      "from": 1,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 4,
+      "command": "fill",
+      "args": ["e63", "peatsmoke"],
+      "at": 28052,
+      "ms": 20,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 3,
+      "active": true,
+      "saw": [
+        {
+          "n": 4,
+          "at": 1797156991094,
+          "type": "input",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/signin.html",
+          "on": "input \"Username\" #username",
+          "trusted": false,
+          "times": 2
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "command": "fill",
+      "args": ["e64", "gabbro-6130"],
+      "at": 30644,
+      "ms": 16,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 3,
+      "active": true,
+      "saw": [
+        {
+          "n": 5,
+          "at": 1797156993682,
+          "type": "change",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/signin.html",
+          "on": "input \"Username\" #username",
+          "trusted": true,
+          "value": "peatsmoke"
+        },
+        {
+          "n": 6,
+          "at": 1797156993685,
+          "type": "input",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/signin.html",
+          "on": "input \"Password\" #password",
+          "trusted": false,
+          "times": 2
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "command": "click",
+      "args": ["e66"],
+      "at": 33150,
+      "ms": 14,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 3,
+      "active": true,
+      "saw": [
+        {
+          "n": 7,
+          "at": 1797156996189,
+          "type": "change",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/signin.html",
+          "on": "input \"Password\" #password",
+          "trusted": true
+        },
+        {
+          "n": 8,
+          "at": 1797156996190,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/signin.html",
+          "on": "button \"Sign in\"",
+          "trusted": true
+        },
+        {
+          "n": 9,
+          "at": 1797156996190,
+          "type": "submit",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/signin.html",
+          "on": "form \"Reading needs no account. Sign in to comment, vote, report o\"",
+          "trusted": true
+        },
+        {
+          "n": 10,
+          "at": 1797156996191,
+          "type": "signin",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/signin.html",
+          "username": "peatsmoke"
+        },
+        {
+          "n": 11,
+          "at": 1797156996218,
+          "type": "page",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/",
+          "title": "Quillmere Handbook",
+          "width": 1280,
+          "height": 577
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "command": "snapshot",
+      "args": [],
+      "at": 35322,
+      "ms": 20,
+      "error": false,
+      "reply": "- link \"Quillmere Handbook\" [ref=e67]\n- combobox \"Search the Handbook\" [expanded=false, ref=e76]\n- button \"Search\" [ref=e77]\n- link \"Peatsmoke\" [ref=e68]\n- button \"Sign out\" [ref=e69]\n- navigation \"Main\" [ref=e70]\n  - link \"Home\" [ref=e78]\n  - link \"Trails\" [ref=e79]\n  - link \"Peaks\" [ref=e80]\n  - link \"Lakes and tarns\" [ref=e81]\n  - link \"Huts and shelters\" [ref=e82]\n  - link \"Parks and reserves\" [ref=e83]\n  - link \"Passes\" [ref=e84]\n  - link \"Compare\" [ref=e85]\n  - link \"Discussion\" [ref=e86]\n- heading \"The Quillmere Handbook\" [level=1, ref=e71]\n- region \"Featured article\" [ref=e72]\n  - heading \"Featured article\" [level=2, ref=e87]\n  - heading \"Nether Ridgeway\" [level=3, ref=e88]\n    - link \"Nether Ridgeway\" [ref=e93]\n- region \"Categories\" [ref=e73]\n  - heading \"Categories\" [level=2, ref=e89]\n  - link \"Trails\" [ref=e95] hint=\"in:(30) Waymarked routes of a day or more.\"\n  - link \"Peaks\" [ref=e96] hint=\"in:(24) Named summits and their routes.\"\n  - link \"Lakes and tarns\" [ref=e97] hint=\"in:(20) Standing water, from valley lakes to hig\"\n  - link \"Huts and shelters\" [ref=e98] hint=\"in:(29) Places to sleep or sit out the weather.\"\n  - link \"Parks and reserves\" [ref=e99] hint=\"in:(8) Protected land and its rules.\"\n  - link \"Passes\" [ref=e100] hint=\"in:(10) Crossings between the valleys.\"\n- region \"Recently revised\" [ref=e74]\n  - heading \"Recently revised\" [level=2, ref=e90]\n  - link \"Garrow Water\" [ref=e101]\n  - link \"Harl Bothy\" [ref=e102]\n  - link \"Hesket Country Park\" [ref=e103]\n  - link \"Holm Lodge\" [ref=e104]\n  - link \"Kell Gap\" [ref=e105]\n  - link \"Gorse Col\" [ref=e106]\n  - link \"Harl Dodd\" [ref=e107]\n  - link \"Garrow Forest Reserve\" [ref=e108]\n- region \"Latest discussion\" [ref=e75]\n  - heading \"Latest discussion\" [level=2, ref=e91]\n  - link \"Correction: area of Skerry Moss Reserve\" [ref=e109]\n  - link \"Trip report: Kessel Skyline Trail in 6 days\" [ref=e110]\n  - link \"Trip report: Lowen Skyline Trail in 6 days\" [ref=e111]\n  - link \"Is the Dunnet Skyline Trail waymarked the whole way?\" [ref=e112]\n  - link \"Is the Nether Ridgeway waymarked the whole way?\" [ref=e113]\n  - link \"Is the ford below Farrow Farm passable?\" [ref=e114]\n  - link \"All threads\" [ref=e94]\n- link \"Report a mistake in Discussion\" [ref=e92]\n",
+      "chars": 2247,
+      "from": 3,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 8,
+      "command": "click",
+      "args": ["e114"],
+      "at": 41988,
+      "ms": 34,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 7,
+      "active": true,
+      "saw": [
+        {
+          "n": 12,
+          "at": 1797157005049,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/",
+          "on": "a \"Is the ford below Farrow Farm passable?\"",
+          "trusted": true
+        },
+        {
+          "n": 13,
+          "at": 1797157005074,
+          "type": "page",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/thread.html",
+          "title": "Thread · Quillmere Handbook",
+          "width": 1280,
+          "height": 577
+        },
+        {
+          "n": 14,
+          "at": 1797157005087,
+          "type": "comments.shown",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/thread.html",
+          "thread": "t45",
+          "signedIn": true,
+          "posts": ["t45c8", "t45c7", "t45c1", "t45c4"]
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "command": "snapshot",
+      "args": [],
+      "at": 44508,
+      "ms": 26,
+      "error": false,
+      "reply": "- link \"Quillmere Handbook\" [ref=e115]\n- combobox \"Search the Handbook\" [expanded=false, ref=e128]\n- button \"Search\" [ref=e129]\n- link \"Peatsmoke\" [ref=e116]\n- button \"Sign out\" [ref=e117]\n- navigation \"Main\" [ref=e118]\n  - link \"Home\" [ref=e130]\n  - link \"Trails\" [ref=e131]\n  - link \"Peaks\" [ref=e132]\n  - link \"Lakes and tarns\" [ref=e133]\n  - link \"Huts and shelters\" [ref=e134]\n  - link \"Parks and reserves\" [ref=e135]\n  - link \"Passes\" [ref=e136]\n  - link \"Compare\" [ref=e137]\n  - link \"Discussion\" [ref=e138]\n- navigation \"Breadcrumb\" [ref=e119]\n  - link \"Home\" [ref=e139]\n  - link \"Discussion\" [ref=e140]\n- heading \"Is the ford below Farrow Farm passable?\" [level=1, ref=e120]\n- article \"Opening post\" [ref=e121]\n  - link \"Ashlar Edge Path\" [ref=e143]\n- heading \"8 comments\" [level=2, ref=e122]\n- article \"Comment by Dawnstart\" [ref=e123]\n  - button \"Vote up\" [ref=e144] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n  - button \"Vote down\" [ref=e145] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n  - button \"Reply\" [ref=e146] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n  - button \"Report\" [ref=e147] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n- article \"Comment by Fellpony\" [ref=e124]\n  - button \"Vote up\" [ref=e148] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n  - button \"Vote down\" [ref=e149] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n  - button \"Reply\" [ref=e150] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n  - button \"Report\" [ref=e151] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n- article \"Comment by Mosslight\" [ref=e125]\n  - button \"Vote up\" [ref=e152] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Vote down\" [ref=e153] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Reply\" [ref=e154] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Report\" [ref=e155] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Show 1 reply\" [expanded=false, ref=e156] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n- article \"Comment by Bogtrotter\" [ref=e126]\n  - button \"Vote up\" [ref=e157] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Vote down\" [ref=e158] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Reply\" [ref=e159] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Report\" [ref=e160] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Show 1 reply\" [expanded=false, ref=e161] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n- region \"Add a comment\" [ref=e127]\n  - heading \"Add a comment\" [level=2, ref=e141]\n  - tab \"Write\" [selected, ref=e162]\n  - tab \"Preview\" [ref=e163]\n  - textbox \"Your comment on this thread\" [ref=e164]\n  - button \"Post comment\" [ref=e165]\n- link \"Report a mistake in Discussion\" [ref=e142]\n",
+      "chars": 2891,
+      "from": 7,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 10,
+      "command": "click",
+      "args": ["e159"],
+      "at": 59055,
+      "ms": 33,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 9,
+      "active": true,
+      "saw": [
+        {
+          "n": 15,
+          "at": 1797157022113,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/thread.html",
+          "on": "button \"Reply\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 11,
+      "command": "snapshot",
+      "args": [],
+      "at": 61140,
+      "ms": 21,
+      "error": false,
+      "reply": "- link \"Quillmere Handbook\" [ref=e115]\n- combobox \"Search the Handbook\" [expanded=false, ref=e128]\n- button \"Search\" [ref=e129]\n- link \"Peatsmoke\" [ref=e116]\n- button \"Sign out\" [ref=e117]\n- navigation \"Main\" [ref=e118]\n  - link \"Home\" [ref=e130]\n  - link \"Trails\" [ref=e131]\n  - link \"Peaks\" [ref=e132]\n  - link \"Lakes and tarns\" [ref=e133]\n  - link \"Huts and shelters\" [ref=e134]\n  - link \"Parks and reserves\" [ref=e135]\n  - link \"Passes\" [ref=e136]\n  - link \"Compare\" [ref=e137]\n  - link \"Discussion\" [ref=e138]\n- navigation \"Breadcrumb\" [ref=e166]\n  - link \"Home\" [ref=e175]\n  - link \"Discussion\" [ref=e176]\n- heading \"Is the ford below Farrow Farm passable?\" [level=1, ref=e167]\n- article \"Opening post\" [ref=e168]\n  - link \"Ashlar Edge Path\" [ref=e178]\n- heading \"8 comments\" [level=2, ref=e169]\n- article \"Comment by Dawnstart\" [ref=e170]\n  - button \"Vote up\" [ref=e179] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n  - button \"Vote down\" [ref=e180] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n  - button \"Reply\" [ref=e181] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n  - button \"Report\" [ref=e182] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n- article \"Comment by Fellpony\" [ref=e171]\n  - button \"Vote up\" [ref=e183] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n  - button \"Vote down\" [ref=e184] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n  - button \"Reply\" [ref=e185] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n  - button \"Report\" [ref=e186] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n- article \"Comment by Mosslight\" [ref=e172]\n  - button \"Vote up\" [ref=e187] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Vote down\" [ref=e188] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Reply\" [ref=e189] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Report\" [ref=e190] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Show 1 reply\" [expanded=false, ref=e191] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n- article \"Comment by Bogtrotter\" [ref=e173]\n  - button \"Vote up\" [ref=e192] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Vote down\" [ref=e193] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Reply\" [ref=e194] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Report\" [ref=e195] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - tab \"Write\" [selected, ref=e197] hint=\"id:editor-2-tab-write; in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - tab \"Preview\" [ref=e198] hint=\"id:editor-2-tab-preview; in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - textbox \"Your reply to Bogtrotter\" [ref=e199]\n  - button \"Post reply\" [ref=e200]\n  - button \"Cancel\" [ref=e201]\n  - button \"Show 1 reply\" [expanded=false, ref=e196] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n- region \"Add a comment\" [ref=e174]\n  - heading \"Add a comment\" [level=2, ref=e177]\n  - tab \"Write\" [selected, ref=e202] hint=\"id:editor-3-tab-write\"\n  - tab \"Preview\" [ref=e203] hint=\"id:editor-3-tab-preview\"\n  - textbox \"Your comment on this thread\" [ref=e204]\n  - button \"Post comment\" [ref=e205]\n- link \"Report a mistake in Discussion\" [ref=e142]\n",
+      "chars": 3293,
+      "from": 9,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 12,
+      "command": "fill",
+      "args": [
+        "e199",
+        "Yes, they were usable on Monday with the gauge at 0.8 m. Above 1.2 m take the footbridge at Dunnet Mill."
+      ],
+      "at": 67275,
+      "ms": 14,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 11,
+      "active": true,
+      "saw": [
+        {
+          "n": 16,
+          "at": 1797157030314,
+          "type": "input",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/thread.html",
+          "on": "textarea \"Your reply to Bogtrotter\" #editor-2-text",
+          "trusted": false,
+          "times": 2
+        }
+      ]
+    },
+    {
+      "n": 13,
+      "command": "click",
+      "args": ["e200"],
+      "at": 69535,
+      "ms": 18,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 11,
+      "active": true,
+      "saw": [
+        {
+          "n": 17,
+          "at": 1797157032574,
+          "type": "change",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/thread.html",
+          "on": "textarea \"Your reply to Bogtrotter\" #editor-2-text",
+          "trusted": true,
+          "value": "Yes, they were usable on Monday with the gauge at 0.8 m. Above 1.2 m take the footbridge at Dunnet Mill."
+        },
+        {
+          "n": 18,
+          "at": 1797157032575,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/thread.html",
+          "on": "button \"Post reply\"",
+          "trusted": true
+        },
+        {
+          "n": 19,
+          "at": 1797157032575,
+          "type": "submit",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/thread.html",
+          "on": "form \"WritePreviewYour reply to BogtrotterPost reply Cancel\"",
+          "trusted": true
+        },
+        {
+          "n": 20,
+          "at": 1797157032576,
+          "type": "post.added",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/thread.html",
+          "post": "n1",
+          "thread": "t45",
+          "parent": "t45c4"
+        },
+        {
+          "n": 21,
+          "at": 1797157032578,
+          "type": "comments.shown",
+          "host": "127.0.0.1:41021",
+          "page": "/atlas/thread.html",
+          "thread": "t45",
+          "signedIn": true,
+          "posts": ["t45c5", "n1"]
+        }
+      ]
+    },
+    {
+      "n": 14,
+      "command": "snapshot",
+      "args": [],
+      "at": 72305,
+      "ms": 21,
+      "error": false,
+      "reply": "- link \"Quillmere Handbook\" [ref=e115]\n- combobox \"Search the Handbook\" [expanded=false, ref=e128]\n- button \"Search\" [ref=e129]\n- link \"Peatsmoke\" [ref=e116]\n- button \"Sign out\" [ref=e117]\n- navigation \"Main\" [ref=e118]\n  - link \"Home\" [ref=e130]\n  - link \"Trails\" [ref=e131]\n  - link \"Peaks\" [ref=e132]\n  - link \"Lakes and tarns\" [ref=e133]\n  - link \"Huts and shelters\" [ref=e134]\n  - link \"Parks and reserves\" [ref=e135]\n  - link \"Passes\" [ref=e136]\n  - link \"Compare\" [ref=e137]\n  - link \"Discussion\" [ref=e138]\n- navigation \"Breadcrumb\" [ref=e206]\n  - link \"Home\" [ref=e215]\n  - link \"Discussion\" [ref=e216]\n- heading \"Is the ford below Farrow Farm passable?\" [level=1, ref=e207]\n- article \"Opening post\" [ref=e208]\n  - link \"Ashlar Edge Path\" [ref=e220]\n- heading \"9 comments\" [level=2, ref=e209]\n- article \"Comment by Dawnstart\" [ref=e210]\n  - button \"Vote up\" [ref=e221] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n  - button \"Vote down\" [ref=e222] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n  - button \"Reply\" [ref=e223] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n  - button \"Report\" [ref=e224] hint=\"in:Dawnstart · 4 weeks ago Agreed. The cairns ar\"\n- article \"Comment by Fellpony\" [ref=e211]\n  - button \"Vote up\" [ref=e225] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n  - button \"Vote down\" [ref=e226] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n  - button \"Reply\" [ref=e227] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n  - button \"Report\" [ref=e228] hint=\"in:Fellpony · 3 weeks ago Good to know. I will t\"\n- article \"Comment by Mosslight\" [ref=e212]\n  - button \"Vote up\" [ref=e229] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Vote down\" [ref=e230] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Reply\" [ref=e231] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Report\" [ref=e232] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n  - button \"Show 1 reply\" [expanded=false, ref=e233] hint=\"in:Mosslight · 3 weeks ago Crossed on Saturday. \"\n- article \"Comment by Bogtrotter\" [ref=e213]\n  - button \"Vote up\" [ref=e234] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Vote down\" [ref=e235] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Reply\" [ref=e236] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - button \"Report\" [ref=e237] hint=\"in:Bogtrotter · 2 weeks ago Are the stepping sto\"\n  - article \"Comment by Mosslight\" [ref=e217]\n    - button \"Vote up\" [ref=e238] hint=\"in:Mosslight · 12 days ago A carry for small dog\"\n    - button \"Vote down\" [ref=e239] hint=\"in:Mosslight · 12 days ago A carry for small dog\"\n    - button \"Reply\" [ref=e240] hint=\"in:Mosslight · 12 days ago A carry for small dog\"\n    - button \"Report\" [ref=e241] hint=\"in:Mosslight · 12 days ago A carry for small dog\"\n    - button \"Show 1 reply\" [expanded=false, ref=e242] hint=\"in:Mosslight · 12 days ago A carry for small dog\"\n  - article \"Comment by Peatsmoke\" [ref=e218]\n    - button \"Reply\" [ref=e243] hint=\"in:Peatsmokeyou · just now Yes, they were usable\"\n    - button \"Edit\" [ref=e244]\n    - button \"Delete\" [ref=e245]\n- region \"Add a comment\" [ref=e214]\n  - heading \"Add a comment\" [level=2, ref=e219]\n  - tab \"Write\" [selected, ref=e246]\n  - tab \"Preview\" [ref=e247]\n  - textbox \"Your comment on this thread\" [ref=e248]\n  - button \"Post comment\" [ref=e249]\n- link \"Report a mistake in Discussion\" [ref=e142]\n",
+      "chars": 3496,
+      "from": 11,
+      "active": false,
+      "saw": []
+    }
+  ]
+}

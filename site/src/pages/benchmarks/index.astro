@@ -1,5 +1,4 @@
 ---
-import AgentBenchmarks from '../../components/AgentBenchmarks.astro'
 import CodeBlock from '../../components/CodeBlock.astro'
 import ArticleLayout from '../../layouts/ArticleLayout.astro'
 import {
@@ -9,7 +8,12 @@ import {
   clientSetup,
   reproduceCapture,
 } from '../../lib/benchmarks.js'
+import { legs, modelName } from '../../data/taskTrack.js'
 import { sitePath } from '../../lib/paths.js'
+
+const taskEnding = legs.every((leg) => leg.line?.falseDone === 0)
+  ? ', and neither said a task was done when it was not.'
+  : '.'
 
 const format = (value: number) =>
   value < 10 ? value.toFixed(2) : value.toFixed(2).replace(/\.00$/u, '')
@@ -17,28 +21,69 @@ const format = (value: number) =>
 
 <ArticleLayout
   title="Benchmarks"
-  description="Suitecut against agent-browser and browser-use on real pages and tasks, native CEF 156 capture throughput and native client latency, with host, workload and reproduction command."
+  description="EBA, our benchmark for browser tools that agents use: a task track of 72 tasks on six websites we host, and control, observation and cost tracks against four other tools. Also recording throughput and C++ client latency, each with its host and how to run it again."
   current="benchmarks"
 >
   <h1>Benchmarks</h1>
   <p>
-    Only the latest valid measurements on the CEF 156 engine are published. Each one names its
-    commit, host and workload, and how to run it again. The recording numbers were measured on the
-    engine's earlier CEF 156.0.7 pin.
+    What we measure, and how. Each measurement names its commit, host and workload, and how to run
+    it again.
   </p>
 
-  <h2 id="eba">EBA: five tools on the same local tasks</h2>
+  <div class="bm-grid">
+    <a class="bm-card" href={sitePath('/benchmarks/tasks')}>
+      <strong>EBA task track</strong>
+      <span>72 tasks on six websites we host, done by a model and graded by the websites.</span>
+      <em>Suitecut with and without debug tools</em>
+    </a>
+    <a class="bm-card" href={sitePath('/benchmarks/eba')}>
+      <strong>EBA control and cost</strong>
+      <span>36 control tasks, what a snapshot shows, what a session costs and what leaks.</span>
+      <em>Five tools, 0.1.2</em>
+    </a>
+    <a class="bm-card" href="#recording">
+      <strong>Recording</strong>
+      <span>1080p at 120 frames a second, every frame accounted for.</span>
+      <em>macOS ARM64</em>
+    </a>
+    <a class="bm-card" href="#client">
+      <strong>Native client</strong>
+      <span>Launch, evaluation, locators and memory of the C++ SDK.</span>
+      <em>Medians on one host</em>
+    </a>
+  </div>
+
+  <h2 id="tasks">EBA task track</h2>
   <p>
-    <a href={sitePath('/benchmarks/eba')}>EBA</a> is a benchmark of its own, open to any tool: 36 control
-    tasks on a local site that grades them, what each tool's snapshot shows, what a session costs and
-    what an agent can read without being given it. Its page has the results for Suitecut, Playwright MCP,
-    Chrome DevTools MCP, agent-browser and browser-use.
+    EBA is our benchmark for browser tools that agents use, open to any tool. Its
+    <a href={sitePath('/benchmarks/tasks')}>task track</a> has 72 tasks on six websites we built and host,
+    graded by what the websites kept rather than by what the tool or the model said. Its page explains
+    how the tasks were chosen from the ways browser tools fail, how the websites and graders were built
+    and proven, and what Suitecut did with its default tools and with its debug tools as well.
   </p>
+  {
+    legs.every((leg) => leg.line) && (
+      <p>
+        Driven by {modelName}, Suitecut built from the source after 0.1.2 passed{' '}
+        {legs[0]?.line?.passed} of {legs[0]?.line?.of} with its default tools and{' '}
+        {legs[1]?.line?.passed} of {legs[1]?.line?.of} with its debug tools as well, in one run of
+        each{taskEnding}
+      </p>
+    )
+  }
 
-  <AgentBenchmarks />
+  <h2 id="eba">EBA control and cost: five tools</h2>
+  <p>
+    EBA's <a href={sitePath('/benchmarks/eba')}>other tracks</a> run without a model: 36 control tasks
+    on a local site that grades them, what each tool's snapshot shows, what a session costs and what an
+    agent can read without being given it. Its page has the results for Suitecut, Playwright MCP, Chrome
+    DevTools MCP, agent-browser and browser-use. On 0.1.2, Suitecut passed 35 of the 36 control tasks,
+    as did Playwright MCP, and Chrome DevTools MCP passed all 36. The task Suitecut missed, a control
+    in a closed shadow root, is fixed in the source after 0.1.2.
+  </p>
 
   <h2 id="recording">1080p120 recording</h2>
-  <p class="muted">{captureHost}</p>
+  <p class="muted">{captureHost} Measured on the engine's earlier CEF 156.0.7 pin.</p>
   <div class="bars">
     {
       captureRuns.map((row) => (
@@ -142,3 +187,53 @@ const format = (value: number) =>
     >.
   </p>
 </ArticleLayout>
+
+<style>
+  .bm-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin: 1.75rem 0 0.5rem;
+  }
+
+  @media (max-width: 40rem) {
+    .bm-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .bm-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    text-decoration: none;
+    transition: border-color var(--duration-hover) var(--ease-hover);
+  }
+
+  .bm-card:hover {
+    border-color: var(--line-strong);
+  }
+
+  .bm-card strong {
+    color: var(--ink-strong);
+    font-size: 16px;
+  }
+
+  .bm-card span {
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  .bm-card em {
+    margin-top: auto;
+    padding-top: 0.35rem;
+    color: var(--faint);
+    font-size: 13px;
+    font-style: normal;
+  }
+</style>

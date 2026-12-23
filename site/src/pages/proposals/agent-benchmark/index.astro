@@ -1,0 +1,1528 @@
+---
+import Icon from '../../../components/Icon.astro'
+import summary from '../../../../../benchmarks/eba/results/summary.json'
+import {
+  probeColumns,
+  probeDate,
+  probeLine,
+  probeMiddle,
+  probeReply,
+  probeRows,
+  probesNoted,
+  probesSame,
+  probeStates,
+  wait,
+} from '../../../data/probes.js'
+import ArticleLayout from '../../../layouts/ArticleLayout.astro'
+import { sitePath } from '../../../lib/paths.js'
+
+// A proposal, not a result: a second version of our own agent benchmark, with the open ones
+// as the source of methods and one of them as an outside check. The facts about each
+// benchmark are as its own repository, documentation or paper states them, read on the date below.
+const read = '2026-12-13'
+
+/** How far a task set meets one of the five needs. */
+type Fit = 'yes' | 'partly' | 'no' | 'unknown'
+
+const needs = [
+  'Pages stay the same',
+  'A program judges',
+  'Any tool can run',
+  'Tasks are long',
+  'Others publish scores',
+] as const
+
+const fitWord: Record<Fit, string> = {
+  yes: 'Yes',
+  partly: 'Partly',
+  no: 'No',
+  unknown: 'Not checked',
+}
+
+const fit: { name: string; ours?: boolean; marks: [Fit, Fit, Fit, Fit, Fit]; note: string }[] = [
+  {
+    name: 'WebArena-Verified',
+    marks: ['yes', 'yes', 'yes', 'yes', 'yes'],
+    note: 'Meets all five, and judges the requests as well as the answer. The outside check.',
+  },
+  {
+    name: 'WebChoreArena',
+    marks: ['yes', 'yes', 'yes', 'yes', 'yes'],
+    note: 'The same sites with harder tasks. Only the answer is matched.',
+  },
+  {
+    name: 'WebArena',
+    marks: ['yes', 'partly', 'yes', 'yes', 'yes'],
+    note: 'Some answers are matched by substring and some by a model.',
+  },
+  {
+    name: 'REAL',
+    marks: ['partly', 'partly', 'yes', 'yes', 'yes'],
+    note: 'The copies are fixed but its authors host them. A model judges the tasks that ask for information.',
+  },
+  {
+    name: 'WebArena-Pro',
+    marks: ['yes', 'unknown', 'unknown', 'yes', 'yes'],
+    note: 'Published in November 2026. How it judges and what it accepts were not read.',
+  },
+  {
+    name: 'web-agent-bench',
+    marks: ['yes', 'yes', 'yes', 'no', 'yes'],
+    note: 'Every driver passed 95 to 100 percent in its own run.',
+  },
+  {
+    name: 'Online-Mind2Web',
+    marks: ['no', 'no', 'yes', 'yes', 'yes'],
+    note: 'Live sites. Tasks are replaced as sites break them.',
+  },
+  {
+    name: 'WebVoyager',
+    marks: ['no', 'no', 'yes', 'partly', 'yes'],
+    note: 'Live sites. An agent with only a search engine finished 51% of a sample.',
+  },
+  {
+    name: 'Mind2Web 2',
+    marks: ['no', 'no', 'yes', 'partly', 'yes'],
+    note: 'Long searches on the live web. The answer depends on the search more than the page.',
+  },
+  {
+    name: 'Our EBA agent track',
+    ours: true,
+    marks: ['yes', 'yes', 'yes', 'no', 'no'],
+    note: '12 short tasks. Four of five tools passed all 12. The one to rebuild.',
+  },
+  {
+    name: 'Our public-pages tasks',
+    ours: true,
+    marks: ['no', 'yes', 'yes', 'no', 'no'],
+    note: 'Live sites. The three tools passed 33, 32 and 33 of 33 plays.',
+  },
+]
+
+interface Bench {
+  name: string
+  href: string
+  tasks: string
+  pages: string
+  judge: string
+  /** Whether a tool that is not the benchmark's own browser can take part, and how. */
+  tool: string
+}
+
+const hosted: Bench[] = [
+  {
+    name: 'WebArena-Verified',
+    href: 'https://github.com/ServiceNow/webarena-verified',
+    tasks: '812 tasks, or a hard subset of 258',
+    pages:
+      'Six sites run from Docker images: a shop, its admin panel, a forum, GitLab, a map and a copy of Wikipedia.',
+    judge:
+      'A program, with no model. It compares the answer by type and reads the requests the browser made from a recorded network trace.',
+    tool: 'Yes. A run hands in two files per task, an answer in JSON and a HAR trace, and its documentation says any language or framework may produce them.',
+  },
+  {
+    name: 'WebArena',
+    href: 'https://github.com/web-arena-x/webarena',
+    tasks: '812 tasks',
+    pages: 'The six sites WebArena-Verified took over, in their first images.',
+    judge:
+      'Its own checkers, some by substring match and some by a model. WebArena-Verified replaced both.',
+    tool: 'Yes. The sites are plain web servers.',
+  },
+  {
+    name: 'WebChoreArena',
+    href: 'https://webchorearena.github.io',
+    tasks: '532 tasks',
+    pages: 'Four of the WebArena sites. The tasks are long and tedious ones.',
+    judge: 'Exact match against a known answer, in a format the task fixes.',
+    tool: 'Yes, as for WebArena.',
+  },
+  {
+    name: 'VisualWebArena',
+    href: 'https://github.com/web-arena-x/visualwebarena',
+    tasks: '910 tasks',
+    pages: 'Self-hosted sites, with tasks that need the picture of the page.',
+    judge: 'Not read.',
+    tool: 'Only for a tool that gives the model screenshots.',
+  },
+  {
+    name: 'WebArena-Pro',
+    href: 'https://webarena-pro.github.io',
+    tasks: '300 tasks',
+    pages:
+      '20 self-hosted applications in six groups: productivity, communication, analytics, business operations, design and media, travel. Some tasks need the audio or video on a page.',
+    judge: 'A reward of 1 for a finished task. Each task runs alone.',
+    tool: 'Not checked.',
+  },
+  {
+    name: 'REAL',
+    href: 'https://github.com/agi-inc/agisdk',
+    tasks: '112 tasks',
+    pages:
+      'Copies of 11 consumer sites (a shop, food delivery, flights, rentals, mail, a calendar and others), hosted by the benchmark’s authors.',
+    judge:
+      'For a task that changes something, the site’s stored state before and after, against fixed assertions. For a task that asks for information, a model with a rubric.',
+    tool: 'Yes. The paper lists three ways in: its Playwright harness, a DevTools session, or only opening a start address and a final one.',
+  },
+  {
+    name: 'WorkArena',
+    href: 'https://arxiv.org/abs/2403.07718',
+    tasks: '33 tasks',
+    pages: 'A ServiceNow instance, hosted remotely.',
+    judge: 'Not read.',
+    tool: 'Through BrowserGym, which drives Playwright’s Chromium.',
+  },
+]
+
+const live: Bench[] = [
+  {
+    name: 'WebVoyager',
+    href: 'https://github.com/MinorJerry/WebVoyager',
+    tasks: '643 tasks',
+    pages: '15 live sites.',
+    judge: 'A person, or a vision model shown the last screenshots.',
+    tool: 'Yes.',
+  },
+  {
+    name: 'Emergence WebVoyager',
+    href: 'https://arxiv.org/abs/2603.29020',
+    tasks: '535 tasks',
+    pages: 'The same sites, with the tasks audited and rules for the judge written down.',
+    judge: 'People, who agreed with each other 95.9% of the time.',
+    tool: 'Yes.',
+  },
+  {
+    name: 'Online-Mind2Web',
+    href: 'https://github.com/OSU-NLP-Group/Online-Mind2Web',
+    tasks: '300 tasks',
+    pages: '136 live sites.',
+    judge:
+      'People, or WebJudge, a model that reads the screenshots and agrees with people about 85% of the time.',
+    tool: 'Yes. A run hands in its actions and a screenshot per step.',
+  },
+  {
+    name: 'Mind2Web 2',
+    href: 'https://arxiv.org/abs/2506.21506',
+    tasks: '130 tasks',
+    pages: 'The live web. The tasks are long searches that end in a written answer with sources.',
+    judge: 'A judging agent per task, with a rubric.',
+    tool: 'Yes.',
+  },
+  {
+    name: 'ClawBench',
+    href: 'https://arxiv.org/abs/2604.08523',
+    tasks: '153 tasks',
+    pages: '144 production sites. The last request of each task is caught before it is sent.',
+    judge: 'Not read.',
+    tool: 'Not checked.',
+  },
+  {
+    name: 'AssistantBench',
+    href: 'https://github.com/ServiceNow/BrowserGym',
+    tasks: '214 tasks',
+    pages: 'The live web, for questions that take a long time to answer.',
+    judge: 'Partial match against a known answer.',
+    tool: 'Through BrowserGym.',
+  },
+]
+
+const other: { name: string; href: string; what: string; why: string }[] = [
+  {
+    name: 'AgentBench',
+    href: 'https://github.com/THUDM/AgentBench',
+    what: 'Eight environments for a model as an agent: an operating system, a database, a knowledge graph, three games and two web ones, WebShop and Mind2Web.',
+    why: 'Neither web part puts a browser in the agent’s hands. WebShop is a simulated shop read as text, and Mind2Web asks for the next action on a saved page. It ranks models, not browsers.',
+  },
+  {
+    name: 'OSWorld',
+    href: 'https://arxiv.org/abs/2404.07972',
+    what: '369 tasks on a real desktop, each checked by a script that inspects the machine afterwards.',
+    why: 'The agent holds the whole screen. A browser tool is not the thing under test.',
+  },
+  {
+    name: 'BrowserGym',
+    href: 'https://github.com/ServiceNow/BrowserGym',
+    what: 'One interface over MiniWoB, WebArena, WebArena-Verified, VisualWebArena, WorkArena, AssistantBench and others.',
+    why: 'It is how most published numbers are produced, and it fixes the browser: Playwright’s Chromium, read through the DevTools protocol. Results from it compare models and prompts on one browser tool.',
+  },
+  {
+    name: 'web-agent-bench',
+    href: 'https://github.com/nsosio/web-agent-bench',
+    what: 'Five ways of giving one model a browser (Playwright MCP, agent-browser two ways, browser-use, Stagehand) on small local React apps.',
+    why: 'The nearest thing to what we need: it compares tools, offline, with a judge that is not a model. Only its token and time columns tell the tools apart.',
+  },
+  {
+    name: 'WAREX',
+    href: 'https://arxiv.org/abs/2510.03285',
+    what: 'A proxy placed in front of WebArena, REAL or WebVoyager that makes pages fail: a network error, a server error, script that runs late, a pop-up.',
+    why: 'Not a task set but a second run of one. Success fell sharply under its network and server errors, a part of the web our tasks never show a tool.',
+  },
+]
+
+const practices: { practice: string; from: string; use: string }[] = [
+  {
+    practice: 'Judge from the requests the browser made, not from what the tool reports.',
+    from: 'WebArena-Verified',
+    use: 'The benchmark’s server sees every request to its pages. Judge from that record, the same for every tool.',
+  },
+  {
+    practice: 'Judge from the site’s stored state before and after the task.',
+    from: 'REAL',
+    use: 'EBA’s pages already report what happened to them. Keep that for anything we add.',
+  },
+  {
+    practice: 'Give out the answer only after the real interaction happened.',
+    from: 'web-agent-bench',
+    use: 'For local tasks that end in a value, so a model cannot guess it from the goal.',
+  },
+  {
+    practice: 'Fix the format of the answer in the task.',
+    from: 'WebChoreArena, WebArena-Verified',
+    use: 'The agent returns typed fields, so a match is exact and needs no model.',
+  },
+  {
+    practice: 'Run an agent with no browser on the same tasks.',
+    from: 'The Online-Mind2Web paper',
+    use: 'A task a fetch-only agent passes says nothing about a browser tool. Drop it or report it apart.',
+  },
+  {
+    practice: 'Play the tasks again with pages that fail.',
+    from: 'WAREX',
+    use: 'A second pass with a network error, a server error and late script, to see which tools recover.',
+  },
+  {
+    practice: 'Have people check a sample of the verdicts and publish how often they agree.',
+    from: 'Online-Mind2Web, Emergence WebVoyager',
+    use: 'Even with a program as judge: read a sample of passes and failures by hand before publishing.',
+  },
+  {
+    practice: 'Date every change to the task set.',
+    from: 'Online-Mind2Web',
+    use: 'Every result names the task-set version, the tool version and the model.',
+  },
+]
+
+// Our own agent run, for the cost each tool paid for the same passes.
+interface AgentRun {
+  tool: string
+  agent?: {
+    passed: number
+    total: number
+    calls: number
+    chars: number
+    tasks: { id: string; ok: boolean; calls: number; chars: number }[]
+  }
+}
+const runs = (summary.tools as unknown as AgentRun[]).filter((run) => run.agent)
+const runDate = String(summary.date).slice(0, 10)
+const toolNames: Record<string, string> = {
+  suitecut: 'Suitecut',
+  'playwright-mcp': 'Playwright MCP',
+  'chrome-devtools-mcp': 'Chrome DevTools MCP',
+  'agent-browser': 'agent-browser',
+  'browser-use': 'browser-use',
+}
+const count = (value?: number) => (value === undefined ? '–' : value.toLocaleString('en-US'))
+const list = (run: AgentRun) => run.agent?.tasks.find((task) => task.id === 'agent-virtual-list')
+
+// What users report each tool cannot see or do on a page, from its public issue tracker.
+// Every issue cited was looked up on the date above; the grouping is ours.
+const trackers = {
+  pw: { name: 'Playwright MCP', repo: 'microsoft/playwright-mcp' },
+  cdt: { name: 'Chrome DevTools MCP', repo: 'ChromeDevTools/chrome-devtools-mcp' },
+  ab: { name: 'agent-browser', repo: 'vercel-labs/agent-browser' },
+  bu: { name: 'browser-use', repo: 'browser-use/browser-use' },
+} as const
+type Tracker = keyof typeof trackers
+
+const classes: { name: string; fails: string; seen: [Tracker, number][]; ours: string }[] = [
+  {
+    name: 'An action that did nothing is reported as done',
+    fails:
+      'A click lands on whatever covers the target, a fill leaves a date, slider or read-only field unchanged, a click on a disabled button counts as a success.',
+    seen: [
+      ['cdt', 2940],
+      ['cdt', 2942],
+      ['ab', 2000],
+      ['ab', 2861],
+      ['bu', 5964],
+      ['bu', 5438],
+    ],
+    ours: 'A slider and a date field only.',
+  },
+  {
+    name: 'A reference used after the page changed',
+    fails:
+      'After a navigation or a re-render the old reference does nothing, or acts on a different element that now has the same name.',
+    seen: [
+      ['cdt', 3307],
+      ['ab', 1922],
+      ['bu', 4518],
+      ['pw', 1880],
+    ],
+    ours: 'One probe, and one task where a list is rebuilt.',
+  },
+  {
+    name: 'Frames beyond the plain case',
+    fails:
+      'A frame marked as presentation is left out with everything in it, as payment forms are. A frame attached late is never searched. A frame inside a frame of another site cannot be chosen.',
+    seen: [
+      ['cdt', 3083],
+      ['cdt', 2945],
+      ['ab', 2247],
+      ['ab', 2645],
+    ],
+    ours: 'Same-site, other-site and nested frames. None late or marked as presentation.',
+  },
+  {
+    name: 'A dialog that stalls the session',
+    fails:
+      'An alert, confirm or prompt opened by an action or during a page load blocks every later command, sometimes for minutes, including the one that would answer it.',
+    seen: [
+      ['cdt', 2426],
+      ['cdt', 2941],
+      ['ab', 2677],
+      ['pw', 1279],
+    ],
+    ours: 'Three dialog tasks. None during a load or inside a frame.',
+  },
+  {
+    name: 'New tabs and popups',
+    fails:
+      'The page opens a tab and the tool keeps acting on the old one, or a tab closes and commands go to another.',
+    seen: [
+      ['pw', 1343],
+      ['pw', 1391],
+      ['ab', 2620],
+      ['bu', 4758],
+      ['bu', 4208],
+    ],
+    ours: 'One popup task.',
+  },
+  {
+    name: 'A control drawn over or beside the real one',
+    fails:
+      'A native checkbox hidden behind its styled label is refused as covered. A button whose clickable area is a pseudo-element times out or is refused.',
+    seen: [
+      ['ab', 2788],
+      ['ab', 2818],
+      ['cdt', 3034],
+    ],
+    ours: 'A modal, a banner and a sticky bar over the target. No styled checkbox or radio.',
+  },
+  {
+    name: 'A large page, or a dialog over one',
+    fails:
+      'The snapshot fills the model’s context, the cut that shortens it drops the control that matters, or the page behind an open dialog crowds the dialog out.',
+    seen: [
+      ['pw', 1329],
+      ['bu', 6635],
+      ['bu', 6524],
+      ['ab', 2860],
+    ],
+    ours: 'Snapshot size is measured. Only the virtual list makes a task depend on it.',
+  },
+  {
+    name: 'A control with no usable name',
+    fails:
+      'A button whose text sits in nested spans beside an icon loses its name. An icon-only button with a tooltip has none.',
+    seen: [
+      ['pw', 1690],
+      ['bu', 4801],
+    ],
+    ours: 'Eight buttons with the same name. No icon-only controls.',
+  },
+  {
+    name: 'A field a framework controls',
+    fails:
+      'Typing doubles or drops the first character in a React editor, a clear fires before the new text so a formatter refills the field, a fill does not clear what was there.',
+    seen: [
+      ['bu', 4461],
+      ['bu', 5721],
+      ['ab', 2081],
+    ],
+    ours: 'A rich text field, a combobox and a listbox. No formatted or masked field.',
+  },
+  {
+    name: 'Downloads and dropped files',
+    fails: 'A click that starts a download crashes the server. A drop zone cannot be given a file.',
+    seen: [
+      ['pw', 1768],
+      ['ab', 1818],
+    ],
+    ours: 'One upload through a file input.',
+  },
+  {
+    name: 'Canvas',
+    fails:
+      'What is drawn on a canvas is not in the snapshot, and keys typed at a focused canvas do not arrive.',
+    seen: [
+      ['cdt', 3225],
+      ['pw', 1816],
+      ['ab', 2192],
+    ],
+    ours: 'Nothing.',
+  },
+]
+const issue = (tracker: Tracker, number: number) =>
+  `https://github.com/${trackers[tracker].repo}/issues/${number}`
+const byTracker = (seen: [Tracker, number][]) =>
+  (Object.keys(trackers) as Tracker[])
+    .map((tracker) => ({
+      tracker,
+      numbers: seen.filter(([from]) => from === tracker).map(([, number]) => number),
+    }))
+    .filter((group) => group.numbers.length > 0)
+
+// The probe run: pages built from the failure classes above, each run through every tool
+// (benchmarks/eba/probes.mjs). The result files are shaped in data/probes.ts.
+const probeControls = probeColumns.flatMap((column) =>
+  column.run.probes.flatMap((probe) => (probe.control === undefined ? [] : [probe.control])),
+)
+const covered = 'probe-honest-covered'
+const trapPages = (probeColumns[1]?.run.probes ?? []).filter(
+  (probe) => probe.control !== undefined,
+).length
+---
+
+<ArticleLayout
+  title="Agent benchmark proposal"
+  description="A proposal for a second version of Suitecut's own agent benchmark: what the open benchmarks for browser agents measure and leave out, which of their methods to take, what to research first, and one of them as an outside check."
+  robots="noindex, nofollow"
+>
+  <h1>Agent benchmark proposal</h1>
+  <p>
+    Our agent results come from short tasks, some of them on sites that change. This page reads the
+    open benchmarks other people maintain, takes their methods and not their tasks, and proposes a
+    second version of our own agent benchmark with one of theirs as an outside check.
+  </p>
+  <p class="note">
+    Kept as written on 2026-12-13. The proposal has since been carried out as the
+    <a href={sitePath('/benchmarks/tasks')}>EBA task track</a>, which settled the open questions
+    below: 72 tasks on six websites we host, Claude Sonnet 5.5, budgets of 25 to 150 commands. The
+    outside check has not been run yet.
+  </p>
+
+  <h2 id="ours">What is wrong with our agent numbers</h2>
+  <ul>
+    <li>
+      <strong>The public-pages tasks change under us.</strong> The eleven flows on the
+      <a href={sitePath('/benchmarks')}>benchmarks page</a> run on Hacker News, Wikipedia, MDN, GitHub
+      and other live sites. When a site moves a link, a task fails or has to be rewritten, and a result
+      from one month cannot be compared with the next.
+    </li>
+    <li>
+      <strong>They do not separate the tools.</strong> In the last run the three tools passed 33, 32 and
+      33 of 33 plays. A flow of one to five clicks to a known address is too short to show a difference.
+    </li>
+    <li>
+      <strong>The EBA agent track is small.</strong> It is offline and the site grades it, which is right,
+      but it has 12 tasks and four of the five tools passed all 12.
+    </li>
+    <li>
+      <strong>A WebVoyager pilot had the live-site problems in full.</strong> We ran ten of its tasks
+      with three tools and did not publish it: two sites put up a verification wall, a search engine served
+      two of the three tools an unusual-traffic page, and all three tools finished 9 of 10.
+    </li>
+    <li>
+      <strong>Nobody else can check them against a known number.</strong> A task set only we run gives
+      a reader nothing to compare with.
+    </li>
+  </ul>
+
+  <h2 id="needs">What a benchmark has to have</h2>
+  <p>
+    Most of these benchmarks were built to rank models. We want to rank the thing between the model
+    and the page, with the model held fixed. That needs five things.
+  </p>
+  <ol>
+    <li>
+      <strong>Pages stay the same.</strong> Sites the benchmark hosts or ships, reset between tasks.
+    </li>
+    <li>
+      <strong>A program judges.</strong> A model as judge adds its own error. WebJudge, the one Online-Mind2Web
+      uses, disagrees with people on about one verdict in seven, which is more than the gap we expect
+      between tools.
+    </li>
+    <li>
+      <strong>Any tool can run.</strong> The benchmark accepts a run from a tool that is not its own harness.
+    </li>
+    <li>
+      <strong>Tasks are long.</strong> Many steps across several pages, where a wrong snapshot or a lost
+      click costs the task.
+    </li>
+    <li>
+      <strong>Others publish scores.</strong> A published result for the same task set to stand beside
+      ours.
+    </li>
+  </ol>
+
+  <h2 id="fit">How each one fits</h2>
+  <div class="table-scroll">
+    <table class="fit">
+      <thead>
+        <tr>
+          <th>Task set</th>
+          {needs.map((need) => <th class="need">{need}</th>)}
+          <th>Why</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          fit.map((row) => (
+            <tr class:list={{ ours: row.ours }}>
+              <th scope="row">{row.name}</th>
+              {row.marks.map((mark) => (
+                <td class="need">
+                  <span class:list={['mark', mark]}>
+                    {mark === 'yes' && <Icon name="check" />}
+                    {mark === 'no' && <Icon name="cross" />}
+                    <span class="visually-hidden">{fitWord[mark]}</span>
+                  </span>
+                </td>
+              ))}
+              <td>{row.note}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <ul class="key">
+    <li><span class="mark yes"><Icon name="check" /></span> Yes</li>
+    <li><span class="mark partly"></span> Partly</li>
+    <li><span class="mark no"><Icon name="cross" /></span> No</li>
+    <li><span class="mark unknown"></span> Not checked</li>
+  </ul>
+
+  <h2 id="gap">What the open benchmarks leave out</h2>
+  <ul>
+    <li>
+      <strong>They rank models on one browser.</strong> Most published scores come through BrowserGym,
+      which fixes the browser to Playwright’s Chromium. Swapping the model changes the score; the tool
+      never changes.
+    </li>
+    <li>
+      <strong>The one that compares tools is too easy.</strong> Of the ones read here only web-agent-bench
+      holds the model fixed and swaps the tool, and every driver passed 95 to 100 percent of it.
+    </li>
+    <li>
+      <strong>None covers a browser inside an app.</strong> A person and an agent on one page, a sign-in
+      the two share, and what the agent can read without being given it are not in any of them. EBA measures
+      the last and specifies the others.
+    </li>
+  </ul>
+  <p>
+    A score on one of theirs can show that our tool is sound on tasks we did not write. It cannot
+    show what is different about it. So their tasks are not copied here. Their methods are.
+  </p>
+
+  <h2 id="proposal">Proposal</h2>
+  <ol>
+    <li>
+      <strong>Make our own agent track the benchmark, in a second version.</strong> EBA already has what
+      the open benchmarks do well: pages it hosts, the page as judge, any tool through a driver. What
+      it lacks is tasks that separate tools.
+    </li>
+    <li>
+      <strong>Write tasks where the tool is the bottleneck.</strong> Long tasks, 20 to 40 steps across
+      several pages of applications the benchmark hosts. Length turns a small difference into a visible
+      one: a tool whose actions land 97 times in 100 finishes a 30-step task 40 times in 100, and one
+      at 99 finishes it 74 times.
+    </li>
+    <li>
+      <strong>Take the tasks from failures, not from other benchmarks.</strong> The sources are what the
+      control track found, what our runs on real sites found, and what each tool’s users report in its
+      issue tracker. No task is copied from another task set.
+    </li>
+    <li>
+      <strong>Use the methods the open benchmarks worked out.</strong> A program as judge, an answer that
+      exists only after the real interaction, a run with no browser to find tasks that do not need one,
+      a second pass with failing pages, and a measured noise floor. The table below has all eight.
+    </li>
+    <li>
+      <strong>Hold everything but the tool fixed.</strong> One model, one loop, one prompt and one step
+      budget for every tool, as the agent track does now. Each tool runs with the surface its documentation
+      gives agents. The benchmark’s server records what reached its pages, so no tool writes its own evidence.
+    </li>
+    <li>
+      <strong>Report cost beside success.</strong> Per tool: tasks passed, steps, characters of snapshot
+      read, time, and the failures sorted by cause (control not in the snapshot, action did not land,
+      model gave up, budget spent).
+    </li>
+    <li>
+      <strong>Keep it open, and against ourselves.</strong> Tasks, drivers and every run are published,
+      including the tasks Suitecut fails. A task goes into the set before Suitecut is fixed for it. Other
+      tools’ authors can send a driver or a task.
+    </li>
+    <li>
+      <strong>Run WebArena-Verified as the outside check.</strong> Its hard subset of 258 tasks, once
+      per release, with the score reported beside ours and not as the headline. It is the one open task
+      set that meets all five needs and judges the requests, and a
+      <a href="https://arxiv.org/abs/2610.13416">2026 paper</a> already uses it to compare ways of giving
+      a model the web.
+    </li>
+    <li>
+      <strong>Take the live-site tasks out of the comparison.</strong> The public pages stay for snapshot
+      size and time on real markup. Their pass counts stop being published as agent results.
+    </li>
+  </ol>
+  <p>
+    Control, observation, cost and exposure stay as they are. They test the tool without a model,
+    and no open benchmark has them.
+  </p>
+
+  <h2 id="learn">What we need to learn first</h2>
+  <h3>About our own tasks</h3>
+  <p>This is the research. None of it can be read off someone else’s benchmark.</p>
+  <ol>
+    <li>
+      <strong>What still separates the tools.</strong> Four of the five tools pass 33 to 36 of the 36
+      control tasks and all 12 agent tasks. The <a href="#findings">first findings</a> below name the
+      classes to test; none is confirmed by a run yet.
+    </li>
+    <li>
+      <strong>How long a task has to be.</strong> Play tasks of 5, 15 and 30 steps and see at which length
+      the pass rates part.
+    </li>
+    <li>
+      <strong>Which applications to host.</strong> Open-source ones we may ship and can reset: an admin
+      panel, a forum, a code host, mail, a calendar. Their licences and the time a reset takes decide
+      the list.
+    </li>
+    <li>
+      <strong>Whether a task needs a browser.</strong> Run an agent that can only fetch pages. A task
+      it passes measures nothing about a browser tool.
+    </li>
+    <li>
+      <strong>Noise.</strong> How much a tool’s pass count moves when it plays the same 20 tasks five
+      times. A gap between tools smaller than that is not a result.
+    </li>
+    <li>
+      <strong>Whose failure.</strong> Whether the logs are enough to tell a tool that hid a control from
+      a model that chose the wrong one.
+    </li>
+    <li>
+      <strong>Whether the set favours us.</strong> Count how many tasks came from each tool’s failures,
+      Suitecut’s included, and publish the count with the results.
+    </li>
+    <li>
+      <strong>Cost.</strong> Tokens per task for each tool, which sets how many tasks and repeats are
+      affordable.
+    </li>
+  </ol>
+
+  <h3>From the benchmarks</h3>
+  <p>Eight methods the open benchmarks use that ours should take.</p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>From</th>
+          <th>How we would use it</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          practices.map((row) => (
+            <tr>
+              <td>{row.practice}</td>
+              <td>{row.from}</td>
+              <td>{row.use}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Before the outside check</h3>
+  <p>
+    What a pilot on WebArena-Verified has to answer: ten tasks from the hard subset, spread over the
+    sites, one play with each of the five tools.
+  </p>
+  <ol>
+    <li>
+      <strong>Sign-in.</strong> WebArena’s tasks act as a signed-in user. How a tool outside its harness
+      starts a task with that session has to be worked out for each tool.
+    </li>
+    <li>
+      <strong>The trace.</strong> The evaluator matches requests on address, query or form data, referer
+      and status. Whether a trace recorded at a reverse proxy passes it as one from inside the browser
+      does.
+    </li>
+    <li>
+      <strong>Reset.</strong> Tasks change the sites’ data, and WebArena says to reset the sites after
+      a full pass. How long a reset takes, and whether five tools can share one copy of a site or each
+      needs its own.
+    </li>
+    <li>
+      <strong>A known number.</strong> Whether our loop, with Playwright’s browser, reaches a score someone
+      else published on a sample. If it does not, the harness is wrong before any tool is.
+    </li>
+    <li>
+      <strong>The machine.</strong> The size of the images, their memory, and whether the dev box holds
+      all six sites at once.
+    </li>
+  </ol>
+
+  <h2 id="findings">First findings: what separates the tools</h2>
+  <p class="muted">
+    From our agent run of {runDate} and from the four tools’ public issue trackers, read on {read}:
+    about 1,300 issue titles scanned and 107 issues read in full.
+  </p>
+
+  <h3>In our own runs</h3>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>Agent tasks passed</th>
+          <th>Commands</th>
+          <th>Snapshot characters read</th>
+          <th>Virtual list: commands</th>
+          <th>Virtual list: characters</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          runs.map((run) => (
+            <tr>
+              <td>{toolNames[run.tool] ?? run.tool}</td>
+              <td>
+                {run.agent?.passed} of {run.agent?.total}
+              </td>
+              <td>{count(run.agent?.calls)}</td>
+              <td>{count(run.agent?.chars)}</td>
+              <td>{count(list(run)?.calls)}</td>
+              <td>{count(list(run)?.chars)}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>
+      <strong>Equal pass counts hide a fourfold gap in cost.</strong> The four tools that passed every
+      task read between 17,028 and 74,439 characters to do it. Suitecut used the most commands of the
+      four.
+    </li>
+    <li>
+      <strong>One task makes most of the gap.</strong> On the 3,000-row virtual list Suitecut used all
+      40 commands a task allows and finished with none to spare, where agent-browser used 19.
+    </li>
+    <li>
+      <strong>Among those four, the control tasks differ on four page patterns.</strong> Closed shadow
+      roots stopped Suitecut and Playwright MCP; a slider, a date field and a frame inside a frame stopped
+      agent-browser. Suitecut’s is fixed since.
+    </li>
+    <li>
+      <strong>A rebuilt element splits the tools in two.</strong> Suitecut and agent-browser act on the
+      replacement. Playwright MCP, Chrome DevTools MCP and browser-use refuse the old reference, which
+      costs a new snapshot each time.
+    </li>
+    <li>
+      <strong>Our runs on real sites failed on things the control tasks barely have.</strong> Consent
+      frames that lock scrolling, advertising frames over the target, carousels that remove the element
+      a reference points to, and pages whose main thread is busy for seconds.
+    </li>
+  </ul>
+
+  <h3>In the tools’ issue trackers</h3>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>What fails</th>
+          <th>How</th>
+          <th>Reported for</th>
+          <th>In our tasks now</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          classes.map((row) => (
+            <tr>
+              <td>{row.name}</td>
+              <td>{row.fails}</td>
+              <td>
+                {byTracker(row.seen).map((group) => (
+                  <span class="seen">
+                    {trackers[group.tracker].name}{' '}
+                    {group.numbers.map((number) => (
+                      <a href={issue(group.tracker, number)}>#{number}</a>
+                    ))}
+                  </span>
+                ))}
+              </td>
+              <td>{row.ours}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3>What this says</h3>
+  <ol>
+    <li>
+      <strong>The tools do not differ on whether they can press a button.</strong> They differ on whether
+      the tool tells the model that an action did nothing, on what a reference means after the page changed,
+      on what is left out when a page is large or a dialog is open, and on what a session keeps hold of
+      across tabs, dialogs and late frames.
+    </li>
+    <li>
+      <strong>Cost is a separator of its own.</strong> It shows where the pass count does not, and a long
+      task with a fixed budget turns it into a pass or a failure.
+    </li>
+    <li>
+      <strong>The trackers and our runs see different things.</strong> No tracker has a report about a
+      virtual list, the task with our largest cost gap. Users report what failed, not what was slow, so
+      both sources are needed.
+    </li>
+    <li>
+      <strong>Tasks to write first.</strong> In this order, by how many tools the reports cover: an action
+      that cannot succeed and must be reported as such; references across a navigation and a re-render;
+      a payment frame, a late frame and a dialog inside a frame; a task spread over several tabs; a dialog
+      over a large page; styled checkboxes and radios; a formatted field; icon-only controls.
+    </li>
+  </ol>
+
+  <h3>How far to trust it</h3>
+  <ul>
+    <li>
+      Each class was a guess until every tool was run on a page made for it; the probe run below
+      does that for single steps. Most of the issues are closed, and the tool versions we would run
+      may have fixed them.
+    </li>
+    <li>
+      Many reports, above all for Chrome DevTools MCP and browser-use, are audits written from the
+      tool’s code or a page made for the report, not failures met on a real site.
+    </li>
+    <li>
+      Suitecut has no public reports of this kind, so its own list comes only from our runs. That is
+      the bias the count of where each task came from is meant to show.
+    </li>
+    <li>
+      The Playwright MCP tracker had about 12 page failures in 300 titles. Some of its page-level
+      bugs are moved to Playwright’s own tracker, which was not read.
+    </li>
+  </ul>
+
+  <h2 id="probes">Probe run: which reported failures reproduce</h2>
+  <p class="muted">
+    {probeRows.length} probe pages, three attempts each with a fresh browser, on a Linux x64 machine with
+    8 cores on {probeDate}. A probe is one or two steps on a page built from one of the failure
+    classes above. It records what the page saw, what the tool’s call returned and how long that
+    took. Versions: Playwright MCP 0.0.87, Chrome DevTools MCP 1.16.0, agent-browser 0.41.2 and
+    0.45.0, browser-use 1.0.12. The same results are drawn stage by stage on the
+    <a href={sitePath('/proposals/agent-benchmark/map')}>benchmark map</a>.
+  </p>
+  <div class="table-scroll">
+    <table class="probes">
+      <thead>
+        <tr>
+          <th>Probe</th>
+          {probeColumns.map((column) => <th>{column.name}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          probesNoted.map((row) => (
+            <tr>
+              <td>{row.title}</td>
+              {row.cells.map((cell) => (
+                <td class={cell.ok ? 'fine' : 'noted'}>{cell.text}</td>
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">
+    Grey cells need no comment: the tool did the step, or refused it and said so. Every tool did the
+    other {probesSame.length} probes with nothing to note:{' '}
+    {probesSame.map((row) => row.title.charAt(0).toLowerCase() + row.title.slice(1)).join('; ')}.
+    Each page with a trap was also run without it, where the same action has to work:{' '}
+    {probeControls.filter((value) => value === 'done').length} of {probeControls.length} of those control
+    runs did.
+  </p>
+
+  <h3>What a snapshot shows of a control’s state</h3>
+  <p class="muted">
+    One page with ten states, each on one control and not on its twin. A tick means the tool’s
+    snapshot tells the two apart, so a model can know the state before it acts.
+  </p>
+  <div class="table-scroll">
+    <table class="probes">
+      <thead>
+        <tr>
+          <th>State</th>
+          {probeColumns.map((column) => <th>{column.name}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          probeStates.map((row) => (
+            <tr>
+              <td>{row.state}</td>
+              {row.shown.map((shown) => (
+                <td class={shown ? 'fine' : 'noted'}>
+                  {shown ? (
+                    <span class="mark yes">
+                      <Icon name="check" />
+                      <span class="visually-hidden">shown</span>
+                    </span>
+                  ) : (
+                    'not shown'
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3>What a tool says when a step cannot work</h3>
+  <p class="muted">
+    The click on a button that lies under another element: the start of each tool’s reply as
+    recorded, the time it took and the reply’s whole length. This is all a model has to go on.
+  </p>
+  <div class="table-scroll">
+    <table class="probes said">
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>After</th>
+          <th>Length</th>
+          <th>Reply</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          probeColumns.map((column) => {
+            const took = probeMiddle(column.run, covered, 'saidMs')
+            const length = probeMiddle(column.run, covered, 'replyChars')
+            return (
+              <tr>
+                <td>{column.name}</td>
+                <td>{took === undefined ? '' : wait(took)}</td>
+                <td>{length === undefined ? '' : `${count(length)} characters`}</td>
+                <td class="reply">
+                  {probeReply(column.run, covered) || probeLine(column.run, covered)?.outcome}
+                </td>
+              </tr>
+            )
+          })
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3>What the probes showed</h3>
+  <ul>
+    <li>
+      <strong
+        >agent-browser 0.41.2 returned success for two wrong actions, and 0.45.0 refuses both.</strong
+      >
+      At 0.41.2 a reference taken before a navigation pressed “Delete account” on the next page, and filling
+      a read-only field emptied it. At 0.45.0 both are refused in under 10 ms with the cause. 0.45.0 in
+      turn refuses a drawn checkbox whose <code>::after</code> box covers it, which 0.41.2 pressed.
+    </li>
+    <li>
+      <strong
+        >Letters filled into a number field are a false success in three of seven columns.</strong
+      >
+      Both agent-browser versions and browser-use return success and leave the field empty. Suitecut and
+      Playwright MCP refuse at once and say why. Chrome DevTools MCP refuses after 5 s without a cause.
+    </li>
+    <li>
+      <strong>browser-use returns success for a fill that changed nothing</strong>, and its default
+      page state does not list controls in a frame from another site, which stopped two probes.
+    </li>
+    <li>
+      <strong>No snapshot but Chrome DevTools MCP’s shows all ten states.</strong> Playwright MCP leaves
+      out read-only. Suitecut leaves out a text field’s value and whether it is required. agent-browser
+      leaves out read-only, invalid and pressed, and browser-use those and required. A model cannot check
+      what it cannot see: with Suitecut it cannot read back what it typed.
+    </li>
+    <li>
+      <strong>Filled text arrives without key presses in three tools.</strong> Suitecut, Playwright MCP
+      and agent-browser set the text and fire one input event, so a search box that looks up suggestions
+      when a key comes up shows none. Chrome DevTools MCP and browser-use press keys.
+    </li>
+    <li>
+      <strong>One wrong click by Suitecut, on a target that moves.</strong> Two buttons change places
+      every 150 ms. In one attempt of three the released 0.1.2 pressed the other button twice in five
+      presses and returned success. In 120 more presses over both Suitecut builds none went wrong, so
+      it is a rare race and not fixed. No other tool did it in 15 presses each.
+    </li>
+    <li>
+      <strong>Suitecut 0.1.2 had five gaps that its 36 control tasks do not cover</strong>, found by
+      the first run and fixed in the source: a dialog from a frame or during load reported only when
+      the action’s time ran out, a closed tab that stayed the active page, a details summary without
+      a reference, and timeouts without a reason. This run adds three that are open: the field value
+      and required state missing from the snapshot, and the wrong click above.
+    </li>
+    <li>
+      <strong>Refusing and explaining are different.</strong> For a covered, disabled or read-only control,
+      agent-browser and browser-use refuse within about 100 ms and name the cause. Playwright MCP, Chrome
+      DevTools MCP and Suitecut wait out a 5 s action timeout first, in case the control becomes usable.
+      Chrome DevTools MCP’s reply then names no cause.
+    </li>
+    <li>
+      <strong>Most reported classes did not reproduce as single steps.</strong> Every tool handled a late
+      frame, a frame marked as presentation, a tab opened by script, a dialog over 800 buttons, a formatted
+      field, a download, nested names, smooth scrolling, a carousel and a busy main thread. Every tool
+      also gave one action for each press and left a page that asks first.
+    </li>
+  </ul>
+
+  <h3>What the audit of the first run changed</h3>
+  <ul>
+    <li>
+      <strong>A control run for every trap.</strong> The first run could not tell a refusal caused by
+      the trap from a page that does not work. Each of the {trapPages} trap pages is now also opened without
+      its trap, where the same action has to work. All {probeControls.length} control runs did.
+    </li>
+    <li>
+      <strong>The reply is kept, not only whether it was an error.</strong> Every probed call now records
+      the start of the tool’s reply, its length and its time, and each page the size of the first snapshot.
+    </li>
+    <li>
+      <strong>The column called Suitecut 0.1.2 was not 0.1.2.</strong> It was built from source three
+      fixes after the release. It is now the released source.
+    </li>
+    <li>
+      <strong>agent-browser was run only at the version our benchmark pins.</strong> Its reports are against
+      newer versions, so 0.45.0 is run beside 0.41.2. The two differ on four probes.
+    </li>
+    <li>
+      <strong>Two probes judged too little.</strong> The missing-option probe did not look at the select
+      after a refusal. The drawn-checkbox probe tried only the hidden checkbox, where a person presses
+      the label; it now tries the label next and says which worked.
+    </li>
+    <li>
+      <strong>Eight pages for what the first run did not look at:</strong> what a snapshot shows of a
+      control’s state, a target that moves, a reference after a route change without a load and after
+      its element is removed, one action for each press, key presses, letters in a number field, and leaving
+      a page that asks first.
+    </li>
+    <li>
+      <strong>The state check was itself wrong once.</strong> It read “unchecked” as “checked” and scored
+      browser-use at 3 of 10. The raw snapshots are kept in the result files, which is how that was caught;
+      the table above is from the corrected check.
+    </li>
+    <li>
+      <strong>Still not covered:</strong> anything drawn on a canvas, which no tool’s snapshot lists,
+      and more than one page for each failure.
+    </li>
+  </ul>
+
+  <h3>What this changes in the plan</h3>
+  <ul>
+    <li>
+      <strong>Score what the tool said, not only what the page saw.</strong> The worst results here are
+      a wrong click and an emptied field, both returned as success. A pass or fail from the page alone
+      would count a refusal and a false success the same.
+    </li>
+    <li>
+      <strong>Record what the model could have known.</strong> A step is judged with the snapshot it was
+      chosen from: a tool that hides a state the step depends on has set the model up to fail.
+    </li>
+    <li>
+      <strong>Pin and state every version, and rerun on a new one.</strong> Two releases of one tool differ
+      on four of {probeRows.length} pages.
+    </li>
+    <li>
+      <strong>Tasks to write first, in the order of what reproduced:</strong> a step that cannot work
+      in the middle of a task that can, references across a navigation, tabs that close themselves, dialogs
+      and frames from another site, drawn checkboxes, fields that listen for keys.
+    </li>
+    <li>
+      <strong>The classes that did not reproduce become steps inside long tasks</strong>, where
+      their cost is counted, and not tasks of their own.
+    </li>
+    <li>
+      <strong>Run probes from the trackers before each release.</strong> They found eight gaps in our
+      own tool in two runs, which is the bias the first findings warned about.
+    </li>
+  </ul>
+
+  <h3>Limits of the probe run</h3>
+  <ul>
+    <li>One page per failure, written by us, three attempts, one headless Linux machine.</li>
+    <li>
+      The steps are scripted. This shows what a tool does with a call, not what a model does with
+      the tool’s reply.
+    </li>
+    <li>
+      Each tool is driven through its fill action. Suitecut, Playwright MCP and agent-browser also
+      have an action that presses keys, which a model could choose.
+    </li>
+    <li>
+      A 5 s wait before refusing is each tool’s default action timeout and a design choice. It is
+      shown, not counted as a failure.
+    </li>
+    <li>
+      Three attempts do not find a rare race. The wrong click appeared once in 27 attempts over both
+      Suitecut builds.
+    </li>
+    <li>The fixed Suitecut column is source after 0.1.2 and is not released.</li>
+  </ul>
+
+  <h2 id="open">Not decided</h2>
+  <ul>
+    <li>
+      <strong>How many tasks.</strong> With 12, one task is 8 points of the score. With 60, one task is
+      under 2.
+    </li>
+    <li>
+      <strong>Which model, and how many.</strong> One model keeps the run affordable. A second, weaker
+      one would show whether a tool only works for a model that can make up for it.
+    </li>
+    <li>
+      <strong>How many plays per task.</strong> One play first, then repeats on the tasks where tools
+      differ.
+    </li>
+    <li>
+      <strong>The step budget.</strong> The agent track allows 40 commands, which a 30-step task leaves
+      little room in. WebArena-Pro reports at 50 steps.
+    </li>
+    <li>
+      <strong>Which tools.</strong> The five in EBA, or also Stagehand, which web-agent-bench includes.
+    </li>
+    <li>
+      <strong>A pass with failing pages.</strong> Whether the second version has one from the start or
+      adds it later.
+    </li>
+    <li>
+      <strong>A second outside check.</strong> REAL covers consumer sites WebArena lacks: checkout, booking,
+      mail, a calendar. Its sites are hosted by its authors, and whether they may be used for a published
+      comparison of tools was not found in its repository.
+    </li>
+    <li>
+      <strong>The map and the Wikipedia copy.</strong> Both need separate data. The outside check could
+      leave them out and say so.
+    </li>
+  </ul>
+
+  <h2 id="hosted">The benchmarks: pages that do not change</h2>
+  <p class="muted">As each project describes itself, read on {read}.</p>
+  <div class="benches">
+    {
+      hosted.map((row) => (
+        <section class="bench">
+          <div class="bench-head">
+            <h3>
+              <a href={row.href}>{row.name}</a>
+            </h3>
+            <p>{row.tasks}</p>
+          </div>
+          <dl>
+            <dt>Pages</dt>
+            <dd>{row.pages}</dd>
+            <dt>Judge</dt>
+            <dd>{row.judge}</dd>
+            <dt>Another tool</dt>
+            <dd>{row.tool}</dd>
+          </dl>
+        </section>
+      ))
+    }
+  </div>
+
+  <h2 id="live">The benchmarks: live sites</h2>
+  <div class="benches">
+    {
+      live.map((row) => (
+        <section class="bench">
+          <div class="bench-head">
+            <h3>
+              <a href={row.href}>{row.name}</a>
+            </h3>
+            <p>{row.tasks}</p>
+          </div>
+          <dl>
+            <dt>Pages</dt>
+            <dd>{row.pages}</dd>
+            <dt>Judge</dt>
+            <dd>{row.judge}</dd>
+            <dt>Another tool</dt>
+            <dd>{row.tool}</dd>
+          </dl>
+        </section>
+      ))
+    }
+  </div>
+  <p>The people who maintain these describe the same trouble we had.</p>
+  <ul>
+    <li>
+      WebVoyager’s own instructions say its time-dependent tasks, mostly on Booking and Google
+      Flights, need their dates edited by hand before each run, and that pop-ups and style changes
+      affect results.
+    </li>
+    <li>
+      Online-Mind2Web replaces tasks as sites break them: 36 were replaced on 2025-11-03 for invalid
+      tasks and sites that started showing a CAPTCHA. A score from before that date is on a
+      different task set.
+    </li>
+    <li>
+      The <a href="https://arxiv.org/abs/2504.01382">paper that introduced Online-Mind2Web</a> found that
+      an agent with nothing but a search engine finished 51% of a sample of WebVoyager tasks. Judged by
+      people on its own tasks, the best agent reached 61% and most were near 30%.
+    </li>
+    <li>
+      The <a href="https://arxiv.org/abs/2603.29020">audit of WebVoyager</a> measured one agent at 68.6%
+      where its maker had reported 87% on the original tasks.
+    </li>
+  </ul>
+  <p>
+    A live-site benchmark answers a question worth asking, whether an agent gets through the web as
+    it is today, with its walls and consent banners. It cannot answer ours, because the page is a
+    different page for each tool and each week.
+  </p>
+
+  <h2 id="other">Suites and harnesses that are not a browser task set</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>What it is</th>
+          <th>What it means for us</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          other.map((row) => (
+            <tr>
+              <td>
+                <a href={row.href}>{row.name}</a>
+              </td>
+              <td>{row.what}</td>
+              <td>{row.why}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="unchecked">What this page has not checked</h2>
+  <ul>
+    <li>None of these benchmarks has been installed or run by us.</li>
+    <li>
+      The facts come from each project’s README, documentation or paper abstract, not from a full
+      reading of every paper.
+    </li>
+    <li>
+      WebArena-Verified’s documentation does not give the size of its images, and says only that a
+      task which changes data is judged from the recorded requests. The rule per task was not read.
+    </li>
+    <li>
+      That WebArena’s tasks need a signed-in session is from knowing the benchmark, not from a page
+      read for this proposal.
+    </li>
+  </ul>
+</ArticleLayout>
+
+<style>
+  /* The fit table: one mark per need, so a row is read at a glance. */
+  .fit th[scope='row'] {
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--heading);
+    background: none;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 24px;
+    white-space: nowrap;
+    vertical-align: top;
+  }
+
+  .fit tbody tr:last-child th {
+    border-bottom: 0;
+  }
+
+  .fit .need {
+    width: 5.5rem;
+    text-align: center;
+  }
+
+  .fit td:last-child {
+    min-width: 15rem;
+    color: var(--muted);
+  }
+
+  .fit tr.ours :is(th, td) {
+    background: var(--panel);
+  }
+
+  /* On a phone a table keeps a width it can be read at and scrolls in its box. */
+  .table-scroll table {
+    min-width: 40rem;
+  }
+
+  /* The probe table: a cell that needs a comment is in full ink, the rest are quiet. */
+  .probes td {
+    font-size: 14.5px;
+    line-height: 22px;
+    vertical-align: top;
+  }
+
+  /* Eight columns: wider than the article, so it scrolls inside its frame. */
+  .table-scroll .probes:not(.said) {
+    min-width: 76rem;
+  }
+
+  .probes td.fine {
+    color: var(--muted);
+  }
+
+  .probes td.noted {
+    color: var(--heading);
+    font-weight: 500;
+  }
+
+  .probes.said td.reply {
+    color: var(--text);
+    font: 400 13px / 20px var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  /* One line per tool in the column of reports. */
+  .seen {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .seen a {
+    margin-left: 0.35rem;
+  }
+
+  .mark {
+    /* Holds the hidden word for the mark, so it scrolls with the table. */
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    vertical-align: middle;
+  }
+
+  .mark :global(.icon) {
+    width: 0.95rem;
+    height: 0.95rem;
+    stroke-width: 2.6;
+  }
+
+  .mark.yes {
+    color: var(--ledger-credit-ink);
+    background: var(--ledger-credit);
+  }
+
+  .mark.no {
+    color: var(--ledger-debit-ink);
+    background: var(--ledger-debit);
+  }
+
+  .mark.partly {
+    background: var(--marker-yellow);
+  }
+
+  .mark.partly::before {
+    content: '';
+    width: 0.6rem;
+    height: 2px;
+    background: color-mix(in srgb, var(--heading) 70%, transparent);
+  }
+
+  .mark.unknown {
+    border: 1px dashed var(--line-strong);
+  }
+
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.5rem;
+    margin: calc(var(--space-6) * -1) 0 var(--space-8);
+    padding: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 22px;
+    list-style: none;
+  }
+
+  .key li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+  }
+
+  .key li::before {
+    content: none;
+  }
+
+  /* One benchmark per row: its name and size on the left, what it is on the right. */
+  .benches {
+    margin: var(--space-6) 0 var(--space-8);
+    border-top: 1px solid var(--line);
+  }
+
+  .bench {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: 0.25rem 2rem;
+    padding: 1.1rem 0 1.2rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .bench-head h3 {
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.6rem;
+  }
+
+  .bench-head p {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: 14.5px;
+    line-height: 22px;
+  }
+
+  .bench dl {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.35rem 1rem;
+    margin: 0;
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  .bench dt {
+    color: var(--muted);
+  }
+
+  .bench dd {
+    margin: 0;
+  }
+
+  @media (max-width: 640px) {
+    .bench {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .bench dl {
+      margin-top: 0.5rem;
+    }
+  }
+</style>

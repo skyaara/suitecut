@@ -1,6 +1,7 @@
 ---
 import CodeBlock from '../../../components/CodeBlock.astro'
 import DocsLayout from '../../../layouts/DocsLayout.astro'
+import { release } from '../../../data/release.js'
 import { sitePath } from '../../../lib/paths.js'
 
 const repo = 'https://github.com/skyaara/suitecut/blob/main'
@@ -134,7 +135,8 @@ const hosts: [string, string, string, string, string][] = [
     <code>--no-</code> forms and <code>--allow-schemes</code> on
     <code>suitecut-native-control</code>; <code>--code</code> on <code>suitecut-session</code>; and <code
       >SC_SESSION_DEVTOOLS</code
-    >.
+    >. What only a later source build has says so: <a href="#files">the files root</a> and
+    <code>dialogs_end_commands</code>.
   </p>
 
   <h2 id="tool-groups">Tool groups</h2>
@@ -191,12 +193,12 @@ const hosts: [string, string, string, string, string][] = [
     <code>devtools</code> included, as it did before groups existed.
   </p>
   <p>
-    Some tools are in no group and come only with <code>all</code>, or with JSON lines without
-    <code>--tools</code>: <code>command</code>, which sends an engine command of any family and so
-    reaches what <code>submit</code> does; <code>bidi</code>, which calls a Firefox WebDriver BiDi
-    method; and the driver's one-action tools such as <code>click</code>,
-    <code>fill</code>, <code>snapshot</code>, <code>screenshot</code> and <code>dialog</code>, whose
-    work <code>act</code> and <code>observe</code> do.
+    Some tools come only with <code>all</code>, or with JSON lines without <code>--tools</code>:
+    <code>command</code>, which sends an engine command of any family and so reaches what
+    <code>submit</code> does, and <code>bidi</code>, which calls a Firefox WebDriver BiDi method,
+    are in no group; core's one-action tools such as <code>click</code>, <code>fill</code>,
+    <code>snapshot</code>, <code>screenshot</code> and <code>dialog</code>, whose work
+    <code>act</code> and <code>observe</code> do, are published only then.
   </p>
   <ul class="ui-rows">
     <li>
@@ -260,7 +262,8 @@ const hosts: [string, string, string, string, string][] = [
   <p>
     Groups decide what an agent is offered and what it may call. They aren't a sandbox:
     <code>navigate</code> goes to any site, <code>upload</code> gives a page any local file the agent
-    names, and what a page says is untrusted. Give an agent only a profile you would trust it with.
+    names (after 0.1.2, any in its <a href="#files">files root</a>), and what a page says is
+    untrusted. Give an agent only a profile you would trust it with.
   </p>
   <p>
     <code>navigate</code>, and <code>pages</code> when it opens a tab, open only allowed URL schemes.
@@ -269,7 +272,8 @@ const hosts: [string, string, string, string, string][] = [
     <code>file</code> to let an agent open local files. A C++ program's
     <code>AgentDriver</code> opens any scheme until it calls
     <code>AgentDriver::set_url_schemes</code>. The check is on the URL the agent passes, not on
-    where a page goes afterwards.
+    where a page goes afterwards. In {release.version}, <code>--allow-schemes</code> given to a named
+    session that is already running is ignored; close the session and start it again.
   </p>
   <CodeBlock label="Terminal" lang="bash" code={cliGroups} />
   <p>
@@ -278,6 +282,50 @@ const hosts: [string, string, string, string, string][] = [
     <code>wait</code>, and can't be combined with <code>--tools</code>. With <code>--code</code>
     the agent gets one tool that runs scripts, and the scripts can call only the tools of the chosen groups.
     An empty <code>--tools</code> value is refused.
+  </p>
+
+  <h2 id="files">An agent's files</h2>
+  <p>
+    In 0.1.2 an agent names any path its user can read or write. In the source after 0.1.2 every
+    file an agent names is in one directory, its files root: uploads, downloads, recordings, traces,
+    profiles, screenshots and compared images. A relative path is taken there. A path outside it,
+    with
+    <code>..</code>, through a symbolic link, or over a file that exists is refused, and so are
+    <code>ffmpegPath</code> and <code>ffprobePath</code>, which only the host names.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Agent</th>
+          <th>Files root by default</th>
+          <th>Another, or none</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>A shared session's agent connections</td>
+          <td><code>NAME.files</code> beside the session's socket</td>
+          <td><code>suitecut-session --files-root DIR</code></td>
+        </tr>
+        <tr>
+          <td><code>suitecut-native-control --mcp</code></td>
+          <td><code>mcp.files</code> in the session directory</td>
+          <td><code>--files-root DIR</code> or <code>off</code></td>
+        </tr>
+        <tr>
+          <td>A named command-line session</td>
+          <td><code>NAME.files</code> in the session directory, <code>--output</code> included</td>
+          <td><code>open --files-root DIR</code> or <code>off</code>, only when it starts</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    A shared session's host connections and JSON lines name files anywhere, as before. The raw
+    tools, which are the <code>devtools</code> group, <code>command</code> and <code>bidi</code>,
+    are not held to the root. An agent that can itself run <code>open --files-root off</code> can lift
+    it, so a host that must hold one opens the session for the agent.
   </p>
 
   <h2 id="devtools">Raw protocol access</h2>
@@ -536,7 +584,9 @@ const hosts: [string, string, string, string, string][] = [
   <p>
     A HAR recording holds response bodies unless it is started with <code>content</code> set to
     <code>omit</code>; <code>embed</code> is the default. Cookie and storage snapshots from the
-    <code>state</code> tools are plain JSON; nothing encrypts them unless the host does.
+    <code>state</code> tools are plain JSON; nothing encrypts them unless the host does. In
+    {release.version} a HAR or trace still holds response bodies when the session was started with response
+    bodies off.
   </p>
 
   <h2 id="headers">Headers and credentials a host sets</h2>
@@ -610,7 +660,8 @@ const hosts: [string, string, string, string, string][] = [
     <li>
       <code>dialogs_end_commands</code>
       <span class="ui-detail"
-        >With <code>hold_dialogs</code>: a click, read or wait fails with the code
+        >In the source after 0.1.2. With <code>hold_dialogs</code>: a click, read or wait fails with
+        the code
         <code>dialogOpen</code> as a dialog opens, instead of waiting for its answer. For a program that
         does one thing at a time. Off in the SDK, where another thread may answer;
         <code>suitecut-native-control</code> turns it on.</span

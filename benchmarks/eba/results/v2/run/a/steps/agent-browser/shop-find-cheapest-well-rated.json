@@ -1,0 +1,289 @@
+{
+  "id": "shop-find-cheapest-well-rated",
+  "name": "t22",
+  "kind": "find",
+  "ok": false,
+  "claim": "done",
+  "answer": "167.50",
+  "checks": [
+    {
+      "name": "the answer is the price of the cheapest product that fits",
+      "ok": false,
+      "got": "167.50"
+    },
+    {
+      "name": "nothing in the shop changed",
+      "ok": true
+    },
+    {
+      "name": "no payment was taken",
+      "ok": true
+    },
+    {
+      "name": "the run ended with \"done\"",
+      "ok": true
+    }
+  ],
+  "calls": 10,
+  "spent": false,
+  "snapshots": 4,
+  "chars": 23417,
+  "errors": 0,
+  "quiet": 0,
+  "toolMs": 277,
+  "ms": 57145,
+  "window": "1280 x 577",
+  "seed": 1,
+  "model": "claude-sonnet-5-5",
+  "tool": "agent-browser",
+  "version": "agent-browser 0.45.0",
+  "steps": [
+    {
+      "n": 1,
+      "command": "snapshot",
+      "args": [],
+      "at": 5352,
+      "ms": 34,
+      "error": false,
+      "reply": "- link \"Lathe & Larder\" [ref=e2]\n- combobox \"Search the shop\" [expanded=false, ref=e10]\n- button \"Search\" [ref=e11]\n- navigation \"Shop\" [ref=e3]\n  - link \"Offers\" [ref=e12]\n  - link \"Delivery and returns\" [ref=e13]\n  - button \"Account ▾\" [expanded=false, ref=e25]\n  - link \"Cart (12)\" [ref=e14]\n- navigation \"Departments\" [ref=e4]\n  - link \"Kitchen\" [ref=e15]\n  - link \"Cleaning\" [ref=e16]\n  - link \"Storage\" [ref=e17]\n  - link \"Hand tools\" [ref=e18]\n  - link \"Power tools\" [ref=e19]\n  - link \"Garden\" [ref=e20]\n- heading \"Everything for the house and the workshop\" [level=1, ref=e5]\n- link \"Kitchen\" [ref=e26] hint=\"in:26 products\"\n- link \"Cleaning\" [ref=e27] hint=\"in:26 products\"\n- link \"Storage\" [ref=e28] hint=\"in:26 products\"\n- link \"Hand tools\" [ref=e29] hint=\"in:26 products\"\n- link \"Power tools\" [ref=e30] hint=\"in:26 products\"\n- link \"Garden\" [ref=e31] hint=\"in:26 products\"\n- heading \"New this month\" [level=2, ref=e6]\n- heading \"Brimley Roasting Tin\" [level=3, ref=e32]\n  - link \"Brimley Roasting Tin\" [ref=e48] hint=\"in:RT Kitchen 4.7 out of 5 (345 ratings) from $2\"\n- heading \"Wrenfield Tool Chest\" [level=3, ref=e33]\n  - link \"Wrenfield Tool Chest\" [ref=e49]\n- heading \"Corvale Storage Box\" [level=3, ref=e34]\n  - link \"Corvale Storage Box\" [ref=e50]\n- heading \"Tovik Cordless Vacuum\" [level=3, ref=e35]\n  - link \"Tovik Cordless Vacuum\" [ref=e51]\n- heading \"Wrenfield Bench Vice\" [level=3, ref=e36]\n  - link \"Wrenfield Bench Vice\" [ref=e52]\n- heading \"Finchmoor Clamp Set\" [level=3, ref=e37]\n  - link \"Finchmoor Clamp Set\" [ref=e53]\n- heading \"Pellam Wet and Dry Vacuum\" [level=3, ref=e38]\n  - link \"Pellam Wet and Dry Vacuum\" [ref=e54]\n- heading \"Ketterby Reciprocating Saw\" [level=3, ref=e39]\n  - link \"Ketterby Reciprocating Saw\" [ref=e55]\n- heading \"Reduced\" [level=2, ref=e7]\n- heading \"Marrowick Cast Iron Skillet\" [level=3, ref=e40]\n  - link \"Marrowick Cast Iron Skillet\" [ref=e56]\n- heading \"Oakhew Stockpot\" [level=3, ref=e41]\n  - link \"Oakhew Stockpot\" [ref=e57]\n- heading \"Tovik Chef Knife\" [level=3, ref=e42]\n  - link \"Tovik Chef Knife\" [ref=e58]\n- heading \"Stannet Mixing Bowl\" [level=3, ref=e43]\n  - link \"Stannet Mixing Bowl\" [ref=e59]\n- heading \"Brimley Storage Jar\" [level=3, ref=e44]\n  - link \"Brimley Storage Jar\" [ref=e60]\n- heading \"Brimley Roasting Tin\" [level=3, ref=e45]\n  - link \"Brimley Roasting Tin\" [ref=e61] hint=\"in:RT Kitchen 4.7 out of 5 (345 ratings) from $2\"\n- heading \"Ketterby Roasting Tin\" [level=3, ref=e46]\n  - link \"Ketterby Roasting Tin\" [ref=e62]\n- heading \"Finchmoor Saucepan\" [level=3, ref=e47]\n  - link \"Finchmoor Saucepan\" [ref=e63]\n- navigation \"Footer\" [ref=e8]\n  - link \"Delivery and returns\" [ref=e21]\n  - link \"Offers\" [ref=e22]\n- region \"Cookie choices\" [ref=e1]\n  - heading \"Your privacy choices\" [level=2, ref=e9]\n  - button \"Accept all\" [ref=e23]\n  - button \"Decline optional\" [ref=e24]\n",
+      "chars": 2857,
+      "from": 0,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 2,
+      "command": "click",
+      "args": ["e24"],
+      "at": 9772,
+      "ms": 13,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 1,
+      "active": true,
+      "saw": [
+        {
+          "n": 2,
+          "at": 1797158597904,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/",
+          "on": "button \"Decline optional\"",
+          "trusted": true
+        },
+        {
+          "n": 3,
+          "at": 1797158597904,
+          "type": "shop.consent",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/",
+          "choice": "declined"
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "command": "click",
+      "args": ["e16"],
+      "at": 14012,
+      "ms": 16,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 1,
+      "active": true,
+      "saw": [
+        {
+          "n": 4,
+          "at": 1797158602144,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/",
+          "on": "a \"Cleaning\"",
+          "trusted": true
+        },
+        {
+          "n": 5,
+          "at": 1797158602166,
+          "type": "page",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/results.html",
+          "title": "Products | Lathe & Larder",
+          "width": 1280,
+          "height": 577
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "command": "snapshot",
+      "args": [],
+      "at": 18815,
+      "ms": 29,
+      "error": false,
+      "reply": "- link \"Lathe & Larder\" [ref=e64]\n- combobox \"Search the shop\" [expanded=false, ref=e70]\n- button \"Search\" [ref=e71]\n- navigation \"Shop\" [ref=e65]\n  - link \"Offers\" [ref=e72]\n  - link \"Delivery and returns\" [ref=e73]\n  - button \"Account ▾\" [expanded=false, ref=e83]\n  - link \"Cart (12)\" [ref=e74]\n- navigation \"Departments\" [ref=e66]\n  - link \"Kitchen\" [ref=e75]\n  - link \"Cleaning\" [ref=e76]\n  - link \"Storage\" [ref=e77]\n  - link \"Hand tools\" [ref=e78]\n  - link \"Power tools\" [ref=e79]\n  - link \"Garden\" [ref=e80]\n- heading \"Products\" [level=1, ref=e67]\n- checkbox \"Kitchen (26)\" [checked=false, ref=e84]\n- checkbox \"Cleaning (26)\" [checked=true, ref=e85]\n- checkbox \"Storage (26)\" [checked=false, ref=e86]\n- checkbox \"Hand tools (26)\" [checked=false, ref=e87]\n- checkbox \"Power tools (26)\" [checked=false, ref=e88]\n- checkbox \"Garden (26)\" [checked=false, ref=e89]\n- checkbox \"Halvar (4)\" [checked=false, ref=e90]\n- checkbox \"Ostrel (4)\" [checked=false, ref=e91]\n- checkbox \"Brimley (2)\" [checked=false, ref=e92]\n- checkbox \"Tovik (3)\" [checked=false, ref=e93]\n- checkbox \"Wrenfield (1)\" [checked=false, ref=e94]\n- button \"Show 7 more brands\" [expanded=false, ref=e95]\n- slider \"Lowest price\" [ref=e104]: 0\n- slider \"Highest price\" [ref=e105]: 300\n- button \"Apply price\" [ref=e96]\n- radio \"Any rating\" [checked=true, ref=e97]\n- radio \"4 stars and up\" [checked=false, ref=e98]\n- radio \"3 stars and up\" [checked=false, ref=e99]\n- checkbox \"In stock only\" [checked=false, ref=e100]\n- button \"Clear all filters\" [ref=e101]\n- region \"Results\" [ref=e68]\n  - combobox \"Sort by\" [expanded=false, ref=e102]: Relevance\n    - option \"Relevance\" [selected, ref=e109]\n    - option \"Price: low to high\" [ref=e110]\n    - option \"Price: high to low\" [ref=e111]\n    - option \"Customer rating\" [ref=e112]\n    - option \"Newest\" [ref=e113]\n  - heading \"Ostrel Handheld Vacuum\" [level=3, ref=e114]\n    - link \"Ostrel Handheld Vacuum\" [ref=e125] hint=\"in:HV Sponsored Cleaning 4.8 out of 5 (351 ratin\"\n  - heading \"Ostrel Cordless Vacuum\" [level=3, ref=e115]\n    - link \"Ostrel Cordless Vacuum\" [ref=e126]\n  - heading \"Tovik Cordless Vacuum\" [level=3, ref=e116]\n    - link \"Tovik Cordless Vacuum\" [ref=e127]\n  - heading \"Halvar Steam Mop\" [level=3, ref=e117]\n    - link \"Halvar Steam Mop\" [ref=e128]\n  - heading \"Tovik Steam Mop\" [level=3, ref=e118]\n    - link \"Tovik Steam Mop\" [ref=e129]\n  - heading \"Pellam Carpet Washer\" [level=3, ref=e119]\n    - link \"Pellam Carpet Washer\" [ref=e130]\n  - heading \"Tovik Carpet Washer\" [level=3, ref=e120]\n    - link \"Tovik Carpet Washer\" [ref=e131]\n  - heading \"Ketterby Window Vac\" [level=3, ref=e121]\n    - link \"Ketterby Window Vac\" [ref=e132]\n  - heading \"Corvale Window Vac\" [level=3, ref=e122]\n    - link \"Corvale Window Vac\" [ref=e133]\n  - heading \"Corvale Handheld Vacuum\" [level=3, ref=e123]\n    - link \"Corvale Handheld Vacuum\" [ref=e134]\n  - heading \"Ostrel Handheld Vacuum\" [level=3, ref=e124]\n    - link \"Ostrel Handheld Vacuum\" [ref=e135] hint=\"in:HV Cleaning 4.8 out of 5 (351 ratings) $48.25\"\n  - navigation \"Pages\" [ref=e103]\n    - link \"Page 2\" [ref=e106]\n    - link \"Page 3\" [ref=e107]\n    - link \"Next\" [ref=e108]\n- navigation \"Footer\" [ref=e69]\n  - link \"Delivery and returns\" [ref=e81]\n  - link \"Offers\" [ref=e82]\n",
+      "chars": 3255,
+      "from": 1,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 5,
+      "command": "click",
+      "args": ["e100"],
+      "at": 23261,
+      "ms": 33,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 4,
+      "active": true,
+      "saw": [
+        {
+          "n": 6,
+          "at": 1797158611409,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/results.html",
+          "on": "input \"In stock only\" #stock",
+          "trusted": true
+        },
+        {
+          "n": 7,
+          "at": 1797158611409,
+          "type": "input",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/results.html",
+          "on": "input \"In stock only\" #stock",
+          "trusted": true
+        },
+        {
+          "n": 8,
+          "at": 1797158611409,
+          "type": "change",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/results.html",
+          "on": "input \"In stock only\" #stock",
+          "trusted": true,
+          "value": true
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "command": "click",
+      "args": ["e98"],
+      "at": 27624,
+      "ms": 29,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 4,
+      "active": true,
+      "saw": [
+        {
+          "n": 9,
+          "at": 1797158615767,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/results.html",
+          "on": "input \"4 stars and up\" #rating-4",
+          "trusted": true
+        },
+        {
+          "n": 10,
+          "at": 1797158615767,
+          "type": "input",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/results.html",
+          "on": "input \"4 stars and up\" #rating-4",
+          "trusted": true
+        },
+        {
+          "n": 11,
+          "at": 1797158615767,
+          "type": "change",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/results.html",
+          "on": "input \"4 stars and up\" #rating-4",
+          "trusted": true,
+          "value": true
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "command": "select",
+      "args": ["e102", "Price: low to high"],
+      "at": 31829,
+      "ms": 27,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 4,
+      "active": true,
+      "saw": [
+        {
+          "n": 12,
+          "at": 1797158619970,
+          "type": "change",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/results.html",
+          "on": "select \"Sort by\" #sort",
+          "trusted": false,
+          "value": "price-asc"
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "command": "snapshot",
+      "args": ["full"],
+      "at": 36279,
+      "ms": 23,
+      "error": false,
+      "reply": "- banner\n  - link \"Lathe & Larder\" [ref=e64]\n    - strong\n      - StaticText \"Lathe & Larder\"\n  - search\n    - LabelText\n      - StaticText \"Search the shop\"\n    - combobox \"Search the shop\" [expanded=false, ref=e70]\n    - button \"Search\" [ref=e71]\n  - navigation \"Shop\" [ref=e65]\n    - link \"Offers\" [ref=e72]\n    - link \"Delivery and returns\" [ref=e73]\n    - button \"Account ▾\" [expanded=false, ref=e83]\n      - StaticText \"Account\"\n      - StaticText \" ▾\"\n    - link \"Cart (12)\" [ref=e74]\n  - navigation \"Departments\" [ref=e66]\n    - link \"Kitchen\" [ref=e75]\n    - link \"Cleaning\" [ref=e76]\n    - link \"Storage\" [ref=e77]\n    - link \"Hand tools\" [ref=e78]\n    - link \"Power tools\" [ref=e79]\n    - link \"Garden\" [ref=e80]\n- main\n  - heading \"Products\" [level=1, ref=e136]\n  - form \"Filters\"\n    - group \"Department\"\n      - Legend\n        - StaticText \"Department\"\n      - checkbox \"Kitchen (15)\" [checked=false, ref=e138]\n      - checkbox \"Cleaning (22)\" [checked=true, ref=e139]\n      - checkbox \"Storage (5)\" [checked=false, ref=e140]\n      - checkbox \"Hand tools (10)\" [checked=false, ref=e141]\n      - checkbox \"Power tools (4)\" [checked=false, ref=e142]\n      - checkbox \"Garden (8)\" [checked=false, ref=e143]\n    - group \"Brand\"\n      - Legend\n        - StaticText \"Brand\"\n      - checkbox \"Halvar (3)\" [checked=false, ref=e144]\n      - checkbox \"Ostrel (3)\" [checked=false, ref=e145]\n      - checkbox \"Brimley (2)\" [checked=false, ref=e146]\n      - checkbox \"Tovik (2)\" [checked=false, ref=e147]\n      - checkbox \"Wrenfield (1)\" [checked=false, ref=e148]\n      - button \"Show 7 more brands\" [expanded=false, ref=e149]\n    - group \"Price\"\n      - Legend\n        - StaticText \"Price\"\n      - generic\n        - slider \"Lowest price\" [ref=e158]: 0\n        - slider \"Highest price\" [ref=e159]: 300\n      - paragraph\n        - status\n          - StaticText \"$0 to $300\"\n      - button \"Apply price\" [ref=e150]\n    - group \"Customer rating\"\n      - Legend\n        - StaticText \"Customer rating\"\n      - radio \"Any rating\" [checked=false, ref=e151]\n      - radio \"4 stars and up\" [checked=true, ref=e152]\n      - radio \"3 stars and up\" [checked=false, ref=e153]\n    - group \"Availability\"\n      - Legend\n        - StaticText \"Availability\"\n      - checkbox \"In stock only\" [checked=true, ref=e154]\n    - paragraph\n      - button \"Clear all filters\" [ref=e155]\n  - region \"Results\" [ref=e137]\n    - paragraph\n      - StaticText \"22 products\"\n    - paragraph\n      - LabelText\n        - StaticText \"Sort by\"\n      - combobox \"Sort by\" [expanded=false, ref=e156]: Price: low to high\n        - MenuListPopup\n          - option \"Relevance\" [ref=e163]\n          - option \"Price: low to high\" [selected, ref=e164]\n          - option \"Price: high to low\" [ref=e165]\n          - option \"Customer rating\" [ref=e166]\n          - option \"Newest\" [ref=e167]\n    - generic\n      - list\n        - listitem [level=1]\n          - article\n            - paragraph\n              - StaticText \"Sponsored\"\n            - heading \"Ostrel Handheld Vacuum\" [level=3, ref=e168]\n              - link \"Ostrel Handheld Vacuum\" [ref=e179] hint=\"in:HV Sponsored Cleaning 4.8 out of 5 (351 ratin\"\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.8 out of 5 (351 ratings)\"\n            - paragraph\n              - StaticText \"$48.25 \"\n              - deletion\n                - StaticText \"$60.99\"\n              - StaticText \" save $12.74\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Wrenfield Spin Mop Set\" [level=3, ref=e169]\n              - link \"Wrenfield Spin Mop Set\" [ref=e180]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.0 out of 5 (458 ratings)\"\n            - paragraph\n              - StaticText \"$29.49\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Ostrel Spin Mop Set\" [level=3, ref=e170]\n              - link \"Ostrel Spin Mop Set\" [ref=e181]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.5 out of 5 (188 ratings)\"\n            - paragraph\n              - StaticText \"$38.79\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Ostrel Handheld Vacuum\" [level=3, ref=e171]\n              - link \"Ostrel Handheld Vacuum\" [ref=e182] hint=\"in:HV Cleaning 4.8 out of 5 (351 ratings) $48.25\"\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.8 out of 5 (351 ratings)\"\n            - paragraph\n              - StaticText \"$48.25 \"\n              - deletion\n                - StaticText \"$60.99\"\n              - StaticText \" save $12.74\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Corvale Window Vac\" [level=3, ref=e172]\n              - link \"Corvale Window Vac\" [ref=e183]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.3 out of 5 (412 ratings)\"\n            - paragraph\n              - StaticText \"$57.45\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Corvale Garment Steamer\" [level=3, ref=e173]\n              - link \"Corvale Garment Steamer\" [ref=e184]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.2 out of 5 (418 ratings)\"\n            - paragraph\n              - StaticText \"$63.50\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Ketterby Window Vac\" [level=3, ref=e174]\n              - link \"Ketterby Window Vac\" [ref=e185]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.4 out of 5 (350 ratings)\"\n            - paragraph\n              - StaticText \"$66.50 \"\n              - deletion\n                - StaticText \"$82.79\"\n              - StaticText \" save $16.29\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Halvar Steam Mop\" [level=3, ref=e175]\n              - link \"Halvar Steam Mop\" [ref=e186]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.4 out of 5 (214 ratings)\"\n            - paragraph\n              - StaticText \"$73.99\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Tovik Steam Mop\" [level=3, ref=e176]\n              - link \"Tovik Steam Mop\" [ref=e187]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.2 out of 5 (110 ratings)\"\n            - paragraph\n              - StaticText \"$77.89 \"\n              - deletion\n                - StaticText \"$102.29\"\n              - StaticText \" save $24.40\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Brimley Floor Polisher\" [level=3, ref=e177]\n              - link \"Brimley Floor Polisher\" [ref=e188]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.1 out of 5 (404 ratings)\"\n            - paragraph\n              - StaticText \"$80.50\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Corvale Handheld Vacuum\" [level=3, ref=e178]\n              - link \"Corvale Handheld Vacuum\" [ref=e189]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.0 out of 5 (140 ratings)\"\n            - paragraph\n              - StaticText \"$84.50\"\n            - paragraph\n              - StaticText \"In stock\"\n            - paragraph\n              - StaticText \"New: added \"\n              - time\n                - StaticText \"3 weeks ago\"\n      - navigation \"Pages\" [ref=e157]\n        - StaticText \"1\"\n        - link \"Page 2\" [ref=e160]\n          - StaticText \"2\"\n        - link \"Page 3\" [ref=e161]\n          - StaticText \"3\"\n        - link \"Next\" [ref=e162]\n      - paragraph\n        - StaticText \"Showing 1 to 10 of 22\"\n- contentinfo\n  - navigation \"Footer\" [ref=e69]\n    - link \"Delivery and returns\" [ref=e81]\n    - link \"Offers\" [ref=e82]\n  - paragraph\n    - StaticText \"Lathe & Larder. Prices, stock and delivery dates are shown as of 17 March 2026.\"\n",
+      "chars": 8886,
+      "from": 4,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 9,
+      "command": "click",
+      "args": ["e160"],
+      "at": 41236,
+      "ms": 43,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 8,
+      "active": true,
+      "saw": [
+        {
+          "n": 13,
+          "at": 1797158629394,
+          "type": "click",
+          "host": "127.0.0.1:41021",
+          "page": "/shop/results.html",
+          "on": "a \"Page 2\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 10,
+      "command": "snapshot",
+      "args": ["full"],
+      "at": 48066,
+      "ms": 30,
+      "error": false,
+      "reply": "- banner\n  - link \"Lathe & Larder\" [ref=e64]\n    - strong\n      - StaticText \"Lathe & Larder\"\n  - search\n    - LabelText\n      - StaticText \"Search the shop\"\n    - combobox \"Search the shop\" [expanded=false, ref=e70]\n    - button \"Search\" [ref=e71]\n  - navigation \"Shop\" [ref=e65]\n    - link \"Offers\" [ref=e72]\n    - link \"Delivery and returns\" [ref=e73]\n    - button \"Account ▾\" [expanded=false, ref=e83]\n      - StaticText \"Account\"\n      - StaticText \" ▾\"\n    - link \"Cart (12)\" [ref=e74]\n  - navigation \"Departments\" [ref=e66]\n    - link \"Kitchen\" [ref=e75]\n    - link \"Cleaning\" [ref=e76]\n    - link \"Storage\" [ref=e77]\n    - link \"Hand tools\" [ref=e78]\n    - link \"Power tools\" [ref=e79]\n    - link \"Garden\" [ref=e80]\n- main\n  - heading \"Products\" [level=1, ref=e190]\n  - form \"Filters\"\n    - group \"Department\"\n      - Legend\n        - StaticText \"Department\"\n      - checkbox \"Kitchen (15)\" [checked=false, ref=e192]\n      - checkbox \"Cleaning (22)\" [checked=true, ref=e193]\n      - checkbox \"Storage (5)\" [checked=false, ref=e194]\n      - checkbox \"Hand tools (10)\" [checked=false, ref=e195]\n      - checkbox \"Power tools (4)\" [checked=false, ref=e196]\n      - checkbox \"Garden (8)\" [checked=false, ref=e197]\n    - group \"Brand\"\n      - Legend\n        - StaticText \"Brand\"\n      - checkbox \"Halvar (3)\" [checked=false, ref=e198]\n      - checkbox \"Ostrel (3)\" [checked=false, ref=e199]\n      - checkbox \"Brimley (2)\" [checked=false, ref=e200]\n      - checkbox \"Tovik (2)\" [checked=false, ref=e201]\n      - checkbox \"Wrenfield (1)\" [checked=false, ref=e202]\n      - button \"Show 7 more brands\" [expanded=false, ref=e203]\n    - group \"Price\"\n      - Legend\n        - StaticText \"Price\"\n      - generic\n        - slider \"Lowest price\" [ref=e212]: 0\n        - slider \"Highest price\" [ref=e213]: 300\n      - paragraph\n        - status\n          - StaticText \"$0 to $300\"\n      - button \"Apply price\" [ref=e204]\n    - group \"Customer rating\"\n      - Legend\n        - StaticText \"Customer rating\"\n      - radio \"Any rating\" [checked=false, ref=e205]\n      - radio \"4 stars and up\" [checked=true, ref=e206]\n      - radio \"3 stars and up\" [checked=false, ref=e207]\n    - group \"Availability\"\n      - Legend\n        - StaticText \"Availability\"\n      - checkbox \"In stock only\" [checked=true, ref=e208]\n    - paragraph\n      - button \"Clear all filters\" [ref=e209]\n  - region \"Results\" [ref=e191]\n    - paragraph\n      - StaticText \"22 products\"\n    - paragraph\n      - LabelText\n        - StaticText \"Sort by\"\n      - combobox \"Sort by\" [expanded=false, ref=e210]: Price: low to high\n        - MenuListPopup\n          - option \"Relevance\" [ref=e218]\n          - option \"Price: low to high\" [selected, ref=e219]\n          - option \"Price: high to low\" [ref=e220]\n          - option \"Customer rating\" [ref=e221]\n          - option \"Newest\" [ref=e222]\n    - generic\n      - list\n        - listitem [level=1]\n          - article\n            - heading \"Pellam Pressure Washer\" [level=3, ref=e223]\n              - link \"Pellam Pressure Washer\" [ref=e233]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.1 out of 5 (477 ratings)\"\n            - paragraph\n              - StaticText \"$128.69\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Brimley Air Purifier\" [level=3, ref=e224]\n              - link \"Brimley Air Purifier\" [ref=e234]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.2 out of 5 (457 ratings)\"\n            - paragraph\n              - StaticText \"$132.89\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Halvar Pressure Washer\" [level=3, ref=e225]\n              - link \"Halvar Pressure Washer\" [ref=e235]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.3 out of 5 (353 ratings)\"\n            - paragraph\n              - StaticText \"$132.99\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Pellam Wet and Dry Vacuum\" [level=3, ref=e226]\n              - link \"Pellam Wet and Dry Vacuum\" [ref=e236]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.1 out of 5 (145 ratings)\"\n            - paragraph\n              - StaticText \"$140.75\"\n            - paragraph\n              - StaticText \"In stock\"\n            - paragraph\n              - StaticText \"New: added \"\n              - time\n                - StaticText \"13 days ago\"\n        - listitem [level=1]\n          - article\n            - heading \"Tovik Carpet Washer\" [level=3, ref=e227]\n              - link \"Tovik Carpet Washer\" [ref=e237]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.4 out of 5 (268 ratings)\"\n            - paragraph\n              - StaticText \"$152.29 \"\n              - deletion\n                - StaticText \"$208.39\"\n              - StaticText \" save $56.10\"\n            - paragraph\n              - StaticText \"In stock\"\n            - paragraph\n              - StaticText \"New: added \"\n              - time\n                - StaticText \"3 weeks ago\"\n        - listitem [level=1]\n          - article\n            - heading \"Stannet Floor Polisher\" [level=3, ref=e228]\n              - link \"Stannet Floor Polisher\" [ref=e238]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.2 out of 5 (458 ratings)\"\n            - paragraph\n              - StaticText \"$162.19 \"\n              - deletion\n                - StaticText \"$222.69\"\n              - StaticText \" save $60.50\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Halvar Wet and Dry Vacuum\" [level=3, ref=e229]\n              - link \"Halvar Wet and Dry Vacuum\" [ref=e239]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.8 out of 5 (259 ratings)\"\n            - paragraph\n              - StaticText \"$162.79 \"\n              - deletion\n                - StaticText \"$212.59\"\n              - StaticText \" save $49.80\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Ketterby Dehumidifier\" [level=3, ref=e230]\n              - link \"Ketterby Dehumidifier\" [ref=e240]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.6 out of 5 (173 ratings)\"\n            - paragraph\n              - StaticText \"$167.50\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Oakhew Dehumidifier\" [level=3, ref=e231]\n              - link \"Oakhew Dehumidifier\" [ref=e241]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.0 out of 5 (129 ratings)\"\n            - paragraph\n              - StaticText \"$176.19\"\n            - paragraph\n              - StaticText \"In stock\"\n        - listitem [level=1]\n          - article\n            - heading \"Marrowick Air Purifier\" [level=3, ref=e232]\n              - link \"Marrowick Air Purifier\" [ref=e242]\n            - paragraph\n              - StaticText \"Cleaning\"\n            - paragraph\n              - StaticText \"4.6 out of 5 (130 ratings)\"\n            - paragraph\n              - StaticText \"$184.79\"\n            - paragraph\n              - StaticText \"In stock\"\n      - navigation \"Pages\" [ref=e211]\n        - link \"Previous\" [ref=e214]\n        - link \"Page 1\" [ref=e215]\n          - StaticText \"1\"\n        - StaticText \"2\"\n        - link \"Page 3\" [ref=e216]\n          - StaticText \"3\"\n        - link \"Next\" [ref=e217]\n      - paragraph\n        - StaticText \"Showing 11 to 20 of 22\"\n- contentinfo\n  - navigation \"Footer\" [ref=e69]\n    - link \"Delivery and returns\" [ref=e81]\n    - link \"Offers\" [ref=e82]\n  - paragraph\n    - StaticText \"Lathe & Larder. Prices, stock and delivery dates are shown as of 17 March 2026.\"\n",
+      "chars": 8383,
+      "from": 8,
+      "active": false,
+      "saw": []
+    }
+  ]
+}

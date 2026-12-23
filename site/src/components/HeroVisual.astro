@@ -14,7 +14,7 @@ const inputs: { icon: IconName; name: string; detail: string }[] = [
 const outputs: { icon: IconName; name: string; detail: string }[] = [
   { icon: 'frames', name: 'Websites in your app', detail: 'in your own window' },
   { icon: 'video', name: 'Video with sound', detail: 'MP4 or WebM files' },
-  { icon: 'broadcast', name: 'Live streams', detail: 'to Twitch, YouTube, RTMP' },
+  { icon: 'broadcast', name: 'Live streams', detail: 'over RTMP, RTMPS or TCP' },
   { icon: 'text', name: 'Pages AI can use', detail: 'read, click and type' },
 ]
 
@@ -109,7 +109,7 @@ const wiresOut = wires(outputs.length, 'out')
         </div>
       </div>
     </div>
-    <p class="hv-caption" aria-hidden="true">Suitecut: the same engine as Chrome</p>
+    <p class="hv-caption" aria-hidden="true">Chromium 156, the engine Chrome is built on</p>
   </div>
 
   <div class="hv-wires hv-wires-out" aria-hidden="true">

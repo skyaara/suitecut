@@ -59,6 +59,8 @@ interface ExplorerData {
   links: LinkData[]
   views: ViewData[]
   files: string[]
+  /** As sent: each file as its folder's number in `folders` and its name. */
+  folders?: string[]
   icons: { names: string[]; files: number[]; folders: Record<string, [number, number]> }
   world: { width: number; height: number }
 }
@@ -200,6 +202,11 @@ async function highlight(code: string, lang: string): Promise<string> {
 
 const fetched = new Map<string, Promise<string>>()
 
+/** Starts loading the highlighter and a language's grammar, so a file opens without waiting. */
+function warm(lang: string): void {
+  void highlight('', lang).catch(() => undefined)
+}
+
 // ---- The tree of every file ----
 interface Folder {
   path: string
@@ -237,7 +244,22 @@ export function mountExplorer(): (() => void) | undefined {
   const root = document.querySelector<HTMLElement>('[data-explorer]')
   const source = document.getElementById('explorer-data')
   if (!root || !source?.textContent) return undefined
-  const data = JSON.parse(source.textContent) as ExplorerData
+  const sent = JSON.parse(source.textContent) as Omit<ExplorerData, 'files' | 'parts'> & {
+    folders: string[]
+    files: [number, string][]
+    parts: (Omit<PartData, 'files'> & { files: number[] })[]
+  }
+  const files = sent.files.map(([folder, name]) =>
+    sent.folders[folder] ? `${sent.folders[folder]}/${name}` : name,
+  )
+  const data: ExplorerData = {
+    ...sent,
+    files,
+    parts: sent.parts.map((part) => ({
+      ...part,
+      files: part.files.map((index) => files[index] ?? '').filter(Boolean),
+    })),
+  }
   const shell: HTMLElement = root
   const iconByFile = new Map(
     data.files.map((path, i) => [path, data.icons.names[data.icons.files[i] ?? -1] ?? 'file']),
@@ -765,6 +787,38 @@ export function mountExplorer(): (() => void) | undefined {
     return best?.part
   }
 
+  /** A file's text from GitHub, fetched once. */
+  const load = (path: string): Promise<string> => {
+    let request = fetched.get(path)
+    if (!request) {
+      const raw = `https://raw.githubusercontent.com/${data.repo.replace('https://github.com/', '')}/main/${path
+        .split('/')
+        .map(encodeURIComponent)
+        .join('/')}`
+      request = fetch(raw).then((response) => {
+        if (!response.ok) throw new Error(String(response.status))
+        return response.text()
+      })
+      request.catch(() => fetched.delete(path))
+      fetched.set(path, request)
+    }
+    return request
+  }
+
+  // A file row under the pointer starts its download and its grammar: by the click, both are
+  // usually there.
+  const prefetch = (event: Event) => {
+    const row = (event.target as Element | null)?.closest<HTMLElement>('[data-file]')
+    const path = row?.dataset.file
+    if (!path || binary.has(extension(path))) return
+    void load(path).catch(() => undefined)
+    warm(languageOf(path))
+  }
+  root.addEventListener('pointerover', prefetch, { passive: true, signal: controller.signal })
+  root.addEventListener('focusin', prefetch, { signal: controller.signal })
+  // The highlighter itself is the same for every file: load it once the page has settled.
+  window.setTimeout(() => warm('text'), 1200)
+
   const openFile = async (path: string) => {
     if (!data.files.includes(path)) return
     const owner = ownerOf(path)
@@ -810,23 +864,10 @@ export function mountExplorer(): (() => void) | undefined {
       body.innerHTML = `<p class="ex-file-state">Not a text file. Open it on GitHub.</p>`
       return
     }
-    const raw = `https://raw.githubusercontent.com/${data.repo.replace('https://github.com/', '')}/main/${path
-      .split('/')
-      .map(encodeURIComponent)
-      .join('/')}`
     let text: string
     try {
-      let request = fetched.get(path)
-      if (!request) {
-        request = fetch(raw).then((response) => {
-          if (!response.ok) throw new Error(String(response.status))
-          return response.text()
-        })
-        fetched.set(path, request)
-      }
-      text = await request
+      text = await load(path)
     } catch {
-      fetched.delete(path)
       if (file === path)
         body.innerHTML = `<p class="ex-file-state">Couldn’t load it here. Open it on GitHub.</p>`
       return

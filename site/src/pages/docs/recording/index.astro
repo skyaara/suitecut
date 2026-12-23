@@ -133,8 +133,8 @@ const streamingActions: Row[] = [
   <p>
     The <code>streaming</code> command publishes over <code>rtmp://</code>, <code>rtmps://</code> or
     <code>tcp://</code>. The engine does frame-rate conversion, the FFmpeg process, pipe
-    backpressure and the publisher's lifetime; the caller sends commands and reads counters. It runs
-    on Linux and macOS.
+    backpressure and the publisher's lifetime; the caller sends commands and reads counters. It is
+    built for Linux and macOS; 0.1.2 was checked only on macOS ARM64.
   </p>
   <CodeBlock code={stream} label="C++" lang="cpp" />
   <ul class="ui-rows">
@@ -175,7 +175,7 @@ const streamingActions: Row[] = [
     falls that far behind.
   </p>
 
-  <h2 id="known-issues">Known issues</h2>
+  <h2 id="checks">Release checks</h2>
   <p>The recording checks below were measured for the 0.1.2 release on macOS ARM64.</p>
   <ul class="ui-rows">
     <li>
@@ -188,22 +188,15 @@ const streamingActions: Row[] = [
     </li>
   </ul>
   <p>
-    Both containers now start a recording with audio at CEF's first audio packet. A <code
-      >.webm</code
-    >
-    recording, which uses software VP9 and Opus, opens within about 30 ms; a <code>.mp4</code>
-    recording, which uses VideoToolbox H.264 and AAC, within about 10 ms. In 0.1.0 a <code
-      >.webm</code
-    >
-    recording opened with about 140 ms of silence.
+    Both containers start a recording's sound at CEF's first audio packet. On a page playing a
+    steady tone, the longest gap in the sound was about 30 ms in a <code>.webm</code> recording, which
+    uses software VP9 and Opus, and about 10 ms in a <code>.mp4</code> recording, which uses VideoToolbox
+    H.264 and AAC.
   </p>
   <p>
-    Recording throughput depends on the encoder and on machine load. Asked for 120 FPS, software VP9
-    kept 120 distinct frames per second up to 2560×1440 and 79 at 3840×2160 in the 0.1.2 release run
-    (71 in the 0.1.1 run), while hardware H.264 kept 120 up to 3840×2160. In one 0.1.0 run a
-    2560×1440
-    <code>.webm</code> recording failed under load with
-    <code>Native encoder video pipe failed</code>, and passed when run alone.
+    Recording throughput depends on the encoder and on machine load. Asked for 120 FPS at 3840×2160,
+    software VP9 kept 79 distinct frames per second in the 0.1.2 release run, while hardware H.264
+    kept 120.
   </p>
   <p>
     Nothing is notarized yet, so Gatekeeper blocks a downloaded copy of the embed kit's or the
@@ -234,11 +227,11 @@ const streamingActions: Row[] = [
 
   <h2 id="limits">Limits</h2>
   <p>
-    A decoded-window audit still finds tone dropouts, and low-rate Opus startup can fail; continuous
-    audio and A/V synchronization are still being repaired. Switching to a page in another engine
-    and changing the bitrate while live aren't supported. Live streaming throughput isn't measured;
-    the measured recording numbers are on the <a href={sitePath('/docs/performance')}
-      >performance page</a
+    Sound can still drop out briefly in long recordings, and Opus at low bitrates can fail to start;
+    continuous sound and keeping it in step with the picture are still being worked on. Switching to
+    a page in another engine and changing the bitrate while live aren't supported. Live streaming
+    throughput isn't measured; the measured recording numbers are on the <a
+      href={sitePath('/docs/performance')}>performance page</a
     >. The full reference is <a href={`${repo}/docs/native-publishing.md`}
       >native continuous publishing</a
     >.

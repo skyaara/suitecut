@@ -3,7 +3,6 @@ packages:
 allowBuilds:
   esbuild: true
   unrs-resolver: true
-linkWorkspacePackages: true
 overrides:
   sharp: '^0.35.5'
   devalue: '^5.9.3'

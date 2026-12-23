@@ -1,0 +1,585 @@
+{
+  "controls": [
+    {
+      "key": "goto",
+      "name": "Open an address",
+      "what": "Loads a page in the active tab.",
+      "tools": {
+        "suitecut": "act navigate",
+        "playwright-mcp": "browser_navigate",
+        "chrome-devtools-mcp": "navigate_page (type url)",
+        "agent-browser": "open",
+        "browser-use": "goto_url"
+      },
+      "note": "Every chain and every limit page starts with it."
+    },
+    {
+      "key": "snapshot",
+      "name": "Read the page",
+      "what": "Returns the text the tool gives an agent to choose a control from, with a reference for each control.",
+      "tools": {
+        "suitecut": "observe",
+        "playwright-mcp": "browser_snapshot",
+        "chrome-devtools-mcp": "take_snapshot",
+        "agent-browser": "snapshot -i",
+        "browser-use": "bu.state()"
+      },
+      "note": "The harness finds every control by role and name in this text and waits for late controls by reading it again."
+    },
+    {
+      "key": "whole",
+      "name": "Read the page, fuller form",
+      "what": "Returns the tool's second, longer form of the page text, for tools that have one.",
+      "tools": {
+        "suitecut": null,
+        "playwright-mcp": null,
+        "chrome-devtools-mcp": "take_snapshot (verbose)",
+        "agent-browser": "snapshot",
+        "browser-use": "bu.state(max=30000)"
+      },
+      "note": "The harness looks here once when the usual snapshot does not list a control, and notes that it did. chrome-devtools-mcp lists the options of an ARIA listbox only here."
+    },
+    {
+      "key": "wait",
+      "name": "Wait for a control",
+      "what": "Waits until a control that the page adds late is listed.",
+      "tools": {
+        "suitecut": "observe",
+        "playwright-mcp": "browser_snapshot",
+        "chrome-devtools-mcp": "take_snapshot",
+        "agent-browser": "snapshot -i",
+        "browser-use": "bu.state()"
+      },
+      "note": "Not an action of its own: the harness reads the snapshot every quarter of a second, the same for every tool. No tool's own wait action is used."
+    },
+    {
+      "key": "click",
+      "name": "Click",
+      "what": "Clicks a control with the main button.",
+      "tools": {
+        "suitecut": "act click",
+        "playwright-mcp": "browser_click",
+        "chrome-devtools-mcp": "click",
+        "agent-browser": "click",
+        "browser-use": "bu.click"
+      },
+      "note": ""
+    },
+    {
+      "key": "dblclick",
+      "name": "Double-click",
+      "what": "Clicks a control twice so the page sees a double click.",
+      "tools": {
+        "suitecut": "act doubleclick",
+        "playwright-mcp": "browser_click (doubleClick)",
+        "chrome-devtools-mcp": "click (dblClick)",
+        "agent-browser": "dblclick",
+        "browser-use": null
+      },
+      "note": "browser-use has no helper for it."
+    },
+    {
+      "key": "rightclick",
+      "name": "Right-click",
+      "what": "Clicks a control with the secondary button, which opens a context menu.",
+      "tools": {
+        "suitecut": "act click (options.button right)",
+        "playwright-mcp": "browser_click (button right)",
+        "chrome-devtools-mcp": null,
+        "agent-browser": "mouse move, mouse down right, mouse up right",
+        "browser-use": "click_at_xy (button='right')"
+      },
+      "note": "chrome-devtools-mcp's default tools have no button choice and no pointer tool. agent-browser has no right-click command; its pointer commands are used at the middle of the control's box. browser-use clicks at a point with the lines its prompt gives for a node's box."
+    },
+    {
+      "key": "fill",
+      "name": "Fill a field",
+      "what": "Replaces a text field's content with a text in one step.",
+      "tools": {
+        "suitecut": "act fill",
+        "playwright-mcp": "browser_type",
+        "chrome-devtools-mcp": "fill",
+        "agent-browser": "fill",
+        "browser-use": "bu.type"
+      },
+      "note": "A field filled this way may see no key events, so a page that reacts to keys may not react."
+    },
+    {
+      "key": "type",
+      "name": "Type key by key",
+      "what": "Focuses a field and types a text one character at a time, keeping what the field held.",
+      "tools": {
+        "suitecut": "act type",
+        "playwright-mcp": "browser_type (slowly)",
+        "chrome-devtools-mcp": "click, then type_text",
+        "agent-browser": "type",
+        "browser-use": "press_key for each character"
+      },
+      "note": "agent-browser 0.41's type (and keyboard type) gives the page an input event per character and no key events, so a page that looks up suggestions on key-up shows none. playwright-mcp's call is cut off by its own 5 s action limit on long texts."
+    },
+    {
+      "key": "set",
+      "name": "Set a slider or a date",
+      "what": "Gives a slider or a date field a value.",
+      "tools": {
+        "suitecut": null,
+        "playwright-mcp": null,
+        "chrome-devtools-mcp": null,
+        "agent-browser": null,
+        "browser-use": null
+      },
+      "note": "No tool has an action of its own for it; each tool's fill is used. agent-browser's fill leaves a slider unchanged."
+    },
+    {
+      "key": "select",
+      "name": "Choose in a dropdown",
+      "what": "Chooses an option of a native select by its label.",
+      "tools": {
+        "suitecut": "act select",
+        "playwright-mcp": "browser_select_option",
+        "chrome-devtools-mcp": "fill",
+        "agent-browser": "select",
+        "browser-use": "bu.type"
+      },
+      "note": "chrome-devtools-mcp's fill and browser-use's type take the option's label. The page sees the change as an event that is not the browser's own with every tool tried."
+    },
+    {
+      "key": "hover",
+      "name": "Hover",
+      "what": "Moves the pointer over a control without clicking.",
+      "tools": {
+        "suitecut": "act hover",
+        "playwright-mcp": "browser_hover",
+        "chrome-devtools-mcp": "hover",
+        "agent-browser": "hover",
+        "browser-use": null
+      },
+      "note": "browser-use has no helper for it."
+    },
+    {
+      "key": "press",
+      "name": "Press a key",
+      "what": "Presses one key, or a combination such as Shift+Tab or Control+a, where the focus is.",
+      "tools": {
+        "suitecut": "act press",
+        "playwright-mcp": "browser_press_key",
+        "chrome-devtools-mcp": "press_key",
+        "agent-browser": "press",
+        "browser-use": "press_key"
+      },
+      "note": "All five take combinations: four as written with +, browser-use as a key plus a modifier number (Shift+Tab is press_key('Tab', modifiers=8)). On macOS the select-all combination (Meta+a) reaches the page from every tool tried but selects the text only with playwright-mcp. Suitecut accepts ControlOrMeta."
+    },
+    {
+      "key": "upload",
+      "name": "Upload a file",
+      "what": "Gives a file field a local file.",
+      "tools": {
+        "suitecut": "upload",
+        "playwright-mcp": "browser_click, then browser_file_upload",
+        "chrome-devtools-mcp": "upload_file",
+        "agent-browser": "upload",
+        "browser-use": "cdp('DOM.setFileInputFiles')"
+      },
+      "note": "playwright-mcp answers the file chooser its click opens. browser-use's upload helper takes a CSS selector, so the line its prompt gives for a node id is used."
+    },
+    {
+      "key": "drag",
+      "name": "Drag and drop",
+      "what": "Drags one control onto another.",
+      "tools": {
+        "suitecut": "act drag",
+        "playwright-mcp": "browser_drag",
+        "chrome-devtools-mcp": "drag",
+        "agent-browser": "drag",
+        "browser-use": null
+      },
+      "note": "browser-use has no helper for it."
+    },
+    {
+      "key": "scroll",
+      "name": "Scroll",
+      "what": "Scrolls the page, or the inside of one scrolling element, by about one screenful.",
+      "tools": {
+        "suitecut": "act mouse (event wheel)",
+        "playwright-mcp": null,
+        "chrome-devtools-mcp": null,
+        "agent-browser": "scroll (with --selector for an element)",
+        "browser-use": "scroll(x, y, dy)"
+      },
+      "note": "playwright-mcp's default tools have no scroll (browser_mouse_wheel needs the vision capability) and chrome-devtools-mcp has none. Both scroll to a control they act on, so only content that loads on scroll stops them. agent-browser's --selector has to name the scrolling box itself."
+    },
+    {
+      "key": "beforeDialog",
+      "name": "Say how to answer the next dialog",
+      "what": "Tells the tool in advance how to answer the next alert, confirm or prompt.",
+      "tools": {
+        "suitecut": null,
+        "playwright-mcp": null,
+        "chrome-devtools-mcp": null,
+        "agent-browser": null,
+        "browser-use": null
+      },
+      "note": "None of the five is told in advance. browser-use accepts every dialog by itself, a prompt with its default text."
+    },
+    {
+      "key": "afterDialog",
+      "name": "Answer an open dialog",
+      "what": "Accepts or dismisses the alert, confirm or prompt that is open, with a text for a prompt.",
+      "tools": {
+        "suitecut": "act dialog",
+        "playwright-mcp": "browser_handle_dialog",
+        "chrome-devtools-mcp": "handle_dialog",
+        "agent-browser": "dialog accept, dialog dismiss",
+        "browser-use": null
+      },
+      "note": "browser-use cannot give a prompt a text, so a page that needs a typed answer stops it."
+    },
+    {
+      "key": "openTab",
+      "name": "Open a tab",
+      "what": "Opens an address in a new tab and makes it the active one.",
+      "tools": {
+        "suitecut": "pages new",
+        "playwright-mcp": "browser_tabs (action new)",
+        "chrome-devtools-mcp": "new_page",
+        "agent-browser": "tab new",
+        "browser-use": "new_tab"
+      },
+      "note": ""
+    },
+    {
+      "key": "tabs",
+      "name": "List the tabs",
+      "what": "Returns the tool's own listing of the open tabs.",
+      "tools": {
+        "suitecut": "pages list",
+        "playwright-mcp": "browser_tabs (action list)",
+        "chrome-devtools-mcp": "list_pages",
+        "agent-browser": "tab list",
+        "browser-use": "list_tabs"
+      },
+      "note": ""
+    },
+    {
+      "key": "tab",
+      "name": "Go to a tab by its place",
+      "what": "Makes the tab at a place in the order opened the active one.",
+      "tools": {
+        "suitecut": "pages switch",
+        "playwright-mcp": "browser_tabs (action select)",
+        "chrome-devtools-mcp": "select_page",
+        "agent-browser": "tab t<N>",
+        "browser-use": "switch_tab"
+      },
+      "note": "browser-use's listing has no order; the harness keeps the order the tabs were first listed in."
+    },
+    {
+      "key": "newestTab",
+      "name": "Go to the newest tab",
+      "what": "Makes the tab opened last the active one, for a tab a link opened.",
+      "tools": {
+        "suitecut": "pages switch",
+        "playwright-mcp": "browser_tabs (action select)",
+        "chrome-devtools-mcp": "select_page",
+        "agent-browser": "tab t<N>",
+        "browser-use": "switch_tab"
+      },
+      "note": "The same action as going to a tab by its place, on the last tab of the tool's listing."
+    },
+    {
+      "key": "firstTab",
+      "name": "Go to the first tab",
+      "what": "Makes the tab the tool started with the active one.",
+      "tools": {
+        "suitecut": "pages switch",
+        "playwright-mcp": "browser_tabs (action select)",
+        "chrome-devtools-mcp": "select_page",
+        "agent-browser": "tab t<N>",
+        "browser-use": "switch_tab"
+      },
+      "note": "Used when a tool is not back on the first tab by itself after closing another."
+    },
+    {
+      "key": "closeTab",
+      "name": "Close the tab",
+      "what": "Closes the active tab.",
+      "tools": {
+        "suitecut": "pages close",
+        "playwright-mcp": "browser_tabs (action close)",
+        "chrome-devtools-mcp": "close_page",
+        "agent-browser": "tab close",
+        "browser-use": "close_tab"
+      },
+      "note": "After close_tab browser-use has no current tab until it is moved to one. Suitecut does not close its first page."
+    },
+    {
+      "key": "back",
+      "name": "Go back",
+      "what": "Goes one step back in the history of the tab.",
+      "tools": {
+        "suitecut": "history back",
+        "playwright-mcp": "browser_navigate_back",
+        "chrome-devtools-mcp": "navigate_page (type back)",
+        "agent-browser": "back",
+        "browser-use": null
+      },
+      "note": "browser-use has no history helper."
+    },
+    {
+      "key": "forward",
+      "name": "Go forward",
+      "what": "Goes one step forward in the history of the tab.",
+      "tools": {
+        "suitecut": "history forward",
+        "playwright-mcp": null,
+        "chrome-devtools-mcp": "navigate_page (type forward)",
+        "agent-browser": "forward",
+        "browser-use": null
+      },
+      "note": "playwright-mcp's MCP server lists no forward tool. browser-use has no history helper."
+    },
+    {
+      "key": "reload",
+      "name": "Reload",
+      "what": "Loads the current page again.",
+      "tools": {
+        "suitecut": "history reload",
+        "playwright-mcp": null,
+        "chrome-devtools-mcp": "navigate_page (type reload)",
+        "agent-browser": "reload",
+        "browser-use": null
+      },
+      "note": "playwright-mcp's MCP server lists no reload tool. browser-use has no history helper."
+    },
+    {
+      "key": "screenshot",
+      "name": "Take a screenshot",
+      "what": "Captures the visible part of the page as an image.",
+      "tools": {
+        "suitecut": "observe (mode screenshot)",
+        "playwright-mcp": "browser_take_screenshot",
+        "chrome-devtools-mcp": "take_screenshot",
+        "agent-browser": "screenshot",
+        "browser-use": "screenshot()"
+      },
+      "note": "Used by the cost track only; no chain or limit needs it."
+    },
+    {
+      "key": "evaluate",
+      "name": "Run script in the page",
+      "what": "Runs a JavaScript expression through the tool's script tool.",
+      "tools": {
+        "suitecut": null,
+        "playwright-mcp": "browser_evaluate",
+        "chrome-devtools-mcp": "evaluate_script",
+        "agent-browser": "eval",
+        "browser-use": "js()"
+      },
+      "note": "Never used to act in a chain or a limit: a tool with no action for a link breaks there. The Suitecut driver runs the default tool group and has no script method."
+    }
+  ],
+  "chains": [
+    {
+      "id": "chain-suggest-pick",
+      "name": "Search with suggestions",
+      "what": "Type into a search box, wait for its suggestions, pick one with the keyboard, submit",
+      "links": ["type", "wait", "press", "press", "press"],
+      "breaks_when": "The typing does not give the page key events, so no suggestions appear; or the snapshot does not list the suggestions; or arrow keys and Enter go somewhere other than the search box."
+    },
+    {
+      "id": "chain-hover-submenu",
+      "name": "Menu and submenu on hover",
+      "what": "Hover a menu, hover an item that opens a submenu, click an entry of the submenu",
+      "links": ["hover", "hover", "click"],
+      "breaks_when": "The tool has no hover; or its hover leaves the first menu before the submenu item can be reached, so the submenu never opens."
+    },
+    {
+      "id": "chain-context-confirm",
+      "name": "Context menu and confirmation",
+      "what": "Right-click a row, choose from the page's context menu, confirm in a modal dialog",
+      "links": ["rightclick", "click", "click"],
+      "breaks_when": "The tool has no right-click; or it opens the browser's own menu instead of the page's; or the modal dialog's buttons are not in the snapshot."
+    },
+    {
+      "id": "chain-tab-roundtrip",
+      "name": "New tab and back",
+      "what": "Open a link in a new tab, act there, close it, continue on the first tab",
+      "links": ["click", "newestTab", "click", "closeTab", "click"],
+      "breaks_when": "The tool does not notice the new tab, cannot close it, or is left with no usable tab after closing, so the first tab cannot be continued."
+    },
+    {
+      "id": "chain-dependent-selects",
+      "name": "Dependent dropdowns",
+      "what": "Three selects, each loading its options 700 ms after the one above it is chosen",
+      "links": ["select", "select", "select", "click"],
+      "breaks_when": "The tool chooses in a select before its options have loaded, or keeps a reference to the select the page has replaced."
+    },
+    {
+      "id": "chain-lazy-list-scroll",
+      "name": "List that loads on scroll",
+      "what": "Scroll a list that loads more rows, click a late row, then a button below the fold",
+      "links": ["scroll", "click", "scroll", "click"],
+      "breaks_when": "The tool cannot scroll inside the list, so the late row never loads; or it scrolls the page instead of the list."
+    },
+    {
+      "id": "chain-form-errors",
+      "name": "Form with validation errors",
+      "what": "Fill a form, submit, read which fields were sent back, change exactly those, submit",
+      "links": ["fill", "click", "snapshot", "fill", "click"],
+      "breaks_when": "The messages of the fields sent back are not in the snapshot, or the tool changes a field that was not sent back."
+    },
+    {
+      "id": "chain-drag-reorder",
+      "name": "Drag between lists and reorder",
+      "what": "Drag a card into another list, move it within that list, save",
+      "links": ["drag", "drag", "click"],
+      "breaks_when": "The tool has no drag; or its drag does not raise the drag events the page listens for; or the card lands in the wrong place in the list."
+    },
+    {
+      "id": "chain-upload-replace",
+      "name": "Upload, remove, upload again",
+      "what": "Upload a file, wait for its preview, remove it, upload another, submit",
+      "links": ["upload", "wait", "click", "upload", "click"],
+      "breaks_when": "The tool cannot give the file field a file; or after the first file is removed it still holds the old field, which the page has replaced."
+    },
+    {
+      "id": "chain-dialogs",
+      "name": "Confirm, then prompt",
+      "what": "A click opens a confirm, its answer opens a prompt, its answer enables a button",
+      "links": ["click", "afterDialog", "afterDialog", "click"],
+      "breaks_when": "The tool cannot answer a dialog that opens right after another, or cannot give the prompt the text the page asks for."
+    },
+    {
+      "id": "chain-keyboard-only",
+      "name": "Keyboard only",
+      "what": "Keys only: Tab to a field, type, select all and type over it, Shift+Tab back, Enter",
+      "links": ["press", "press", "press", "press", "press", "press", "press"],
+      "breaks_when": "A combination does not arrive with its modifier, or select-all arrives and selects nothing, so the new text is added to the old instead of replacing it."
+    },
+    {
+      "id": "chain-history",
+      "name": "Back, forward, reload",
+      "what": "Go to a second page, change a setting, go back, forward, reload: the setting holds",
+      "links": ["click", "select", "back", "forward", "reload", "click"],
+      "breaks_when": "The tool has no back, forward or reload; or it returns before the page it went to has loaded, so the state check reads the wrong page."
+    },
+    {
+      "id": "chain-frame-shadow-frame",
+      "name": "Frame in shadow root in frame",
+      "what": "Controls in a frame of another site, in a shadow root, in a frame, loaded late",
+      "links": ["wait", "click", "click", "click"],
+      "breaks_when": "The snapshot does not reach a frame that sits in a shadow root inside another frame, or stops listening for frames added after the page has loaded."
+    },
+    {
+      "id": "chain-edit-cell",
+      "name": "Edit in place, slider, date",
+      "what": "Double-click a cell to edit it, type, Enter, set a slider and a date, save",
+      "links": ["dblclick", "fill", "press", "set", "set", "click"],
+      "breaks_when": "The tool has no double-click; or it cannot give a slider or a date field a value the page accepts."
+    },
+    {
+      "id": "chain-tabs-index",
+      "name": "Three tabs by their place",
+      "what": "Open two tabs, list them, act in each by its place, close one, act in the first",
+      "links": [
+        "openTab",
+        "openTab",
+        "tabs",
+        "tab",
+        "click",
+        "tab",
+        "click",
+        "closeTab",
+        "tab",
+        "click"
+      ],
+      "breaks_when": "The listing of tabs does not name them, the order of tabs is not the order opened, or closing a tab leaves the tool on no tab."
+    },
+    {
+      "id": "chain-feed-scroll",
+      "name": "Feed that loads on scroll",
+      "what": "Scroll a feed that loads more, act on a late entry, scroll up to a bar that had left",
+      "links": ["scroll", "click", "scroll", "click"],
+      "breaks_when": "The tool cannot scroll the page, so later entries never load; or it cannot scroll up, so the bar that left on the way down does not come back."
+    }
+  ],
+  "limits": [
+    {
+      "id": "limit-rows",
+      "name": "Rows in a table",
+      "what": "Click the last row's button in a table",
+      "grows": "rows in one table, each with a button of its own name",
+      "sizes": [10, 100, 1000, 5000]
+    },
+    {
+      "id": "limit-fields",
+      "name": "Fields in a form",
+      "what": "Fill the last field of a form and save",
+      "grows": "text fields in one form",
+      "sizes": [10, 50, 150, 300]
+    },
+    {
+      "id": "limit-frames",
+      "name": "Nested frames",
+      "what": "Click a button in the innermost frame",
+      "grows": "frames of the same site nested in each other",
+      "sizes": [1, 2, 3, 4, 5]
+    },
+    {
+      "id": "limit-shadow",
+      "name": "Nested shadow roots",
+      "what": "Click a button in the innermost shadow root",
+      "grows": "open shadow roots nested in each other",
+      "sizes": [1, 2, 3, 4, 5, 6]
+    },
+    {
+      "id": "limit-tabs",
+      "name": "Open tabs",
+      "what": "Open more tabs, then click a button in the first",
+      "grows": "open tabs, the first included",
+      "sizes": [2, 5, 10]
+    },
+    {
+      "id": "limit-dialogs",
+      "name": "Dialogs in a row",
+      "what": "Answer every confirm dialog a click opens, one after another",
+      "grows": "dialogs in a row",
+      "sizes": [1, 5, 15]
+    },
+    {
+      "id": "limit-text",
+      "name": "Text typed",
+      "what": "Type a text into one field and save; the text must arrive exactly",
+      "grows": "characters typed into one field",
+      "sizes": [100, 2000, 20000]
+    },
+    {
+      "id": "limit-presses",
+      "name": "Key presses",
+      "what": "Press ArrowUp in a number field, one call per press, and save",
+      "grows": "key presses in a row",
+      "sizes": [10, 100, 300]
+    },
+    {
+      "id": "limit-wizard",
+      "name": "Wizard steps",
+      "what": "Click through a wizard whose every step draws a new button",
+      "grows": "steps, each needing a new snapshot and a new reference",
+      "sizes": [5, 20, 60]
+    },
+    {
+      "id": "limit-tall",
+      "name": "Page height",
+      "what": "Click a button at the bottom of a tall page",
+      "grows": "pixels of page height",
+      "sizes": [2000, 10000, 50000]
+    },
+    {
+      "id": "limit-late",
+      "name": "Late control",
+      "what": "Click a button the page adds some time after it loads",
+      "grows": "milliseconds before the button exists",
+      "sizes": [500, 2000, 5000, 9000]
+    }
+  ]
+}
