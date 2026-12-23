@@ -105,8 +105,7 @@ int main(int argc, char** argv) {
     page.command("recording", Json{{"action", "cancel"}, {"recordingId", canceled.at("id")}});
     check(!std::filesystem::exists(output / "canceled.webm"),
           "cancel leaves no public recording output");
-#ifdef __APPLE__
-    // Shared-texture Invalidate may not repaint an unchanged compositor image.
+    // An Invalidate may not repaint an unchanged compositor image.
     // Both ordinary static capture and the silent-page audio readiness timeout
     // must start and physically finish without JavaScript animation.
     page.navigate("data:text/html,<body style='background:rgb(205,32,64)'>Static capture</body>");
@@ -149,7 +148,6 @@ int main(int argc, char** argv) {
                 start_ms < 5000,
             "a recording starts on a static page that stopped painting");
     }
-#endif
     browser.close();
     report["ok"] = true;
   } catch (const std::exception& error) {
