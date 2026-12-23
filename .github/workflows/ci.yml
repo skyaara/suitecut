@@ -28,11 +28,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Benchmark scripts parse
@@ -53,7 +53,7 @@ jobs:
     env:
       BUILD: ${{ github.workspace }}/.suitecut/ci/client
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install build dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -108,7 +108,7 @@ jobs:
             --output "$RUNNER_TEMP/fuzz-control-report.json"
       - name: Keep test logs
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-${{ matrix.os }}-${{ matrix.config }}-logs
           path: ${{ env.BUILD }}/Testing/Temporary
@@ -131,7 +131,7 @@ jobs:
       CLIENT_BUILD: ${{ github.workspace }}/.suitecut/ci/engine-client
       REGRESSIONS: ${{ github.workspace }}/.suitecut/ci/cef-regressions
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install build and runtime dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -151,7 +151,7 @@ jobs:
           brew list ninja >/dev/null 2>&1 || brew install ninja
           command -v ffmpeg >/dev/null || brew install ffmpeg
       - name: Cache the CEF SDK
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CEF_ROOT }}
           key: cef-${{ matrix.pin }}-${{ hashFiles('native/browser/cef-build.json') }}
@@ -173,7 +173,7 @@ jobs:
       - name: Cache the macOS static libraries
         if: runner.os == 'macOS'
         id: kit-deps
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.KIT_DEPS }}/prefix
           key: kit-deps-${{ matrix.os }}-${{ hashFiles('native/browser/macos-kit-deps.json', 'scripts/build-embed-kit-deps-macos.py') }}
@@ -229,7 +229,7 @@ jobs:
             -DSUITECUT_CLIENT_BUILD_TESTS=ON "${extra[@]}"
           cmake --build "$CLIENT_BUILD" --parallel 3 --target suitecut-native-cef_saved_profiles
       # tests/cef needs Python 3.11 or newer.
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Saved-profiles regression case
@@ -245,7 +245,7 @@ jobs:
             --case cpp.saved-profiles --output "$REGRESSIONS"
       - name: Keep test logs
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: engine-${{ matrix.name }}-logs
           path: ${{ env.BUILD }}/Testing/Temporary
@@ -253,7 +253,7 @@ jobs:
       # Not work/, which links to the checkout, nor a failed run's profiles.
       - name: Keep the regression evidence
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: engine-${{ matrix.name }}-saved-profiles
           path: |
