@@ -6,6 +6,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <vector>
 #include "suitecut/agent.hpp"
 #include "suitecut/credentials.hpp"
 
@@ -62,9 +63,22 @@ class AgentDriver {
   // its refs and context. Unknown IDs are ignored; the main page cannot be
   // forgotten.
   void forget_page(int id);
+  // The page that was active when it closed without being asked to (window.close(), or a person
+  // closed it), until closed_page_told or another page is chosen; 0 when there is none. The page
+  // that was active before it is active by then.
+  int closed_page();
+  void closed_page_told() { closed_ = 0; }
 
  private:
   void DropIncognitoPage(int id);
+  // Drops the pages the browser says have closed.
+  void DropClosed();
+  // Drops what is kept of a page that closed without being asked to.
+  void Gone(int id);
+  void Activate(int id);
+  // Takes a page out of the order; if it was active, the page active before it is active again.
+  void Deactivate(int id);
+  void RetireIncognito();
   void CheckUrl(const std::string& url) const;
   Json ConfinePaths(const std::string& tool, const Json& arguments) const;
   std::shared_ptr<const FilesRoot> files_root_;
@@ -90,6 +104,8 @@ class AgentDriver {
   std::map<int, Request> pending_;
   std::map<int, Json> snapshots_;
   int active_ = 1;
+  std::vector<int> order_{1};  // The pages that have been active, the active one last.
+  int closed_ = 0;
   bool attached_ = false;
 };
 }  // namespace suitecut

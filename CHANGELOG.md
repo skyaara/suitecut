@@ -155,6 +155,20 @@ Agents:
 - `act` refuses at once, with `dialogOpen` and `notSent`, while a dialog is
   open. It used to try until its deadline and then report that the action was
   delivered, when nothing had been.
+- A tab that closes itself (`window.close()`) leaves `pages list`, and the tab
+  that was active before it is active again. It stayed the active page, listed
+  without a title or URL, and `observe` failed with "Native page is closed or
+  unknown". The next `observe`, or the outline after an action, is of the tab
+  that took its place, with the closed one in `closedPageId`. Input meant for
+  the closed tab is not sent to another: `act` answers `pageClosed` and
+  `notSent`. **Changed:** `pages close` also goes back to the tab that was
+  active before, where it went to the main page. In C++, `Page::closed` and
+  `Transport::page_closed` say whether the browser has closed a page.
+- The `<summary>` of a `<details>` element is a control in an agent's
+  observation: `button "Delivery options" [ref=e5] [expanded=false]`. It takes a
+  click by its ref or its name; it was plain text, so an agent could not open
+  what was under it. ARIA snapshots and role locators still give it no role, as
+  in Playwright.
 - `sc_client_call` returns `SC_TIMEOUT` for a command that got no answer by its
   deadline, not `SC_ERROR`.
 

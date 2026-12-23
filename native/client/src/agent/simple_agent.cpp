@@ -129,6 +129,9 @@ std::string remedy(const std::string& code, bool sent) {
       {"staleReference", "The element has left the page. Choose again from the observation."},
       {"notFound", "The element is not in the page. Choose again from the observation."}};
   const auto found = remedies.find(code);
+  if (code == "pageClosed")
+    return "The page closed during the action, which may be what the action does. Look at the "
+           "observation, which is of the page that is active now.";
   if (sent)
     return "Part of the action may have reached the page. Look at the observation before "
            "repeating it.";
@@ -554,7 +557,40 @@ void SimpleAgent::on_page(int page) {
     reader_.page = page;
   }
 }
+bool SimpleAgent::page_gone(Json& out) {
+  const int closed = driver_.closed_page();
+  if (!closed) return false;
+  driver_.closed_page_told();
+  const auto now = std::to_string(driver_.call("pages").at("activePageId").as_int());
+  out["error"] = Json{
+      {"code", "pageClosed"},
+      {"message", "Page " + std::to_string(closed) + " closed; page " + now + " is active now"},
+      {"recovery", "Nothing was sent. Choose again from an observation of page " + now + "."}};
+  out["closedPageId"] = closed;
+  return true;
+}
 Json SimpleAgent::observe(const Json& args, Deadline deadline) {
+  const auto active = [&] { return driver_.call("pages").at("activePageId").as_int(); };
+  for (;;) {
+    const auto page = active();
+    auto asked = args;
+    const int closed = driver_.closed_page();
+    // A part of a page that has closed is not looked for in the one that took its place.
+    if (closed)
+      for (const auto* part : {"scope", "frame", "framePath"}) asked.as_object().erase(part);
+    try {
+      auto seen = observe_page(asked, deadline);
+      if (closed) {
+        other_pages_.erase(closed);
+        seen["closedPageId"] = closed;
+      }
+      return seen;
+    } catch (const std::exception&) {
+      if (active() == page) throw;  // Else it closed under the reading.
+    }
+  }
+}
+Json SimpleAgent::observe_page(const Json& args, Deadline deadline) {
   keys(args, {"mode", "boxes", "depth", "frame", "framePath", "scope", "options", "timeoutMs"});
   const auto pages = driver_.call("pages");
   const auto page = static_cast<int>(pages.at("activePageId").as_int());
@@ -740,6 +776,7 @@ Json SimpleAgent::standing_scope(Deadline deadline) {
   return scope;
 }
 Json SimpleAgent::observed_scope(Deadline deadline) {
+  on_page(static_cast<int>(driver_.call("pages").at("activePageId").as_int()));
   auto scope = standing_scope(deadline);
   if (scope.contains("selector")) {
     scope["scope"] = scope.at("selector");
@@ -874,6 +911,7 @@ void SimpleAgent::fresh(Json& out, Deadline deadline, const Json& scope) {
   }
   try {
     out["observation"] = observe(scope, deadline);
+    if (out.at("observation").contains("closedPageId")) driver_.closed_page_told();
     // A name that did not choose has said which controls there are.
     if (out.contains("error") && !(out.at("error").contains("recovery") &&
                                    out.at("error").at("recovery") == Json(kNameAgain))) {
@@ -1016,6 +1054,7 @@ Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only, b
     }
     if (prepared.contains("ref")) vet(prepared.at("ref").as_string(), later);
     if (prepare_only) return Json{{"ok", true}};
+    if (name != "tabs" && page_gone(out)) return out;
     try {
       if (prepared.contains("ref")) {
         on_page(static_cast<int>(driver_.call("pages").at("activePageId").as_int()));
@@ -1058,6 +1097,19 @@ Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only, b
 }
 Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, bool prepare_only,
                          bool later) {
+  if (!prepare_only) {
+    Json out{{"ok", false},
+             {"delivered", false},
+             {"execution", "notSent"},
+             {"effect", "unverified"},
+             {"completion", "unverified"}};
+    if (page_gone(out)) {
+      if (args.contains("action") && args.at("action").is_string())
+        out["action"] = args.at("action");
+      if (observation) fresh(out, deadline);
+      return out;
+    }
+  }
   if (args.contains("actions")) {
     Json out{{"ok", false},
              {"delivered", false},
@@ -1170,7 +1222,8 @@ Json SimpleAgent::action(const Json& args, Deadline deadline, bool observation, 
           out["error"] = results[i].at("error");
           out["error"]["index"] = i;
           if (results[i].contains("action")) out["action"] = results[i].at("action");
-          if (results[i].contains("dialogs")) out["dialogs"] = results[i].at("dialogs");
+          for (const auto* key : {"dialogs", "closedPageId"})
+            if (results[i].contains(key)) out[key] = results[i].at(key);
           results[i]["error"] = Json{{"code", out.at("error").at("code")},
                                      {"message", out.at("error").at("message")},
                                      {"detail", "See the sequence error"}};
@@ -1532,6 +1585,7 @@ Json SimpleAgent::present(Json result, const Json& args) {
              {"truncated", rendered.at("truncated")}};
     const auto url = result.at("url").is_string() ? result.at("url").as_string() : std::string{};
     if (!reader_.last.empty() && url != reader_.url) out["previousUrl"] = reader_.url;
+    if (result.contains("closedPageId")) out["closedPageId"] = result.at("closedPageId");
     // What changed since the agent last read the same part of the page in the same form, whatever
     // else it looked at in between (a search, one part of the page). A page that mostly changed is
     // cheaper to read whole than as a list of changes, and says so with reset.
@@ -1679,6 +1733,7 @@ Json SimpleAgent::present(Json result, const Json& args) {
       {"untrustedWebsiteData", true},
       {"context", std::move(context)},
       {"truncated", compact.at("truncated").as_bool() || context_nodes.at("truncated").as_bool()}};
+  if (result.contains("closedPageId")) out["closedPageId"] = result.at("closedPageId");
   const Json scope{{"page", observed_page_},
                    {"scope", reader_.scope},
                    {"query", query},
@@ -1784,6 +1839,7 @@ Json SimpleAgent::call(const std::string& tool, const Json& args) {
     const auto deadline = Clock::now() + Timeout{timeout};
     if (tool == "observe") {
       auto seen = present(observe(prepared, deadline), presentation);
+      if (seen.contains("closedPageId")) driver_.closed_page_told();
       if (seen.contains("outline")) look(presentation);
       return seen;
     }

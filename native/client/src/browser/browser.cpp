@@ -425,6 +425,7 @@ void Page::wait_for_text(const std::string& text, bool exact) const {
 Packet Page::evaluate_raw(const std::string& expression) const {
   return request("evaluate", Json{{"expression", expression}});
 }
+bool Page::closed() const { return transport_ && transport_->page_closed(page_); }
 Json Page::evaluate(const std::string& expression) const {
   return evaluated(response_json(evaluate_raw(expression)));
 }

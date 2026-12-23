@@ -44,6 +44,8 @@ namespace suitecut {
 // with controls when their page/scope/budget differs from the last compact call. A compact delta
 // matches nodes by meaning to describe a change; it gives no ref to a node. Screenshot mode returns
 // {ok,mimeType,base64,bytes}; other modes wrap their data.
+// A tab that closed itself gives way to the one that was active before it: the next observation is
+// of the whole of that page, with closedPageId. An act before one sends nothing (pageClosed).
 // act({action,ref?,value?,key?,values?,event?,x?,y?,button?,deltaX?,deltaY?,steps?,
 //      source?,target?,from?:{x,y},to?:{x,y},options?,expect?:waitCondition,
 //      response?:full|outline|changes|compact|delta|none,timeoutMs?}) or
@@ -106,6 +108,10 @@ class SimpleAgent {
   using Deadline = std::chrono::steady_clock::time_point;
   Json invoke(const std::string& tool, const Json& arguments, Deadline deadline);
   Json observe(const Json& arguments, Deadline deadline);
+  Json observe_page(const Json& arguments, Deadline deadline);
+  // Whether the page this was meant for has closed itself, which |out| then says: input meant for
+  // one page never goes to another.
+  bool page_gone(Json& out);
   Json action(const Json& arguments, Deadline deadline, bool observation = true,
               bool prepare_only = false, bool later = false);
   Json wait(const Json& arguments, Deadline deadline, bool observation = true);

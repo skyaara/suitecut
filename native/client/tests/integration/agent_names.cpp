@@ -36,6 +36,9 @@ const char* const fixture = R"HTML(<!doctype html><meta charset="utf-8"><title>N
 <ul id="cards"><li draggable="true" tabindex="0" id="a">Card A</li><li draggable="true" tabindex="0" id="b">Card B</li></ul>
 <ul id="board"><li draggable="true" class="card">Alpha</li><li draggable="true" class="card">Beta</li></ul>
 <p id="when"><span>10:32 </span><span>→ 12:05</span></p>
+<details id="more"><summary>  Delivery <b>options</b></summary><button data-hit="express">Express</button>
+<details><summary><input type="password" value="hunter2" aria-label="Key"> Inner</summary>Deep</details></details>
+<details><summary role="link">Terms</summary>All of them</details><summary>Stray</summary>
 <ul><li id="many"><span>Archive view</span> <span>Medium</span> <span>Ravi</span></li></ul>
 <div id="redrawn"></div>
 <div id="opts"><label><input type="checkbox">Gift</label>
@@ -269,6 +272,41 @@ int main(int argc, char** argv) {
       check("a select whose list is gone says so at once",
             done.at("ok") == Json(false) && done.at("ms").as_int() < 2500 &&
                 (backend != "cef" || done.at("error").at("code") == Json("staleReference")),
+            done);
+      // The summary of a details element is what opens it.
+      const auto page_now = [&] {
+        return agent.call("observe", Json{{"format", "outline"}}).at("outline").as_string();
+      };
+      const auto closed = page_now();
+      const auto at = closed.find("button \"Delivery options\" [ref=e");
+      check("a details summary is a control that says whether it is open",
+            at != std::string::npos &&
+                closed.substr(at, closed.find('\n', at) - at).find("[expanded=false]") !=
+                    std::string::npos &&
+                closed.find("Express") == std::string::npos,
+            closed);
+      check("one its author made a link stays a link, and one outside a details is text",
+            closed.find("link \"Terms\" [ref=e") != std::string::npos &&
+                closed.find("\"Stray\" [ref=") == std::string::npos &&
+                closed.find("Stray") != std::string::npos,
+            closed);
+      const auto ref_at = closed.find("[ref=", at) + 5;
+      done = act("click", closed.substr(ref_at, closed.find(']', ref_at) - ref_at));
+      const auto opened = page_now();
+      check("a click by its ref opens it",
+            done.at("ok") == Json(true) &&
+                opened.find("button \"Delivery options\"") != std::string::npos &&
+                opened.find("button \"Express\"") != std::string::npos &&
+                driver.call("evaluate", Json{{"expression", "more.open"}}) == Json(true),
+            opened);
+      check(
+          "a password in a summary stays out of its name",
+          opened.find("Inner") != std::string::npos && opened.find("hunter2") == std::string::npos,
+          opened);
+      done = act("click", "button \"Delivery options\"");
+      check("and one by its name closes it",
+            done.at("ok") == Json(true) &&
+                driver.call("evaluate", Json{{"expression", "more.open"}}) == Json(false),
             done);
       agent.call("observe", Json{{"format", "outline"}, {"scope", "table"}});
       done = act("click", go);

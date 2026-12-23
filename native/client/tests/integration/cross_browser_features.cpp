@@ -1098,6 +1098,118 @@ int main(int argc, char** argv) {
                 "a page of empty boxes with no closed root reads as before", checks);
         }
 
+        // A tab that closes itself, by its own button or by a timer while it is read, gives way
+        // to the one that was active before it, and the observation says which one closed.
+        {
+          suitecut::SimpleAgent simple(driver);
+          driver.call("pages", Json{{"action", "new"}, {"url", fixture.origin() + "/"}});
+          const auto home = listing().at("activePageId");
+          driver.call("evaluate", Json{{"expression",
+                                        "window.keys=0;addEventListener('keydown',"
+                                        "()=>++keys);document.title='Home'"}});
+          // The page opens a tab with a button that closes it; the agent goes there.
+          const auto child = [&] {
+            const auto before = listing();
+            driver.call(
+                "evaluate",
+                Json{{"expression",
+                      "(()=>{const w=open('about:blank');w.document.title='Child';"
+                      "const b=w.document.createElement('button');b.textContent='Done';"
+                      "b.onclick=()=>w.close();w.document.body.append(b);window.child=w})()"}});
+            int id = 0;
+            until([&] {
+              const auto now = listing();
+              const auto& rows = now.at("pages").as_array();
+              for (const auto& row : rows)
+                id = std::max(id, static_cast<int>(row.at("pageId").as_int()));
+              return rows.size() > before.at("pages").as_array().size();
+            });
+            driver.call("pages", Json{{"action", "switch"}, {"pageId", id}});
+            // Its first document may still be arriving.
+            until([&] {
+              return simple.call("observe", Json{{"format", "outline"}, {"query", "Done"}})
+                  .at("ok")
+                  .as_bool();
+            });
+            return id;
+          };
+          int tab = child();
+          auto done = simple.call(
+              "act",
+              Json{{"action", "click"}, {"ref", "button \"Done\""}, {"response", "outline"}});
+          const auto told = [&](const Json& seen) {
+            return seen.contains("closedPageId") && seen.at("closedPageId") == Json(tab) &&
+                   seen.at("title") == Json("Home");
+          };
+          Json seen = done.contains("observation") ? done.at("observation") : Json::object{};
+          for (int look = 0; look < 40 && !told(seen); ++look) {
+            seen = simple.call("observe", Json{{"format", "outline"}});
+            std::this_thread::sleep_for(std::chrono::milliseconds{25});
+          }
+          out["selfClosed"] = Json{{"act", done}, {"seen", seen}};
+          auto left = listing();
+          check(told(seen) && left.at("activePageId") == home &&
+                    std::none_of(left.at("pages").as_array().begin(),
+                                 left.at("pages").as_array().end(),
+                                 [&](const Json& row) { return row.at("pageId") == Json(tab); }),
+                "a tab that closed itself leaves the list, and the one before it is read", checks);
+          int failed = 0, missed = 0;
+          std::string why;
+          for (int round = 0; round < 24; ++round) {
+            tab = child();
+            driver.call("evaluate", Json{{"expression", "void setTimeout(()=>window.close()," +
+                                                            std::to_string(round % 12) + ")"}});
+            bool said = false;
+            for (int look = 0; look < 80 && !said; ++look) {
+              seen = simple.call("observe", Json{{"format", "outline"}});
+              if (!seen.at("ok").as_bool()) {
+                ++failed;
+                why = seen.dump();
+              }
+              said = told(seen);
+            }
+            missed += !said;
+          }
+          if (failed || missed)
+            std::fprintf(stderr, "looks failed %d, closed tabs not named %d: %s\n", failed, missed,
+                         why.substr(0, 600).c_str());
+          check(!failed && !missed, "also one that closes while it is read", checks);
+          tab = child();
+          driver.call("evaluate", Json{{"expression", "void setTimeout(()=>window.close(),0)"}});
+          std::this_thread::sleep_for(std::chrono::milliseconds{500});
+          const auto stray = simple.call("act", Json{{"action", "press"}, {"key", "k"}});
+          check(!stray.at("ok").as_bool() && stray.at("error").at("code") == Json("pageClosed") &&
+                    stray.at("execution") == Json("notSent") &&
+                    driver.call("evaluate", Json{{"expression", "keys"}}) == Json(0),
+                "a key meant for a tab that closed does not go to another", checks);
+          if (backend == "cef") {
+            // Its last page gone, an incognito context goes with what it stored, also when that
+            // page closed itself; a popup the page left open keeps it.
+            const auto incognito = [&](const char* script) {
+              driver.call(
+                  "pages",
+                  Json{{"action", "new"}, {"incognito", true}, {"url", fixture.origin() + "/"}});
+              const auto had = driver.call("evaluate", Json{{"expression", "document.cookie"}});
+              driver.call("evaluate", Json{{"expression", script}});
+              std::this_thread::sleep_for(std::chrono::milliseconds{500});
+              simple.call("observe");
+              return had.as_string();
+            };
+            incognito("document.cookie='kept=1';void setTimeout(()=>window.close(),0)");
+            const auto fresh = incognito(
+                "document.cookie='kept=2';open('about:blank');"
+                "void setTimeout(()=>window.close(),0)");
+            const auto shared = incognito("void 0");
+            out["incognito"] = Json{{"fresh", fresh}, {"shared", shared}};
+            check(fresh.find("kept") == std::string::npos &&
+                      shared.find("kept=2") != std::string::npos,
+                  "incognito pages that closed themselves take their cookies along", checks);
+            driver.call("pages",
+                        Json{{"action", "close"}, {"pageId", listing().at("activePageId")}});
+          }
+          driver.call("pages", Json{{"action", "close"}, {"pageId", home}});
+        }
+
         driver.set_url_schemes({"http", "https", "about", "data"});
         std::string refusal;
         try {

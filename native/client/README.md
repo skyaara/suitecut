@@ -163,9 +163,14 @@ what the action did beside the outline:
 
 An action the page did not take has an `error.code` (`covered`, `hidden`,
 `disabled`, `offscreen`, `moving`, `readOnly`, `notFocusable`, `optionMissing`,
-`optionDisabled`, `notApplicable`, `staleReference`, `dialogOpen`),
-`error.waitingFor` with what was in the way, and `error.recovery` with what to
-do about it. `execution:"notSent"` means that the page got no input.
+`optionDisabled`, `notApplicable`, `staleReference`, `dialogOpen`,
+`pageClosed`), `error.waitingFor` with what was in the way, and
+`error.recovery` with what to do about it. `execution:"notSent"` means that the page got no input.
+
+When a tab closes itself, the tab that was active before it is active again.
+The next observation is of the whole of that tab and has the closed one's ID in
+`closedPageId`. An `act` that comes before it was meant for the closed tab, so
+nothing is sent and the answer is `pageClosed`.
 
 `observe` reads the page and every frame in it as one snapshot. While the
 document or one of its frames is loading or being replaced the engine refuses

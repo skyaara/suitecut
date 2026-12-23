@@ -126,9 +126,11 @@ auto Source::Command(const std::string& line) -> void {
   if (!browser_ || closing_page_) {
     auto parsed = CefParseJSON(line, JSON_PARSER_RFC);
     auto message = parsed ? parsed->GetDictionary() : nullptr;
-    if (message)
-      writer_.Reply(message->GetInt("id"), false, "Native page is closed");
-    else
+    if (message) {
+      Dict failure = CefDictionaryValue::Create();
+      if (closing_page_) failure->SetString("code", "pageClosed");
+      writer_.Reply(message->GetInt("id"), false, "Native page is closed", {}, nullptr, failure);
+    } else
       writer_.ReleaseReply();
     return;
   }

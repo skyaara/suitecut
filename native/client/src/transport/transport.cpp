@@ -18,6 +18,7 @@
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <thread>
@@ -178,6 +179,7 @@ struct Transport::Impl {
   };
   std::deque<Event> events;
   std::map<int, Packet> page_ready;
+  std::set<int> closed_pages;  // Page IDs are never reused.
   ClientStats counters;
   int next_id = 0;
   bool closing = false, finished = false, ready_seen = false;
@@ -457,6 +459,11 @@ struct Transport::Impl {
       }
       const auto found = pending.find(static_cast<int>(number));
       if (found == pending.end()) return;
+      // A page's last replies come just before the event that says it closed.
+      if (header.contains("failure") && header.at("failure").is_object() &&
+          header.at("failure").contains("code") &&
+          header.at("failure").at("code") == Json("pageClosed"))
+        closed_pages.insert(found->second.page);
       // Native command failure is a valid protocol response. Raw callers need
       // its error header and structured payload; only transport failures reject.
       found->second.promise.set_value(std::move(packet));
@@ -487,8 +494,10 @@ struct Transport::Impl {
           event.at("event").as_string() == "page-closed" && event.contains("pageId")) {
         const auto page = event.at("pageId").as_int();
         forget_bodies("page:" + std::to_string(page) + ":");
-        if (page > 0 && page <= INT_MAX && page_ready.erase(static_cast<int>(page)))
-          changed.notify_all();
+        if (page > 0 && page <= INT_MAX) {
+          closed_pages.insert(static_cast<int>(page));
+          if (page_ready.erase(static_cast<int>(page))) changed.notify_all();
+        }
       }
       if (event.is_object() && event.contains("event") &&
           event.at("event") == Json("context-closed") && event.contains("contextId"))
@@ -1043,6 +1052,12 @@ Packet Transport::wait_ready(int page_id, std::chrono::milliseconds timeout) {
     return found->second;
   if (state.terminal) std::rethrow_exception(state.terminal);
   throw failure("Native transport closed before page readiness");
+}
+bool Transport::page_closed(int page_id) const {
+  if (impl_->cdp) return impl_->cdp->page_closed(page_id);
+  if (impl_->bidi) return impl_->bidi->page_closed(page_id);
+  std::lock_guard lock(impl_->mutex);
+  return impl_->closed_pages.contains(page_id);
 }
 std::optional<int> Transport::process_id() const {
   if (impl_->cdp || impl_->bidi) return std::nullopt;
