@@ -233,11 +233,11 @@ Chromium's replies come late; the engine's timer runs; and half a minute passes.
 
 ## What Chromium was seen to do
 
-From 120 recordings of real pages, 27680 lines, made with
+From 121 recordings of real pages, 28503 lines, made with
 [`record.py`](record.py). The test gives each to the class again, and it has to
 say and send the same as the engine did after every line.
 
-The recordings have 1619 requests, reported in 152 different orders. One that no
+The recordings have 1665 requests, reported in 153 different orders. One that no
 search above came upon is sought: the test fails if the model of Chromium cannot show a
 request in that order, or if a rule is broken on the way.
 

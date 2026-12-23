@@ -1642,6 +1642,7 @@ Result Explore(const Scene& scene, size_t limit) {
 }
 
 // What a real page can show of one request: Seek leads these to an order of the first.
+// The first that can is taken, and one that cannot takes the longest: the cheap ones come first.
 const std::vector<Scene> kSought = {
     {.name = "a fetch", .asks = "f", .plain = true, .fails = true},
     {.name = "a navigation", .asks = "n", .start = "i", .plain = true, .fails = true},
@@ -1667,17 +1668,17 @@ const std::vector<Scene> kSought = {
      .fails = true,
      .ends = true,
      .answers = "cf"},
+    {.name = "a navigation that outlives a process",
+     .asks = "nn",
+     .start = "F",
+     .fails = true,
+     .about = 1},
     {.name = "a frame that leaves", .asks = "Fn", .start = "F", .fails = true, .about = 0},
     {.name = "a frame that moves", .asks = "Fn", .start = "i", .fails = true, .about = 0},
     {.name = "a routed navigation", .asks = "n", .start = "ri", .fails = true, .answers = "ca"},
     {.name = "a navigation that outlives another",
      .asks = "nn",
      .start = "i",
-     .fails = true,
-     .about = 1},
-    {.name = "a navigation that outlives a process",
-     .asks = "nn",
-     .start = "F",
      .fails = true,
      .about = 1},
     {.name = "a worker whose frame leaves", .asks = "wn", .start = "FX", .fails = true, .about = 0},
@@ -2454,10 +2455,17 @@ std::vector<std::string> Untried(Recorded& seen) {
   for (const auto& [order, where] : seen.orders) {
     if (tried.contains(order)) continue;
     ++seen.sought;
-    int hops = 0;
-    for (size_t at = 0; (at = order.find("hop", at)) != std::string::npos; ++at) ++hops;
     const bool login = order.find("login") != std::string::npos;
     const bool moves = order.find("@b") != std::string::npos;
+    // Once its session is gone, nobody says that a request was redirected again. What shows it is
+    // that headers are sent a second time for the last hop that is known.
+    int hops = 0, sent = 0;
+    bool unsaid = false;
+    std::istringstream reports(order);
+    for (std::string report; reports >> report;) {
+      if (report.starts_with("hop")) ++hops, sent = 0;
+      if (report.starts_with("sent") && ++sent > 1) unsaid = moves && !login;
+    }
     std::string wrong;
     const auto shows = [&](Scene scene) {
       const std::string start = scene.start, asks = scene.asks;
@@ -2465,9 +2473,10 @@ std::vector<std::string> Untried(Recorded& seen) {
       scene.hops = hops;
       return Seek(scene, order, wrong);
     };
+    hops += unsaid;
     bool shown = std::any_of(kSought.begin(), kSought.end(), shows);
-    if (!shown && moves && wrong.empty()) {
-      ++hops;  // Once its session is gone, nobody says that it was redirected again.
+    if (!shown && unsaid && wrong.empty()) {
+      --hops;
       shown = std::any_of(kSought.begin(), kSought.end(), shows);
     }
     if (!shown) out.push_back(order + "   (" + where + ")" + (wrong.empty() ? "" : ": " + wrong));
