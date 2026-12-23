@@ -89,7 +89,9 @@ bool ReferencePlanCurrent(int owner, uint64_t generation,
   if (!operations_.IsCurrent(owner, generation)) return false;
   // A late real ACK can arrive before the next deadline tick. Publish the
   // original timeout now, before a plan labels it a document/context change.
-  if (operations_.IsExpired(owner, generation, Now())) {
+  // A script on its way that may change the page still gets to say what it did,
+  // as in Deadlines().
+  if (operations_.IsExpired(owner, generation, Now()) && !action_outcomes_.Undecided(owner)) {
     Complete(owner, false, "Native operation timed out");
     return false;
   }

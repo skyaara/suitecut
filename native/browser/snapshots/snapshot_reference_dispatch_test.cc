@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "include/cef_api_hash.h"
 #include "include/cef_values.h"
+#include "work/action_outcome.h"
 #include "work/operation_registry.h"
 #include "locators/selector_wait_controls.h"
 #include "snapshots/snapshot_reference_controls.h"
@@ -22,6 +23,7 @@ struct Harness {
     bool retained_control = false, lossless_scalars = false;
   };
   SuiteCutOperationRegistry operations_;
+  suitecut::ActionOutcomes action_outcomes_;
   bool browser_ = true;
   double now = 0;
   int next = 1, submissions = 0, receipts = 0;
@@ -338,8 +340,15 @@ int main() {
     h.documents["main"].context_generation++;
     assert(!h.ReferencePlanCurrent(1, generation, original));
     h.documents["main"] = original;
+    // A script on its way that may change the page answers for the action; one that is over does
+    // not.
     h.now = 1000;
+    h.action_outcomes_.Began(1);
+    h.action_outcomes_.InPage(1, true);
+    assert(h.ReferencePlanCurrent(1, generation, original) && h.errors.empty());
+    h.action_outcomes_.InPage(1, false);
     assert(!h.ReferencePlanCurrent(1, generation, original));
+    assert(h.errors.size() == 1 && h.errors[0] == "Native operation timed out");
   }
   {
     Harness first, second, third;

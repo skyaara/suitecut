@@ -17,7 +17,9 @@ namespace suitecut {
 // Source passes only Inspector document/backend identities. This registry
 // never creates DOM IDs/attributes, queries author markup, or guesses a node.
 // Active references follow the same backend node across successful
-// snapshots of the exact same document. Removed nodes lose their references.
+// snapshots of the exact same document. A snapshot of the whole document drops
+// the references of removed nodes. One of a part of it says nothing about the
+// rest: it drops only what an earlier snapshot of the same part had alone.
 // Group replacement/cancellation retains physical ownership
 // until installation and release acknowledgments (or real channel destruction).
 class SnapshotReferences {
@@ -36,6 +38,8 @@ class SnapshotReferences {
     int owner = 0;
     Document document;
     std::string name, array;
+    // The part of the document this covers, or empty for all of it.
+    std::string part;
     std::vector<Node> nodes;
     // Native-owned assignment, immutable from reservation through retirement.
     std::vector<std::string> references;
@@ -64,7 +68,7 @@ class SnapshotReferences {
     life_->alive = false;
   }
   uint64_t Begin(int owner, uint64_t generation, Document document, std::vector<Node> nodes,
-                 double deadline, double now) {
+                 double deadline, double now, std::string part = {}) {
     if (closed_ || failed_ || owner <= 0 || !generation || !ValidNamespace() || !Valid(document) ||
         sequence_ == std::numeric_limits<uint64_t>::max() || !std::isfinite(now) ||
         !std::isfinite(deadline) || (deadline && deadline <= now))
@@ -74,7 +78,7 @@ class SnapshotReferences {
       if (node.backend <= 0 || node.type != 1 || !unique.insert(node.backend).second) return 0;
     const size_t bytes = document.frame.size() + document.session.size() + document.loader.size() +
                          document.main_unique.size() + document.utility_unique.size() +
-                         namespace_.size() + 2048 +
+                         namespace_.size() + part.size() + 2048 +
                          nodes.size() * (sizeof(Node) + sizeof(std::string) + 704);
     auto group = std::make_shared<Group>();
     group->ticket = ++GlobalState().sequence;
@@ -82,6 +86,7 @@ class SnapshotReferences {
     group->owner = owner;
     group->document = std::move(document);
     group->nodes = std::move(nodes);
+    group->part = std::move(part);
     group->deadline = deadline;
     group->bytes = bytes;
     group->name = "suitecut-snapshot-" + namespace_ + "-" + std::to_string(group->ticket);
@@ -158,19 +163,12 @@ class SnapshotReferences {
     }
     std::vector<std::shared_ptr<Group>> previous;
     for (const auto& [id, other] : groups_)
-      if (other->ticket < ticket && other->document.frame == group->document.frame)
+      if (other->ticket < ticket && other->document.frame == group->document.frame &&
+          !Outlives(*other, *group))
         previous.push_back(other);
     for (const auto& other : previous) Retire(other, now);
     latest_[group->document.frame] = ticket;
-    if (group->nodes.empty())
-      Retire(group, now);
-    else {
-      group->active = true;
-      ++active_groups_;
-      active_nodes_ += group->nodes.size();
-      for (size_t i = 0; i < group->nodes.size(); ++i)
-        tokens_.emplace(Token(*group, i), std::pair{ticket, i});
-    }
+    Activate(group, now);
     Pump();
     return true;
   }
@@ -216,7 +214,9 @@ class SnapshotReferences {
     std::vector<std::shared_ptr<Group>> previous;
     for (const auto& [id, group] : groups_) {
       const auto replacement = frames.find(group->document.frame);
-      if (replacement == frames.end() || group->ticket >= replacement->second->ticket) continue;
+      if (replacement == frames.end() || group->ticket >= replacement->second->ticket ||
+          Outlives(*group, *replacement->second))
+        continue;
       previous.push_back(group);
     }
     // Quota swaps must not depend on parent/child activation order. Retire every
@@ -224,15 +224,7 @@ class SnapshotReferences {
     for (const auto& group : previous) Retire(group, now);
     for (const auto& group : batch) {
       latest_[group->document.frame] = group->ticket;
-      if (group->nodes.empty())
-        Retire(group, now);
-      else {
-        group->active = true;
-        ++active_groups_;
-        active_nodes_ += group->nodes.size();
-        for (size_t i = 0; i < group->nodes.size(); ++i)
-          tokens_.emplace(Token(*group, i), std::pair{group->ticket, i});
-      }
+      Activate(group, now);
     }
     Pump();
     return true;
@@ -409,6 +401,29 @@ class SnapshotReferences {
   std::shared_ptr<Group> Find(uint64_t ticket) {
     const auto found = groups_.find(ticket);
     return found == groups_.end() ? nullptr : found->second;
+  }
+  // Whether a published group stays when a later one is published.
+  static bool Outlives(const Group& group, const Group& later) {
+    return group.active && !later.part.empty() && group.part != later.part &&
+           group.document == later.document;
+  }
+  void Activate(const std::shared_ptr<Group>& group, double now) {
+    if (group->nodes.empty()) {
+      Retire(group, now);
+    } else {
+      group->active = true;
+      ++active_groups_;
+      active_nodes_ += group->nodes.size();
+      for (size_t i = 0; i < group->nodes.size(); ++i)
+        tokens_.insert_or_assign(Token(*group, i), std::pair{group->ticket, i});
+    }
+    if (group->part.empty()) return;
+    // An element can be in several parts: one that lost the group its token led
+    // to is still held by another.
+    for (const auto& [id, other] : groups_)
+      if (other->active && other != group && other->document == group->document)
+        for (size_t i = 0; i < other->nodes.size(); ++i)
+          tokens_.emplace(Token(*other, i), std::pair{id, i});
   }
   std::string Token(const Group& group, size_t index) const { return group.references[index]; }
   void EraseToken(const Group& group, size_t index) {

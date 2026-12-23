@@ -373,6 +373,12 @@ class Dumper {
         append("\\\"");
       else if (c == '\\')
         append("\\\\");
+      else if (c == '\n')
+        append("\\n");
+      else if (c == '\t')
+        append("\\t");
+      else if (c == '\r')
+        append("\\r");
       else if (c < 0x20) {
         const char escaped[] = {'\\', 'u', '0', '0', hex[c >> 4], hex[c & 15]};
         append(std::string_view(escaped, 6));

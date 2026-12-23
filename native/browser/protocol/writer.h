@@ -53,7 +53,7 @@ class Writer {
   // Network binary publication applies backpressure without discarding data.
   bool TryEvent(Dict header, std::vector<uint8_t> data);
   void Reply(int id, bool ok, const std::string& error = "", std::vector<uint8_t> data = {},
-             Dict navigation = nullptr);
+             Dict navigation = nullptr, Dict failure = nullptr);
   void Error(const char* message);
 
  private:

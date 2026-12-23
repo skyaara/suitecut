@@ -51,6 +51,7 @@ int engine() {
     Json result;
     bool ok = true;
     std::string error;
+    Json failure;
     if (command == "snapshotReferences") {
       result = Json{{"snapshotJSON", Json(Json::array{Json{{"mutations", mutations},
                                                            {"timeoutMs", request.at("timeoutMs")}}})
@@ -123,15 +124,25 @@ int engine() {
         ok = false;
         error = "Fixture rejected action after dispatch";
       }
+      if (request.contains("key") && request.at("key").as_string() == "UNSENT") {
+        --mutations;
+        ok = false;
+        error = "Fixture never sent the input";
+        failure = Json{{"code", "disabled"}, {"input", "notSent"}};
+      }
       // One SLOW press fits the 850 ms budget below with 350 ms to spare for
-      // sanitizer and shared-runner overhead; two (1000 ms) never do.
+      // sanitizer and shared-runner overhead; a SLOWER one after it never does, with
+      // the moment the client leaves an engine to answer past the deadline.
       if (request.contains("key") && request.at("key").as_string() == "SLOW")
         std::this_thread::sleep_for(500ms);
+      if (request.contains("key") && request.at("key").as_string() == "SLOWER")
+        std::this_thread::sleep_for(1000ms);
       if (command == "form" && request.at("action").as_string() == "selectOption")
         result = request.at("options");
     }
-    packet(Json{{"type", "response"}, {"id", request.at("id")}, {"ok", ok}, {"error", error}},
-           result);
+    Json head{{"type", "response"}, {"id", request.at("id")}, {"ok", ok}, {"error", error}};
+    if (failure.is_object()) head["failure"] = failure;
+    packet(std::move(head), result);
   }
   return 0;
 }
@@ -378,6 +389,20 @@ int main(int argc, char** argv) {
           "Timed out mutation must never claim notSent or retry");
     page.set_timeout(1000ms);
     check(mutations(page) == prior + 2, "Timed out mutation was applied exactly once");
+    const auto unsent = suitecut::Agent::run(
+        page, Json::array{Json{{"action", "press"}, {"key", "UNSENT"}}}, no_observe);
+    check(!unsent.ok && unsent.actions[0].status == suitecut::AgentActionStatus::failed &&
+              unsent.actions[0].execution == suitecut::AgentExecution::not_sent &&
+              mutations(page) == prior + 2,
+          "A failure the engine puts before any input is notSent");
+    try {
+      page.keyboard_press("UNSENT");
+      check(false, "A refused press must throw");
+    } catch (const suitecut::CommandError& error) {
+      check(error.code == "disabled" && error.not_sent && !error.timed_out &&
+                error.what() == std::string("Fixture never sent the input"),
+            "A failed command carries the engine's reason");
+    }
     auto verified = suitecut::Agent::run(
         page,
         Json::array{
@@ -443,7 +468,7 @@ int main(int argc, char** argv) {
     const auto before_budget = mutations(page);
     auto exhausted = suitecut::Agent::run(page,
                                           Json::array{Json{{"action", "press"}, {"key", "SLOW"}},
-                                                      Json{{"action", "press"}, {"key", "SLOW"}},
+                                                      Json{{"action", "press"}, {"key", "SLOWER"}},
                                                       Json{{"action", "press"}, {"key", "Enter"}}},
                                           budget);
     check(!exhausted.ok && exhausted.actions[0].execution == suitecut::AgentExecution::completed &&

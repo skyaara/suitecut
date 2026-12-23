@@ -393,6 +393,31 @@ void session_flow() {
   check(moves <= 204, "moves are sent at most once each");
   check(sc_view_pointer(nullptr, &pointer, &error) == SC_INVALID_ARGUMENT,
         "a null view is invalid");
+  sc_screen screen;
+  sc_screen_init(&screen);
+  check(sc_view_set_screen(input_view, &screen, &error) == SC_INVALID_ARGUMENT,
+        "a screen has sides");
+  screen.width = 1512;
+  screen.height = 982;
+  screen.view_x = 40;
+  screen.view_y = 90;
+  check(sc_view_set_screen(input_view, &screen, &error) == SC_OK,
+        std::string("a view's screen: ") + error.message);
+  screen.available_y = 38;
+  check(sc_view_set_screen(input_view, &screen, &error) == SC_INVALID_ARGUMENT,
+        "a free part has sides");
+  screen.available_width = 1512;
+  screen.available_height = 900;
+  check(sc_view_set_screen(input_view, &screen, &error) == SC_OK &&
+            sc_view_set_screen(input_view, nullptr, &error) == SC_OK,
+        "a screen with a free part, and none again");
+  std::vector<Json> screens;
+  for (const auto& command : commands(profile))
+    if (command.at("command") == Json("screen")) screens.push_back(command);
+  check(screens.size() == 3 && screens[0].at("screen").at("width") == Json(1512) &&
+            !screens[0].contains("available") && screens[0].at("position").at("y") == Json(90) &&
+            screens[1].at("available").at("height") == Json(900) && !screens[2].contains("screen"),
+        "the engine is told each");
   sc_view_destroy(input_view);
 
   // Frames.
@@ -608,12 +633,26 @@ void session_flow() {
     check(sc_view_pointer(viewer, &old_press, &error) == SC_OK &&
               sc_view_wheel(viewer, &old_wheel, &error) == SC_OK,
           std::string("older pointer and wheel structs are taken: ") + error.message);
+    // A size between the first and today's, as a release between them would have: the fields it
+    // covers are read and the rest are not.
+    sc_wheel_event between;
+    sc_wheel_event_init(&between);
+    between.struct_size = offsetof(sc_wheel_event, momentum);
+    between.precise = 1;
+    between.phase = SC_WHEEL_PHASE_CHANGED;
+    between.momentum = static_cast<sc_wheel_phase>(77);
+    between.delta_y = 3.5;
+    check(sc_view_wheel(viewer, &between, &error) == SC_OK,
+          std::string("a wheel struct from between two releases is taken: ") + error.message);
     old_press.struct_size = offsetof(sc_pointer_event, modifiers) + 1;
     check(sc_view_pointer(viewer, &old_press, &error) == SC_INVALID_ARGUMENT,
-          "a struct of neither size is invalid");
+          "a size no release can have is invalid");
+    old_press.struct_size = sizeof old_press + 8;
+    check(sc_view_pointer(viewer, &old_press, &error) == SC_INVALID_ARGUMENT,
+          "a struct larger than this library knows is invalid");
     sc_view_destroy(viewer);
     sc_tab_release(host, loaded.page, &loaded, &error);
-    Json down, up, leave, trackpad, old_move;
+    Json down, up, leave, trackpad, old_move, between_wheel;
     std::vector<std::string> host_ops;
     for (const auto& command : commands(profile)) {
       if (command.at("pageId") != Json(loaded.page)) continue;
@@ -624,7 +663,8 @@ void session_flow() {
       if (action == Json("down")) down = command;
       if (action == Json("up")) up = command;
       if (action == Json("leave")) leave = command;
-      if (action == Json("wheel") && command.contains("phase")) trackpad = command;
+      if (action == Json("wheel") && command.contains("phase"))
+        (command.at("phase") == Json("changed") ? between_wheel : trackpad) = command;
       if (action == Json("move") && command.at("x").as_double() == 7) old_move = command;
     }
     check(down.is_object() && down.at("modifiers") == Json(12) && up.is_object() &&
@@ -635,6 +675,9 @@ void session_flow() {
               trackpad.at("phase") == Json("began") && trackpad.at("modifiers") == Json(2) &&
               trackpad.at("deltaY") == Json(2.5),
           "a trackpad wheel's precision, phase and modifiers reach the engine");
+    check(between_wheel.is_object() && between_wheel.at("precise") == Json(true) &&
+              between_wheel.at("deltaY") == Json(3.5),
+          "the fields an in-between struct covers reach the engine");
     check(old_move.is_object() && !old_move.contains("modifiers"),
           "an older struct's event carries no modifiers");
     check(std::count(host_ops.begin(), host_ops.end(), "zoom") >= 4 &&
@@ -910,38 +953,141 @@ void devtools_session() {
   sc_session_destroy(host);
 }
 
-void engine_exit() {
-  const auto dir = make_runtime("exit-runtime", service_binary);
-  const auto run = root / "exit-run", profile = root / "exit-profile";
-  fs::create_directory(run);
-  fs::permissions(run, fs::perms::owner_all);
-  fs::create_directory(profile);
-  sc_runtime_options options;
-  sc_runtime_options_init(&options);
-  const auto path = dir.string();
-  options.path = path.c_str();
+// A running session of its own, for what ends one.
+struct Started {
   sc_runtime_info info;
-  sc_runtime_info_init(&info);
-  sc_error error;
-  require(sc_runtime_inspect(&options, &info, &error) == SC_OK, "inspect");
-  sc_session_options session_options;
-  sc_session_options_init(&session_options);
-  const auto run_text = run.string(), profile_text = profile.string();
-  session_options.runtime = &info;
-  session_options.name = "exits";
-  session_options.directory = run_text.c_str();
-  session_options.profile = profile_text.c_str();
-  session_options.owner = "host";
-  session_options.flags = SC_SESSION_START;
+  std::string run, profile;
+  sc_session_options options;
   sc_session* session = nullptr;
-  require(sc_session_open(&session_options, &session, &error) == SC_OK,
-          std::string("start: ") + error.message);
+  explicit Started(const std::string& name) {
+    const auto dir = make_runtime(name + "-runtime", service_binary).string();
+    run = (root / (name + "-run")).string();
+    profile = (root / (name + "-profile")).string();
+    fs::create_directory(run);
+    fs::permissions(run, fs::perms::owner_all);
+    fs::create_directory(profile);
+    sc_runtime_options runtime;
+    sc_runtime_options_init(&runtime);
+    runtime.path = dir.c_str();
+    sc_runtime_info_init(&info);
+    sc_error error;
+    require(sc_runtime_inspect(&runtime, &info, &error) == SC_OK, "inspect");
+    sc_session_options_init(&options);
+    options.runtime = &info;
+    options.name = "ends";
+    options.directory = run.c_str();
+    options.profile = profile.c_str();
+    options.owner = "host";
+    options.flags = SC_SESSION_START;
+    require(sc_session_open(&options, &session, &error) == SC_OK,
+            std::string("start: ") + error.message);
+  }
+};
+// What a call on another thread returned, and how long after |since| it did.
+struct Waiting {
+  std::thread thread;
+  std::atomic<sc_status> status{SC_OK};
+  std::atomic<Clock::rep> done{0};
+  template <class Call>
+  explicit Waiting(Call call) {
+    thread = std::thread([this, call] {
+      status = call();
+      done = Clock::now().time_since_epoch().count();
+    });
+    std::this_thread::sleep_for(500ms);  // it is waiting by now
+  }
+  bool closed_within(std::chrono::milliseconds limit, Clock::time_point since) {
+    thread.join();
+    return status == SC_CLOSED && Clock::time_point(Clock::duration(done.load())) - since < limit;
+  }
+};
+sc_view* frames_of(sc_session* session, int32_t page) {
+  sc_surface_sink sink;
+  sc_surface_sink_init(&sink);
+  sc_view_options options;
+  sc_view_options_init(&options);
+  options.page = page;
+  options.sink = &sink;
+  sc_view* view = nullptr;
+  sc_error error;
+  require(sc_view_attach(session, &options, &view, &error) == SC_OK,
+          std::string("attach: ") + error.message);
+  return view;
+}
+// Waits up to 12 s a call for a frame, past those that arrive, to the status that ends them.
+sc_status frames_end(sc_view* view) {
+  for (;;) {
+    sc_frame frame;
+    sc_frame_init(&frame);
+    sc_error error;
+    const auto status = sc_view_next_frame(view, 12000, &frame, &error);
+    if (status != SC_OK) return status;
+    sc_frame_release(&frame);
+  }
+}
+
+void closing() {
+  Started started("closing");
+  sc_error error;
+  sc_session_options joined = started.options;
+  joined.flags = 0;
+  sc_session* second = nullptr;
+  require(sc_session_open(&joined, &second, &error) == SC_OK, "a second handle joins");
+  sc_event* event = nullptr;
+  while (sc_session_next_event(second, 100, &event, &error) == SC_OK) sc_event_destroy(event);
+#ifdef __APPLE__
+  sc_tab tab;
+  sc_tab_init(&tab);
+  require(sc_tab_open(second, nullptr, 0, &tab, &error) == SC_OK, "open a tab");
+  while (sc_session_next_event(second, 100, &event, &error) == SC_OK) sc_event_destroy(event);
+  {
+    sc_view* view = frames_of(second, tab.page);
+    Waiting reader([&] { return frames_end(view); });
+    const auto since = Clock::now();
+    check(sc_view_detach(view, &error) == SC_OK, "detach under a reader");
+    check(reader.closed_within(2s, since), "detaching ends a wait for a frame with SC_CLOSED");
+    check(frames_end(view) == SC_CLOSED, "a detached view has no frames");
+    sc_view_destroy(view);
+  }
+  sc_view* view = frames_of(second, tab.page);
+  Waiting reader([&] { return frames_end(view); });
+#endif
+  Waiting events([&] {
+    sc_event* got = nullptr;
+    sc_error ignored;
+    sc_status status;
+    while ((status = sc_session_next_event(second, 12000, &got, &ignored)) == SC_OK)
+      sc_event_destroy(got);
+    return status;
+  });
+  const auto since = Clock::now();
+  check(sc_session_close(second, 0, &error) == SC_OK && Clock::now() - since < 2s,
+        "closing does not wait for a thread that is waiting for events");
+  check(events.closed_within(2s, since), "closing ends a wait for events with SC_CLOSED");
+#ifdef __APPLE__
+  check(reader.closed_within(2s, since), "closing ends a wait for a frame with SC_CLOSED");
+  sc_view_destroy(view);
+#endif
+  sc_session_destroy(second);
+  check(sc_session_close(started.session, 1, &error) == SC_OK, "shut down");
+  sc_session_destroy(started.session);
+}
+
+void engine_exit() {
+  Started started("exit");
+  sc_session* session = started.session;
+  sc_error error;
   sc_tab tab;
   sc_tab_init(&tab);
   require(sc_tab_open(session, nullptr, 1, &tab, &error) == SC_OK, "open an agent tab");
   sc_event* event = nullptr;
   require(sc_session_next_event(session, 2000, &event, &error) == SC_OK, "first event");
   sc_event_destroy(event);
+#ifdef __APPLE__
+  sc_view* view = frames_of(session, tab.page);
+  Waiting reader([&] { return frames_end(view); });
+  const auto since = Clock::now();
+#endif
   const char* arguments = "{\"expression\":\"exit\"}";
   sc_json* reply = nullptr;
   sc_agent_call(session, tab.page, "evaluate", arguments, std::strlen(arguments), 0, 3000, &reply,
@@ -959,6 +1105,10 @@ void engine_exit() {
     }
   }
   check(exited, "an engine that exits is an engine.exited event");
+#ifdef __APPLE__
+  check(reader.closed_within(5s, since), "an engine that exits ends a wait for a frame");
+  sc_view_destroy(view);
+#endif
   sc_session_close(session, 0, &error);
   sc_session_destroy(session);
 }
@@ -983,6 +1133,8 @@ int main(int argc, char** argv) {
     session_flow();
     std::cerr << "-- devtools_session\n";
     devtools_session();
+    std::cerr << "-- closing\n";
+    closing();
     std::cerr << "-- engine_exit\n";
     engine_exit();
   } catch (const std::exception& error) {
@@ -991,7 +1143,7 @@ int main(int argc, char** argv) {
   }
   // Stop anything a failed check left running before removing its directory.
   for (const auto& [name, dir] : {std::pair{"embed", "run"}, std::pair{"raw", "devtools-run"},
-                                  std::pair{"exits", "exit-run"}})
+                                  std::pair{"ends", "closing-run"}, std::pair{"ends", "exit-run"}})
     if (fs::exists(root / dir / (std::string(name) + ".sock")))
       run({service_binary, "--session", name, "--session-dir", (root / dir).string(), "close"});
   fs::remove_all(root);

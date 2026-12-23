@@ -21,8 +21,10 @@ class SuiteCutDialogControls {
   // `held`: dialogs wait for an answer from the start (--suitecut-dialogs=hold) and keep
   // waiting whether or not anyone subscribes, so a program that only asks what is open
   // (List) can answer them.
-  explicit SuiteCutDialogControls(Emit emit, bool held = false)
-      : emit_(std::move(emit)), held_(held), subscribed_(held) {}
+  // `ends`: a held dialog also ends the commands that wait for the page (Stops). Without it they
+  // go on once it is answered, as a program that answers from another thread expects.
+  explicit SuiteCutDialogControls(Emit emit, bool held = false, bool ends = false)
+      : emit_(std::move(emit)), held_(held), ends_(held && ends), subscribed_(held) {}
   void Subscribe(bool enabled) {
     asked_ = enabled;
     subscribed_ = enabled || held_;
@@ -137,6 +139,9 @@ class SuiteCutDialogControls {
     }
   }
   size_t Size() const { return pending_.size(); }
+  // Whether an open dialog ends what waits for the page. A client that subscribed answers it as
+  // it opens, while the command that opened it still runs.
+  bool Stops() const { return ends_ && !asked_ && !pending_.empty(); }
   bool AcceptedWorkReady() const noexcept { return pending_.empty() && closing_.empty(); }
 
  private:
@@ -147,7 +152,7 @@ class SuiteCutDialogControls {
     Decision decision;
   };
   Emit emit_;
-  const bool held_ = false;
+  const bool held_ = false, ends_ = false;
   bool subscribed_ = false;
   // A client subscribed by itself, as opposed to dialogs merely being held.
   bool asked_ = false;

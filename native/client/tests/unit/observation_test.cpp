@@ -526,6 +526,21 @@ int main() {
                 outline.dump().find("nested-password") == std::string::npos &&
                 outline.dump().find("typed-value") == std::string::npos,
             "Outline exposed a field's contents");
+      const auto grid_cell = [](const char* ref, bool focusable) {
+        Json node{{"role", "gridcell"}, {"name", "Q4 Cloud"}, {"text", "$11,000"}, {"ref", ref}};
+        if (focusable) node["focusable"] = true;
+        return node;
+      };
+      check(outline_observation(
+                Json::array{
+                    Json{{"role", "grid"},
+                         {"name", "Budget"},
+                         {"children", Json::array{grid_cell("e1", true), grid_cell("e2", false)}}}})
+                    .at("outline") == Json("- grid \"Budget\"\n"
+                                           "  - gridcell \"Q4 Cloud\" [ref=e1]\n"
+                                           "    - text \"$11,000\"\n"
+                                           "  - text \"$11,000\""),
+            "A cell that takes the focus is a control and still shows what is in it");
       suitecut::OutlineOptions lean;
       lean.interactive = true;
       lean.urls = true;
@@ -735,12 +750,12 @@ int main() {
             "row's changing text");
       check(place(suitecut::node_identities(listed("c", "now", true)), "c7").ordinal == 2,
             "Lookalikes are not counted in page order");
-      const auto secret = suitecut::node_identities(Json::array{
-          Json{{"role", "textbox"},
-               {"name", "Password"},
-               {"type", "password"},
-               {"ref", "p1"},
-               {"children", Json::array{Json{{"role", "generic"}, {"ref", "p2"}}}}}});
+      const auto secret = suitecut::node_identities(
+          Json::array{Json{{"role", "textbox"},
+                           {"name", "Password"},
+                           {"type", "password"},
+                           {"ref", "p1"},
+                           {"children", Json::array{Json{{"role", "generic"}, {"ref", "p2"}}}}}});
       check(secret.size() == 1 && secret[0].first == "p1",
             "A password field's contents were given identities");
       rejects([] { (void)suitecut::node_identities(Json{{"role", "button"}}); });
@@ -782,7 +797,8 @@ int main() {
             "-     - link \"b.txt\" [ref=e4]";
         if (changed.at("outline").as_string() != expected)
           throw std::runtime_error("Outline changes differ:\n" + changed.at("outline").as_string());
-        check(changed.at("added") == Json(3) && changed.at("removed") == Json(2),
+        check(changed.at("added") == Json(3) && changed.at("removed") == Json(2) &&
+                  changed.at("unchanged") == Json(8),
               "Outline changes are miscounted");
         const auto same = outline_changes(now, now);
         check(same.at("outline") == Json("") && same.at("added") == Json(0) &&
@@ -807,10 +823,187 @@ int main() {
                                              "- - link \"item 5000\" [ref=e5000]"),
               "A large outline's changes were not found exactly");
       }
+      // A <select> says what is chosen and lists its options on one line without refs, so another
+      // choice changes one line. A list box a page built itself keeps an option's ref: it is
+      // clicked.
+      {
+        const auto option = [](const char* name, const char* ref, bool selected = false,
+                               bool disabled = false) {
+          Json node{{"role", "option"}, {"name", name}, {"ref", ref}};
+          if (selected) node["selected"] = true;
+          if (disabled) node["disabled"] = true;
+          return node;
+        };
+        const auto states = [&](bool first) {
+          return Json::array{
+              Json{{"role", "combobox"},
+                   {"name", "State"},
+                   {"ref", "a"},
+                   {"select", true},
+                   {"children",
+                    Json::array{
+                        option("Ohio", "b", first), option("Utah", "c", !first),
+                        Json{{"role", "group"},
+                             {"name", "Closed"},
+                             {"children", Json::array{option("Guam \"GU\"", "d", false, true),
+                                                      option("Palau", "e")}}}}}},
+              Json{{"role", "listbox"},
+                   {"name", "Tags"},
+                   {"ref", "f"},
+                   {"multiple", true},
+                   {"select", true},
+                   {"children", Json::array{option("Red", "g", true), option("Blue", "h", true)}}},
+              Json{{"role", "listbox"},
+                   {"name", "Built"},
+                   {"ref", "i"},
+                   {"children", Json::array{option("One", "j", true), option("Two", "k")}}}};
+        };
+        const auto shown = outline_observation(states(true)).at("outline").as_string();
+        const std::string wanted =
+            "- combobox \"State\" [ref=a] [selected=\"Ohio\"]\n"
+            "  - options \"Ohio\", \"Utah\"\n"
+            "  - group \"Closed\"\n"
+            "    - options \"Guam \\\"GU\\\"\" [disabled], \"Palau\"\n"
+            "- listbox \"Tags\" [ref=f] [selected=\"Red\", \"Blue\"]\n"
+            "  - options \"Red\", \"Blue\"\n"
+            "- listbox \"Built\" [ref=i]\n"
+            "  - option \"One\" [ref=j] [selected]\n"
+            "  - option \"Two\" [ref=k]";
+        if (shown != wanted) throw std::runtime_error("A select's outline differs:\n" + shown);
+        const auto other = outline_observation(states(false)).at("outline").as_string();
+        const auto chosen = suitecut::outline_changes(shown, other);
+        check(chosen.at("outline") == Json("- - combobox \"State\" [ref=a] [selected=\"Ohio\"]\n"
+                                           "+ - combobox \"State\" [ref=a] [selected=\"Utah\"]"),
+              "Another choice in a select changed more than its own line");
+        suitecut::OutlineOptions find;
+        find.query = "palau";
+        check(outline_observation(states(true), find).at("outline").as_string().find("Palau") !=
+                  std::string::npos,
+              "A search does not reach the options of a select");
+      }
+      // An input's type and that it can be set are said only when its role does not say so.
+      {
+        const auto input = [](const char* role, const char* type) {
+          return Json{
+              {"role", role}, {"name", "x"}, {"ref", "a"}, {"editable", true}, {"inputType", type}};
+        };
+        for (const auto& [role, type] :
+             std::initializer_list<std::pair<const char*, const char*>>{{"checkbox", "checkbox"},
+                                                                        {"switch", "checkbox"},
+                                                                        {"radio", "radio"},
+                                                                        {"searchbox", "search"},
+                                                                        {"spinbutton", "number"},
+                                                                        {"slider", "range"},
+                                                                        {"textbox", "text"}})
+          check(outline_observation(Json::array{input(role, type)}).at("outline") ==
+                    Json("- " + std::string(role) + " \"x\" [ref=a]"),
+                "The outline repeats what a role says");
+        check(outline_observation(Json::array{input("textbox", "email")}).at("outline") ==
+                  Json("- textbox \"x\" [ref=a] [type=email]"),
+              "The outline lost an input's type");
+      }
       Json::array many(50000, control("Repeated"));
       check(outline_observation(many).at("controlCount") == Json(50000),
             "Default outline was limited");
       rejects([] { (void)outline_observation(Json{{"role", "button"}}); });
+    }
+    {
+      // Which control a name points at. `where` is the refs it leaves.
+      const auto text = [](const char* say) { return Json{{"role", "text"}, {"text", say}}; };
+      const auto heading = [](const char* name, int level) {
+        return Json{{"role", "heading"}, {"name", name}, {"level", level}};
+      };
+      const auto holder = [](const char* role, const char* name, Json::array children) {
+        Json node{{"role", role}, {"children", std::move(children)}};
+        if (*name) node["name"] = name;
+        return node;
+      };
+      const Json page = Json::array{holder(
+          "main", "",
+          Json::array{
+              heading("Bills", 2), control("Pay", "a"), heading("Due", 3), control("Pay", "b"),
+              heading("Refunds", 2), control("Pay", "c"),
+              holder("list", "",
+                     Json::array{
+                         holder("listitem", "", Json::array{text("EX-2"), control("Open", "d")}),
+                         holder("listitem", "", Json::array{text("EX-21"), control("Open", "e")})}),
+              holder("dialog", "Leave?", Json::array{text("Sure?"), control("Leave", "f")}),
+              control("Sign in Google", "g"), control("Save as draft", "h"), control("Save", "i"),
+              Json{{"role", "textbox"}, {"ref", "j"}, {"placeholder", "Find"}, {"text", "typed"}},
+              Json{{"role", "listitem"}, {"ref", "l"}, {"text", "Card A"}},
+              Json{{"role", "listitem"},
+                   {"ref", "o"},
+                   {"children",
+                    Json::array{
+                        Json{{"role", "generic"}, {"ref", "p"}, {"text", "Card B"}},
+                        Json{{"role", "generic"}, {"children", Json::array{"Medium", "Ravi"}}}}}},
+              Json{{"role", "generic"},
+                   {"name", "Agree"},
+                   {"ref", "m"},
+                   {"cursor", "pointer"},
+                   {"children",
+                    Json::array{Json{{"role", "checkbox"}, {"name", "Agree"}, {"ref", "n"}}}}},
+              Json{{"role", "button"}, {"name", "Gone"}, {"ref", "k"}, {"hidden", true}}})};
+      const auto refs = [&](const char* name) {
+        std::string out;
+        for (const auto& match : suitecut::controls_named(page, name).found) out += match.ref;
+        return out;
+      };
+      const std::pair<const char*, const char*> cases[]{
+          {"button \"Save\"", "i"},
+          {"'Save'", "i"},
+          {"button save", "i"},
+          {"Save as", "h"},
+          {"Sign in Google", "g"},
+          {"button \"Pay\"", "abc"},
+          {"button \"Pay\" in \"Bills\"", "ab"},
+          {"button \"Pay\" in \"Due\"", "b"},
+          {"Pay in heading Refunds", "c"},
+          {"button \"Open\" in \"EX-2\"", "d"},
+          {"Open in EX-21", "e"},
+          {"button \"Open\" in listitem \"EX-2\"", "d"},
+          {"button in dialog", "f"},
+          {"button \"Leave\" in \"Sure?\"", "f"},
+          {"button \"Pay\" in e99", ""},
+          {"button \"Open\" in \"Refunds\" in \"EX-21\"", "e"},
+          {"\"Find\"", "j"},
+          {"\"typed\"", ""},
+          {"\"Agree\"", "n"},
+          {"generic \"Agree\"", "m"},
+          {"\"Card A\"", "l"},
+          {"text \"Card A\"", "l"},
+          {"button \"Card A\"", ""},
+          {"\"Card\"", ""},
+          {"text \"Card B Medium Ravi\"", "o"},
+          {"link \"Save\"", ""},
+          {"\"Gone\"", ""}};
+      for (const auto& [name, wanted] : cases)
+        check(refs(name) == wanted, (std::string(name) + " chose " + refs(name)).c_str());
+      const auto two = suitecut::controls_named(page, "button \"Open\"");
+      const auto nameless = suitecut::controls_named(
+          Json::array{
+              holder("navigation", "", Json::array{control("Rota", "a")}),
+              holder("article", "",
+                     Json::array{text("Long words"), heading("Plan", 2), control("Rota", "b")})},
+          "Rota");
+      check(nameless.found.size() == 2 &&
+                nameless.found[0].line == "button \"Rota\" [ref=a] in navigation" &&
+                nameless.found[1].line == "button \"Rota\" [ref=b] in article \"Plan\"",
+            "Two controls of one name are told apart by what is around them");
+      check(two.exact && two.found.size() == 2 &&
+                two.found[0].line == "button \"Open\" [ref=d] in listitem \"EX-2\"",
+            two.found.empty() ? "none" : two.found[0].line.c_str());
+      check(!suitecut::controls_named(page, "Save as").exact,
+            "Part of a name passed for all of it");
+      const auto none = suitecut::controls_named(page, "button \"Pay\" in \"EX-2\"");
+      check(none.found.empty() && none.elsewhere.size() == 3,
+            "A name in the wrong place does not say where it is");
+      const auto buttons = suitecut::controls_named(
+          page, "Save", [](const Json& node) { return node.at("role") == Json("textbox"); });
+      check(buttons.found.empty() && buttons.elsewhere.size() == 1, "A filter was not asked");
+      for (const auto* bad :
+           {"", " ", "button \"Open", "button \"Open\" by \"EX-2\"", "\"Open\" in ", "\"\""})
+        rejects([&] { suitecut::check_control_name(bad); });
     }
     std::cout << "Compact and outline observation bounds, UTF8, privacy, filtering and semantic "
                  "differences passed\n";

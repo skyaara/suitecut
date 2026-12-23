@@ -121,7 +121,7 @@ void InstallReferenceSnapshot(const std::shared_ptr<SnapshotReferenceCapture>& w
   const auto operation = operations_.Get(work->owner);
   if (!operation) return;
   work->ticket = SnapshotReferences().Begin(work->owner, work->generation, work->document,
-                                            std::move(nodes), operation->deadline_ms, Now());
+                                            std::move(nodes), operation->deadline_ms, Now(), work->part);
   if (!work->ticket) {
     Complete(work->owner, false, "Native snapshot reference reservation failed");
     return;
@@ -217,6 +217,21 @@ void ReadReferenceSnapshot(const std::shared_ptr<SnapshotReferenceCapture>& work
                      InstallReferenceSnapshot(work, std::move(nodes));
                    });
 }
+// The query a snapshot is scoped by, or empty when it is the whole document.
+static std::string ReferencePart(Dict message) {
+  const auto query = message->GetList("query");
+  if (!query || !query->GetSize()) return {};
+  const auto step = query->GetSize() == 1 ? query->GetDictionary(0) : nullptr;
+  if (step && step->GetString("engine") == "css") {
+    const auto selector = step->GetString("selector").ToString();
+    if (selector == "body, frameset" || selector == "body" || selector == "html" ||
+        selector == ":root")
+      return {};
+  }
+  auto value = CefValue::Create();
+  value->SetList(query->Copy());
+  return CefWriteJSON(value, JSON_WRITER_DEFAULT).ToString();
+}
 void BeginReferenceSnapshot(int id, Dict message) {
   const auto operation = operations_.Get(id);
   if (!operation) return;
@@ -277,6 +292,7 @@ void BeginReferenceSnapshot(int id, Dict message) {
         work->generation = generation;
         work->document = *document;
         work->capture = capture;
+        work->part = ReferencePart(message);
         work->boxes = message->GetBool("accessibilityBoxes");
         work->json = message->GetString("referenceFormat") == "json";
         work->interactive = message->GetBool("referenceInteractive");

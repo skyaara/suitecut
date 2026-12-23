@@ -323,6 +323,14 @@ uses them instead of the keys sent with `input.key`, and a modifier key the
 engine holds that the event says is up is let go: its key-up was lost, as
 when the person switched apps with Cmd held.
 
+**`view.screen`** `{view, screen:{x,y,width,height}|null,
+available?:{x,y,width,height}, position?:{x,y}}` says which display the view is
+on, the part of it that is free, and where the view's top left corner is, in
+the display's CSS pixels. The page has them as `window.screen`, `screenX` and
+`screenY`; the free part bounds the popups it opens, but Chromium gives the
+page the whole display as `availWidth` and `availHeight`. `null`, a detach or
+the host's leaving makes the view the screen again. Host only.
+
 **`view.zoom`** `{view, command?:"in"|"out"|"reset"}` or `{view, factor}`
 (0.25 to 5) sets the page zoom, Chrome's ⌘+, ⌘− and ⌘0 steps or a factor (a
 pinch, sent as the gesture goes); with neither it reads it. Reply
@@ -727,6 +735,10 @@ and `embed_apple.cpp` holds the frame receiver and the signature check.
   with `sc_view_menu_answer`. `sc_view_find` and `SC_EVENT_VIEW_FIND` are find
   in page; `sc_view_zoom` is page zoom. They are the protocol's `view.menu`,
   `menu.answer`, `find.*` and `view.zoom`.
+- **Screen and popups.** `sc_view_set_screen` is the protocol's `view.screen`.
+  A tab a page opened has `popup` in `sc_tab_list`: `disposition`, `userGesture`
+  and the `x`, `y`, `width` and `height` its page gave, for an app that shows
+  popups as windows of their own.
 - **Structs that grew.** `sc_view_options.menus`, `sc_pointer_event.modifiers`
   and the wheel's `precise`, `phase`, `momentum` and `modifiers` were added
   after the first release, at the end of their structs. Their `struct_size`
@@ -1183,6 +1195,7 @@ it trusts with them. Page data that looks like a path (an IndexedDB
 | `input.pointer` | host | `view`, `action:move\|down\|up`, `x`, `y` (CSS px), `button`, `clickCount`, `modifiers` | `{}`; none when sent without `id` |
 | `input.wheel` | host | `view`, `x`, `y`, `deltaX`, `deltaY`, `modifiers`, `precise?`, `phase?`, `momentum?` | `{}`; none when sent without `id` |
 | `input.batch` | host | `view`, `events:[{op, …}]` (1 to 1000) | `{count}` |
+| `view.screen` | host | `view`, `screen` or null, `available?`, `position?` | |
 | `view.zoom` | host | `view`, `command?:in\|out\|reset` or `factor?` | `{factor}` |
 | `find.start`, `find.next`, `find.previous`, `find.stop` | host | `view`; start: `text`, `matchCase?`, `forward?`; stop: `clear?` | `{}`; results as `view.find` |
 | `menu.answer` | host | `view`, `menu`, `item?` | `{}` |

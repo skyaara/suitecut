@@ -92,9 +92,7 @@ void ArtifactStart(int id) {
     const auto config = artifact_configs_.at(id);
     Dict metrics;
     if (config->GetString("action") == "screenshot" && config->GetBool("fullPage"))
-      metrics = context_settings_
-                    ? context_settings_->ViewportMetrics({width_, height_}, scale_)
-                    : suitecut::ContextSettings{}.ViewportMetrics({width_, height_}, scale_);
+      metrics = ViewMetrics();
     artifacts_->Begin(id, config, context, scale_,
                       input == artifact_input_configs_.end() ? nullptr : input->second, metrics);
   });

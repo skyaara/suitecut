@@ -24,8 +24,7 @@ using Clock = std::chrono::steady_clock;
 constexpr const char* kRendererTerminated = "Browser renderer terminated";
 constexpr const char* kRecoveryNotNeeded = "requires a failed, open page";
 // What a host or agent is told for a command on a crashed tab.
-constexpr const char* kPageCrashed =
-    "The page crashed. Navigate or reload the tab to recover it.";
+constexpr const char* kPageCrashed = "The page crashed. Navigate or reload the tab to recover it.";
 // How long a recovery waits for the engine's pagerecovered to reach Pump,
 // once the engine has answered; it is sent before the answer.
 constexpr auto kRecoveredWait = std::chrono::seconds(5);
@@ -119,6 +118,8 @@ Host::Host(HostOptions options)
     // recoverPage names.
     load_errors_ = host_events_ && ready.at("capabilities").contains("loadErrors") &&
                    ready.at("capabilities").at("loadErrors") == Json(true);
+    screens_ = host_events_ && ready.at("capabilities").contains("hostScreen") &&
+               ready.at("capabilities").at("hostScreen") == Json(true);
     recover_target_ = host_events_ && ready.at("capabilities").contains("recoverTarget") &&
                       ready.at("capabilities").at("recoverTarget") == Json(true);
   } catch (...) {
@@ -367,12 +368,11 @@ void Host::AgentCall(OwnerAgent& agent, int page, const std::string& tool, const
 }
 
 std::optional<std::pair<Json, std::string>> Host::AgentRecovery(const std::string& tool,
-                                                               const Json& arguments) const {
+                                                                const Json& arguments) const {
   if (!arguments.is_object()) return std::nullopt;
   auto text = [&](const char* key, const char* fallback) {
-    return arguments.contains(key) && arguments.at(key).is_string()
-               ? arguments.at(key).as_string()
-               : std::string(fallback);
+    return arguments.contains(key) && arguments.at(key).is_string() ? arguments.at(key).as_string()
+                                                                    : std::string(fallback);
   };
   const auto wait = text("waitUntil", "load");
   if (tool == "navigate" && arguments.contains("url") && arguments.at("url").is_string()) {
@@ -399,7 +399,7 @@ Json Host::Run(OwnerAgent& agent, const std::string& name, const Json& arguments
   // Refs from a compact observation (e12) name the same targets in the
   // driver's own tools.
   if (prepared.contains("ref") && prepared.at("ref").is_string() &&
-      prepared.at("ref").as_string().starts_with('e')) {
+      SimpleAgent::short_target(prepared.at("ref").as_string())) {
     prepared["target"] = agent.simple->target_ref(prepared.at("ref").as_string());
     prepared.as_object().erase("ref");
   }
@@ -408,7 +408,7 @@ Json Host::Run(OwnerAgent& agent, const std::string& name, const Json& arguments
       const auto& target = prepared.at(key);
       if (target.is_object() && target.contains("kind") && target.at("kind") == Json("ref") &&
           target.contains("value") && target.at("value").is_string() &&
-          target.at("value").as_string().starts_with('e'))
+          SimpleAgent::short_target(target.at("value").as_string()))
         prepared[key] = agent.simple->target_ref(target.at("value").as_string());
     }
   return agent.driver->call(name, prepared);
@@ -720,10 +720,9 @@ AttachedView Host::Attach(const std::string& owner, int page, const std::string&
   const double scale = Rescale(
       page, Json{{"command", "viewport"}, {"scale", view.scale.value_or(options_.view_scale)}});
   try {
-    Engine(page, Json{{"command", "surfaceOutput"},
-                      {"port", port},
-                      {"format", view.format},
-                      {"fps", fps}});
+    Engine(
+        page,
+        Json{{"command", "surfaceOutput"}, {"port", port}, {"format", view.format}, {"fps", fps}});
   } catch (...) {
     // No view came of it: the tab goes back to the scale of one nobody watches.
     if (scale != options_.launch.scale) try {
@@ -758,7 +757,16 @@ void Host::Detach(const std::string& owner, int page) {
       Engine(page, Json{{"command", "host"}, {"action", "menus"}, {"enabled", false}});
     } catch (const std::exception&) {
     }
-  // Back to the scale of a tab nobody watches.
+  // Back to the screen and the scale of a tab nobody watches.
+  bool screened = false;
+  {
+    std::lock_guard lock(state_);
+    screened = screened_.erase(page) > 0;
+  }
+  if (screened) try {
+      Engine(page, Json{{"command", "screen"}});
+    } catch (const std::exception&) {
+    }
   if (!layer && ScaleOf(page) != options_.launch.scale) try {
       Rescale(page, Json{{"command", "viewport"}, {"scale", options_.launch.scale}});
     } catch (const std::exception&) {
@@ -766,6 +774,22 @@ void Host::Detach(const std::string& owner, int page) {
   std::lock_guard lock(state_);
   views_.erase(page);
   layer_views_attached_.erase(page);
+}
+
+void Host::SetScreen(const std::string& owner, int page, Json fields) {
+  {
+    std::lock_guard lock(state_);
+    if (Owned(owner, page).layer)
+      throw Refused("unsupported", "A remote-layer view has the display its screenRect is on");
+  }
+  const bool given = fields.contains("screen");
+  fields["command"] = "screen";
+  Engine(page, std::move(fields));
+  std::lock_guard lock(state_);
+  if (given)
+    screened_.insert(page);
+  else
+    screened_.erase(page);
 }
 
 namespace {
@@ -939,7 +963,7 @@ void Host::EngineRefused(const Json& header) {
                            : std::string("Engine refused the command");
   if (message.find(kRendererTerminated) != std::string::npos)
     throw Refused("page_crashed", kPageCrashed);
-  throw std::runtime_error(message);
+  throw suitecut::CommandError::from(header);
 }
 
 Json Host::ViewCommand(const std::string& owner, int page, Json fields) {
@@ -1024,6 +1048,7 @@ Json Host::NextEvents(std::uint64_t reader, const std::string& owner, std::uint6
 
 void Host::ReaderGone(std::uint64_t reader) {
   std::vector<int> dialogs, person;
+  std::vector<std::pair<std::string, int>> unseen;
   {
     std::lock_guard lock(state_);
     for (auto& [owner, events] : events_) {
@@ -1051,6 +1076,9 @@ void Host::ReaderGone(std::uint64_t reader) {
       // The owner's last host went: sharing lasts no longer than the hosts
       // that know it, so a later one, which may not, starts without it.
       sharing_.erase(open->first);
+      for (const auto& [id, tab] : tabs_)
+        if (tab.owner == open->first && (views_.contains(id) || screened_.contains(id)))
+          unseen.emplace_back(tab.owner, id);
       open = hosts_.erase(open);
     }
     for (auto& [owner, connections] : person_hosts_) {
@@ -1065,6 +1093,12 @@ void Host::ReaderGone(std::uint64_t reader) {
   }
   if (!dialogs.empty()) Hold(dialogs, 0, -1);
   if (!person.empty()) Hold(person, -1, 0);
+  // A host that went without detaching leaves no view behind: the tab gets its own scale back.
+  for (const auto& [owner, page] : unseen) try {
+      Detach(owner, page);
+    } catch (const std::exception&) {
+      // The tab went in between.
+    }
 }
 
 void Host::PromptHost(std::uint64_t connection, const std::string& owner, bool person) {
@@ -1363,9 +1397,8 @@ void Host::SaveDownload(const std::string& prompt, int page, std::string downloa
                     {"timeoutMs", 110000}},
                std::chrono::milliseconds(120000));
         break;
-      } catch (const std::runtime_error& error) {
-        if (std::string(error.what()).find("Native operation timed out") == std::string::npos)
-          throw;
+      } catch (const suitecut::CommandError& error) {
+        if (!error.timed_out) throw;
         std::lock_guard lock(state_);
         if (!prompts_.contains(prompt)) return;  // its tab closed and said so
       }
@@ -1461,6 +1494,7 @@ Json Host::TabJson(int page, const Tab& tab, const std::string& title) const {
            {"generation", static_cast<std::int64_t>(tab.generation)}};
   // Protocol 1 only; protocol 0 replies leave these out.
   if (tab.opener) out["opener"] = tab.opener;
+  if (!tab.popup.is_null()) out["popup"] = tab.popup;
   if (tab.layer) out["sink"] = "remote-layer";
   if (host_events_) {
     out["loading"] = tab.loading;
@@ -1809,6 +1843,10 @@ void Host::Pump() {
           tab.control = found->second.control;
           tab.adopted = false;
           tab.opener = opener;
+          if (event.contains("popup") && event.at("popup").is_object())
+            tab.popup = event.at("popup");
+          // The engine gives a popup its opener's display.
+          if (screened_.contains(opener)) screened_.insert(page);
           // The engine opens a layer page's popups as layer pages.
           tab.layer = found->second.layer;
           const auto& placed = tabs_.emplace(page, std::move(tab)).first->second;
@@ -1824,6 +1862,7 @@ void Host::Pump() {
             tabs_.erase(found);
             views_.erase(page);
             layer_views_attached_.erase(page);
+            screened_.erase(page);
             scales_.erase(page);
             DropPrompts(page, "closed");
             Changed();

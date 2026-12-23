@@ -86,7 +86,9 @@ inline std::string SuiteCutDOMDriverSource() {
       e.focus();if(action!=='type'){if(typeof e.select==='function')e.select();else {const range=document.createRange();range.selectNodeContents(e);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);}}
       return {ready:true,identity:id(e)};
     }
-    e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+    // A drag's target that is in view stays where it is: centering it would move the source from
+    // under the pointer.
+    const align=request.dragging?'nearest':'center';e.scrollIntoView({block:align,inline:align,behavior:'instant'});
     if(action==='scrollIntoViewIfNeeded')return {ready:true,identity:id(e)};
     if(action==='selectOption'){
       if(!(e instanceof HTMLSelectElement))throw new Error('Element is not a select');
@@ -125,7 +127,7 @@ inline std::string SuiteCutDOMDriverSource() {
     if(state==='hidden')return !actual.visible;if(state==='disabled')return !actual.enabled;
     if(state==='checked')return checked(editable(e));return actual[state]===true;
   };
-  const read=request=>{if(request.elementState)return {ready:true,value:elementState(request)};if(request.count)return {ready:true,value:['primitive',resolve(request).length]};const e=one(request);if(!e)return {ready:false};if(typeof request.function!=='string')throw new Error('Invalid native DOM getter');return {ready:true,value:(0,eval)('('+request.function+')')(e)};};
+  const read=request=>{if(request.elementState)return {ready:true,value:elementState(request)};if(request.count)return {ready:true,value:['primitive',resolve(request).length]};const e=one(request);if(!e)return {ready:false};if(typeof request.function!=='string')throw new Error('Invalid native DOM getter');const value=(0,eval)('('+request.function+')')(e);return typeof value?.then==='function'?value.then(value=>({ready:true,value})):{ready:true,value};};
   const verifyChecked=request=>{const e=one(request);return !!e&&checked(editable(e))===request.checked;};
   Object.defineProperty(globalThis,'__suitecutNativeChromeDOM1',{value:{inspect,observe,read,reference,verifyChecked,element:one,all:resolve,elementState,markDragSource:request=>{const e=one(request);dragSource=e?new WeakRef(e):null;return true;}}});return true;
 })())JS";

@@ -101,7 +101,8 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     return (cookies_ && cookies_->PhysicalOwner(owner)) ||
            (storage_ && storage_->PhysicalOwner(owner));
   }
-  int ReservePopup(int opener_page, int popup_id, const std::string& initial_url);
+  // `popup` goes with the page's page-created event.
+  int ReservePopup(int opener_page, int popup_id, const std::string& initial_url, Dict popup);
   // A tab opened in a context's Chrome window: the oldest newPage waiting for
   // one, else a tab a person opened from Chrome UI. Either way an ordinary page
   // of the context, without an opener. `requested` says which.
@@ -281,6 +282,7 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     bool download_close_started = false;
     bool initial_popup_navigation = false;
     int context = 0, opener = 0, popup_id = 0;
+    Dict popup;
     bool closing = false;
     std::string close_reason;
     double close_deadline = 0;

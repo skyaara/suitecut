@@ -95,15 +95,43 @@ bool Engine::CreatePage(int page, int, CefRefPtr<CefRequestContext> context, boo
   sources_.erase(page);
   return false;
 }
-CefRefPtr<Source> Engine::PopupClient(int opener, int popup_id, const std::string& initial_url) {
-  const int page = contexts_->ReservePopup(opener, popup_id, initial_url);
+CefRefPtr<Source> Engine::PopupClient(int opener, int popup_id, const std::string& initial_url,
+                                      CefLifeSpanHandler::WindowOpenDisposition disposition,
+                                      bool user_gesture, const CefPopupFeatures& features) {
+  // What the page asked for, for a host that decides how to show the popup.
+  auto popup = CefDictionaryValue::Create();
+  popup->SetString("disposition", disposition == CEF_WOD_NEW_POPUP            ? "popup"
+                                  : disposition == CEF_WOD_NEW_WINDOW         ? "window"
+                                  : disposition == CEF_WOD_NEW_BACKGROUND_TAB ? "backgroundTab"
+                                                                              : "tab");
+  popup->SetBool("userGesture", user_gesture);
+  if (features.xSet) popup->SetInt("x", features.x);
+  if (features.ySet) popup->SetInt("y", features.y);
+  if (features.widthSet) popup->SetInt("width", features.width);
+  if (features.heightSet) popup->SetInt("height", features.height);
+  const int page = contexts_->ReservePopup(opener, popup_id, initial_url, popup);
   if (!page) return nullptr;
   const auto parent = sources_.find(opener);
-  const int width = parent == sources_.end() ? width_ : parent->second->width_;
-  const int height = parent == sources_.end() ? height_ : parent->second->height_;
   const auto config = settings_.Get(contexts_->ContextId(page));
+  int width = parent == sources_.end() ? width_ : parent->second->width_;
+  int height = parent == sources_.end() ? height_ : parent->second->height_;
+  if (config && config->viewport) {
+    width = config->viewport->width;
+    height = config->viewport->height;
+  }
+  // A popup has the size the page gives it, no larger than the screen the page sees, as in a
+  // window of its own, and no smaller than browsers let one be. A side left out is its context's
+  // viewport's, else the opener's.
+  if (parent != sources_.end() && !ChromeWindowMode()) {
+    const auto room = parent->second->ScreenOfPage().available;
+    if (features.widthSet && features.width > 0)
+      width = std::max(100, std::min(features.width, room.width));
+    if (features.heightSet && features.height > 0)
+      height = std::max(100, std::min(features.height, room.height));
+  }
   const double scale = config && config->device_scale ? *config->device_scale : scale_;
   CefRefPtr<Source> source = new Source(writer_, *this, page, width, height, scale, i420_);
+  if (parent != sources_.end()) source->host_screen_ = parent->second->host_screen_;
   sources_[page] = source;
   return source;
 }

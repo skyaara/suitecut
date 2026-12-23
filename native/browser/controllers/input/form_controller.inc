@@ -21,6 +21,7 @@ void FormStart(int id, uint64_t generation, Dict message) {
     Complete(id, false, "Invalid native form action");
     return;
   }
+  if (action != "setInputFiles") action_outcomes_.Began(id);
   if (message->HasKey("force") && message->GetType("force") != VTYPE_BOOL) {
     Complete(id, false, "Invalid native form force option");
     return;
@@ -182,6 +183,8 @@ void FormSelectArgument(std::shared_ptr<FormSelectWork> work) {
   if (!operations_.IsCurrent(id, work->generation)) return;
   if (work->index == work->handles.size()) {
     work->params->SetList("arguments", work->arguments);
+    // Only this script can change the page; what came before it found the nodes.
+    action_outcomes_.InPage(id, true);
     DevTools(id, "Runtime.callFunctionOn", work->params,
              [this, work](bool ok, const std::string& json) {
                for (const auto& object : work->temporary_nodes) {
@@ -279,10 +282,13 @@ void FormAction(int id, uint64_t generation, Dict config, bool verify = false) {
         }
         if (!state->GetBool("ready")) {
           locator_waits_[id] = state->GetString("reason").ToString();
+          if (locator_waits_[id] == "element to be attached")
+            locator_waits_[id] = DetachedWait(config);
           if (verify) {
             Complete(id, false, "Click did not change the checked state");
             return;
           }
+          if (SnapshotReferenceGone(id)) return;
           FormReleaseNode(id, config);
           auto retry = config->Copy(false);
           retry->Remove("formNode");
@@ -328,6 +334,7 @@ void FormAction(int id, uint64_t generation, Dict config, bool verify = false) {
                   return;
                 }
                 if (!state->GetBool("ready")) {
+                  action_outcomes_.InPage(id, false);
                   locator_waits_[id] = state->GetString("reason").ToString();
                   FormReleaseNode(id, config);
                   auto retry = config->Copy(false);
@@ -391,7 +398,8 @@ void FormResolveNode(int id, uint64_t generation, Dict config, std::function<voi
             return;
           }
           if (remote->GetType("objectId") != VTYPE_STRING) {
-            locator_waits_[id] = "element to be attached";
+            locator_waits_[id] = DetachedWait(config);
+            if (SnapshotReferenceGone(id)) return;
             CefPostDelayedTask(TID_UI,
                                new Task([self = CefRefPtr<Source>(this), id, generation, config] {
                                  self->FormAction(id, generation, config);
@@ -586,6 +594,13 @@ void FormError(int id, const std::string& action, Dict result) {
                      ? exception->GetString("description").ToString()
                      : "Native form evaluation failed: the element's document changed or closed";
   message = message.substr(0, message.find('\n'));
+  if (exception) {
+    action_outcomes_.InPage(id, false);
+    action_outcomes_.Code(
+        id, message.find("Strict locator matched multiple elements") != std::string::npos
+                ? "ambiguous"
+                : "notApplicable");
+  }
   Complete(id, false, action + ": " + message);
 }
 

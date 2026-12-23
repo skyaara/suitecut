@@ -33,4 +33,9 @@ class CdpConnection {
   explicit CdpConnection(std::unique_ptr<Impl>);
   std::unique_ptr<Impl> impl_;
 };
+// The `failure` of a response's header for |error|; null when only its message is known.
+Json failure_of(const std::exception& error);
+// Runs |look|, a read of an action's target before any input for it. What it throws says that
+// nothing was sent, and whether the target's snapshot reference is what went stale.
+Json before_input(const std::function<Json()>& look);
 }  // namespace suitecut::detail

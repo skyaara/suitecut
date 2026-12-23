@@ -65,6 +65,8 @@ struct Tab {
   std::string url = "about:blank";
   bool adopted = true;  // false until the owner's agent has a handle for a popup
   int opener = 0;       // the page that opened this popup, if any
+  // What the opener asked for: {disposition, userGesture, x?, y?, width?, height?}, or null.
+  Json popup;
   // A windowed page shown through a remote layer (sink "remote-layer"),
   // fixed when the tab opens; a popup has its opener's.
   bool layer = false;
@@ -226,6 +228,9 @@ class Host {
   AttachedView Attach(const std::string& owner, int page, const std::string& port, bool replace,
                       bool exclusive, const ViewOptions& view = {});
   void Detach(const std::string& owner, int page);
+  // The display the host shows the tab's view on: the engine's screen command's fields, or none
+  // to let the view be its own screen again.
+  void SetScreen(const std::string& owner, int page, Json fields);
   // Remote-layer views, on a layer tab: the engine's context id to host,
   // the view's place as the host's window moves, and whether it is shown.
   // Detach revokes the id.
@@ -283,6 +288,8 @@ class Host {
   bool HostEvents() const { return host_events_; }
   // Whether failed main-frame loads reach tabs as loadError.
   bool LoadErrors() const { return load_errors_; }
+  // Whether the engine takes the display a view is on.
+  bool Screens() const { return screens_; }
 
   // Prompts. While an owner has a connection that said it shows prompts,
   // that owner's pages hold their dialogs for an answer (the engine's 30 s
@@ -416,6 +423,7 @@ class Host {
   // owner -> its open host connections; sharing ends with the last of them
   std::map<std::string, std::set<std::uint64_t>> hosts_;
   std::set<int> views_;                 // pages with an attached view, for view_busy
+  std::set<int> screened_;              // pages with a host's display
   std::set<int> layer_views_attached_;  // of those, remote-layer views
   // Each page's scale, once a resize or view set it; the launch scale before.
   std::map<int, double> scales_;
@@ -429,6 +437,7 @@ class Host {
   bool layer_views_ = false;
   // The engine's ready says it sends loaderror, and aims a recovery.
   bool load_errors_ = false, recover_target_ = false;
+  bool screens_ = false;  // the engine's ready says hostScreen
   std::map<std::string, Prompt> prompts_;
   std::map<std::string, std::set<std::uint64_t>>
       prompt_hosts_;  // owner -> connections that show prompts

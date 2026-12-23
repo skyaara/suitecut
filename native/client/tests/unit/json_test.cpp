@@ -177,7 +177,9 @@ int main() {
           "Node count past the former 1 Mi default was rejected");
     const std::string prefix(4096, 'a'), suffix(4096, 'z');
     const auto mixed = prefix + "\"\\\n東京" + suffix;
-    const auto quoted = '"' + prefix + "\\\"\\\\\\u000a東京" + suffix + '"';
+    const auto quoted = '"' + prefix + "\\\"\\\\\\n東京" + suffix + '"';
+    check(Json("a\n\t\r\x01").dump() == R"("a\n\t\r\u0001")",
+          "Common control characters are not written short");
     suitecut::JsonLimits limits{quoted.size(), 64, 10, mixed.size()};
     check(Json(mixed).dump(limits) == quoted, "Mixed ASCII spans changed JSON escaping");
     check(Json::parse(quoted, limits).as_string() == mixed, "Mixed ASCII spans changed decoding");

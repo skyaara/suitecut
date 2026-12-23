@@ -56,9 +56,10 @@ Packet packet(Json header, const Json& body, std::size_t limit) {
   return result;
 }
 Packet response(int id, int page, bool ok, const Json& body, std::size_t limit,
-                const std::string& error = {}) {
+                const std::string& error = {}, const Json& failure = {}) {
   Json header{{"version", 1}, {"type", "response"}, {"id", id}, {"pageId", page}, {"ok", ok}};
   if (!ok) header["error"] = error;
+  if (failure.is_object()) header["failure"] = failure;
   return packet(std::move(header), body, limit);
 }
 Json unwrap(Json evaluated) {
@@ -410,6 +411,10 @@ struct CdpBackend::Impl {
     runtime.call(page, "Page.enable", Json::object{}, deadline);
     if (runtime.network) runtime.network->setup(runtime, page, deadline);
     runtime.call(page, "Runtime.enable", Json::object{}, deadline);
+    // Chrome gives no input to a tab behind another, and the command would wait for it until its
+    // deadline. This keeps every tab taking input, as the SuiteCut engine's do, without moving any
+    // to the front of a person's window.
+    runtime.call(page, "Emulation.setFocusEmulationEnabled", Json{{"enabled", true}}, deadline);
     if (runtime.options.cdp_endpoint.empty() || id != 1)
       runtime.call(page, "Emulation.setDeviceMetricsOverride",
                    Json{{"width", runtime.options.width},
@@ -663,9 +668,18 @@ struct CdpBackend::Impl {
     }
     if (action == "pages") {
       reject_unknown(params, {"contextId"});
+      const auto targets =
+          runtime.wire->call("Target.getTargets", Json::object{}, "", deadline).at("targetInfos");
       Json::array pages;
-      for (const auto& [page_id, page] : runtime.pages)
-        if (page.context == id) pages.emplace_back(Json{{"contextId", id}, {"pageId", page_id}});
+      for (const auto& [page_id, page] : runtime.pages) {
+        if (page.context != id) continue;
+        Json row{{"contextId", id}, {"pageId", page_id}};
+        for (const auto& target : targets.as_array())
+          if (target.at("targetId") == Json(page.target))
+            for (const auto* key : {"title", "url"})
+              if (target.contains(key)) row[key] = target.at(key);
+        pages.emplace_back(std::move(row));
+      }
       return Json{{"contextId", id}, {"pages", std::move(pages)}};
     }
     if (action == "newPage") {
@@ -844,11 +858,14 @@ struct CdpBackend::Impl {
           return;
         }
   }
-  void cancel_locked(int id, const std::string& reason) {
+  void cancel_locked(int id, const std::string& reason, bool timed_out = false) {
     const auto found = pending.find(id);
     if (found == pending.end()) return;
     found->second->canceled.store(true, std::memory_order_relaxed);
-    found->second->promise.set_exception(std::make_exception_ptr(std::runtime_error(reason)));
+    CommandError error(reason);
+    error.timed_out = timed_out;
+    if (timed_out) error.code = "timeout";
+    found->second->promise.set_exception(std::make_exception_ptr(error));
     pending.erase(found);
     remove_queued_locked(id);
     counters.pending = pending.size();
@@ -872,7 +889,7 @@ struct CdpBackend::Impl {
           lane.pop_front();
           if (!pending.contains(work->id)) continue;
           if (Clock::now() >= work->deadline) {
-            cancel_locked(work->id, "Chromium request timed out in command queue");
+            cancel_locked(work->id, "Chromium request timed out in command queue", true);
             continue;
           }
         }
@@ -910,7 +927,7 @@ struct CdpBackend::Impl {
       } catch (const std::exception& error) {
         try {
           result = response(work->id, work->page, false, Json{}, runtime.options.max_payload_bytes,
-                            error.what());
+                            error.what(), detail::failure_of(error));
         } catch (...) {
           active_cancellation = nullptr;
           std::lock_guard lock(mutex);
@@ -927,7 +944,7 @@ struct CdpBackend::Impl {
       const auto found = pending.find(work->id);
       if (found != pending.end()) {
         if (Clock::now() >= work->deadline)
-          cancel_locked(work->id, "Chromium request timed out");
+          cancel_locked(work->id, "Chromium request timed out", true);
         else {
           found->second->promise.set_value(std::move(result));
           pending.erase(found);
@@ -949,7 +966,7 @@ struct CdpBackend::Impl {
         else
           next = std::min(next, work->deadline);
       }
-      for (int id : expired) cancel_locked(id, "Chromium request timed out");
+      for (int id : expired) cancel_locked(id, "Chromium request timed out", true);
       if (closing) return;
       if (next == Deadline::max())
         changed.wait(lock);

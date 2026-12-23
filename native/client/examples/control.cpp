@@ -50,7 +50,7 @@ bool capture(const Json& value) {
   return value.is_object() && value.contains("mimeType") && value.contains("base64") &&
          value.at("mimeType").is_string() && value.at("base64").is_string();
 }
-Json mcp_result(Json result) {
+Json mcp_result(Json result, bool page = false) {
   Json::array content;
   // A code run that returns a capture: the run's own fields as text, then the
   // capture as the image or document it is.
@@ -76,6 +76,8 @@ Json mcp_result(Json result) {
   else {
     // The reply's fields first, then the outline as a block of its own.
     std::string outline;
+    if (page)
+      result = suitecut::control::brief_reply(std::move(result), "observe with delta:false");
     const bool outlined = take_outline(result, outline);
     content.emplace_back(Json{{"type", "text"}, {"text", result.dump()}});
     if (outlined) content.emplace_back(Json{{"type", "text"}, {"text", std::move(outline)}});
@@ -97,16 +99,28 @@ const char* const tool_instructions =
     "stay good. act and wait return what changed: lines marked + are new, lines marked - are "
     "gone, and the unmarked lines above them show where; the rest of the page is as you last "
     "read it. When most of the page changed (a navigation) they return the whole outline "
-    "with reset:true.\n"
+    "with reset:true. observe works the same way on a page you have read: notShown counts the "
+    "lines "
+    "that are as you last read them, and observe with delta:false gives the whole page again.\n"
+    "A reply holds only what is not as asked: an action without delivered, execution or field "
+    "went through, and results lists the steps of a sequence that have something to say.\n"
     "To read less: observe with query keeps the lines containing a text and their "
     "containers; scope reads one CSS subtree; interactive:true leaves out page text; "
     "act with response:none returns no outline when the next steps are already known, "
-    "and actions:[...] runs them in one call. maxControls and maxTextBytes cut the "
+    "and actions:[...] runs them in one call, where a wait, a snapshot, get, read or tabs can be a "
+    "step too. "
+    "maxControls and maxTextBytes cut the "
     "outline only when you set them; truncated:true says it was cut. urls:true adds "
-    "link targets. observe with delta:true returns only the changes too. format compact "
+    "link targets. format compact "
     "gives the same controls as JSON; format full "
     "gives the whole tree. mode screenshot returns an image. An action that was "
     "delivered is not proof the page did what you wanted: look at the new outline. "
+    "Beside the outline, requests lists what the action changed on a server or what failed, "
+    "unsettled what had no answer yet (observe again), and field says when a filled field did "
+    "not keep its value. An error's recovery says what to do about its code. "
+    "For data, read with as:table or as:list returns rows; with scroll:true it reads all of a "
+    "list that shows only a part of itself, and with find it stops at a row and leaves it in "
+    "view for the next observe. "
     "relocated:true on a result means the page had rebuilt the control and the action went to "
     "the one in the same place.";
 const char* const code_instructions =
@@ -121,9 +135,9 @@ const char* const code_instructions =
     "'click', ref: 'e35'}). A ref names the same element until it leaves the page. act and wait "
     "return what changed in the outline (+ new lines, - gone lines, under the unmarked lines "
     "they sit inside), or the whole outline with reset:true after a navigation. For data rather "
-    "than reading, use "
-    "browser.get, browser.read or browser.observe({format: 'compact'}), which returns controls "
-    "as JSON.\n"
+    "than reading, use browser.read({as: 'table'}) or {as: 'list'}, which return rows (scroll: "
+    "true reads all of a list that shows only a part of itself), browser.get, or "
+    "browser.observe({format: 'compact'}), which returns controls as JSON.\n"
     "A tool call that fails throws. An action that was delivered is not proof the page did what "
     "you wanted: check in the script, or return the new outline. After a run that failed or "
     "timed out, observe before repeating anything: its earlier calls stay done.";
@@ -153,8 +167,7 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
                                                                   const Json& args) -> Json {
     if (restricted && std::none_of(catalog.as_array().begin(), catalog.as_array().end(),
                                    [&](const auto& tool) { return tool.at("name") == Json(name); }))
-      throw std::invalid_argument(
-          "Tool is outside the selected capability groups; use help or --tools to select it");
+      throw std::invalid_argument(suitecut::control::not_selected(name, catalog));
     if (name == "profiles") return suitecut::agent_tool_profiles();
     auto prepared = args;
     if (name == "observe" || name == "act" || name == "wait") {
@@ -168,7 +181,7 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
     }
     if (modern) {
       if (prepared.contains("ref") && prepared.at("ref").is_string() &&
-          prepared.at("ref").as_string().starts_with('e')) {
+          suitecut::SimpleAgent::short_target(prepared.at("ref").as_string())) {
         prepared["target"] = simple.target_ref(prepared.at("ref").as_string());
         prepared.as_object().erase("ref");
       }
@@ -176,7 +189,7 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
         if (prepared.contains(key)) {
           const auto& t = prepared.at(key);
           if (t.is_object() && t.contains("kind") && t.at("kind") == Json("ref") &&
-              t.contains("value") && t.at("value").as_string().starts_with('e'))
+              t.contains("value") && suitecut::SimpleAgent::short_target(t.at("value").as_string()))
             prepared[key] = simple.target_ref(t.at("value").as_string());
         }
     }
@@ -187,12 +200,22 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
   const auto host_call = [&](const std::string& name, const Json& args) -> Json {
     if (name == "code" && surface != Surface::tools) {
       if (!runner) throw std::invalid_argument("Code mode is not available here");
+      // What a script reads its agent does not see.
+      struct Switch {
+        suitecut::SimpleAgent& agent;
+        explicit Switch(suitecut::SimpleAgent& one) : agent(one) { agent.switch_reader(); }
+        ~Switch() { agent.switch_reader(); }
+      } reading(simple);
       return runner->run(args, call);
     }
     if (surface == Surface::code)
       throw std::invalid_argument("In code mode the one tool is code; call " + name +
                                   " from its script as browser." + name + "(...)");
-    return call(name, args);
+    // An agent's own calls. A script's, and a host program's JSON lines, get what they ask for.
+    // The first look at a page is always the whole of it.
+    return call(name, (mcp || surface == Surface::both) && simple.looked()
+                          ? suitecut::control::changes_by_default(name, args)
+                          : args);
   };
   const auto published = [&] {
     return surface == Surface::code ? Json(Json::array{suitecut::code_tool(catalog)}) : catalog;
@@ -235,10 +258,11 @@ Json handle(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple,
   if (method == "tools/call") {
     const auto& params = request.at("params");
     try {
-      auto result =
-          host_call(params.at("name").as_string(),
-                    params.contains("arguments") ? params.at("arguments") : Json(Json::object{}));
-      return Json{{"jsonrpc", "2.0"}, {"id", id}, {"result", mcp_result(std::move(result))}};
+      const auto name = params.at("name").as_string();
+      auto result = host_call(
+          name, params.contains("arguments") ? params.at("arguments") : Json(Json::object{}));
+      const bool page = name == "observe" || name == "act" || name == "wait";
+      return Json{{"jsonrpc", "2.0"}, {"id", id}, {"result", mcp_result(std::move(result), page)}};
     } catch (const std::exception& error) {
       return Json{
           {"jsonrpc", "2.0"},
@@ -267,7 +291,7 @@ int main(int argc, char** argv) {
   int response_bodies = -1;  // -1: decided by the tools the host selected
   int events = -1;           // likewise
   suitecut::control::SessionOptions session;
-  Json observation{{"format", "outline"}};
+  Json observation = Json::object{};
   std::vector<std::string> words;
   std::string vault_path, vault_password_env;
   // Where an agent's files must be: "" picks the default (a private directory
@@ -280,6 +304,7 @@ int main(int argc, char** argv) {
     const auto bin = suitecut::control::executable_directory(argv[0]);
     ffmpeg = suitecut::control::bundled_tool(bin, "ffmpeg");
     ffprobe = suitecut::control::bundled_tool(bin, "ffprobe");
+    const std::vector<std::string> given(argv, argv + argc);
     for (int i = 1; i < argc; ++i) {
       const std::string argument = argv[i];
       auto value = [&]() -> std::string {
@@ -292,6 +317,11 @@ int main(int argc, char** argv) {
       }
       if (argument == "--") {
         positional_only = true;
+        continue;
+      }
+      if (auto at = static_cast<std::size_t>(i);
+          suitecut::control::observation_option(given, at, observation)) {
+        i = static_cast<int>(at);
         continue;
       }
       if (argument == "--browser")
@@ -346,9 +376,8 @@ int main(int argc, char** argv) {
           const auto end = list.find(',', begin);
           const auto scheme =
               list.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
-          if (scheme.empty() ||
-              scheme.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789+.-") !=
-                  std::string::npos)
+          if (scheme.empty() || scheme.find_first_not_of(
+                                    "abcdefghijklmnopqrstuvwxyz0123456789+.-") != std::string::npos)
             throw std::invalid_argument(
                 "--allow-schemes lists lower-case URL schemes, comma-separated");
           schemes.insert(scheme);
@@ -375,8 +404,7 @@ int main(int argc, char** argv) {
       else if (argument == "--tools") {
         profiles = value();
         if (profiles.empty()) throw std::invalid_argument("--tools names at least one group");
-      }
-      else if (argument == "--session")
+      } else if (argument == "--session")
         session.name = value();
       else if (argument == "--session-dir")
         session.directory = value();
@@ -393,28 +421,6 @@ int main(int argc, char** argv) {
         response = value();
       else if (argument == "--output")
         output = value();
-      else if (argument == "--full")
-        observation["format"] = "full";
-      else if (argument == "--compact")
-        observation["format"] = "compact";
-      else if (argument == "--outline")
-        observation["format"] = "outline";
-      else if (argument == "--interactive")
-        observation["interactive"] = true;
-      else if (argument == "--urls")
-        observation["urls"] = true;
-      else if (argument == "--delta")
-        observation["delta"] = true;
-      else if (argument == "--boxes")
-        observation["boxes"] = true;
-      else if (argument == "--scope")
-        observation["scope"] = value();
-      else if (argument == "--find")
-        observation["query"] = value();
-      else if (argument == "--frame")
-        observation["frame"] = value();
-      else if (argument == "--depth")
-        observation["depth"] = Json::parse(value());
       else if (argument == "--json")
         text_output = false;
       else if (argument == "--text")
@@ -457,7 +463,7 @@ int main(int argc, char** argv) {
         throw std::invalid_argument("Discovery takes at most one profile argument");
       if (words[0] == "profiles")
         std::cout << suitecut::agent_tool_profiles().dump() << '\n';
-      else if (words[0] == "api")
+      else if (words[0] == "api" || (words[0] == "help" && words.size() == 2))
         // What a script can call, as TypeScript; no browser is launched.
         std::cout << suitecut::code_api(suitecut::agent_tool_catalog(words.size() == 2 ? words[1]
                                                                      : profiles.empty()
@@ -490,7 +496,8 @@ int main(int argc, char** argv) {
     const bool restricted = simple_only || !profiles.empty(), modern = !profiles.empty();
     // The engine keeps every response body readable through a second network agent, which costs
     // every page load a few seconds of CPU over a session. Only the network and devtools groups
-    // read bodies, so a host whose tools are fixed and leave those out (MCP, JSON lines with --tools,
+    // read bodies, so a host whose tools are fixed and leave those out (MCP, JSON lines with
+    // --tools,
     // --simple) goes without. A named session picks its tools per command, so it keeps them
     // unless told.
     const bool reads_network =
@@ -507,7 +514,7 @@ int main(int argc, char** argv) {
     options.events = events < 0 ? reads_events : events == 1;
     // An agent answers a page's alert, confirm or prompt with the dialog action; the engine
     // holds each one for it rather than answering by itself.
-    options.hold_dialogs = true;
+    options.hold_dialogs = options.dialogs_end_commands = true;
     if (!options.cdp_endpoint.empty() && options.backend == suitecut::BrowserBackend::cef)
       throw std::invalid_argument("--connect requires the chromium or firefox backend");
     std::shared_ptr<suitecut::CredentialVault> vault;
@@ -641,12 +648,29 @@ int main(int argc, char** argv) {
       if (words[0] == "code" && words.size() == 2 && words[1] == "-")
         words[1].assign(std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>());
       auto request = suitecut::control::cli_request(words, observation, response);
+      // A file is kept, not read next to what came before it.
+      if (!output.empty() && request.at("tool") == Json("observe") &&
+          !request.at("arguments").contains("delta"))
+        request["arguments"]["delta"] = false;
       const auto tool = request.at("tool").as_string();
       // The whole run ends before the session's own command timeout does.
       if (tool == "code")
         request["arguments"]["timeoutMs"] = std::max(1000, session.timeout_ms - 5000);
-      if ((tool == "act" || tool == "wait" || tool == "observe") && session.timeout_ms != 35000)
-        request["arguments"]["timeoutMs"] = std::min(session.timeout_ms, 30000);
+      if (tool == "act" || tool == "wait" || tool == "observe") {
+        // The tool's own time ends before the command's, so that its reply arrives. Unless
+        // --timeout-ms says otherwise, both grow with a long text to type.
+        const auto wanted =
+            suitecut::SimpleAgent::default_timeout(tool, request.at("arguments")).count();
+        const bool set = session.timeout_ms != 35000;
+        if (!set && wanted > 5000)
+          session.timeout_ms = static_cast<int>(std::min<std::int64_t>(300000, wanted + 30000));
+        if (set)
+          request["arguments"]["timeoutMs"] =
+              std::max(std::min(session.timeout_ms, 30000), session.timeout_ms - 5000);
+        else if (wanted > 5000)
+          request["arguments"]["timeoutMs"] =
+              std::min<std::int64_t>(wanted, session.timeout_ms - 5000);
+      }
       Json envelope{{"request", request}, {"profiles", profiles}};
       if (files_root_given) envelope["filesRoot"] = files_root_asked;
       auto reply =
@@ -658,7 +682,11 @@ int main(int argc, char** argv) {
       }
       if (!output.empty() || words[0] == "screenshot")
         reply = suitecut::control::save_output(reply, output, reply_root);
-      // --text prints the outline after the reply's one JSON line, as it is.
+      // --text is for a model to read: a short JSON line, then the outline as it is.
+      if (text_output && output.empty() && (tool == "act" || tool == "wait" || tool == "observe") &&
+          reply.is_object() && reply.contains("result"))
+        reply["result"] =
+            suitecut::control::brief_reply(std::move(reply["result"]), "snapshot --full");
       std::string outline;
       const bool outlined = text_output && reply.is_object() && reply.contains("result") &&
                             take_outline(reply["result"], outline);

@@ -193,12 +193,13 @@ auto Writer::TryEvent(Dict header, std::vector<uint8_t> data) -> bool {
 }
 
 auto Writer::Reply(int id, bool ok, const std::string& error, std::vector<uint8_t> data,
-                   Dict navigation) -> void {
+                   Dict navigation, Dict failure) -> void {
   auto header = Header("response");
   header->SetInt("id", id);
   header->SetBool("ok", ok);
   if (navigation) header->SetDictionary("navigation", navigation);
   if (!error.empty()) header->SetString("error", error);
+  if (failure && failure->GetSize()) header->SetDictionary("failure", failure);
   Send(header, std::move(data), true);
 }
 

@@ -830,8 +830,8 @@ int main(int argc, char** argv) {
         for (const auto& origin : state.at("origins").as_array()) {
           if (origin.at("origin") != Json(fixture.origin())) continue;
           for (const auto& row : origin.at("localStorage").as_array())
-            local = local || (row.at("name") == Json("state-local") &&
-                              row.at("value") == Json("local λ"));
+            local = local ||
+                    (row.at("name") == Json("state-local") && row.at("value") == Json("local λ"));
         }
         return cookie && local;
       };
@@ -858,8 +858,7 @@ int main(int argc, char** argv) {
       suitecut::AgentDriver driver(browser);
       const auto tool = driver.call("state", Json{{"action", "get"}});
       check(holds(tool), "the agent's state tool reads the same state", checks);
-      const auto family =
-          driver.call("storage", Json{{"fields", Json{{"action", "getState"}}}});
+      const auto family = driver.call("storage", Json{{"fields", Json{{"action", "getState"}}}});
       check(holds(family), "the agent's storage tool reads the same state", checks);
       page.evaluate(empty);
       driver.call("state", Json{{"action", "set"}, {"state", tool}});
@@ -941,6 +940,21 @@ int main(int argc, char** argv) {
             Json{{"fields", Json{{"action", "handle"}, {"accept", true}, {"promptText", "Ada"}}}});
         check(until([&] { return shown.evaluate("window.named") == Json("Ada"); }),
               "a prompt gets the text the agent gave", checks);
+
+        // A program with a thread to answer from: the click whose own handler asks goes on.
+        shown.evaluate("ask.onclick=()=>{window.answer=confirm('Within?')};window.answer=null");
+        std::thread answers([&] {
+          if (until([&] { return !shown.dialogs().as_array().empty(); })) shown.handle_dialog(true);
+        });
+        std::string cut;
+        try {
+          shown.locator("#ask").click();
+        } catch (const std::exception& error) {
+          cut = error.what();
+        }
+        answers.join();
+        check(cut.empty() && shown.evaluate("window.answer") == Json(true),
+              "a click goes on once another thread has answered its dialog", checks);
 
         const auto frames = driver.call("frames", Json::object{});
         check(

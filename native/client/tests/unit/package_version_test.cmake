@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+# find_package(SuiteCutClient X.Y) takes this version and its patches, and not the next minor
+# version of a library that is still 0.y.
+string(REPLACE "." ";" parts "${VERSION}")
+list(GET parts 0 major)
+list(GET parts 1 minor)
+math(EXPR before "${minor} - 1")
+math(EXPR after "${minor} + 1")
+function(expect wanted wanted_minor)
+  set(PACKAGE_FIND_VERSION "${major}.${wanted_minor}")
+  set(PACKAGE_FIND_VERSION_MAJOR ${major})
+  set(PACKAGE_FIND_VERSION_MINOR ${wanted_minor})
+  set(PACKAGE_VERSION_COMPATIBLE FALSE)
+  include("${VERSION_FILE}")
+  if(NOT PACKAGE_VERSION_COMPATIBLE STREQUAL wanted)
+    message(SEND_ERROR "${VERSION} for ${PACKAGE_FIND_VERSION}: ${PACKAGE_VERSION_COMPATIBLE}, not ${wanted}")
+  endif()
+endfunction()
+expect(TRUE ${minor})
+expect(FALSE ${after})
+if(before GREATER_EQUAL 0)
+  expect(FALSE ${before})
+endif()

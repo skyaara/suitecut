@@ -89,6 +89,15 @@ add_executable(embed_header_test unit/embed_header_test.c)
 target_link_libraries(embed_header_test PRIVATE SuiteCut::Client)
 add_test(NAME embed_header_test COMMAND embed_header_test)
 set_tests_properties(embed_header_test PROPERTIES TIMEOUT ${suitecut_unit_timeout} LABELS "client;unit;abi")
+add_test(NAME package_version_test COMMAND "${CMAKE_COMMAND}"
+  "-DVERSION_FILE=${PROJECT_BINARY_DIR}/SuiteCutClientConfigVersion.cmake"
+  "-DVERSION=${PROJECT_VERSION}" -P "${CMAKE_CURRENT_SOURCE_DIR}/unit/package_version_test.cmake")
+set_tests_properties(package_version_test PROPERTIES TIMEOUT 30 LABELS "client;unit;abi")
+# An app built with the first embed.h, on today's library.
+add_executable(embed_first_release_test unit/embed_first_release_test.c)
+target_link_libraries(embed_first_release_test PRIVATE SuiteCut::Client)
+add_test(NAME embed_first_release_test COMMAND embed_first_release_test)
+set_tests_properties(embed_first_release_test PROPERTIES TIMEOUT ${suitecut_unit_timeout} LABELS "client;unit;abi")
 add_executable(c_abi_test unit/c_abi_test.c)
 target_link_libraries(c_abi_test PRIVATE SuiteCut::Client)
 add_test(NAME c_abi_test COMMAND c_abi_test)
@@ -160,6 +169,12 @@ if(NOT WIN32 AND TARGET suitecut-shared-session)
 endif()
 
 set(client_integration_sources
+  integration/agent_actions.cpp
+  integration/agent_effects.cpp
+  integration/agent_names.cpp
+  integration/element_waits.cpp
+  integration/popup_and_screen.cpp
+  integration/agent_reads.cpp
   integration/cef_artifact_workflows.cpp
   integration/cef_hidden_media.cpp
   integration/cef_hidden_pages.cpp
@@ -217,7 +232,11 @@ add_custom_target(client-cef-binaries DEPENDS native-client-real-browser
   suitecut-native-cef_restricted_bootstrap suitecut-native-cef_media_workflows
   suitecut-native-cef_saved_profiles suitecut-native-code_mode_workflows
   suitecut-native-cef_hidden_pages suitecut-native-cef_hidden_media
-  suitecut-native-cef_tracking_contract)
+  suitecut-native-cef_tracking_contract suitecut-native-agent_actions
+  suitecut-native-agent_reads suitecut-native-agent_effects
+  suitecut-native-agent_names
+  suitecut-native-element_waits
+  suitecut-native-popup_and_screen)
 # Real-engine tests through embed.h. They need a SuiteCut runtime (an .app or
 # a directory with suitecut-browser and suitecut-session), so they exist only
 # when one is named:

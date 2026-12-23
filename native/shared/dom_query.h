@@ -305,7 +305,8 @@ inline constexpr char kSuiteCutDomQuery[] =
   const hidden=node=>inert(node)||hiddenApart(node);
   const hiddenApart=node=>{if(!hiddenResults)return hiddenUncached(node);let value=hiddenResults.get(node);if(value===undefined){value=hiddenUncached(node);hiddenResults.set(node,value);}return value;};
   const hiddenUncached=node=>{
-    if(node.localName!=='option'){const ownStyle=hiddenStyle(node);if(ownStyle.visibility==='hidden'||ownStyle.visibility==='collapse')return true;
+    // A closed select draws neither its options nor their groups, and still offers both.
+    if(node.localName!=='option'&&!(node.localName==='optgroup'&&node.closest('select'))){const ownStyle=hiddenStyle(node);if(ownStyle.visibility==='hidden'||ownStyle.visibility==='collapse')return true;
       // As in Playwright, content-visibility:hidden (hidden=until-found, collapsed sections) hides an element for ARIA.
       if(ownStyle.display!=='contents'&&node.localName!=='slot'&&typeof node.checkVisibility==='function'&&!node.checkVisibility())return true;}
     for(let e=node;e;e=e.assignedSlot||parent(e)){
@@ -387,6 +388,7 @@ inline constexpr char kSuiteCutDomQuery[] =
       if(tag==='input'&&['button','submit','reset'].includes(node.type))return normalize(node.value||({submit:'Submit',reset:'Reset'})[node.type]||'');
       const special=tag==='fieldset'?'legend':tag==='figure'?'figcaption':tag==='table'?'caption':tag==='svg'?'title':null;
       if(special){const child=[...node.children].find(e=>e.localName===special);if(child)return normalize(name(child,{referenced:true},seen,depth+1));}
+      if(tag==='optgroup')return normalize(node.getAttribute('label')||nameTitle(node,titleSource)||'');
       if(tag==='iframe')return normalize(nameTitle(node,titleSource)||'');
       if(context.referenced||context.embedded||contentRoles.has(r)){
         let nodes=node.localName==='slot'&&node.assignedNodes().length?node.assignedNodes({flatten:true}):shadowOf(node)?[...shadowOf(node).childNodes]:[...node.childNodes];

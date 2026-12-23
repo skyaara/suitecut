@@ -93,8 +93,19 @@ Wire::Wire(const std::string& socket_path) {
   ::fcntl(fd_, F_SETFL, ::fcntl(fd_, F_GETFL) | O_NONBLOCK);
 }
 
-Wire::~Wire() {
+Wire::~Wire() { Close(); }
+
+void Wire::Close() {
+  std::lock_guard lock(closing_);
   if (fd_ >= 0) ::close(fd_);
+  fd_ = -1;
+}
+
+void Wire::Interrupt() {
+  // Shut down and not closed: the thread in Call still polls the descriptor, whose number must not
+  // be another file's meanwhile.
+  std::lock_guard lock(closing_);
+  if (fd_ >= 0) ::shutdown(fd_, SHUT_RDWR);
 }
 
 namespace {
@@ -168,8 +179,7 @@ Json Wire::Call(const Json& message, std::chrono::milliseconds timeout) {
     Receive(reply.data(), size, deadline);
     return Json::parse(reply);
   } catch (...) {
-    ::close(fd_);
-    fd_ = -1;
+    Close();
     throw;
   }
 }
@@ -289,6 +299,9 @@ struct SessionCore {
   std::mutex pool_mutex;
   std::vector<std::unique_ptr<embed::Wire>> idle;
   std::atomic<std::int64_t> next_id{1};
+  // The frame receivers of this handle's views, whose readers a close wakes.
+  std::mutex receivers_mutex;
+  std::vector<std::weak_ptr<embed::FrameReceiver>> receivers;
 
   void Live() const {
     if (closed) throw embed::Closed("The session handle is closed");
@@ -366,17 +379,32 @@ struct SessionCore {
       if (tab.at("page").as_int() == page) return;
     throw embed::Refusal("unknown_page", "No tab " + std::to_string(page) + " is this owner's");
   }
+  void Watch(const std::shared_ptr<embed::FrameReceiver>& receiver) {
+    std::lock_guard lock(receivers_mutex);
+    std::erase_if(receivers, [](const auto& known) { return known.expired(); });
+    receivers.push_back(receiver);
+    if (closed) receiver->Close();
+  }
   void CloseConnections() {
     closed = true;
-    std::lock_guard lock(pool_mutex);
-    idle.clear();
+    {
+      std::lock_guard lock(pool_mutex);
+      idle.clear();
+    }
+    std::lock_guard lock(receivers_mutex);
+    for (const auto& known : receivers)
+      if (const auto receiver = known.lock()) receiver->Close();
+    receivers.clear();
   }
 };
 
 struct sc_session {
   std::shared_ptr<SessionCore> core;
-  std::mutex events_mutex;
-  std::unique_ptr<embed::Wire> events_wire;
+  std::mutex events_mutex;  // held through a wait for events
+  // The connection events are read on. Its own lock is held only to look, so a close can end the
+  // wait of a thread that holds events_mutex.
+  std::mutex events_wire_mutex;
+  std::shared_ptr<embed::Wire> events_wire;
   std::uint64_t cursor = 0;
   std::deque<Json> pending;
 };
@@ -390,7 +418,7 @@ struct sc_event {
 struct sc_view {
   std::shared_ptr<SessionCore> core;
   int32_t page = 0;
-  std::unique_ptr<embed::FrameReceiver> receiver;
+  std::shared_ptr<embed::FrameReceiver> receiver;
   std::mutex mutex;
   std::condition_variable idle;
   bool busy = false;
@@ -436,14 +464,24 @@ void check_struct(const T* value, const char* what) {
   if (!value || value->struct_size != sizeof(T) || value->abi_version != SC_EMBED_ABI_VERSION)
     throw std::invalid_argument(std::string("Invalid ") + what + " or ABI version");
 }
-// A struct that grew after the first release: |first| is its size then, which
-// an app built with that header still sends. Fields past struct_size are not
-// read (has() says which are there).
+// A struct that grew after the first release: |first| is its size then. An app sends the size its
+// header gave it, which is that one or any since. Fields past struct_size are not read (has() says
+// which are there).
 template <class T>
 void check_grown_struct(const T* value, const char* what, std::size_t first) {
-  if (!value || (value->struct_size != sizeof(T) && value->struct_size != first) ||
-      value->abi_version != SC_EMBED_ABI_VERSION)
+  if (!value || value->struct_size < first || value->struct_size > sizeof(T) ||
+      value->struct_size % alignof(T) || value->abi_version != SC_EMBED_ABI_VERSION)
     throw std::invalid_argument(std::string("Invalid ") + what + " or ABI version");
+}
+// Clears the |size| bytes the app has for a struct that grew, and no more. An app newer than this
+// library has more than is known here; it says so with the size this library reads.
+template <class T>
+bool init_grown_struct(T* value, std::size_t size, std::size_t first) {
+  if (!value || size < first) return false;
+  std::memset(static_cast<void*>(value), 0, size);
+  value->struct_size = std::min(size, sizeof(T));
+  value->abi_version = SC_EMBED_ABI_VERSION;
+  return true;
 }
 template <class T>
 bool has(const T* value, std::size_t offset, std::size_t size) {
@@ -454,6 +492,10 @@ bool has(const T* value, std::size_t offset, std::size_t size) {
 constexpr std::size_t kFirstViewOptions = offsetof(sc_view_options, menus);
 constexpr std::size_t kFirstPointerEvent = offsetof(sc_pointer_event, modifiers);
 constexpr std::size_t kFirstWheelEvent = offsetof(sc_wheel_event, precise);
+// What 0.1.0 to 0.1.2 gave them on a 64-bit machine. A field added in a struct's padding would not
+// change its size, and an older app's padding would be read as the field.
+static_assert(sizeof(void*) != 8 ||
+              (kFirstViewOptions == 40 && kFirstPointerEvent == 40 && kFirstWheelEvent == 48));
 // SC_MODIFIER_* bits as the protocol's key names, for a session that takes them.
 void put_modifiers(const SessionCore& core, uint32_t modifiers, Json& params) {
   if (modifiers == SC_MODIFIERS_FROM_KEYS || !core.Can("input.modifiers")) return;
@@ -821,7 +863,8 @@ sc_status sc_session_close(sc_session* session, int shutdown, sc_error* error) {
     }
     core.CloseConnections();
     {
-      std::lock_guard lock(session->events_mutex);
+      std::lock_guard lock(session->events_wire_mutex);
+      if (session->events_wire) session->events_wire->Interrupt();
       session->events_wire.reset();
     }
     if (failed) std::rethrow_exception(failed);
@@ -928,11 +971,19 @@ void sc_surface_sink_init(sc_surface_sink* sink) {
   sink->abi_version = SC_EMBED_ABI_VERSION;
   sink->kind = SC_SINK_LIBRARY;
 }
-void sc_view_options_init(sc_view_options* options) {
-  if (!options) return;
-  *options = {};
-  options->struct_size = sizeof *options;
-  options->abi_version = SC_EMBED_ABI_VERSION;
+void sc_screen_init(sc_screen* screen) {
+  if (!screen) return;
+  *screen = {};
+  screen->struct_size = sizeof *screen;
+  screen->abi_version = SC_EMBED_ABI_VERSION;
+}
+void sc_view_options_init_sized(sc_view_options* options, size_t size) {
+  init_grown_struct(options, size, kFirstViewOptions);
+}
+// In parentheses, the function and not embed.h's macro: what an app built with the first header
+// calls.
+void(sc_view_options_init)(sc_view_options* options) {
+  sc_view_options_init_sized(options, kFirstViewOptions);
 }
 void sc_frame_init(sc_frame* frame) {
   if (!frame) return;
@@ -972,6 +1023,7 @@ sc_status sc_view_attach(sc_session* session, const sc_view_options* options, sc
     const auto sink = raw_enum(options->sink->kind);
     if (sink == SC_SINK_LIBRARY) {
       view->receiver = embed::FrameReceiver::Create();
+      core.Watch(view->receiver);
       const auto& engine =
           core.hello_reply.contains("engine") ? core.hello_reply.at("engine") : Json{};
       if (engine.contains("pid"))
@@ -1008,6 +1060,33 @@ sc_status sc_view_resize(sc_view* view, int css_width, int css_height, sc_error*
   });
 }
 
+sc_status sc_view_set_screen(sc_view* view, const sc_screen* screen, sc_error* error) {
+  return boundary(error, [&] {
+    if (!view || !view->core) throw std::invalid_argument("View is null");
+    Json params{{"view", view->page}, {"screen", Json{}}};
+    if (screen) {
+      check_struct(screen, "screen");
+      if (screen->width < 1 || screen->height < 1)
+        throw std::invalid_argument("A screen's sides are positive");
+      const auto rect = [](int x, int y, int width, int height) {
+        return Json{{"x", x}, {"y", y}, {"width", width}, {"height", height}};
+      };
+      params["screen"] = rect(screen->x, screen->y, screen->width, screen->height);
+      if (screen->available_x || screen->available_y || screen->available_width ||
+          screen->available_height) {
+        if (screen->available_width < 1 || screen->available_height < 1)
+          throw std::invalid_argument("A screen's free part has positive sides, or is all 0");
+        params["available"] = rect(screen->available_x, screen->available_y,
+                                   screen->available_width, screen->available_height);
+      }
+      params["position"] = Json{{"x", screen->view_x}, {"y", screen->view_y}};
+    }
+    if (!view->core->Can("view.screen"))
+      throw embed::Unsupported("This session takes no display from its host");
+    view->core->Request("view.screen", std::move(params));
+  });
+}
+
 sc_status sc_view_next_frame(sc_view* view, uint32_t wait_timeout_ms, sc_frame* out,
                              sc_error* error) {
   return boundary(error, [&] {
@@ -1016,8 +1095,14 @@ sc_status sc_view_next_frame(sc_view* view, uint32_t wait_timeout_ms, sc_frame* 
     if (!view->receiver) throw std::invalid_argument("Only a library sink's frames are read here");
     if (out->surface)
       throw std::invalid_argument("Release the frame before reading another into it");
-    if (!view->receiver->Next(std::chrono::milliseconds(wait_timeout_ms), *out))
-      throw embed::TimedOut("No frame arrived");
+    switch (view->receiver->Next(std::chrono::milliseconds(wait_timeout_ms), *out)) {
+      case embed::FrameReceiver::Got::frame:
+        return;
+      case embed::FrameReceiver::Got::nothing:
+        throw embed::TimedOut("No frame arrived");
+      case embed::FrameReceiver::Got::closed:
+        throw embed::Closed("The view has no more frames: it was detached or its engine is gone");
+    }
   });
 }
 
@@ -1033,6 +1118,7 @@ sc_status sc_view_detach(sc_view* view, sc_error* error) {
       if (view->detached) return;
       view->detached = true;
     }
+    if (view->receiver) view->receiver->Close();
     if (!view->detached_sink) view->core->Request("view.detach", Json{{"view", view->page}});
   });
 }
@@ -1048,22 +1134,22 @@ void sc_view_destroy(sc_view* view) {
 
 // ---- Input ----
 
-void sc_pointer_event_init(sc_pointer_event* event) {
-  if (!event) return;
-  *event = {};
-  event->struct_size = sizeof *event;
-  event->abi_version = SC_EMBED_ABI_VERSION;
+void sc_pointer_event_init_sized(sc_pointer_event* event, size_t size) {
+  if (!init_grown_struct(event, size, kFirstPointerEvent)) return;
   event->action = SC_POINTER_MOVE;
   event->button = SC_BUTTON_LEFT;
   event->click_count = 1;
-  event->modifiers = SC_MODIFIERS_FROM_KEYS;
+  if (SC_HAS(event, modifiers)) event->modifiers = SC_MODIFIERS_FROM_KEYS;
 }
-void sc_wheel_event_init(sc_wheel_event* event) {
-  if (!event) return;
-  *event = {};
-  event->struct_size = sizeof *event;
-  event->abi_version = SC_EMBED_ABI_VERSION;
-  event->modifiers = SC_MODIFIERS_FROM_KEYS;
+void(sc_pointer_event_init)(sc_pointer_event* event) {
+  sc_pointer_event_init_sized(event, kFirstPointerEvent);
+}
+void sc_wheel_event_init_sized(sc_wheel_event* event, size_t size) {
+  if (!init_grown_struct(event, size, kFirstWheelEvent)) return;
+  if (SC_HAS(event, modifiers)) event->modifiers = SC_MODIFIERS_FROM_KEYS;
+}
+void(sc_wheel_event_init)(sc_wheel_event* event) {
+  sc_wheel_event_init_sized(event, kFirstWheelEvent);
 }
 void sc_key_event_init(sc_key_event* event) {
   if (!event) return;
@@ -1077,7 +1163,7 @@ sc_status sc_view_pointer(sc_view* view, const sc_pointer_event* event, sc_error
   return boundary(error, [&] {
     check_grown_struct(event, "pointer event", kFirstPointerEvent);
     if (!view || !view->core) throw std::invalid_argument("View is null");
-    Json params{{"x", std::max(0.0, event->x)}, {"y", std::max(0.0, event->y)}};
+    Json params{{"x", event->x}, {"y", event->y}};
     if (SC_HAS(event, modifiers)) put_modifiers(*view->core, event->modifiers, params);
     const auto action = raw_enum(event->action), pressed = raw_enum(event->button);
     if (action == SC_POINTER_LEAVE) {
@@ -1111,19 +1197,21 @@ sc_status sc_view_wheel(sc_view* view, const sc_wheel_event* event, sc_error* er
   return boundary(error, [&] {
     check_grown_struct(event, "wheel event", kFirstWheelEvent);
     if (!view || !view->core) throw std::invalid_argument("View is null");
-    Json params{{"x", std::max(0.0, event->x)},
-                {"y", std::max(0.0, event->y)},
+    Json params{{"x", event->x},
+                {"y", event->y},
                 {"deltaX", event->delta_x},
                 {"deltaY", event->delta_y}};
     if (SC_HAS(event, modifiers)) put_modifiers(*view->core, event->modifiers, params);
-    if (SC_HAS(event, momentum) && view->core->Can("input.wheel.phase")) {
+    if (view->core->Can("input.wheel.phase")) {
       static const char* const phases[] = {nullptr,   "mayBegin", "began",
                                            "changed", "ended",    "cancelled"};
-      const auto phase = raw_enum(event->phase), momentum = raw_enum(event->momentum);
+      using Phase = std::underlying_type_t<sc_wheel_phase>;
+      const auto phase = SC_HAS(event, phase) ? raw_enum(event->phase) : Phase{};
+      const auto momentum = SC_HAS(event, momentum) ? raw_enum(event->momentum) : Phase{};
       if (phase > SC_WHEEL_PHASE_CANCELLED || momentum > SC_WHEEL_PHASE_CANCELLED ||
           momentum == SC_WHEEL_PHASE_MAY_BEGIN || momentum == SC_WHEEL_PHASE_CANCELLED)
         throw std::invalid_argument("Unknown wheel phase");
-      if (event->precise) params["precise"] = true;
+      if (SC_HAS(event, precise) && event->precise) params["precise"] = true;
       if (phase) params["phase"] = phases[phase];
       if (momentum) params["momentum"] = phases[momentum];
     }
@@ -1360,7 +1448,17 @@ sc_status sc_session_next_event(sc_session* session, uint32_t wait_timeout_ms, s
     const auto deadline = Clock::now() + std::chrono::milliseconds(wait_timeout_ms);
     while (session->pending.empty()) {
       core.Live();
-      if (!session->events_wire) session->events_wire = core.Connect();
+      std::shared_ptr<embed::Wire> wire;
+      {
+        std::lock_guard look(session->events_wire_mutex);
+        wire = session->events_wire;
+      }
+      if (!wire) {
+        wire = core.Connect();
+        std::lock_guard look(session->events_wire_mutex);
+        core.Live();  // a close while this connected has already looked for a wire to interrupt
+        session->events_wire = wire;
+      }
       const auto left =
           std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now());
       // The service answers a long poll within 25 s; ask again for longer waits.
@@ -1368,12 +1466,13 @@ sc_status sc_session_next_event(sc_session* session, uint32_t wait_timeout_ms, s
       Json reply;
       try {
         reply = core.Exchange(
-            *session->events_wire, "events.next",
+            *wire, "events.next",
             Json{{"cursor", static_cast<std::int64_t>(session->cursor)}, {"timeoutMs", ask}},
             std::chrono::milliseconds(ask) + core.timeout);
       } catch (const embed::Refusal&) {
         throw;
       } catch (...) {
+        std::lock_guard look(session->events_wire_mutex);
         session->events_wire.reset();
         throw;
       }

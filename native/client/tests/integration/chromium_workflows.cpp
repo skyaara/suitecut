@@ -486,6 +486,16 @@ int main(int argc, char** argv) {
       Check(driver.call("get", Json{{"kind", "value"}, {"target", customer}}) ==
                 Json("Driver Ω 漢字"),
             "agent page creation and switching preserve independent document form state", report);
+      // The child is still the tab in front: Chrome itself gives one behind it no input.
+      const auto turned = [&](const suitecut::Page& tab) {
+        tab.evaluate("window.turned=0;addEventListener('wheel',()=>{turned++})");
+        const auto start = Clock::now();
+        tab.with_timeout(5s).mouse_wheel(0, 40, 50, 50);
+        return tab.wait_for_function("window.turned>0").as_bool() && Clock::now() - start < 3s;
+      };
+      Check(turned(page) && turned(browser->page(static_cast<int>(child_id.as_int()))) &&
+                turned(page),
+            "a tab takes input whether or not it is the one in front", report);
       driver.call("pages", Json{{"action", "close"}, {"pageId", child_id}});
       Check(driver.call("pages").at("pages").as_array().size() == 1,
             "agent page close retires the child page", report);

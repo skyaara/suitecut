@@ -143,9 +143,7 @@ void emulation_text(const std::string& text, const char* name) {
 
 Json response_json(const Packet& packet) {
   const auto header = Json::parse(packet.header);
-  if (header.contains("ok") && !header.at("ok").as_bool())
-    throw std::runtime_error(header.contains("error") ? header.at("error").as_string()
-                                                      : "Native command failed");
+  if (header.contains("ok") && !header.at("ok").as_bool()) throw CommandError::from(header);
   if (packet.payload.empty()) return Json{};
   return Json::parse(std::string_view(reinterpret_cast<const char*>(packet.payload.data()),
                                       packet.payload.size()));
@@ -481,6 +479,14 @@ void Page::mouse_up(const std::string& button) const {
 }
 void Page::mouse_wheel(double x, double y) const {
   command("input", Json{{"kind", "mouse"}, {"action", "wheel"}, {"deltaX", x}, {"deltaY", y}});
+}
+void Page::mouse_wheel(double delta_x, double delta_y, double x, double y) const {
+  command("input", Json{{"kind", "mouse"},
+                        {"action", "wheel"},
+                        {"deltaX", delta_x},
+                        {"deltaY", delta_y},
+                        {"x", x},
+                        {"y", y}});
 }
 Frame Page::frame(const std::string& id) const {
   live(transport_, page_);

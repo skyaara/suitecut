@@ -834,9 +834,19 @@ struct BidiBackend::Impl {
       return Json{};
     }
     if (action == "pages") {
+      // BiDi's tree has a page's address but not its title, which only a script on the page can
+      // read: a page a prompt has stopped would not answer.
+      const auto tree =
+          runtime.call("browsingContext.getTree", Json{{"maxDepth", 0}}, deadline).at("contexts");
       Json::array out;
-      for (const auto& [key, page] : runtime.pages)
-        if (page.context == id) out.emplace_back(Json{{"pageId", key}, {"contextId", id}});
+      for (const auto& [key, page] : runtime.pages) {
+        if (page.context != id) continue;
+        Json row{{"pageId", key}, {"contextId", id}};
+        for (const auto& item : tree.as_array())
+          if (item.at("context") == Json(page.browsing_context) && item.contains("url"))
+            row["url"] = item.at("url");
+        out.emplace_back(std::move(row));
+      }
       return Json{{"pages", std::move(out)}};
     }
     if (action == "cookies") return cookies(user, deadline);
@@ -1128,11 +1138,14 @@ struct BidiBackend::Impl {
     if (page == runtime.pages.end()) throw std::runtime_error("Firefox page is closed or unknown");
     return page_command(page->second, work.fields, work.deadline);
   }
-  void cancel_locked(int id, const std::string& reason) {
+  void cancel_locked(int id, const std::string& reason, bool timed_out = false) {
     const auto found = pending.find(id);
     if (found == pending.end()) return;
     found->second->canceled.store(true);
-    found->second->promise.set_exception(std::make_exception_ptr(std::runtime_error(reason)));
+    CommandError error(reason);
+    error.timed_out = timed_out;
+    if (timed_out) error.code = "timeout";
+    found->second->promise.set_exception(std::make_exception_ptr(error));
     pending.erase(found);
     for (auto* lane : {&normal, &controls})
       for (auto it = lane->begin(); it != lane->end(); ++it)
@@ -1168,7 +1181,7 @@ struct BidiBackend::Impl {
           lane.pop_front();
           if (!pending.contains(work->id)) continue;
           if (Clock::now() >= work->deadline) {
-            cancel_locked(work->id, "BiDi request timed out in queue");
+            cancel_locked(work->id, "BiDi request timed out in queue", true);
             continue;
           }
         }
@@ -1247,12 +1260,14 @@ struct BidiBackend::Impl {
             pack(Json{{"type", "response"}, {"id", work->id}, {"pageId", work->page}, {"ok", true}},
                  value, runtime.options.max_payload_bytes);
       } catch (const std::exception& error) {
-        reply = pack(Json{{"type", "response"},
-                          {"id", work->id},
-                          {"pageId", work->page},
-                          {"ok", false},
-                          {"error", std::string(error.what())}},
-                     Json{}, runtime.options.max_payload_bytes);
+        Json header{{"type", "response"},
+                    {"id", work->id},
+                    {"pageId", work->page},
+                    {"ok", false},
+                    {"error", std::string(error.what())}};
+        if (auto failure = detail::failure_of(error); failure.is_object())
+          header["failure"] = std::move(failure);
+        reply = pack(std::move(header), Json{}, runtime.options.max_payload_bytes);
       }
       canceled = nullptr;
       {
@@ -1261,7 +1276,7 @@ struct BidiBackend::Impl {
         const auto found = pending.find(work->id);
         if (found != pending.end()) {
           if (Clock::now() >= work->deadline)
-            cancel_locked(work->id, "BiDi request timed out");
+            cancel_locked(work->id, "BiDi request timed out", true);
           else {
             found->second->promise.set_value(std::move(reply));
             pending.erase(found);
@@ -1459,7 +1474,7 @@ struct BidiBackend::Impl {
         else
           next = std::min(next, work->deadline);
       }
-      for (int id : expired) cancel_locked(id, "BiDi request timed out");
+      for (int id : expired) cancel_locked(id, "BiDi request timed out", true);
       lock.unlock();
 #ifndef _WIN32
       drain_logs();

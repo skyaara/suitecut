@@ -49,6 +49,12 @@ std::deque<std::string> program(const std::string& bootstrap) {
             done(Json{{"ok", true},
                       {"value", Json{{"answer", 42}}},
                       {"logs", Json::array{"first", "warn: second"}}})};
+  if (has(bootstrap, "PROGRAM refused"))
+    return {
+        event("call", Json{{"id", 1}, {"tool", "act"}, {"arguments", Json::object{}}}).dump(),
+        event("call", Json{{"id", 2}, {"tool", "wait"}, {"arguments", Json::object{}}}).dump(),
+        event("call", Json{{"id", 3}, {"tool", "evaluate"}, {"arguments", Json::object{}}}).dump(),
+        done(Json{{"ok", true}, {"logs", Json::array{}}})};
   if (has(bootstrap, "PROGRAM nothing")) return {done(Json{{"ok", true}, {"logs", Json::array{}}})};
   if (has(bootstrap, "PROGRAM throws"))
     return {done(Json{{"ok", false},
@@ -246,6 +252,24 @@ int main(int argc, char** argv) {
                 has(settled[2].as_string(), "settle(3,false,\"the tool said \\\"no\\\"\")") &&
                 has(settled[3].as_string(), "settle(4,false,\"Code cannot start another run"),
             "Results go back as JSON text, failures as their message");
+      const Json unsent{{"ok", false},
+                        {"execution", "notSent"},
+                        {"error", Json{{"code", "staleRef"}, {"message", "Gone"}, {"index", 1}}}};
+      const Json unmet{{"ok", false}, {"error", Json{{"code", "unmet"}, {"message", "No"}}}};
+      const Json data{{"ok", false}, {"status", 404}};
+      runner.run(Json{{"code", "PROGRAM refused"}}, [&](const std::string& name, const Json&) {
+        return name == "act" ? unsent : name == "wait" ? unmet : data;
+      });
+      const auto answers = seen().at("settled").as_array();
+      check(answers.size() == 3 &&
+                has(answers[0].as_string(),
+                    "settle(1,false,\"act failed at actions[1]: staleRef: Gone (execution: "
+                    "notSent)\"," +
+                        Json(unsent.dump()).dump() + ")") &&
+                has(answers[1].as_string(), "settle(2,false,\"wait failed: unmet: No\","),
+            "An act or wait that answers ok:false throws in the script, with its whole answer");
+      check(has(answers[2].as_string(), "settle(3,true," + Json(data.dump()).dump() + ")"),
+            "A page's own ok:false, from evaluate, is a value like any other");
       check(after.at("bootstraps") == Json(Json::array{true}) && after.at("contexts") == Json(1),
             "The code is built as an async function in one script page");
       const auto empty = runner.run(Json{{"code", "PROGRAM nothing"}}, call);

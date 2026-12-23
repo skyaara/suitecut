@@ -94,7 +94,12 @@ SC_API void sc_client_destroy(sc_client* client);
 /* JSON object containing command/pageId/fields. The client supplies version/id.
  * json_size excludes the trailing NUL; no NUL termination is required.
  * timeout_ms is the command deadline; wait timeout does not cancel a command.
- * Responses preserve engine ok/error in the raw header; SC_OK means delivery. */
+ * Responses preserve engine ok/error in the raw header; SC_OK means delivery.
+ * sc_client_call answers SC_TIMEOUT when the command's deadline passed without a
+ * response. From sc_request_wait SC_TIMEOUT means only that this wait ended and
+ * the request is still pending; a request whose own deadline passed is SC_ERROR.
+ * A failed action's header has `failure`: {code, waitingFor, timedOut, input},
+ * each present when known. input "notSent" says that nothing reached the page. */
 SC_API sc_status sc_client_submit(sc_client* client, const char* json, size_t json_size,
                                   uint32_t timeout_ms, sc_request** out, sc_error* error);
 SC_API sc_status sc_client_call(sc_client* client, const char* json, size_t json_size,

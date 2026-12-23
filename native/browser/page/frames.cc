@@ -219,6 +219,8 @@ auto Source::MaybeReady() -> void {
     // takes a url or history target.
     capabilities->SetBool("loadErrors", true);
     capabilities->SetBool("recoverTarget", true);
+    // The screen command: the display a host shows a page on.
+    capabilities->SetBool("hostScreen", true);
 #if defined(__APPLE__)
     // Windowed pages shown through a remote layer (newPage layer, layerView).
     if (!ChromeWindowMode()) capabilities->SetBool("layerViews", true);
@@ -234,6 +236,7 @@ auto Source::MaybeReady() -> void {
 }
 
 auto Source::EndRequestWithoutEvent(const std::string& key, const char* reason) -> void {
+  action_requests_.Ended(key, "net::ERR_ABORTED");
   const auto document = documents_.find(key);
   if (document == documents_.end() || document->second.finished) return;
   document->second.finished = true;

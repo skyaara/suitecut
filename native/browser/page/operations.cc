@@ -67,6 +67,17 @@ auto Source::LocatorTimeout(int id) -> std::string {
          (locator_waits_.contains(id) ? "\n - waiting for " + locator_waits_[id] : "");
 }
 
+auto Source::DialogStopped(int id) -> void {
+  action_outcomes_.Code(id, "dialogOpen");
+  Complete(id, false, "A dialog is open and the page waits for its answer");
+}
+
+auto Source::DialogOpened() -> void {
+  if (!dialogs_ || !dialogs_->Stops()) return;
+  const std::vector<int> waiting(page_waits_.begin(), page_waits_.end());
+  for (const int id : waiting) DialogStopped(id);
+}
+
 auto Source::Complete(int id, bool ok, const std::string& error, const std::string& json) -> void {
   // Deadlines noticed mid-step say only "timed out"; keep the call log so
   // the caller still learns what the action was waiting for.
@@ -148,6 +159,19 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   network_publication_operations_.erase(id);
   if (ok && !PublishReferenceFrameBatch(id)) return;
   AssertionDeadlineForget(id);
+  Dict failure;
+  if (!ok) {
+    const auto wait = locator_waits_.find(id);
+    const auto failed = action_outcomes_.Failed(
+        id, wait == locator_waits_.end() ? std::string() : wait->second,
+        artifact_operation && operations_.IsExpired(id, artifact_operation->generation, Now()));
+    failure = CefDictionaryValue::Create();
+    if (!failed.code.empty()) failure->SetString("code", failed.code);
+    if (!failed.waiting_for.empty()) failure->SetString("waitingFor", failed.waiting_for);
+    if (failed.timed_out) failure->SetBool("timedOut", true);
+    if (failed.not_sent) failure->SetString("input", "notSent");
+  }
+  page_waits_.erase(id);
   const bool bookkeeping = bookkeeping_operations_.erase(id) > 0;
   if (!operations_.Finish(id)) return;
   // The page may hide once the grace after its last command ends. A body
@@ -220,6 +244,9 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   locator_attempts_.erase(id);
   locator_logs_.erase(id);
   locator_waits_.erase(id);
+  action_outcomes_.Forget(id);
+  action_request_waits_.erase(id);
+  action_request_messages_.erase(id);
   click_fallback_at_.erase(id);
   stale_reference_since_.erase(id);
   expect_results_.erase(id);
@@ -278,7 +305,7 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
           ? closed_reason_
           : error;
   writer_.Reply(id, ok, failure_reason, std::vector<uint8_t>(json.begin(), json.end()),
-                committed_navigation);
+                committed_navigation, failure);
 }
 
 auto Source::WakeDeadlines() -> void {
@@ -336,6 +363,7 @@ auto Source::Deadlines() -> void {
   OwnerFrameDocumentsTick();
   CheckNavigations();
   CheckActionNavigations();
+  CheckActionRequests();
   PumpInput();
   PumpFormUploads();
   LocatorHandlerTick();
@@ -388,6 +416,10 @@ auto Source::Deadlines() -> void {
     // one-second watchdog and remains immediately cancellable.
     const auto first = first_observations_.find(id);
     if (first != first_observations_.end() && Now() < first->second) continue;
+    // A script that may change the page answers within a moment, and its answer says whether it
+    // did. Without it the action could only be called uncertain. A client waits up to
+    // 250 ms longer than it asked for (native/client/src/transport/transport.cpp).
+    if (action_outcomes_.Undecided(id) && Now() < operations_.Get(id)->deadline_ms + 150) continue;
     const auto observed = expect_results_.find(id);
     if (observed != expect_results_.end()) {
       const auto snapshot = observed->second;
@@ -401,9 +433,16 @@ auto Source::Deadlines() -> void {
     }
     const auto nav = navigations_.find(id);
     if (nav != navigations_.end()) {
-      const auto error = nav->second.api + ": Timeout " + std::to_string(nav->second.timeout) +
-                         "ms exceeded.\nnavigating to \"" + nav->second.url +
-                         "\", waiting until \"" + nav->second.wait + "\"";
+      const auto frame = frame_states_.find(nav->second.frame);
+      const auto error =
+          nav->second.wanted_url.empty()
+              ? nav->second.api + ": Timeout " + std::to_string(nav->second.timeout) +
+                    "ms exceeded.\nnavigating to \"" + nav->second.url + "\", waiting until \"" +
+                    nav->second.wait + "\""
+              : "Native operation timed out after " + std::to_string(nav->second.timeout) +
+                    "ms: waiting for the address \"" + nav->second.wanted_url +
+                    "\", loaded until \"" + nav->second.wait + "\"; the frame is at \"" +
+                    (frame == frame_states_.end() ? std::string() : frame->second.url) + "\"";
       Complete(id, false, error);
     } else if (!ArtifactTimeoutMessage(id).empty()) {
       Complete(id, false, ArtifactTimeoutMessage(id));
