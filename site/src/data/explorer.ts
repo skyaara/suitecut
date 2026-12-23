@@ -207,7 +207,7 @@ export const parts: readonly Part[] = [
     x: 70,
     y: 640,
     plain:
-      'A model with tools, such as Claude in an MCP client. It reads the page as text, acts on elements by short names, and never needs a screenshot to find a button.',
+      'A model with tools, such as Claude in an MCP client. It reads the page as text, acts on a control by its short ref or its name, and never needs a screenshot to find a button.',
     doc: docs.agents,
   },
 
@@ -220,8 +220,8 @@ export const parts: readonly Part[] = [
     x: 460,
     y: 110,
     plain:
-      'The calls a Mac app makes to show a browser tab in its own window: find the runtime, open a session, open tabs, attach a view, read frames and pass on input.',
-    tech: 'A C ABI (SC_EMBED_ABI_VERSION 1). Speaks protocol 1 of suitecut-session over a private Unix socket and never runs an engine in the app’s process. Frames arrive as IOSurfaces in NV12.',
+      'The calls a Mac app makes to show a browser tab in its own window: find the runtime, open a session, open tabs, attach a view, read frames and pass on input. Menus, find in page and zoom are in it too, so the tab can feel like part of the app.',
+    tech: 'A C ABI (SC_EMBED_ABI_VERSION 1). Speaks protocol 1 of suitecut-session over a private Unix socket and never runs an engine in the app’s process. Frames arrive as IOSurfaces in NV12. Structs that grew are still taken at the size of the first release, so an older app can load a newer library.',
     paths: [`${head}/embed.h`, `${sdk}/src/embed`],
     doc: docs.embedding,
   },
@@ -265,7 +265,7 @@ export const parts: readonly Part[] = [
     y: 670,
     plain:
       'The same library as a terminal command with named sessions, and as an MCP server that an AI agent connects to.',
-    tech: 'MCP over stdio. Tool groups: core, network, state, debug, media, devtools and all, or one code tool in code mode; the CLI enforces the chosen catalogue on every call.',
+    tech: 'MCP over stdio. Tool groups: core, network, state, debug, media, devtools and all, or one code tool in code mode; the CLI enforces the chosen catalogue on every call. An MCP client and a named session keep their files in one directory, the files root.',
     paths: [
       `${sdk}/examples/control_cli.cpp`,
       `${sdk}/examples/control_cli.hpp`,
@@ -282,8 +282,8 @@ export const parts: readonly Part[] = [
     x: 460,
     y: 530,
     plain:
-      'Ready-made tools for an AI agent: look at the page, act on an element, wait for something to happen. No model is built in; your agent brings its own.',
-    tech: 'SimpleAgent’s three synchronous tools over AgentDriver. A ref names one element for as long as it is in the page. Code mode lets an agent run a short script of tool calls in one go.',
+      'Ready-made tools for an AI agent: look at the page, act on an element, wait for something to happen. They also read tables and lists as rows, and keep the files an agent names in one folder. No model is built in; your agent brings its own.',
+    tech: 'SimpleAgent’s three synchronous tools over AgentDriver. A ref names one element for as long as it is in the page, and a control’s role and name work wherever a ref does. FilesRoot checks every file path an agent names; the raw protocol tools are outside it. Code mode lets an agent run a short script of tool calls in one go.',
     paths: [
       `${head}/agent.hpp`,
       `${head}/agent_driver.hpp`,
@@ -388,6 +388,7 @@ export const parts: readonly Part[] = [
       `${sdk}/CMakePresets.json`,
       `${sdk}/cmake`,
       `${sdk}/src/CMakeLists.txt`,
+      `${sdk}/examples/CMakeLists.txt`,
     ],
     doc: docs.start,
   },
@@ -403,8 +404,8 @@ export const parts: readonly Part[] = [
     w: 260,
     h: 96,
     plain:
-      'A small background program that owns the engine and lets several clients share its tabs: your app’s window, an agent and the command line, each knowing who is in control.',
-    tech: 'Protocols 0 and 1 over a private Unix socket. Starts the engine, keeps each owner’s tabs, and tracks control of every tab (unclaimed, agent or person) with a generation that grows on each hand-over.',
+      'A small background program that owns the engine and lets several clients share its tabs: your app’s window, an agent and the command line, each knowing who is in control. The app decides which tools the agent gets.',
+    tech: 'Protocols 0 and 1 over a private Unix socket. Starts the engine, keeps each owner’s tabs, and tracks control of every tab (unclaimed, agent or person) with a generation that grows on each hand-over. A host grants an agent its tool groups, and an agent’s files stay in the session’s files root.',
     paths: [`${sdk}/session`],
     doc: docs.embedding,
   },
@@ -459,8 +460,8 @@ export const parts: readonly Part[] = [
     x: 1740,
     y: 400,
     plain:
-      'One open tab. It wraps Chromium’s browser object and carries out what is asked of a page: navigate, click, read, capture.',
-    tech: 'The CEF page adapter (Source), its callbacks and page-scoped commands: lifecycle, capture, navigation, DevTools, frames, input, DOM and network.',
+      'One open tab. It wraps Chromium’s browser object and carries out what is asked of a page: navigate, click, read, capture. It also keeps track of iframes as they move between Chromium’s processes.',
+    tech: 'The CEF page adapter (Source), its callbacks and page-scoped commands: lifecycle, capture, navigation, DevTools, frames, input, DOM and network. frame_ownership.h decides which DevTools session speaks for an iframe that changes its process; model checking tries the orders of its events.',
     paths: ['native/browser/page'],
   },
   {
@@ -509,8 +510,8 @@ export const parts: readonly Part[] = [
       id: 'engine-network',
       name: 'Network',
       kind: 'routes and requests',
-      plain: 'Watches, blocks or changes any request a page makes.',
-      tech: 'Request interception, routes, bodies, WebSocket routing and URL predicates.',
+      plain: 'Watches, blocks or changes any request a page makes, and says how each one ended.',
+      tech: 'Request interception, routes, bodies, logins, WebSocket routing and URL predicates. network_controls.h puts one request’s reports from several processes together; model checking tries their orders.',
       paths: ['native/browser/network'],
     },
     {
@@ -591,8 +592,8 @@ export const parts: readonly Part[] = [
       id: 'engine-init',
       name: 'Init scripts',
       kind: 'before the page',
-      plain: 'Scripts that run in every page before the page’s own code.',
-      tech: 'Init scripts and the startup snapshot sent to renderers.',
+      plain: 'Scripts that run in every page before the page’s own code. The page can’t read them.',
+      tech: 'Init scripts and the startup snapshot sent to renderers. The snapshot is given only for a random key of its context, which page script never sees, so a page can’t read the scripts.',
       paths: ['native/browser/init'],
     },
     {
@@ -615,8 +616,9 @@ export const parts: readonly Part[] = [
       id: 'engine-artifacts',
       name: 'Artifacts',
       kind: 'screenshots, downloads',
-      plain: 'Screenshots, screenshot comparisons and downloads.',
-      tech: 'Screenshots, screenshot assertions, artifacts and downloads.',
+      plain:
+        'Screenshots, screenshot comparisons and downloads. An agent’s downloads stay in its own folder.',
+      tech: 'Screenshots, screenshot assertions, artifacts and downloads. An agent’s download is checked against its files root again where it is written.',
       paths: ['native/browser/artifacts'],
     },
     {
@@ -639,8 +641,9 @@ export const parts: readonly Part[] = [
       id: 'engine-work',
       name: 'Work',
       kind: 'queues and shutdown',
-      plain: 'Queues and schedules the engine’s work, so nothing is lost when it shuts down.',
-      tech: 'Accepted work, dispatch queues, budgets, reply credits and shutdown fences.',
+      plain:
+        'Queues and schedules the engine’s work, so nothing is lost when it shuts down. It also knows why an action failed and which requests it started.',
+      tech: 'Accepted work, dispatch queues, budgets, reply credits and shutdown fences. action_outcome.h says why an action failed and whether the page got any input; action_requests.h, which requests it started.',
       paths: ['native/browser/work'],
     },
     {
@@ -782,8 +785,19 @@ export const parts: readonly Part[] = [
     x: 2330,
     y: 1130,
     plain:
-      'Fetches the pinned CEF, builds FFmpeg and other dependencies, signs and packages the runtime and the Mac embed kit.',
-    paths: ['scripts', '.github/workflows'],
+      'Fetches the pinned CEF, builds FFmpeg and other dependencies, signs and packages the runtime and the Mac embed kit. Every pull request is built and tested on Linux, and main on Linux and macOS.',
+    tech: 'The engine’s CMake files and the pins of what it is built from, the scripts, and GitHub Actions: pull requests build and test on Linux, main on Linux and macOS.',
+    paths: [
+      'scripts',
+      '.github/workflows',
+      '.github/dependabot.yml',
+      'native/browser/CMakeLists.txt',
+      'native/browser/cmake',
+      'native/browser/libyuv-build.json',
+      'native/browser/macos-ffmpeg.json',
+      'native/browser/macos-kit-deps.json',
+      'native/resource-policy',
+    ],
   },
   {
     id: 'tool-docs',
@@ -793,7 +807,21 @@ export const parts: readonly Part[] = [
     x: 2575,
     y: 1130,
     plain: 'Design notes, internals and release notes, and the website you are reading.',
-    paths: ['docs', 'site/src'],
+    paths: [
+      'docs',
+      'README.md',
+      'CHANGELOG.md',
+      'CONTRIBUTING.md',
+      'RELEASING.md',
+      'SECURITY.md',
+      'native/README.md',
+      'native/browser/README.md',
+      'native/browser/ARCHITECTURE.md',
+      'native/browser/LIMITS.md',
+      `${sdk}/README.md`,
+      `${sdk}/ARCHITECTURE.md`,
+      'site',
+    ],
   },
 ]
 
