@@ -1,0 +1,525 @@
+---
+// What each tool can do, and where it stops: the commands a model can give and which tool has
+// each, the chains of commands and the link each tool broke at, one card a chain that broke, the
+// largest size each tool reached on the growing pages, what was found in Suitecut itself, and how
+// all of it was measured. Everything comes from data/controls.ts, which reads the result files.
+import {
+  brokenChains,
+  chains,
+  columns,
+  commands,
+  count,
+  days,
+  heldCounts,
+  heldUntrusted,
+  lackedByEvery,
+  lacking,
+  list,
+  machines,
+  ramps,
+  tools,
+  upper,
+  writtenAt,
+} from '../../../data/controls.js'
+import Icon from '../../Icon.astro'
+import Card from '../Card.astro'
+import Section from '../Section.astro'
+
+const when = days.length === 1 ? `on ${days[0] ?? ''}` : `between ${list(days)}`
+const builds = columns.filter((column) => column.run.tool === 'suitecut').map((item) => item.name)
+
+/** The columns a chain broke in, by the link they broke at. */
+const brokeAt = (chain: (typeof chains)[number], link: number) =>
+  chain.breaks.filter((item) => item.link === link).flatMap((item) => item.columns)
+
+// What the cards about Suitecut itself quote, read from the same files.
+const chain = (id: string) => {
+  const found = chains.find((item) => item.id === id)
+  if (!found) throw new Error(`No chain is called ${id}`)
+  return found
+}
+const ours = (id: string) =>
+  chain(id).breaks.find((item) => builds.every((name) => item.columns.includes(name)))
+const tabs = ours('chain-tabs-index')
+const lazy = ours('chain-lazy-list-scroll')
+const text = ramps.find((ramp) => ramp.id === 'limit-text')
+const typed = text?.cells.filter((cell) => builds.includes(cell.column) && cell.below) ?? []
+
+/** A tool's error with the name of the call it came from taken off the front. */
+const bare = (error: string) => error.replace(/^suitecut act: /, '')
+/** A long error, cut to its start. */
+const start = (error: string) => (error.length > 180 ? `${error.slice(0, 180)}…` : error)
+const anyCut = ramps.some((ramp) => ramp.below.some((cell) => cell.error.length > 180))
+---
+
+<Section
+  id="tool-controls"
+  name="What each tool can do, and where it stops"
+  kind="ours"
+  columns={8}
+  note={`${String(commands.length)} commands, ${String(chains.length)} chains of them and ${String(ramps.length)} pages that grow, in seven columns: five tools, with two builds of Suitecut and two versions of agent-browser. Run ${when}.`}
+>
+  <Card
+    id="controls-by-tool"
+    title="The controls, tool by tool"
+    note="The commands the harness can give a tool, with the tool’s own call for each. The two builds of Suitecut share one driver, and so do the two versions of agent-browser, so each tool has one column here."
+    width={4}
+  >
+    <dl class="record states">
+      <dt>A call, named</dt>
+      <dd>The tool does the command in one call of its own.</dd>
+      <dt>Built by the driver</dt>
+      <dd>
+        The tool has no single call for it. The driver puts the command together from the calls
+        named.
+      </dd>
+      <dt>Does not have it</dt>
+      <dd>
+        The tools the driver runs have no call for it. A chain that needs it breaks at that link:
+        the harness does not go through script in the page instead.
+      </dd>
+    </dl>
+    <table class="grid-table commands">
+      <thead>
+        <tr>
+          <th>Command</th>
+          {tools.map((tool) => <th>{tool.name}</th>)}
+          <th>Note</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          commands.map((command) => (
+            <tr>
+              <td>
+                {command.name}
+                <span class="what">{command.what}</span>
+              </td>
+              {command.cells.map((cell) =>
+                cell.having === 'none' ? (
+                  <td class="noted">Does not have it</td>
+                ) : cell.having === 'built' ? (
+                  <td>
+                    Built by the driver from <code>{cell.call}</code>
+                  </td>
+                ) : (
+                  <td class="fine">
+                    <code>{cell.call}</code>
+                  </td>
+                ),
+              )}
+              <td class="fine">{command.note}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <h4>What each tool lacks</h4>
+    {lackedByEvery.length > 0 && <p>No tool has a call to {list(lackedByEvery)}. Beyond that:</p>}
+    <ul>
+      {
+        lacking.map((tool) => (
+          <li>
+            {tool.lacks.length === 0
+              ? `${tool.name} lacks nothing else.`
+              : `${tool.name} cannot: ${tool.lacks.join('; ')}.`}
+          </li>
+        ))
+      }
+    </ul>
+  </Card>
+
+  <Card
+    id="chains-by-tool"
+    title="Chains, tool by tool"
+    note="A chain is one short flow on one page that takes several different commands in a row, each needing the one before it. Every chain was tried three times in each column, on a Linux dev box. A tick means the page saw every link, in order, in all three."
+    width={4}
+  >
+    <table class="grid-table chain-table">
+      <thead>
+        <tr>
+          <th>Chain</th>
+          {
+            columns.map((column, index) => (
+              <th>
+                {column.name}
+                <span class="held">
+                  {heldCounts[index]} of {chains.length} held
+                </span>
+              </th>
+            ))
+          }
+        </tr>
+      </thead>
+      <tbody>
+        {
+          chains.map((item) => (
+            <tr>
+              <td>
+                {item.name}
+                <span class="what">{item.what}</span>
+              </td>
+              {item.cells.map((cell) => (
+                <td>
+                  {cell.held ? (
+                    <span class="tick">
+                      <Icon name="check" />
+                      <span class="visually-hidden">held</span>
+                    </span>
+                  ) : (
+                    <span class="noted">
+                      Broke at link {cell.link} of {item.links.length}: {cell.control}
+                    </span>
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <p class="after">
+      {brokenChains.length} of the {chains.length} chains broke in at least one column, and each has a
+      card of its own after this one. In {heldUntrusted} of the cells with a tick, the page saw one link
+      or more as an event that was not the browser’s own, such as an option chosen in a dropdown. The
+      result files list those links, and this table does not.
+    </p>
+  </Card>
+
+  {
+    brokenChains.map((item) => (
+      <Card
+        id={item.id}
+        title={`Broken chain: ${item.name}`}
+        note={`${item.what}. It broke in ${String(columns.length - item.held.length)} of the ${String(columns.length)} columns.`}
+      >
+        <h4>Its links, in order</h4>
+        <ol>
+          {item.links.map((link, index) => {
+            const broke = brokeAt(item, index + 1)
+            return (
+              <li class:list={{ here: broke.length > 0 }}>
+                {link}
+                {broke.length > 0 && ` (broke here: ${list(broke)})`}
+              </li>
+            )
+          })}
+        </ol>
+        {item.breaks.map((broke) => (
+          <>
+            <h4>{list(broke.columns)}</h4>
+            <p>
+              Link {broke.link} of {item.links.length}, {broke.control.toLowerCase()}: {broke.what}.
+            </p>
+            <p>
+              What the harness recorded: <code>{broke.why}</code>
+            </p>
+            {broke.missing ? (
+              <p>The driver made no call for this link, so there is no reply to it.</p>
+            ) : (
+              <>
+                <p>
+                  The start of the tool’s last reply before the chain stopped. The reply was{' '}
+                  {count(broke.replyChars)} characters long:
+                </p>
+                <pre class="said">{broke.reply}</pre>
+              </>
+            )}
+          </>
+        ))}
+        <h4>Held in</h4>
+        <p>{item.held.length > 0 ? `${list(item.held)}.` : 'No column.'}</p>
+      </Card>
+    ))
+  }
+
+  <Card
+    id="limits-by-tool"
+    title="Limits: the largest size each tool reached"
+    note="A ramp is one short task on a page that grows: more rows, deeper frames, a longer text. A tool goes up the sizes until one fails or takes longer than half a minute. A cell is the largest size that passed, and says so when that is short of the top of the ramp."
+    width={3}
+  >
+    <table class="grid-table ramp-table">
+      <thead>
+        <tr>
+          <th>Ramp</th>
+          <th>Sizes tried, the last being the top</th>
+          {columns.map((column) => <th>{column.name}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          ramps.map((ramp) => (
+            <tr>
+              <td>
+                {ramp.name}
+                <span class="what">{upper(ramp.grows)}</span>
+              </td>
+              <td>{ramp.sizes.map(count).join(', ')}</td>
+              {ramp.cells.map((cell) =>
+                cell.largest === undefined ? (
+                  <td class="noted">No size passed</td>
+                ) : cell.below ? (
+                  <td class="noted">
+                    {count(cell.largest)}, short of {count(ramp.top)}
+                  </td>
+                ) : (
+                  <td class="fine">{count(cell.largest)}</td>
+                ),
+              )}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    {
+      ramps
+        .filter((ramp) => ramp.below.length > 0)
+        .map((ramp) => (
+          <>
+            <h4>
+              {ramp.name}: {columns.length - ramp.below.length} of the {columns.length} columns
+              reached {count(ramp.top)}
+            </h4>
+            <ul class="short">
+              {ramp.below.map((cell) => (
+                <li>
+                  {cell.column} passed{' '}
+                  {cell.largest === undefined ? 'no size' : count(cell.largest)}
+                  {cell.failedAt !== undefined && ` and failed at ${count(cell.failedAt)}`}:{' '}
+                  <code>{start(cell.error)}</code>
+                </li>
+              ))}
+            </ul>
+          </>
+        ))
+    }
+    {anyCut && <p class="after">An error longer than 180 characters is cut there.</p>}
+  </Card>
+
+  <Card
+    id="suitecut-findings"
+    title="Two things found in Suitecut itself"
+    note={`Both are how the product behaved on the dev box, the same in ${list(builds)}. Neither is a mistake of the driver, and neither has been diagnosed yet.`}
+    width={2}
+  >
+    <h4>The listing of tabs does not tell them apart</h4>
+    <p>
+      <code>pages list</code> returns a <code>pageId</code> and <code>active</code> for each tab, with
+      no title and no address, so a model cannot tell from the listing which tab is which.
+      {
+        tabs &&
+          ` This breaks the chain “${chain('chain-tabs-index').name}” at link ${String(tabs.link)} of ${String(chain('chain-tabs-index').links.length)}. The reply to the listing, with three tabs open:`
+      }
+    </p>
+    {tabs && <pre class="said">{tabs.reply}</pre>}
+
+    <h4>A wheel aimed at a list inside the page does not scroll it</h4>
+    <p>
+      A wheel sent to the place of a scrolling list inside the page, by its x and y or after moving
+      the pointer there, does not scroll the list, though the reply says
+      <code>delivered: true</code>. A wheel on the page itself scrolls the page, and
+      <code>act scroll</code> answers <code>Unsupported UI action</code>.
+      {
+        lazy &&
+          ` This breaks the chain “${chain('chain-lazy-list-scroll').name}” at link ${String(lazy.link)} of ${String(chain('chain-lazy-list-scroll').links.length)}. What the harness recorded:`
+      }
+    </p>
+    {lazy && <pre class="said">{lazy.why}</pre>}
+
+    {
+      text && typed.length > 0 && (
+        <>
+          <h4>Also: a long text typed key by key does not arrive</h4>
+          <p>
+            On the ramp “{text.name}”, {count(typed[0]?.largest ?? 0)} characters typed into one
+            field arrive and {count(typed[0]?.failedAt ?? 0)} do not. What each build answered:
+          </p>
+          <ul class="short">
+            {typed.map((cell) => (
+              <li>
+                {cell.column}: <code>{bare(cell.error)}</code>
+              </li>
+            ))}
+          </ul>
+        </>
+      )
+    }
+  </Card>
+
+  <Card
+    id="how-chains-were-measured"
+    title="How this was measured"
+    note="What was run, on what, and what the cards of this section leave out."
+    width={3}
+  >
+    <h4>The machine and the day</h4>
+    <p>
+      {
+        machines.length === 1
+          ? `All seven columns were run on one dev box ${when}: ${machines[0] ?? ''}.`
+          : `The seven columns were run ${when} on ${String(machines.length)} machines: ${machines.join('; ')}.`
+      }
+    </p>
+    <table class="grid-table run-table">
+      <thead>
+        <tr>
+          <th>Column</th>
+          <th>Version the file records</th>
+          <th>File written</th>
+          <th>How the tool was run, as its driver states it</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          columns.map((column) => (
+            <tr>
+              <td>{column.name}</td>
+              <td>{column.run.version}</td>
+              <td>{writtenAt(column.run)}</td>
+              <td class="fine">{column.run.surface}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <p class="after">
+      The two files for Suitecut record the same version, so the version does not tell them apart.
+      The fixed build is the source with the fixes made since the release, and 0.1.2 is the release.
+    </p>
+    <h4>A chain</h4>
+    <p>
+      Three attempts in each column, each in a browser started fresh. The page reports every link
+      when it sees it, and the page decides: a link it saw is done even if the tool called it an
+      error, and a link it did not see is not done even if the tool said it was. A chain held when
+      the page saw every link, in order, in all three attempts. Where a control becomes usable late,
+      a link may be repeated a second later. A tool with no call for a link breaks there.
+    </p>
+    <h4>A ramp</h4>
+    <p>
+      Three attempts at each size, from the smallest up. One failed attempt settles a size, and the
+      ramp stops at the first size that fails or takes longer than half a minute. The largest size
+      is the last one where all three passed.
+    </p>
+    <h4>What is not shown, and what was not measured</h4>
+    <ul>
+      <li>
+        Timings. The files hold the time of every snapshot and action, and the cards leave them out,
+        because the dev box pauses and a pause lands in whatever was being timed.
+      </li>
+      <li>Other machines and other systems. Every column was run on the one Linux box.</li>
+      <li>
+        Real sites. The pages are small and written for this run. They show what a tool cannot do at
+        all, not what breaks on a site in use.
+      </li>
+      <li>A model. The harness plays every link itself, so no model chose a command here.</li>
+    </ul>
+    <h4>Where it comes from</h4>
+    <p>
+      <code>benchmarks/eba/limits.mjs</code> plays <code>chains.mjs</code> and
+      <code>ramps.mjs</code> through each tool and writes
+      <code>results/limits/</code>. <code>limits-proof.mjs</code> plays the same pages with the Playwright
+      library under the same checks, so a page that stops a tool is known to be doable.
+    </p>
+  </Card>
+</Section>
+
+<style>
+  /* What a command, a chain or a ramp is, under its name. */
+  .what {
+    display: block;
+    color: var(--muted);
+  }
+
+  code,
+  .said {
+    font: 400 13px / 20px var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  /* What a tool said, as the result file keeps it. */
+  .said {
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--card-sunken);
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+
+  .after {
+    margin-top: 16px;
+  }
+
+  .short {
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The link a chain broke at, in the list of its links. */
+  .here {
+    color: var(--heading);
+    font-weight: 500;
+  }
+
+  /* The three ways a tool has a command. */
+  dl.states {
+    grid-template-columns: 11rem 1fr;
+    max-width: 62rem;
+    margin-bottom: 18px;
+  }
+
+  /* The commands: the name and the note wide, the five tools sharing the rest. */
+  .commands,
+  .chain-table,
+  .ramp-table,
+  .run-table {
+    table-layout: fixed;
+  }
+
+  .commands td,
+  .chain-table td,
+  .ramp-table td,
+  .run-table td {
+    padding-right: 18px;
+  }
+
+  .commands th:first-child {
+    width: 15%;
+  }
+
+  .commands th:last-child {
+    width: 29%;
+  }
+
+  .chain-table th:first-child {
+    width: 23%;
+  }
+
+  /* How many chains held, under the column's name. */
+  .held {
+    display: block;
+    color: var(--heading);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ramp-table th:nth-child(1) {
+    width: 19%;
+  }
+
+  .ramp-table th:nth-child(2) {
+    width: 13%;
+  }
+
+  .run-table th:nth-child(1) {
+    width: 14%;
+  }
+
+  .run-table th:nth-child(2) {
+    width: 21%;
+  }
+
+  .run-table th:nth-child(3) {
+    width: 9%;
+  }
+</style>

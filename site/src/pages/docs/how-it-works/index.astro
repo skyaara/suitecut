@@ -102,10 +102,11 @@ const benchmark = windowCapture.map((row) => [row.capture, row.fps, row.gap, row
 
   <h2 id="window">Recording a window</h2>
   <p>
-    The <a href={`${repo}/docs/shared-browser.md`}>shared-browser prototype</a> is an ordinary window
-    with its own tab strip, so Chromium draws it on screen, not into memory. CEF has no frame callback
-    for a window, so the engine hooks the window's layer and takes each IOSurface as the layer receives
-    it. The prototype's control protocol starts a recording with one line:
+    This is a prototype that 0.1.2 does not ship. The
+    <a href={`${repo}/docs/shared-browser.md`}>shared-browser prototype</a> is an ordinary window with
+    its own tab strip, so Chromium draws it on screen, not into memory. CEF has no frame callback for
+    a window, so the engine hooks the window's layer and takes each IOSurface as the layer receives it.
+    The prototype's control protocol starts a recording with one line:
   </p>
   <CodeBlock code={record} label="JSON" lang="json" />
   <p>
@@ -136,9 +137,9 @@ const benchmark = windowCapture.map((row) => [row.capture, row.fps, row.gap, row
     </table>
   </div>
   <p>
-    The page drew about 306 frames in each run. The hook received 301 and added almost nothing to
-    the browser's 1.7 s of CPU time with no capture running. The screencast compresses every frame
-    to JPEG first, which cost Chrome close to two cores. Hook frames are uncompressed until the
+    The page drew about 306 frames in each run. The hook received 301 and added at most 0.6 s to the
+    browser's 1.7 s of CPU time with no capture running. The screencast compresses every frame to
+    JPEG first, which cost Chrome close to two cores. Hook frames are uncompressed until the
     hardware encoder takes them.
   </p>
 
@@ -157,8 +158,8 @@ const benchmark = windowCapture.map((row) => [row.capture, row.fps, row.gap, row
   <h2 id="drive">Driving it</h2>
   <p>
     The C++ SDK, the C ABI and <code>suitecut-native-control</code> all go through one native library,
-    <code>SuiteCut::Client</code>. The same library also drives an installed Chrome or Firefox,
-    without the engine's recording.
+    <code>SuiteCut::Client</code>. The same library also drives an installed Chrome or Firefox; it
+    records Chromium silently, and page sound needs the engine.
   </p>
   <Explainer explained={diagrams.nativeClient} />
   <p>
@@ -168,6 +169,48 @@ const benchmark = windowCapture.map((row) => [row.capture, row.fps, row.gap, row
     > has the API.
   </p>
   <Explainer explained={diagrams.together} />
+
+  <h2 id="order">When reports come out of order</h2>
+  <p>
+    Chromium tells the engine about a page from several processes at once. What one of them says
+    stays in order; between two of them there is no order at all. A request's headers can arrive
+    before the request, and an iframe's new process can speak before the old one has gone. Most of
+    those orders come up once in thousands of page loads.
+  </p>
+  <p>
+    So the source has two <a href={`${repo}/model-checking/README.md`}>model checkers</a>. Each has
+    a small model of Chromium, delivers its reports to the engine's own class in the orders they can
+    come in, and checks a list of rules after every step. It is the idea behind TLA+, applied to the
+    code that ships instead of a description of it.
+  </p>
+  <ul class="ui-rows">
+    <li>
+      <a class="ui-link" href={`${repo}/model-checking/frames/SPEC.md`}>Iframes</a>
+      <span class="ui-detail"
+        >Which DevTools session speaks for an iframe that changes its process</span
+      >
+    </li>
+    <li>
+      <a class="ui-link" href={`${repo}/model-checking/network/SPEC.md`}>Requests</a>
+      <span class="ui-detail"
+        >What the host is told of a request: its headers, routes, logins and its one end</span
+      >
+    </li>
+  </ul>
+  <p>
+    Recordings of real pages are replayed through the same classes, and an order a real page showed
+    that the model cannot fails the test. For requests, known bugs are also put into the engine's
+    code one at a time, to see that each is noticed. Small cases are searched completely. Larger
+    ones are searched up to a limit and then at random, so this is not a proof for every size, and
+    the rest of the engine is tested by running it.
+  </p>
+  <p>
+    The checkers and the bugs they led to came after 0.1.2: iframes that went missing from every
+    snapshot, waits on a request that Chromium had stopped reporting, and pages that closed when a
+    request was called off. Those fixes are in the source and <a href={sitePath('/docs#next')}
+      >not in a release yet</a
+    >.
+  </p>
 
   <h2 id="live">Going live</h2>
   <p>

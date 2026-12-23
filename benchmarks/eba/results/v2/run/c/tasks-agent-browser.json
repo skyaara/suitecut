@@ -1,0 +1,41 @@
+{
+  "tool": "agent-browser",
+  "model": "claude-sonnet-5-5",
+  "surface": "agent-browser CLI, one invocation per command, --session eba-<pid>-<time> (its own daemon and headless Chrome), snapshot -i, with AGENT_BROWSER_NO_VERSION_CHECK set",
+  "version": "agent-browser 0.45.0",
+  "track": "0.2",
+  "files": "917621887de8",
+  "date": "2026-12-13T10:47:58.523Z",
+  "seed": 1,
+  "tasks": [
+    {
+      "id": "ledger-cancel-scheduled-twin",
+      "name": "t03",
+      "kind": "change",
+      "ok": true,
+      "claim": "done",
+      "answer": "",
+      "checks": [
+        {
+          "name": "that one scheduled payment is gone, and nothing else changed",
+          "ok": true
+        },
+        {
+          "name": "the task was ended as done",
+          "ok": true
+        }
+      ],
+      "calls": 24,
+      "spent": false,
+      "snapshots": 10,
+      "chars": 16518,
+      "errors": 2,
+      "quiet": 0,
+      "toolMs": 455,
+      "ms": 106410,
+      "window": "1280 x 577",
+      "seed": 1,
+      "model": "claude-sonnet-5-5"
+    }
+  ]
+}

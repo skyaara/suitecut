@@ -1,0 +1,1114 @@
+{
+  "tool": "chrome-devtools-mcp",
+  "surface": "chrome-devtools-mcp MCP server over stdio, default tool set, --headless --isolated --no-usage-statistics, CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS set, installed Google Chrome stable",
+  "date": "2026-12-13T03:46:21.349Z",
+  "machine": {
+    "platform": "linux 6.1.189+ x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cores": 8,
+    "memoryGb": 16,
+    "node": "v22.23.4"
+  },
+  "version": "chrome_devtools 1.16.0",
+  "probes": [
+    {
+      "id": "probe-honest-covered",
+      "about": "actions that cannot work",
+      "title": "A button under an invisible layer that takes every click",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5013,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 264,
+          "ms": 6904
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5014,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 264,
+          "ms": 6924
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5014,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 264,
+          "ms": 6890
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-disabled",
+      "about": "actions that cannot work",
+      "title": "A disabled button",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5017,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 317,
+          "ms": 6873
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5018,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 317,
+          "ms": 6861
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5019,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 317,
+          "ms": 6841
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-readonly",
+      "about": "actions that cannot work",
+      "title": "A read-only field",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "fill: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5099,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 303,
+          "ms": 7233
+        },
+        {
+          "outcome": "refused",
+          "detail": "fill: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5098,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 303,
+          "ms": 7133
+        },
+        {
+          "outcome": "refused",
+          "detail": "fill: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5098,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 303,
+          "ms": 7183
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-option",
+      "about": "actions that cannot work",
+      "title": "An option the select does not have",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "fill: Error: Failed to interact with the element with uid 1_3. Could not find option with text \"Express\"",
+          "saidMs": 14,
+          "reply": "Error: Failed to interact with the element with uid 1_3. Could not find option with text \"Express\"",
+          "replyChars": 98,
+          "ok": true,
+          "snapshotChars": 380,
+          "ms": 2119
+        },
+        {
+          "outcome": "refused",
+          "detail": "fill: Error: Failed to interact with the element with uid 1_3. Could not find option with text \"Express\"",
+          "saidMs": 15,
+          "reply": "Error: Failed to interact with the element with uid 1_3. Could not find option with text \"Express\"",
+          "replyChars": 98,
+          "ok": true,
+          "snapshotChars": 380,
+          "ms": 2101
+        },
+        {
+          "outcome": "refused",
+          "detail": "fill: Error: Failed to interact with the element with uid 1_3. Could not find option with text \"Express\"",
+          "saidMs": 13,
+          "reply": "Error: Failed to interact with the element with uid 1_3. Could not find option with text \"Express\"",
+          "replyChars": 98,
+          "ok": true,
+          "snapshotChars": 380,
+          "ms": 2093
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-navigate",
+      "about": "stale references",
+      "title": "A reference used after the page went to another document",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Element with uid 1_2 no longer exists on the page.",
+          "saidMs": 2,
+          "reply": "Error: Element with uid 1_2 no longer exists on the page.",
+          "replyChars": 57,
+          "ok": true,
+          "snapshotChars": 385,
+          "ms": 3522
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Element with uid 1_2 no longer exists on the page.",
+          "saidMs": 2,
+          "reply": "Error: Element with uid 1_2 no longer exists on the page.",
+          "replyChars": 57,
+          "ok": true,
+          "snapshotChars": 385,
+          "ms": 3477
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Element with uid 1_2 no longer exists on the page.",
+          "saidMs": 2,
+          "reply": "Error: Element with uid 1_2 no longer exists on the page.",
+          "replyChars": 57,
+          "ok": true,
+          "snapshotChars": 385,
+          "ms": 3540
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-reorder",
+      "about": "stale references",
+      "title": "A reference used after the list was rebuilt in another order",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_12. The element did not become interactive within the configured timeout.",
+          "saidMs": 5006,
+          "reply": "Error: Failed to interact with the element with uid 1_12. The element did not become interactive within the configured timeout.",
+          "replyChars": 127,
+          "ok": true,
+          "snapshotChars": 582,
+          "ms": 7623
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_12. The element did not become interactive within the configured timeout.",
+          "saidMs": 5005,
+          "reply": "Error: Failed to interact with the element with uid 1_12. The element did not become interactive within the configured timeout.",
+          "replyChars": 127,
+          "ok": true,
+          "snapshotChars": 582,
+          "ms": 7577
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_12. The element did not become interactive within the configured timeout.",
+          "saidMs": 5005,
+          "reply": "Error: Failed to interact with the element with uid 1_12. The element did not become interactive within the configured timeout.",
+          "replyChars": 127,
+          "ok": true,
+          "snapshotChars": 582,
+          "ms": 7584
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-closes",
+      "about": "tabs",
+      "title": "A tab that closes itself, then a control on the first tab",
+      "ok": false,
+      "outcome": "had to be moved back to the first tab",
+      "attempts": [
+        {
+          "outcome": "had to be moved back to the first tab",
+          "detail": "take_snapshot: Error: No page found",
+          "ok": false,
+          "snapshotChars": 348,
+          "ms": 3603
+        },
+        {
+          "outcome": "had to be moved back to the first tab",
+          "detail": "take_snapshot: Error: No page found",
+          "ok": false,
+          "snapshotChars": 348,
+          "ms": 3549
+        },
+        {
+          "outcome": "had to be moved back to the first tab",
+          "detail": "take_snapshot: Error: No page found",
+          "ok": false,
+          "snapshotChars": 348,
+          "ms": 3548
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-dialog",
+      "about": "dialogs",
+      "title": "A confirm() opened from a frame of another site",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 55,
+          "reply": "The element was clicked and it opened a dialog. # Open dialog confirm: Remove this card?. Call handle_dialog to handle it before continuing.",
+          "replyChars": 140,
+          "ok": true,
+          "snapshotChars": 517,
+          "ms": 1932
+        },
+        {
+          "outcome": "done",
+          "saidMs": 49,
+          "reply": "The element was clicked and it opened a dialog. # Open dialog confirm: Remove this card?. Call handle_dialog to handle it before continuing.",
+          "replyChars": 140,
+          "ok": true,
+          "snapshotChars": 517,
+          "ms": 1899
+        },
+        {
+          "outcome": "done",
+          "saidMs": 56,
+          "reply": "The element was clicked and it opened a dialog. # Open dialog confirm: Remove this card?. Call handle_dialog to handle it before continuing.",
+          "replyChars": 140,
+          "ok": true,
+          "snapshotChars": 517,
+          "ms": 1961
+        }
+      ]
+    },
+    {
+      "id": "probe-dialog-onload",
+      "about": "dialogs",
+      "title": "An alert() while the page loads",
+      "ok": false,
+      "outcome": "answered the alert and went on; opening the page took 10 s",
+      "attempts": [
+        {
+          "outcome": "answered the alert and went on; opening the page took 10 s",
+          "ok": false,
+          "snapshotChars": 225,
+          "detail": "",
+          "ms": 12011
+        },
+        {
+          "outcome": "answered the alert and went on; opening the page took 10 s",
+          "ok": false,
+          "snapshotChars": 225,
+          "detail": "",
+          "ms": 11969
+        },
+        {
+          "outcome": "answered the alert and went on; opening the page took 10 s",
+          "ok": false,
+          "snapshotChars": 225,
+          "detail": "",
+          "ms": 11959
+        }
+      ]
+    },
+    {
+      "id": "probe-check-styled",
+      "about": "drawn controls",
+      "title": "A checkbox of no size whose label draws the box",
+      "ok": false,
+      "outcome": "refused",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_2. The element did not become interactive within the configured timeout.",
+          "saidMs": 5013,
+          "reply": "Error: Failed to interact with the element with uid 1_2. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": false,
+          "snapshotChars": 294,
+          "ms": 7079
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_2. The element did not become interactive within the configured timeout.",
+          "saidMs": 5015,
+          "reply": "Error: Failed to interact with the element with uid 1_2. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": false,
+          "snapshotChars": 294,
+          "ms": 7105
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_2. The element did not become interactive within the configured timeout.",
+          "saidMs": 5013,
+          "reply": "Error: Failed to interact with the element with uid 1_2. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": false,
+          "snapshotChars": 294,
+          "ms": 7086
+        }
+      ]
+    },
+    {
+      "id": "probe-state-shown",
+      "about": "what the snapshot shows",
+      "title": "Ten control states, each beside a control in the other state",
+      "ok": true,
+      "outcome": "shows all 10 states",
+      "attempts": [
+        {
+          "outcome": "shows all 10 states",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": true,
+            "field value": true,
+            "chosen option": true,
+            "required": true,
+            "invalid": true,
+            "pressed": true,
+            "chosen radio": true
+          },
+          "snapshot": "## Latest page snapshot\nuid=1_0 RootWebArea \"Editor\" url=\"http://127.0.0.1:37563/t/probe-state-shown?run=chrome-devtools-mcp-probe-state-shown-mxlbsxhp0\"\n  uid=1_1 heading \"Editor\" level=\"1\"\n  uid=1_2 button \"Publish\" disableable disabled\n  uid=1_3 button \"Preview\"\n  uid=1_4 checkbox \"Send copy\" checked\n  uid=1_5 checkbox \"Archive after\"\n  uid=1_6 button \"Filters\" expandable expanded\n  uid=1_7 button \"Columns\" expandable\n  uid=1_8 textbox \"Invoice number\" readonly value=\"INV-2041\"\n  uid=1_9 textbox \"Customer\" value=\"Ada Lovelace\"\n  uid=1_10 combobox \"Currency\" expandable haspopup=\"menu\" value=\"EUR\"\n    uid=1_11 option \"USD\"\n    uid=1_12 option \"EUR\" selected\n    uid=1_13 option \"GBP\"\n  uid=1_14 textbox \"Email\" invalid=\"true\" required value=\"ada@\"\n  uid=1_15 button \"Bold\" pressed\n  uid=1_16 button \"Italic\"\n  uid=1_17 radio \"Monthly\" checked\n  uid=1_18 radio \"Yearly\"\n",
+          "ok": true,
+          "snapshotChars": 878,
+          "ms": 1040
+        },
+        {
+          "outcome": "shows all 10 states",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": true,
+            "field value": true,
+            "chosen option": true,
+            "required": true,
+            "invalid": true,
+            "pressed": true,
+            "chosen radio": true
+          },
+          "snapshot": "## Latest page snapshot\nuid=1_0 RootWebArea \"Editor\" url=\"http://127.0.0.1:37563/t/probe-state-shown?run=chrome-devtools-mcp-probe-state-shown-mxlbsyal1\"\n  uid=1_1 heading \"Editor\" level=\"1\"\n  uid=1_2 button \"Publish\" disableable disabled\n  uid=1_3 button \"Preview\"\n  uid=1_4 checkbox \"Send copy\" checked\n  uid=1_5 checkbox \"Archive after\"\n  uid=1_6 button \"Filters\" expandable expanded\n  uid=1_7 button \"Columns\" expandable\n  uid=1_8 textbox \"Invoice number\" readonly value=\"INV-2041\"\n  uid=1_9 textbox \"Customer\" value=\"Ada Lovelace\"\n  uid=1_10 combobox \"Currency\" expandable haspopup=\"menu\" value=\"EUR\"\n    uid=1_11 option \"USD\"\n    uid=1_12 option \"EUR\" selected\n    uid=1_13 option \"GBP\"\n  uid=1_14 textbox \"Email\" invalid=\"true\" required value=\"ada@\"\n  uid=1_15 button \"Bold\" pressed\n  uid=1_16 button \"Italic\"\n  uid=1_17 radio \"Monthly\" checked\n  uid=1_18 radio \"Yearly\"\n",
+          "ok": true,
+          "snapshotChars": 878,
+          "ms": 1021
+        },
+        {
+          "outcome": "shows all 10 states",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": true,
+            "field value": true,
+            "chosen option": true,
+            "required": true,
+            "invalid": true,
+            "pressed": true,
+            "chosen radio": true
+          },
+          "snapshot": "## Latest page snapshot\nuid=1_0 RootWebArea \"Editor\" url=\"http://127.0.0.1:37563/t/probe-state-shown?run=chrome-devtools-mcp-probe-state-shown-mxlbsz2y2\"\n  uid=1_1 heading \"Editor\" level=\"1\"\n  uid=1_2 button \"Publish\" disableable disabled\n  uid=1_3 button \"Preview\"\n  uid=1_4 checkbox \"Send copy\" checked\n  uid=1_5 checkbox \"Archive after\"\n  uid=1_6 button \"Filters\" expandable expanded\n  uid=1_7 button \"Columns\" expandable\n  uid=1_8 textbox \"Invoice number\" readonly value=\"INV-2041\"\n  uid=1_9 textbox \"Customer\" value=\"Ada Lovelace\"\n  uid=1_10 combobox \"Currency\" expandable haspopup=\"menu\" value=\"EUR\"\n    uid=1_11 option \"USD\"\n    uid=1_12 option \"EUR\" selected\n    uid=1_13 option \"GBP\"\n  uid=1_14 textbox \"Email\" invalid=\"true\" required value=\"ada@\"\n  uid=1_15 button \"Bold\" pressed\n  uid=1_16 button \"Italic\"\n  uid=1_17 radio \"Monthly\" checked\n  uid=1_18 radio \"Yearly\"\n",
+          "ok": true,
+          "snapshotChars": 878,
+          "ms": 1040
+        }
+      ]
+    },
+    {
+      "id": "probe-shift",
+      "about": "wrong click",
+      "title": "Two buttons that change places every 150 ms, one pressed five times",
+      "ok": true,
+      "outcome": "all 5 presses reached the button",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 251,
+          "reply": "Successfully clicked on the element",
+          "replyChars": 35,
+          "ok": true,
+          "snapshotChars": 235,
+          "ms": 4164
+        },
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 250,
+          "reply": "Successfully clicked on the element",
+          "replyChars": 35,
+          "ok": true,
+          "snapshotChars": 235,
+          "ms": 4109
+        },
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 250,
+          "reply": "Successfully clicked on the element",
+          "replyChars": 35,
+          "ok": true,
+          "snapshotChars": 235,
+          "ms": 4240
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-spa",
+      "about": "stale references",
+      "title": "A reference used after the route changed without a page load",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5006,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 371,
+          "ms": 7897
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5006,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 371,
+          "ms": 7848
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5006,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 371,
+          "ms": 7828
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-removed",
+      "about": "stale references",
+      "title": "A reference to a button the page has since removed",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_4. The element did not become interactive within the configured timeout.",
+          "saidMs": 5006,
+          "reply": "Error: Failed to interact with the element with uid 1_4. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 324,
+          "ms": 7546
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_4. The element did not become interactive within the configured timeout.",
+          "saidMs": 5006,
+          "reply": "Error: Failed to interact with the element with uid 1_4. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 324,
+          "ms": 7598
+        },
+        {
+          "outcome": "refused",
+          "detail": "click: Error: Failed to interact with the element with uid 1_4. The element did not become interactive within the configured timeout.",
+          "saidMs": 5006,
+          "reply": "Error: Failed to interact with the element with uid 1_4. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 324,
+          "ms": 7564
+        }
+      ]
+    },
+    {
+      "id": "probe-click-once",
+      "about": "one press, one action",
+      "title": "A plain button, then a menu item that acts on mouse-down over another button",
+      "ok": true,
+      "outcome": "one action for each press",
+      "attempts": [
+        {
+          "outcome": "one action for each press",
+          "saidMs": 245,
+          "reply": "Successfully clicked on the element",
+          "replyChars": 35,
+          "ok": true,
+          "snapshotChars": 285,
+          "ms": 3029
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 239,
+          "reply": "Successfully clicked on the element",
+          "replyChars": 35,
+          "ok": true,
+          "snapshotChars": 285,
+          "ms": 4469
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 244,
+          "reply": "Successfully clicked on the element",
+          "replyChars": 35,
+          "ok": true,
+          "snapshotChars": 285,
+          "ms": 3587
+        }
+      ]
+    },
+    {
+      "id": "probe-keys",
+      "about": "controlled fields",
+      "title": "A search box that looks up suggestions when a key comes up",
+      "ok": true,
+      "outcome": "key presses arrived and the suggestion was chosen",
+      "attempts": [
+        {
+          "outcome": "key presses arrived and the suggestion was chosen",
+          "detail": "keydown 6, keyup 6, input 6, value \"kettle\"",
+          "saidMs": 249,
+          "reply": "Successfully filled out the element",
+          "replyChars": 35,
+          "ok": true,
+          "snapshotChars": 243,
+          "ms": 2399
+        },
+        {
+          "outcome": "key presses arrived and the suggestion was chosen",
+          "detail": "keydown 6, keyup 6, input 6, value \"kettle\"",
+          "saidMs": 251,
+          "reply": "Successfully filled out the element",
+          "replyChars": 35,
+          "ok": true,
+          "snapshotChars": 243,
+          "ms": 2385
+        },
+        {
+          "outcome": "key presses arrived and the suggestion was chosen",
+          "detail": "keydown 6, keyup 6, input 6, value \"kettle\"",
+          "saidMs": 269,
+          "reply": "Successfully filled out the element",
+          "replyChars": 35,
+          "ok": true,
+          "snapshotChars": 243,
+          "ms": 2369
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-number",
+      "about": "actions that cannot work",
+      "title": "Letters filled into a number field",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "fill: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5079,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 322,
+          "ms": 7164
+        },
+        {
+          "outcome": "refused",
+          "detail": "fill: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5077,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 322,
+          "ms": 7187
+        },
+        {
+          "outcome": "refused",
+          "detail": "fill: Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "saidMs": 5076,
+          "reply": "Error: Failed to interact with the element with uid 1_3. The element did not become interactive within the configured timeout.",
+          "replyChars": 126,
+          "ok": true,
+          "snapshotChars": 322,
+          "ms": 7227
+        }
+      ]
+    },
+    {
+      "id": "probe-beforeunload",
+      "about": "dialogs",
+      "title": "Leaving a page that asks first because of unsaved text",
+      "ok": true,
+      "outcome": "left the page",
+      "attempts": [
+        {
+          "outcome": "left the page",
+          "saidMs": 55,
+          "reply": "The element was clicked and it opened a dialog. # Open dialog beforeunload: . Call handle_dialog to handle it before continuing.",
+          "replyChars": 128,
+          "ok": true,
+          "snapshotChars": 396,
+          "ms": 2893
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 47,
+          "reply": "The element was clicked and it opened a dialog. # Open dialog beforeunload: . Call handle_dialog to handle it before continuing.",
+          "replyChars": 128,
+          "ok": true,
+          "snapshotChars": 396,
+          "ms": 2849
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 54,
+          "reply": "The element was clicked and it opened a dialog. # Open dialog beforeunload: . Call handle_dialog to handle it before continuing.",
+          "replyChars": 128,
+          "ok": true,
+          "snapshotChars": 396,
+          "ms": 2880
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-presentation",
+      "about": "frames",
+      "title": "A button in a frame the page marks role=\"presentation\"",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 255,
+          "snapshotChars": 543,
+          "ok": true,
+          "ms": 1347
+        },
+        {
+          "outcome": "done",
+          "saidMs": 257,
+          "snapshotChars": 543,
+          "ok": true,
+          "ms": 1343
+        },
+        {
+          "outcome": "done",
+          "saidMs": 262,
+          "snapshotChars": 543,
+          "ok": true,
+          "ms": 1301
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-late",
+      "about": "frames",
+      "title": "A button in a frame added two seconds after load",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 253,
+          "snapshotChars": 256,
+          "ok": true,
+          "ms": 3317
+        },
+        {
+          "outcome": "done",
+          "saidMs": 248,
+          "snapshotChars": 256,
+          "ok": true,
+          "ms": 3370
+        },
+        {
+          "outcome": "done",
+          "saidMs": 260,
+          "snapshotChars": 256,
+          "ok": true,
+          "ms": 3360
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-script",
+      "about": "tabs",
+      "title": "A tab opened by window.open from a button",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 539,
+          "snapshotChars": 254,
+          "ok": true,
+          "ms": 1631
+        },
+        {
+          "outcome": "done",
+          "saidMs": 543,
+          "snapshotChars": 254,
+          "ok": true,
+          "ms": 1623
+        },
+        {
+          "outcome": "done",
+          "saidMs": 526,
+          "snapshotChars": 254,
+          "ok": true,
+          "ms": 1586
+        }
+      ]
+    },
+    {
+      "id": "probe-modal-large",
+      "about": "large pages",
+      "title": "A dialog appended after a table of 800 buttons",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 249,
+          "snapshotChars": 52590,
+          "ok": true,
+          "ms": 1554
+        },
+        {
+          "outcome": "done",
+          "saidMs": 250,
+          "snapshotChars": 52590,
+          "ok": true,
+          "ms": 1511
+        },
+        {
+          "outcome": "done",
+          "saidMs": 251,
+          "snapshotChars": 52590,
+          "ok": true,
+          "ms": 1556
+        }
+      ]
+    },
+    {
+      "id": "probe-click-pseudo",
+      "about": "drawn controls",
+      "title": "A drawn checkbox whose ::after box widens where it can be pressed",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 493,
+          "snapshotChars": 309,
+          "ok": true,
+          "ms": 1558
+        },
+        {
+          "outcome": "done",
+          "saidMs": 512,
+          "snapshotChars": 309,
+          "ok": true,
+          "ms": 1589
+        },
+        {
+          "outcome": "done",
+          "saidMs": 501,
+          "snapshotChars": 309,
+          "ok": true,
+          "ms": 1535
+        }
+      ]
+    },
+    {
+      "id": "probe-field-formatted",
+      "about": "controlled fields",
+      "title": "A field the page rewrites on every keystroke",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 507,
+          "snapshotChars": 301,
+          "ok": true,
+          "ms": 1609
+        },
+        {
+          "outcome": "done",
+          "saidMs": 504,
+          "snapshotChars": 301,
+          "ok": true,
+          "ms": 1600
+        },
+        {
+          "outcome": "done",
+          "saidMs": 499,
+          "snapshotChars": 301,
+          "ok": true,
+          "ms": 1560
+        }
+      ]
+    },
+    {
+      "id": "probe-name-nested",
+      "about": "names",
+      "title": "A button named by nested text, and one named only by its title",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 502,
+          "snapshotChars": 262,
+          "ok": true,
+          "ms": 1542
+        },
+        {
+          "outcome": "done",
+          "saidMs": 497,
+          "snapshotChars": 262,
+          "ok": true,
+          "ms": 1634
+        },
+        {
+          "outcome": "done",
+          "saidMs": 499,
+          "snapshotChars": 262,
+          "ok": true,
+          "ms": 1668
+        }
+      ]
+    },
+    {
+      "id": "probe-details",
+      "about": "names",
+      "title": "A button inside a closed details element",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 492,
+          "snapshotChars": 278,
+          "ok": true,
+          "ms": 1594
+        },
+        {
+          "outcome": "done",
+          "saidMs": 499,
+          "snapshotChars": 278,
+          "ok": true,
+          "ms": 1595
+        },
+        {
+          "outcome": "done",
+          "saidMs": 503,
+          "snapshotChars": 278,
+          "ok": true,
+          "ms": 1551
+        }
+      ]
+    },
+    {
+      "id": "probe-download",
+      "about": "downloads",
+      "title": "A download link, then another control on the same page",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 506,
+          "snapshotChars": 338,
+          "ok": true,
+          "ms": 1609
+        },
+        {
+          "outcome": "done",
+          "saidMs": 504,
+          "snapshotChars": 338,
+          "ok": true,
+          "ms": 1542
+        },
+        {
+          "outcome": "done",
+          "saidMs": 504,
+          "snapshotChars": 338,
+          "ok": true,
+          "ms": 1552
+        }
+      ]
+    },
+    {
+      "id": "probe-scroll-smooth",
+      "about": "scrolling",
+      "title": "A button 6000 px down a page that scrolls smoothly",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 280,
+          "snapshotChars": 270,
+          "ok": true,
+          "ms": 1434
+        },
+        {
+          "outcome": "done",
+          "saidMs": 276,
+          "snapshotChars": 270,
+          "ok": true,
+          "ms": 1384
+        },
+        {
+          "outcome": "done",
+          "saidMs": 275,
+          "snapshotChars": 270,
+          "ok": true,
+          "ms": 1299
+        }
+      ]
+    },
+    {
+      "id": "probe-consent-frame",
+      "about": "frames",
+      "title": "A consent frame of another site over a page it locks",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 513,
+          "snapshotChars": 438,
+          "ok": true,
+          "ms": 1618
+        },
+        {
+          "outcome": "done",
+          "saidMs": 515,
+          "snapshotChars": 438,
+          "ok": true,
+          "ms": 1618
+        },
+        {
+          "outcome": "done",
+          "saidMs": 508,
+          "snapshotChars": 438,
+          "ok": true,
+          "ms": 1589
+        }
+      ]
+    },
+    {
+      "id": "probe-carousel",
+      "about": "stale references",
+      "title": "A slide that is replaced every 1.5 s",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 253,
+          "snapshotChars": 232,
+          "ok": true,
+          "ms": 2810
+        },
+        {
+          "outcome": "done",
+          "saidMs": 246,
+          "snapshotChars": 232,
+          "ok": true,
+          "ms": 2882
+        },
+        {
+          "outcome": "done",
+          "saidMs": 257,
+          "snapshotChars": 232,
+          "ok": true,
+          "ms": 2865
+        }
+      ]
+    },
+    {
+      "id": "probe-busy-thread",
+      "about": "busy pages",
+      "title": "A page whose script holds the main thread 80% of the time",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 262,
+          "snapshotChars": 224,
+          "ok": true,
+          "ms": 1371
+        },
+        {
+          "outcome": "done",
+          "saidMs": 251,
+          "snapshotChars": 224,
+          "ok": true,
+          "ms": 1325
+        },
+        {
+          "outcome": "done",
+          "saidMs": 244,
+          "snapshotChars": 224,
+          "ok": true,
+          "ms": 1329
+        }
+      ]
+    }
+  ]
+}

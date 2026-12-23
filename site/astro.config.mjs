@@ -13,6 +13,7 @@ export default defineConfig({
     enabled: false,
   },
   build: {
-    format: 'directory',
+    // docs.html, not docs/index.html: Cloudflare Pages serves it at /docs and redirects /docs/ there.
+    format: 'file',
   },
 })

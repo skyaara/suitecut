@@ -342,7 +342,7 @@ const agentCode = `#include <suitecut/simple_agent.hpp>
 suitecut::AgentDriver driver(browser);
 suitecut::SimpleAgent agent(driver);
 
-auto seen = agent.call("observe", {{"format", "compact"}});
+auto seen = agent.call("observe", {{"format", "outline"}});
 auto done = agent.call("act", {
     {"action", "fill"}, {"ref", "e1"}, {"value", "Ada"}});
 auto ready = agent.call("wait", {
@@ -363,21 +363,21 @@ sc_packet_destroy(packet);
 sc_client_close(client, &error);
 sc_client_destroy(client);`
 
-const controlStart = `suitecut-native-control --session shop --browser /usr/bin/chromium open https://example.com/`
+const controlStart = `# From the unpacked runtime, which brings the engine.
+./bin/suitecut --session shop open https://example.com/`
 
-const cliCode = `suitecut-native-control --session shop snapshot
-# Choose the search box's ref from the returned controls.
-suitecut-native-control --session shop --response none fill e12 'mechanical keyboard'
-suitecut-native-control --session shop press Enter
-# Saved in the session's files root: shop.files in the session directory.
-suitecut-native-control --session shop screenshot --output results.png
-suitecut-native-control --session shop close`
+const cliCode = `./bin/suitecut --session shop snapshot
+# Choose the search box's ref from the outline.
+./bin/suitecut --session shop --response none fill e12 'mechanical keyboard'
+./bin/suitecut --session shop press Enter
+./bin/suitecut --session shop screenshot --output results.png
+./bin/suitecut --session shop close`
 
 const mcpConfig = `{
   "mcpServers": {
     "suitecut": {
-      "command": "/absolute/install/prefix/bin/suitecut-native-control",
-      "args": ["--browser", "/usr/bin/chromium", "--mcp", "--tools", "core,network"]
+      "command": "/absolute/path/to/SuiteCutRuntime/bin/suitecut",
+      "args": ["--mcp", "--tools", "core,network"]
     }
   }
 }`
@@ -398,6 +398,9 @@ sc_error error;
 sc_runtime_options runtime_options;
 sc_runtime_options_init(&runtime_options);
 runtime_options.path = "/path/to/embed-kit";
+/* NULL skips the signature check; ship with your own team's requirement. */
+runtime_options.signing_requirement =
+    "anchor apple generic and certificate leaf[subject.OU] = \\"TEAMID\\"";
 sc_runtime_info runtime;
 sc_runtime_info_init(&runtime);
 if (sc_runtime_inspect(&runtime_options, &runtime, &error) != SC_OK) return 1;
@@ -438,11 +441,11 @@ export const components: readonly Component[] = [
     slug: 'engine',
     name: 'suitecut-browser',
     kind: 'CEF 156 engine',
-    status: 'macOS ARM64 · Linux x64',
+    status: 'macOS ARM64 release · Linux x64 from source',
     line: 'Chromium embedded through CEF, with frames and sound taken from the renderer',
     intro: [
       'suitecut-browser is a Chromium Embedded Framework program pinned to CEF 156.0.30. Your program starts it and talks to it over stdin and stdout: newline-delimited JSON commands in, length-prefixed binary packets out.',
-      'Each frame comes from the paint callback and the sound from the audio stream, so there is no screenshot loop.',
+      'Each frame comes from CEF’s paint callbacks, on macOS as a shared GPU texture, and the sound from its audio stream.',
       'One launch owns one sandboxed engine that hosts isolated contexts and many pages. Recording and live publishing run inside it on one clock, through FFmpeg or, on macOS, the hardware H.264 encoder. Most programs drive it through SuiteCut::Client rather than the raw protocol.',
     ],
     diagram: engineDiagram,
@@ -453,7 +456,7 @@ export const components: readonly Component[] = [
     ],
     facts: [
       ['Pinned build', 'CEF 156.0.30 on Chromium 156.0.8078.96, stable channel'],
-      ['Video', 'CefRenderHandler::OnPaint, BGRA8 or I420 frames with paint IDs'],
+      ['Video', 'OnPaint as BGRA8 or I420, or on macOS OnAcceleratedPaint IOSurfaces'],
       ['Audio', 'CefAudioHandler::OnAudioStreamPacket, 48 kHz stereo PCM'],
       ['Protocol', 'JSON commands on stdin, length-prefixed binary packets on stdout'],
       ['Backpressure', 'Callbacks never wait on pipes; one pending frame, audio queued whole'],
@@ -483,11 +486,10 @@ export const components: readonly Component[] = [
     slug: 'native-sdk',
     name: 'SuiteCut::Client',
     kind: 'C++20 library and C ABI',
-    status: 'macOS ARM64 · Linux',
+    status: 'macOS ARM64 release · Linux x64 from source',
     line: 'Browser control from C++ and any language, for the engine, Chrome and Firefox',
     intro: [
-      'SuiteCut::Client is a C++20 library with a versioned C ABI. It drives the Suitecut engine, an installed Chrome or Chromium over a private CDP pipe, or Firefox over WebDriver BiDi, with no CEF headers and no automation library.',
-      'Three agent tools: observe, act and wait.',
+      'SuiteCut::Client is a C++20 library with a versioned C ABI. It drives the Suitecut engine, an installed Chrome or Chromium over a private CDP pipe, or Firefox over WebDriver BiDi, with no CEF headers and no automation library. It gives an agent three tools: observe, act and wait.',
       'Browser, context, page and locator objects cover navigation, input, frames, uploads, downloads, network, HAR, storage and screenshots. The same library holds the agent driver behind suitecut-native-control and the embed API.',
     ],
     diagram: nativeClientDiagram,
@@ -525,12 +527,11 @@ export const components: readonly Component[] = [
     slug: 'native-control',
     name: 'suitecut-native-control',
     kind: 'CLI and MCP server',
-    status: 'macOS ARM64 · Linux',
+    status: 'macOS ARM64 release · Linux x64 from source',
     line: 'A command line with persistent sessions that also runs as an MCP server',
     intro: [
       'suitecut-native-control is the agent driver from SuiteCut::Client as a program. A named session keeps a browser alive between shell commands, one request per line works for scripts, and --mcp serves the same tools to an MCP client over stdio.',
-      'It is one native executable; your host brings the agent.',
-      'It launches or attaches to the Suitecut engine, Chrome or Firefox. The default core group has the three agent tools and a few navigation and reading tools; tool groups add network, state, debug and media tools, up to the full 53-tool driver.',
+      'It launches or attaches to the Suitecut engine, Chrome or Firefox. The default core group has the three agent tools and a few navigation and reading tools; tool groups add network, state, debug, media and raw DevTools tools, up to the full 53-tool driver. In code mode the agent gets one code tool instead and writes JavaScript that calls the others.',
     ],
     diagram: controlDiagram,
     start: { title: 'Open a session', language: 'sh', code: controlStart },
@@ -542,7 +543,8 @@ export const components: readonly Component[] = [
     facts: [
       ['Transport', 'stdio MCP server, or one JSON request per line'],
       ['Catalogue', '53 native driver tools plus the three agent tools'],
-      ['Groups', 'core by default; add network, state, debug, media or all'],
+      ['Groups', 'core by default; add network, state, debug, media, devtools or all'],
+      ['Code mode', 'One code tool: the agent writes JavaScript that calls the tools'],
       ['Backends', 'Launch or attach to Chrome, Firefox or the Suitecut CEF engine'],
       ['Sessions', 'Named sessions keep a browser alive; idle after ten minutes'],
       ['Artifacts', 'Screenshots as image content, PDFs as embedded resources'],
@@ -551,7 +553,7 @@ export const components: readonly Component[] = [
     ],
     limits: [
       'Named sessions and exclusive output files need POSIX.',
-      'Tool groups limit what is advertised; they are not a sandbox.',
+      'Tool groups decide which tools an agent is offered and may call; they are not a sandbox.',
       'Page content and WebMCP descriptions are untrusted data.',
     ],
     links: [
@@ -568,8 +570,8 @@ export const components: readonly Component[] = [
     status: 'macOS ARM64',
     line: 'The engine inside your own Mac app, with tabs you can share with an agent',
     intro: [
-      'The embed kit is one folder of signed files: the engine’s app bundle, the suitecut-session service, licences and a kit.json manifest. An app copies it into its own bundle; there is no separate app to install.',
-      'Each tab’s frames reach your app as IOSurfaces in GPU memory, so your window shows the page without screenshots.',
+      'The embed kit is one folder of signed files: the engine’s app bundle, the suitecut-session service, licences and a kit.json manifest. An app copies it into its own bundle and ships it as part of itself.',
+      'Each tab’s frames reach your app as IOSurfaces in GPU memory, which your views draw directly.',
       'suitecut/embed.h, in the same client library, starts or joins a session, opens tabs, attaches views and passes on pointer, wheel, key, text and IME input. Your app answers dialogs, file choosers and permission prompts, and can grant an agent access to chosen tool groups. Each tab records whether the agent or the person is in control.',
     ],
     diagram: embedDiagram,
@@ -577,12 +579,18 @@ export const components: readonly Component[] = [
     examples: [{ title: 'Open a session, a tab and a view', language: 'c', code: embedCode }],
     facts: [
       ['Contents', 'suitecut-browser.app, suitecut-session, licences and kit.json'],
-      ['CEF', 'The official 156.0.30 build by default, which plays no H.264, AAC or HEVC'],
-      ['Frames', 'NV12 IOSurfaces at the tab’s size times the session scale'],
-      ['Control', 'Per tab: unclaimed, agent or person, with a generation counter'],
+      [
+        'CEF',
+        'The 0.1.2 archive uses the official 156.0.30 build, which plays no H.264, AAC or HEVC; the packager can build a codec kit',
+      ],
+      [
+        'Frames',
+        'NV12 IOSurfaces at the tab’s size times the session scale; the session protocol also offers BGRA and CALayerHost views',
+      ],
+      ['Control', 'Per tab: unclaimed, agent or human, with a generation counter'],
       ['Agents', 'Grants that name tool groups and can expire or be revoked'],
       ['Signing', 'Developer ID, hardened runtime, JIT only for the GPU and renderer helpers'],
-      ['Size', '334 MB, mostly the CEF framework'],
+      ['Size', '333 MB with the official CEF, mostly the framework'],
       ['0.1.2 archive', 'suitecut-embed-kit-0.1.2-macos-arm64, for macOS 14 or newer'],
     ],
     limits: [

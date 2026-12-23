@@ -9,14 +9,17 @@ import { sitePath } from '../lib/paths.js'
 interface Props {
   title: string
   description: string
-  current: Section
+  /** The section of the site the page belongs to; none for a page outside the sections. */
+  current?: Section
   /** The documentation page this is; shows the page list and the previous and next links. */
   docs?: DocsKey
   /** Short facts under the opening line, such as a component's kind and platforms. */
   meta?: string[]
+  /** Tells search engines and AI crawlers what they may do with this page. */
+  robots?: string
 }
 
-const { title, description, current, docs, meta = [] } = Astro.props
+const { title, description, current, docs, meta = [], robots } = Astro.props
 
 // The page writes its <h1> and opening paragraph first; they become the page's head.
 const content = await Astro.slots.render('default')
@@ -33,7 +36,12 @@ const previous = index > 0 ? docsPages[index - 1] : undefined
 const next = index >= 0 ? docsPages[index + 1] : undefined
 ---
 
-<BaseLayout title={`${title} · Suitecut`} description={description} current={current}>
+<BaseLayout
+  title={`${title} · Suitecut`}
+  description={description}
+  {...current ? { current } : {}}
+  {...robots ? { robots } : {}}
+>
   <div class:list={['shell', { 'has-side': docs !== undefined }]}>
     {
       docs !== undefined && (

@@ -212,7 +212,10 @@ node benchmarks/eba/report.mjs`
           <td>Agent</td>
           <td>
             {agentTasks.length} tasks done by a language model through each tool, with the same command
-            line for all, a budget of commands, and the site as judge.
+            line for all, a budget of commands, and the site as judge. Its second version is the{
+              ' '
+            }
+            <a href={sitePath('/benchmarks/tasks')}>task track</a>, 72 tasks on six websites.
           </td>
         </tr>
         <tr>
@@ -655,6 +658,12 @@ node benchmarks/eba/report.mjs`
       nobody can use them. A build from the source lists none of them.
     </li>
   </ul>
+  <p>
+    The <a href={sitePath('/benchmarks/tasks')}>task track</a> and its probe pages found more: dialogs
+    that opened during an action were reported only when the action timed out, and a dialog a page opened
+    right after another could not be answered. Both are fixed in the source after 0.1.2, as the
+    <a href="https://github.com/skyaara/suitecut/blob/main/CHANGELOG.md">changelog</a> lists.
+  </p>
 
   <h2 id="embedding">Embedding</h2>
   <p>
@@ -663,9 +672,8 @@ node benchmarks/eba/report.mjs`
     frame in its window; a person and an agent acting on one page without losing input; an agent
     acting as a signed-in person without holding the password or the cookie; what a tab costs when
     no window shows it; and whether the app can change an agent's tools while it runs. A tool takes
-    part with a driver that returns frames and accepts input. Suitecut's own numbers for these are
-    on <a href={sitePath('/docs/performance')}>Performance</a>; they are not a comparison until a
-    second tool has a view.
+    part with a driver that returns frames and accepts input. None of the five is measured yet; they
+    become a comparison once a second tool has a view.
   </p>
 
   <h2 id="reproduce">Run it</h2>

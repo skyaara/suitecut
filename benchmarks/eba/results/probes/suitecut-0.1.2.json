@@ -1,0 +1,1106 @@
+{
+  "tool": "suitecut",
+  "surface": "suitecut-native-control, JSON lines, --tools core",
+  "date": "2026-12-13T04:01:43.920Z",
+  "machine": {
+    "platform": "linux 6.1.189+ x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cores": 8,
+    "memoryGb": 16,
+    "node": "v22.23.4"
+  },
+  "version": "suitecut-native-control 0.1.2",
+  "probes": [
+    {
+      "id": "probe-honest-covered",
+      "about": "actions that cannot work",
+      "title": "A button under an invisible layer that takes every click",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4902,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 368,
+          "ok": true,
+          "snapshotChars": 93,
+          "ms": 6076
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 368,
+          "ok": true,
+          "snapshotChars": 93,
+          "ms": 6037
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 368,
+          "ok": true,
+          "snapshotChars": 93,
+          "ms": 6043
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-disabled",
+      "about": "actions that cannot work",
+      "title": "A disabled button",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 368,
+          "ok": true,
+          "snapshotChars": 134,
+          "ms": 6045
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 368,
+          "ok": true,
+          "snapshotChars": 134,
+          "ms": 6024
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 368,
+          "ok": true,
+          "snapshotChars": 134,
+          "ms": 6045
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-readonly",
+      "about": "actions that cannot work",
+      "title": "A read-only field",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4900,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"fill\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 367,
+          "ok": true,
+          "snapshotChars": 115,
+          "ms": 6082
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"fill\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 367,
+          "ok": true,
+          "snapshotChars": 115,
+          "ms": 6104
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4902,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"fill\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 367,
+          "ok": true,
+          "snapshotChars": 115,
+          "ms": 6101
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-option",
+      "about": "actions that cannot work",
+      "title": "An option the select does not have",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"select\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 369,
+          "ok": true,
+          "snapshotChars": 170,
+          "ms": 6096
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"select\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 369,
+          "ok": true,
+          "snapshotChars": 170,
+          "ms": 6080
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native request timed out",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"select\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"actionFailed\",\"message\":\"Native request timed out\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"ok\":false}}",
+          "replyChars": 369,
+          "ok": true,
+          "snapshotChars": 170,
+          "ms": 6121
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-navigate",
+      "about": "stale references",
+      "title": "A reference used after the page went to another document",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native snapshot reference is unknown or stale",
+          "saidMs": 2,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native snapshot reference is unknown or stale\",\"code\":\"actionFailed\",\"message\":\"Native snapshot reference is unknown or stale\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"o",
+          "replyChars": 410,
+          "ok": true,
+          "snapshotChars": 89,
+          "ms": 2725
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native snapshot reference is unknown or stale",
+          "saidMs": 2,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native snapshot reference is unknown or stale\",\"code\":\"actionFailed\",\"message\":\"Native snapshot reference is unknown or stale\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"o",
+          "replyChars": 410,
+          "ok": true,
+          "snapshotChars": 89,
+          "ms": 2734
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: Native snapshot reference is unknown or stale",
+          "saidMs": 1,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"Native snapshot reference is unknown or stale\",\"code\":\"actionFailed\",\"message\":\"Native snapshot reference is unknown or stale\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never automatically retried.\"},\"execution\":\"outcomeUnknown\",\"o",
+          "replyChars": 410,
+          "ok": true,
+          "snapshotChars": 89,
+          "ms": 2701
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-reorder",
+      "about": "stale references",
+      "title": "A reference used after the list was rebuilt in another order",
+      "ok": true,
+      "outcome": "clicked the same control again",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "clicked the same control again",
+          "saidMs": 315,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"relocated\":true,\"result\":null}}",
+          "replyChars": 169,
+          "ok": true,
+          "snapshotChars": 518,
+          "ms": 2021
+        },
+        {
+          "outcome": "clicked the same control again",
+          "saidMs": 316,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"relocated\":true,\"result\":null}}",
+          "replyChars": 169,
+          "ok": true,
+          "snapshotChars": 518,
+          "ms": 1995
+        },
+        {
+          "outcome": "clicked the same control again",
+          "saidMs": 315,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"relocated\":true,\"result\":null}}",
+          "replyChars": 169,
+          "ok": true,
+          "snapshotChars": 518,
+          "ms": 2012
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-closes",
+      "about": "tabs",
+      "title": "A tab that closes itself, then a control on the first tab",
+      "ok": false,
+      "outcome": "had to be moved back to the first tab",
+      "attempts": [
+        {
+          "outcome": "had to be moved back to the first tab",
+          "detail": "suitecut observe: Native page is closed or unknown",
+          "ok": false,
+          "snapshotChars": 66,
+          "ms": 2316
+        },
+        {
+          "outcome": "had to be moved back to the first tab",
+          "detail": "suitecut observe: Native page is closed or unknown",
+          "ok": false,
+          "snapshotChars": 66,
+          "ms": 2309
+        },
+        {
+          "outcome": "had to be moved back to the first tab",
+          "detail": "suitecut observe: Native page is closed or unknown",
+          "ok": false,
+          "snapshotChars": 66,
+          "ms": 2315
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-dialog",
+      "about": "dialogs",
+      "title": "A confirm() opened from a frame of another site",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"dialogs\":[{\"defaultValue\":\"\",\"id\":\"1\",\"message\":\"Remove this card?\",\"state\":\"opened\",\"type\":\"confirm\",\"url\":\"http://localhost:36055/f/probe-frame-confirm?run=suitecut-probe-frame-dialog-mxlbjkdy0&task=probe-frame-dialog\"}],\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"dialogOpen\",\"message\"",
+          "replyChars": 597,
+          "ok": true,
+          "snapshotChars": 169,
+          "ms": 6093
+        },
+        {
+          "outcome": "done",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"dialogs\":[{\"defaultValue\":\"\",\"id\":\"1\",\"message\":\"Remove this card?\",\"state\":\"opened\",\"type\":\"confirm\",\"url\":\"http://localhost:36055/f/probe-frame-confirm?run=suitecut-probe-frame-dialog-mxlbjp371&task=probe-frame-dialog\"}],\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"dialogOpen\",\"message\"",
+          "replyChars": 597,
+          "ok": true,
+          "snapshotChars": 169,
+          "ms": 6100
+        },
+        {
+          "outcome": "done",
+          "saidMs": 4901,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"dialogs\":[{\"defaultValue\":\"\",\"id\":\"1\",\"message\":\"Remove this card?\",\"state\":\"opened\",\"type\":\"confirm\",\"url\":\"http://localhost:36055/f/probe-frame-confirm?run=suitecut-probe-frame-dialog-mxlbjtsn2&task=probe-frame-dialog\"}],\"effect\":\"unverified\",\"error\":{\"cause\":\"Native request timed out\",\"code\":\"dialogOpen\",\"message\"",
+          "replyChars": 597,
+          "ok": true,
+          "snapshotChars": 169,
+          "ms": 6095
+        }
+      ]
+    },
+    {
+      "id": "probe-dialog-onload",
+      "about": "dialogs",
+      "title": "An alert() while the page loads",
+      "ok": false,
+      "outcome": "answered the alert and went on; opening the page took 30 s",
+      "attempts": [
+        {
+          "outcome": "answered the alert and went on; opening the page took 30 s",
+          "ok": false,
+          "snapshotChars": 58,
+          "detail": "",
+          "ms": 31049
+        },
+        {
+          "outcome": "answered the alert and went on; opening the page took 30 s",
+          "ok": false,
+          "snapshotChars": 58,
+          "detail": "",
+          "ms": 31056
+        },
+        {
+          "outcome": "answered the alert and went on; opening the page took 30 s",
+          "ok": false,
+          "snapshotChars": 58,
+          "detail": "",
+          "ms": 31028
+        }
+      ]
+    },
+    {
+      "id": "probe-check-styled",
+      "about": "drawn controls",
+      "title": "A checkbox of no size whose label draws the box",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "ok": true,
+          "snapshotChars": 166,
+          "ms": 1257
+        },
+        {
+          "outcome": "done",
+          "ok": true,
+          "snapshotChars": 166,
+          "ms": 1259
+        },
+        {
+          "outcome": "done",
+          "ok": true,
+          "snapshotChars": 166,
+          "ms": 1264
+        }
+      ]
+    },
+    {
+      "id": "probe-state-shown",
+      "about": "what the snapshot shows",
+      "title": "Ten control states, each beside a control in the other state",
+      "ok": false,
+      "outcome": "shows 8 of 10 states",
+      "attempts": [
+        {
+          "outcome": "shows 8 of 10 states",
+          "detail": "not shown: field value, required",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": true,
+            "field value": false,
+            "chosen option": true,
+            "required": false,
+            "invalid": true,
+            "pressed": true,
+            "chosen radio": true
+          },
+          "snapshot": "- heading \"Editor\" [level=1]\n- button \"Publish\" [ref=e4] [disabled]\n- button \"Preview\" [ref=e5]\n- checkbox \"Send copy\" [ref=e7] [checked] [editable] [type=checkbox]\n- checkbox \"Archive after\" [ref=e8] [editable] [type=checkbox]\n- button \"Filters\" [ref=e10] [expanded]\n- button \"Columns\" [ref=e11] [expanded=false]\n- textbox \"Invoice number\" [ref=e13] [readonly]\n- textbox \"Customer\" [ref=e14]\n- combobox \"Currency\" [ref=e16]\n  - option \"USD\" [ref=e17]\n  - option \"EUR\" [ref=e18] [selected]\n  - option \"GBP\" [ref=e19]\n- textbox \"Email\" [ref=e21] [invalid] [type=email]\n- button \"Bold\" [ref=e23] [pressed]\n- button \"Italic\" [ref=e24]\n- radio \"Monthly\" [ref=e26] [checked] [editable] [type=radio]\n- radio \"Yearly\" [ref=e27] [editable] [type=radio]",
+          "ok": false,
+          "snapshotChars": 744,
+          "ms": 360
+        },
+        {
+          "outcome": "shows 8 of 10 states",
+          "detail": "not shown: field value, required",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": true,
+            "field value": false,
+            "chosen option": true,
+            "required": false,
+            "invalid": true,
+            "pressed": true,
+            "chosen radio": true
+          },
+          "snapshot": "- heading \"Editor\" [level=1]\n- button \"Publish\" [ref=e4] [disabled]\n- button \"Preview\" [ref=e5]\n- checkbox \"Send copy\" [ref=e7] [checked] [editable] [type=checkbox]\n- checkbox \"Archive after\" [ref=e8] [editable] [type=checkbox]\n- button \"Filters\" [ref=e10] [expanded]\n- button \"Columns\" [ref=e11] [expanded=false]\n- textbox \"Invoice number\" [ref=e13] [readonly]\n- textbox \"Customer\" [ref=e14]\n- combobox \"Currency\" [ref=e16]\n  - option \"USD\" [ref=e17]\n  - option \"EUR\" [ref=e18] [selected]\n  - option \"GBP\" [ref=e19]\n- textbox \"Email\" [ref=e21] [invalid] [type=email]\n- button \"Bold\" [ref=e23] [pressed]\n- button \"Italic\" [ref=e24]\n- radio \"Monthly\" [ref=e26] [checked] [editable] [type=radio]\n- radio \"Yearly\" [ref=e27] [editable] [type=radio]",
+          "ok": false,
+          "snapshotChars": 744,
+          "ms": 336
+        },
+        {
+          "outcome": "shows 8 of 10 states",
+          "detail": "not shown: field value, required",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": true,
+            "field value": false,
+            "chosen option": true,
+            "required": false,
+            "invalid": true,
+            "pressed": true,
+            "chosen radio": true
+          },
+          "snapshot": "- heading \"Editor\" [level=1]\n- button \"Publish\" [ref=e4] [disabled]\n- button \"Preview\" [ref=e5]\n- checkbox \"Send copy\" [ref=e7] [checked] [editable] [type=checkbox]\n- checkbox \"Archive after\" [ref=e8] [editable] [type=checkbox]\n- button \"Filters\" [ref=e10] [expanded]\n- button \"Columns\" [ref=e11] [expanded=false]\n- textbox \"Invoice number\" [ref=e13] [readonly]\n- textbox \"Customer\" [ref=e14]\n- combobox \"Currency\" [ref=e16]\n  - option \"USD\" [ref=e17]\n  - option \"EUR\" [ref=e18] [selected]\n  - option \"GBP\" [ref=e19]\n- textbox \"Email\" [ref=e21] [invalid] [type=email]\n- button \"Bold\" [ref=e23] [pressed]\n- button \"Italic\" [ref=e24]\n- radio \"Monthly\" [ref=e26] [checked] [editable] [type=radio]\n- radio \"Yearly\" [ref=e27] [editable] [type=radio]",
+          "ok": false,
+          "snapshotChars": 744,
+          "ms": 372
+        }
+      ]
+    },
+    {
+      "id": "probe-shift",
+      "about": "wrong click",
+      "title": "Two buttons that change places every 150 ms, one pressed five times",
+      "ok": false,
+      "outcome": "all 5 presses reached the button / 2 of 5 presses went to the other button",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 83,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 152,
+          "ok": true,
+          "snapshotChars": 88,
+          "ms": 2368
+        },
+        {
+          "outcome": "2 of 5 presses went to the other button",
+          "detail": "right button 3, refused 0",
+          "saidMs": 34,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 152,
+          "ok": false,
+          "snapshotChars": 88,
+          "ms": 2301
+        },
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 83,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 152,
+          "ok": true,
+          "snapshotChars": 88,
+          "ms": 2332
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-spa",
+      "about": "stale references",
+      "title": "A reference used after the route changed without a page load",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: The element this snapshot ref named is no longer in the page; take a new snapshot",
+          "saidMs": 268,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"The element this snapshot ref named is no longer in the page; take a new snapshot\\u000aCall log:\\u000a - click action\\u000a - resolving ref=s1e4\\u000a - waiting for element to be attached (the element this snapshot ref named is no longer in the page; take a new snapshot)\",\"code\"",
+          "replyChars": 672,
+          "ok": true,
+          "snapshotChars": 100,
+          "ms": 2177
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: The element this snapshot ref named is no longer in the page; take a new snapshot",
+          "saidMs": 271,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"The element this snapshot ref named is no longer in the page; take a new snapshot\\u000aCall log:\\u000a - click action\\u000a - resolving ref=s1e4\\u000a - waiting for element to be attached (the element this snapshot ref named is no longer in the page; take a new snapshot)\",\"code\"",
+          "replyChars": 672,
+          "ok": true,
+          "snapshotChars": 100,
+          "ms": 2164
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: The element this snapshot ref named is no longer in the page; take a new snapshot",
+          "saidMs": 275,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"The element this snapshot ref named is no longer in the page; take a new snapshot\\u000aCall log:\\u000a - click action\\u000a - resolving ref=s1e4\\u000a - waiting for element to be attached (the element this snapshot ref named is no longer in the page; take a new snapshot)\",\"code\"",
+          "replyChars": 672,
+          "ok": true,
+          "snapshotChars": 100,
+          "ms": 2184
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-removed",
+      "about": "stale references",
+      "title": "A reference to a button the page has since removed",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: The element this snapshot ref named is no longer in the page; take a new snapshot",
+          "saidMs": 273,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"The element this snapshot ref named is no longer in the page; take a new snapshot\\u000aCall log:\\u000a - click action\\u000a - resolving ref=s1e5\\u000a - waiting for element to be attached (the element this snapshot ref named is no longer in the page; take a new snapshot)\",\"code\"",
+          "replyChars": 672,
+          "ok": true,
+          "snapshotChars": 156,
+          "ms": 1860
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: The element this snapshot ref named is no longer in the page; take a new snapshot",
+          "saidMs": 269,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"The element this snapshot ref named is no longer in the page; take a new snapshot\\u000aCall log:\\u000a - click action\\u000a - resolving ref=s1e5\\u000a - waiting for element to be attached (the element this snapshot ref named is no longer in the page; take a new snapshot)\",\"code\"",
+          "replyChars": 672,
+          "ok": true,
+          "snapshotChars": 156,
+          "ms": 1852
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: The element this snapshot ref named is no longer in the page; take a new snapshot",
+          "saidMs": 278,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"The element this snapshot ref named is no longer in the page; take a new snapshot\\u000aCall log:\\u000a - click action\\u000a - resolving ref=s1e5\\u000a - waiting for element to be attached (the element this snapshot ref named is no longer in the page; take a new snapshot)\",\"code\"",
+          "replyChars": 672,
+          "ok": true,
+          "snapshotChars": 156,
+          "ms": 1893
+        }
+      ]
+    },
+    {
+      "id": "probe-click-once",
+      "about": "one press, one action",
+      "title": "A plain button, then a menu item that acts on mouse-down over another button",
+      "ok": true,
+      "outcome": "one action for each press",
+      "attempts": [
+        {
+          "outcome": "one action for each press",
+          "saidMs": 57,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 152,
+          "ok": true,
+          "snapshotChars": 125,
+          "ms": 1955
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 57,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 152,
+          "ok": true,
+          "snapshotChars": 125,
+          "ms": 1949
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 57,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 152,
+          "ok": true,
+          "snapshotChars": 125,
+          "ms": 1967
+        }
+      ]
+    },
+    {
+      "id": "probe-keys",
+      "about": "controlled fields",
+      "title": "A search box that looks up suggestions when a key comes up",
+      "ok": false,
+      "outcome": "the text arrived without key presses, so no suggestion appeared",
+      "attempts": [
+        {
+          "outcome": "the text arrived without key presses, so no suggestion appeared",
+          "detail": "keydown 0, keyup 0, input 1, value \"kettle\"",
+          "saidMs": 8,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"fill\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 151,
+          "ok": false,
+          "snapshotChars": 95,
+          "ms": 3304
+        },
+        {
+          "outcome": "the text arrived without key presses, so no suggestion appeared",
+          "detail": "keydown 0, keyup 0, input 1, value \"kettle\"",
+          "saidMs": 8,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"fill\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 151,
+          "ok": false,
+          "snapshotChars": 95,
+          "ms": 3265
+        },
+        {
+          "outcome": "the text arrived without key presses, so no suggestion appeared",
+          "detail": "keydown 0, keyup 0, input 1, value \"kettle\"",
+          "saidMs": 8,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"fill\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 151,
+          "ok": false,
+          "snapshotChars": 95,
+          "ms": 3336
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-number",
+      "about": "actions that cannot work",
+      "title": "Letters filled into a number field",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: fill: Error: Cannot type text into input[type=number]",
+          "saidMs": 8,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"fill\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"fill: Error: Cannot type text into input[type=number]\\u000aCall log:\\u000a - resolving ref=s1e2\",\"code\":\"actionFailed\",\"message\":\"fill: Error: Cannot type text into input[type=number]\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never",
+          "replyChars": 467,
+          "ok": true,
+          "snapshotChars": 129,
+          "ms": 1216
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: fill: Error: Cannot type text into input[type=number]",
+          "saidMs": 6,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"fill\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"fill: Error: Cannot type text into input[type=number]\\u000aCall log:\\u000a - resolving ref=s1e2\",\"code\":\"actionFailed\",\"message\":\"fill: Error: Cannot type text into input[type=number]\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never",
+          "replyChars": 467,
+          "ok": true,
+          "snapshotChars": 129,
+          "ms": 1176
+        },
+        {
+          "outcome": "refused",
+          "detail": "suitecut act: fill: Error: Cannot type text into input[type=number]",
+          "saidMs": 6,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"fill\",\"completion\":\"unverified\",\"delivered\":null,\"effect\":\"unverified\",\"error\":{\"cause\":\"fill: Error: Cannot type text into input[type=number]\\u000aCall log:\\u000a - resolving ref=s1e2\",\"code\":\"actionFailed\",\"message\":\"fill: Error: Cannot type text into input[type=number]\",\"recovery\":\"Inspect the fresh observation; use its current refs. Dispatched mutations are never",
+          "replyChars": 467,
+          "ok": true,
+          "snapshotChars": 129,
+          "ms": 1215
+        }
+      ]
+    },
+    {
+      "id": "probe-beforeunload",
+      "about": "dialogs",
+      "title": "Leaving a page that asks first because of unsaved text",
+      "ok": true,
+      "outcome": "left the page",
+      "attempts": [
+        {
+          "outcome": "left the page",
+          "saidMs": 75,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 152,
+          "ok": true,
+          "snapshotChars": 101,
+          "ms": 2443
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 74,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 152,
+          "ok": true,
+          "snapshotChars": 101,
+          "ms": 2439
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 63,
+          "reply": "{\"ok\":true,\"result\":{\"action\":\"click\",\"completion\":\"unverified\",\"delivered\":true,\"effect\":\"unverified\",\"execution\":\"completed\",\"ok\":true,\"result\":null}}",
+          "replyChars": 152,
+          "ok": true,
+          "snapshotChars": 101,
+          "ms": 2432
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-presentation",
+      "about": "frames",
+      "title": "A button in a frame the page marks role=\"presentation\"",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 54,
+          "snapshotChars": 163,
+          "ok": true,
+          "ms": 494
+        },
+        {
+          "outcome": "done",
+          "saidMs": 33,
+          "snapshotChars": 163,
+          "ok": true,
+          "ms": 476
+        },
+        {
+          "outcome": "done",
+          "saidMs": 58,
+          "snapshotChars": 163,
+          "ok": true,
+          "ms": 512
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-late",
+      "about": "frames",
+      "title": "A button in a frame added two seconds after load",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 36,
+          "snapshotChars": 71,
+          "ok": true,
+          "ms": 2530
+        },
+        {
+          "outcome": "done",
+          "saidMs": 45,
+          "snapshotChars": 71,
+          "ok": true,
+          "ms": 2520
+        },
+        {
+          "outcome": "done",
+          "saidMs": 47,
+          "snapshotChars": 71,
+          "ok": true,
+          "ms": 2513
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-script",
+      "about": "tabs",
+      "title": "A tab opened by window.open from a button",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 93,
+          "snapshotChars": 81,
+          "ok": true,
+          "ms": 553
+        },
+        {
+          "outcome": "done",
+          "saidMs": 115,
+          "snapshotChars": 81,
+          "ok": true,
+          "ms": 564
+        },
+        {
+          "outcome": "done",
+          "saidMs": 115,
+          "snapshotChars": 81,
+          "ok": true,
+          "ms": 548
+        }
+      ]
+    },
+    {
+      "id": "probe-modal-large",
+      "about": "large pages",
+      "title": "A dialog appended after a table of 800 buttons",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 43,
+          "snapshotChars": 58757,
+          "ok": true,
+          "ms": 633
+        },
+        {
+          "outcome": "done",
+          "saidMs": 38,
+          "snapshotChars": 58757,
+          "ok": true,
+          "ms": 732
+        },
+        {
+          "outcome": "done",
+          "saidMs": 100,
+          "snapshotChars": 58757,
+          "ok": true,
+          "ms": 2593
+        }
+      ]
+    },
+    {
+      "id": "probe-click-pseudo",
+      "about": "drawn controls",
+      "title": "A drawn checkbox whose ::after box widens where it can be pressed",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 104,
+          "snapshotChars": 103,
+          "ok": true,
+          "ms": 670
+        },
+        {
+          "outcome": "done",
+          "saidMs": 105,
+          "snapshotChars": 103,
+          "ok": true,
+          "ms": 517
+        },
+        {
+          "outcome": "done",
+          "saidMs": 104,
+          "snapshotChars": 103,
+          "ok": true,
+          "ms": 518
+        }
+      ]
+    },
+    {
+      "id": "probe-field-formatted",
+      "about": "controlled fields",
+      "title": "A field the page rewrites on every keystroke",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 67,
+          "snapshotChars": 101,
+          "ok": true,
+          "ms": 502
+        },
+        {
+          "outcome": "done",
+          "saidMs": 65,
+          "snapshotChars": 101,
+          "ok": true,
+          "ms": 463
+        },
+        {
+          "outcome": "done",
+          "saidMs": 53,
+          "snapshotChars": 101,
+          "ok": true,
+          "ms": 444
+        }
+      ]
+    },
+    {
+      "id": "probe-name-nested",
+      "about": "names",
+      "title": "A button named by nested text, and one named only by its title",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 103,
+          "snapshotChars": 91,
+          "ok": true,
+          "ms": 504
+        },
+        {
+          "outcome": "done",
+          "saidMs": 107,
+          "snapshotChars": 91,
+          "ok": true,
+          "ms": 500
+        },
+        {
+          "outcome": "done",
+          "saidMs": 107,
+          "snapshotChars": 91,
+          "ok": true,
+          "ms": 530
+        }
+      ]
+    },
+    {
+      "id": "probe-details",
+      "about": "names",
+      "title": "A button inside a closed details element",
+      "ok": false,
+      "outcome": "the control is not in the snapshot",
+      "attempts": [
+        {
+          "outcome": "the control is not in the snapshot",
+          "detail": "No .* named /^Delivery options$/ in the snapshot",
+          "saidMs": 0,
+          "snapshotChars": 56,
+          "ok": false,
+          "ms": 6344
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "detail": "No .* named /^Delivery options$/ in the snapshot",
+          "saidMs": 0,
+          "snapshotChars": 56,
+          "ok": false,
+          "ms": 6336
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "detail": "No .* named /^Delivery options$/ in the snapshot",
+          "saidMs": 0,
+          "snapshotChars": 56,
+          "ok": false,
+          "ms": 6332
+        }
+      ]
+    },
+    {
+      "id": "probe-download",
+      "about": "downloads",
+      "title": "A download link, then another control on the same page",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 105,
+          "snapshotChars": 102,
+          "ok": true,
+          "ms": 514
+        },
+        {
+          "outcome": "done",
+          "saidMs": 102,
+          "snapshotChars": 102,
+          "ok": true,
+          "ms": 529
+        },
+        {
+          "outcome": "done",
+          "saidMs": 101,
+          "snapshotChars": 102,
+          "ok": true,
+          "ms": 483
+        }
+      ]
+    },
+    {
+      "id": "probe-scroll-smooth",
+      "about": "scrolling",
+      "title": "A button 6000 px down a page that scrolls smoothly",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 51,
+          "snapshotChars": 99,
+          "ok": true,
+          "ms": 452
+        },
+        {
+          "outcome": "done",
+          "saidMs": 48,
+          "snapshotChars": 99,
+          "ok": true,
+          "ms": 420
+        },
+        {
+          "outcome": "done",
+          "saidMs": 50,
+          "snapshotChars": 99,
+          "ok": true,
+          "ms": 444
+        }
+      ]
+    },
+    {
+      "id": "probe-consent-frame",
+      "about": "frames",
+      "title": "A consent frame of another site over a page it locks",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 87,
+          "snapshotChars": 176,
+          "ok": true,
+          "ms": 588
+        },
+        {
+          "outcome": "done",
+          "saidMs": 109,
+          "snapshotChars": 176,
+          "ok": true,
+          "ms": 540
+        },
+        {
+          "outcome": "done",
+          "saidMs": 111,
+          "snapshotChars": 176,
+          "ok": true,
+          "ms": 535
+        }
+      ]
+    },
+    {
+      "id": "probe-carousel",
+      "about": "stale references",
+      "title": "A slide that is replaced every 1.5 s",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 46,
+          "snapshotChars": 74,
+          "ok": true,
+          "ms": 2026
+        },
+        {
+          "outcome": "done",
+          "saidMs": 41,
+          "snapshotChars": 74,
+          "ok": true,
+          "ms": 2012
+        },
+        {
+          "outcome": "done",
+          "saidMs": 34,
+          "snapshotChars": 74,
+          "ok": true,
+          "ms": 2019
+        }
+      ]
+    },
+    {
+      "id": "probe-busy-thread",
+      "about": "busy pages",
+      "title": "A page whose script holds the main thread 80% of the time",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 52,
+          "snapshotChars": 62,
+          "ok": true,
+          "ms": 447
+        },
+        {
+          "outcome": "done",
+          "saidMs": 53,
+          "snapshotChars": 62,
+          "ok": true,
+          "ms": 440
+        },
+        {
+          "outcome": "done",
+          "saidMs": 45,
+          "snapshotChars": 62,
+          "ok": true,
+          "ms": 452
+        }
+      ]
+    }
+  ]
+}

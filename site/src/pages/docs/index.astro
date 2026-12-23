@@ -11,6 +11,15 @@ import { sitePath } from '../../lib/paths.js'
 
 const repo = 'https://github.com/skyaara/suitecut/blob/main'
 
+const download = `# From the folder you downloaded the runtime and SHA256SUMS into:
+shasum -a 256 --ignore-missing -c SHA256SUMS
+tar -xzf SuiteCutRuntime-${release.version}-macos-arm64.tar.gz
+xattr -dr com.apple.quarantine SuiteCutRuntime-${release.version}-macos-arm64
+cd SuiteCutRuntime-${release.version}-macos-arm64
+./bin/suitecut --session demo open https://example.com
+./bin/suitecut --session demo snapshot
+./bin/suitecut --session demo close`
+
 const clone = `git clone https://github.com/skyaara/suitecut.git
 cd suitecut`
 
@@ -34,9 +43,9 @@ const runtime = `./bin/suitecut --session demo open https://example.com
 >
   <h1>Getting started</h1>
   <p>
-    Suitecut is a browser engine built on CEF, made to be embedded in other software. There is no
-    Node.js package: you link the C++ SDK, call its C ABI, ship the engine inside your own Mac app,
-    or run the <code>suitecut-native-control</code> command line, which is also an MCP server.
+    Suitecut is a Chromium engine on CEF, built for AI agents and made to go inside your own
+    software. You link the C++ SDK, call its C ABI, ship the engine inside your own Mac app, or run
+    the <code>suitecut-native-control</code> command line, which is also an MCP server.
   </p>
 
   <h2 id="choose">Choose how to embed it</h2>
@@ -60,10 +69,81 @@ const runtime = `./bin/suitecut --session demo open https://example.com
     build with its complete source inside the archive. Recording to <code>.mp4</code> encodes H.264 through
     VideoToolbox.
   </p>
+  <p>To try it without building anything, take the runtime archive:</p>
+  <CodeBlock label="Terminal" lang="bash" code={download} />
   <p>
     Version numbers restarted at 0.1.0 for the native line; 2.x was the Node.js package.
     <code>SC_ABI_VERSION</code> and <code>SC_EMBED_ABI_VERSION</code> are both 1.
   </p>
+
+  <h2 id="next">In the source after {release.version}</h2>
+  <p>
+    These are on <code>main</code> and not in a release yet: the {release.version} archives don't have
+    them, and a build from the source does. The
+    <a href={`${repo}/CHANGELOG.md`}>changelog</a> has each one in full.
+  </p>
+  <ul class="ui-rows">
+    <li>
+      <a class="ui-link" href={sitePath('/docs/agents#next')}>Agents</a>
+      <span class="ui-detail"
+        >Controls by name as well as by ref, tables and lists read as rows, shorter replies, failed
+        actions that say why, and one directory for every file an agent names</span
+      >
+    </li>
+    <li>
+      <a class="ui-link" href={sitePath('/docs/embedding#next')}>Embedding</a>
+      <span class="ui-detail"
+        >Native menus, find, zoom, trackpad scrolling, the view's display and popup sizes in
+        <code>embed.h</code></span
+      >
+    </li>
+    <li>
+      <a class="ui-link" href={sitePath('/docs/how-it-works#order')}>Iframes and requests</a>
+      <span class="ui-detail"
+        >Hold in the orders Chromium can report them, with two checkers that try those orders on the
+        engine's own code</span
+      >
+    </li>
+    <li>
+      <a class="ui-link" href={sitePath('/docs/opt-ins#files')}>Security</a>
+      <span class="ui-detail"
+        >A page can no longer read a context's init scripts, which could hold tokens, and an agent's
+        files stay in its files root</span
+      >
+    </li>
+  </ul>
+  <p>Smaller fixes an agent would notice:</p>
+  <ul>
+    <li>
+      Controls inside closed shadow roots are in an agent's observation and take actions by their
+      refs, and controls under an <code>inert</code> element are left out, as Chromium's accessibility
+      tree leaves them.
+    </li>
+    <li>
+      <code>observe</code> with <code>interactive</code> keeps the text around controls that read the
+      same, such as an "Edit" button in every row.
+    </li>
+    <li>
+      A dialog that opens during an action is reported when it opens, instead of when the action's
+      time runs out, and a call that meets the next dialog names it.
+    </li>
+    <li>
+      On the engine, reading whether an element is visible, hidden or enabled, and waiting for an
+      element, a URL or text, work; in {release.version} they fail there.
+    </li>
+    <li>
+      A wheel turns at the point it is given, a drag starts on its source on a page that scrolls,
+      and options inside an <code>optgroup</code> are in observations.
+    </li>
+    <li>
+      Typing a long text gets time for its length, and a click on a link no longer waits for a
+      navigation that does not come.
+    </li>
+    <li>
+      On Chrome, a tab behind another takes input, and <code>--connect PORT</code> attaches to a running
+      Chrome again.
+    </li>
+  </ul>
 
   <h2 id="requirements">Requirements</h2>
   <p>
@@ -99,16 +179,18 @@ const runtime = `./bin/suitecut --session demo open https://example.com
 
   <h2 id="build-the-engine">Build the engine</h2>
   <p>
-    Follow the <a href={`${repo}/native/browser/README.md`}>engine build instructions</a>, which
-    fetch the pinned CEF SDK and libyuv. On macOS the engine is the executable inside
+    Follow the <a href={`${repo}/native/browser/README.md`}>engine build instructions</a>.
+    <code>scripts/fetch-cef-sdk.py --pin macosarm64</code> fetches and checks the pinned CEF SDK, a third-party
+    build with H.264, AAC and HEVC; <code>--pin macosarm64Official</code> fetches the official build the
+    {release.version} archives use. On macOS the engine is the executable inside
     <code>suitecut-browser.app</code>; keep the helper apps and the CEF framework next to it. Build
     with one job on a small Mac.
   </p>
   <CodeBlock label="Terminal" lang="bash" code={snippets.engineStart} />
   <p>
     The <a href={`${repo}/docs/native-full-runtime.md`}>full runtime archive</a> holds the SDK, the C
-    ABI, the command line, the recorder, the engine, CEF and FFmpeg in one relocatable directory. You
-    package it yourself, on Linux x64 or with the
+    ABI, the command line, the recorder, the engine, CEF and FFmpeg in one relocatable directory. Download
+    it from the release, or package it yourself, on Linux x64 or with the
     <a href={`${repo}/docs/native-full-runtime-macos.md`}>macOS recipe</a>, which links the engine
     and the SDK against static libraries built for macOS 14 so the archive doesn't need the build
     host's macOS:
@@ -130,8 +212,8 @@ const runtime = `./bin/suitecut --session demo open https://example.com
   <h2 id="record-a-page">Record a page</h2>
   <Explainer explained={diagrams.recording} />
   <p>
-    The engine records WebM with page audio, or hardware H.264 MP4 on macOS. Commands and options
-    are on <a href={sitePath('/docs/recording')}>recording and streaming</a>.
+    The engine records WebM or, on macOS, hardware H.264 MP4, either with the page's sound. Commands
+    and options are on <a href={sitePath('/docs/recording')}>recording and streaming</a>.
   </p>
 
   <h2 id="main">New in {release.version}</h2>
@@ -164,8 +246,8 @@ const runtime = `./bin/suitecut --session demo open https://example.com
     <li>
       <a class="ui-link" href={`${repo}/docs/ci.md`}>Continuous integration</a>
       <span class="ui-detail"
-        >Every push builds and tests the client SDK on Linux x64 and macOS ARM64 and builds the
-        engine</span
+        >Every pull request builds and tests the client SDK and the engine on Linux x64; every push
+        to main does so on Linux x64 and macOS ARM64</span
       >
     </li>
   </ul>

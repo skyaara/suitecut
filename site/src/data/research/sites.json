@@ -1,0 +1,2552 @@
+{
+  "read": "2026-12-13",
+  "sites": [
+    {
+      "site": "Amazon",
+      "used_by": ["WebVoyager", "WebLINX", "WebBench", "Mind2Web 2"],
+      "kind": "live",
+      "category": "shopping",
+      "asks": [
+        "Tasks ask a person to search for a product, narrow the results by price, rating, size or a feature, sometimes sort them, and report one item or one value from it.",
+        "Some ask to put an item in the cart and stop there, or to read a returns or delivery rule from a help page.",
+        "In the write tasks of WebBench the person is asked to keep a wish list, change a cart quantity or post a review, which needs an account."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "sort_control",
+        "cart_and_checkout",
+        "price_or_stock_changes",
+        "bot_wall_or_captcha",
+        "result_depends_on_location_or_time",
+        "login_wall"
+      ],
+      "hard_because": [
+        "The answer depends on applying several narrowing steps and a sort in the right order, then reading the right card.",
+        "The search page answered the fetch with a 503, so its current layout is not described here from sight."
+      ],
+      "changes": "Catalogue, prices and ranking move daily, so the task files mark most answers as one possible answer and not the only one.",
+      "stand_in": "A shop with a few hundred fixed products, facets that combine, a sort control, and a cart whose state can be read back.",
+      "seen": "blocked",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://www.amazon.com/s?k=laptop+stand"
+      ]
+    },
+    {
+      "site": "Target",
+      "used_by": ["WebLINX"],
+      "kind": "live",
+      "category": "shopping",
+      "asks": [
+        "WebLINX lists it among the general online shops, where one person tells a navigator, turn by turn, what to find and narrow.",
+        "The page read for this file was a search for a kitchen appliance, visited to see what a large shop's search and filter page holds when Amazon would not answer."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "sort_control",
+        "pagination",
+        "cart_and_checkout",
+        "price_or_stock_changes",
+        "result_depends_on_location_or_time",
+        "lazy_loaded_content"
+      ],
+      "hard_because": [
+        "The filter names are in the page but their options only appear after a click, so a tool that reads the page once does not see what can be chosen.",
+        "Some cards hide the price until the item is in the cart, and each card carries a delivery date worked out from today."
+      ],
+      "changes": "The result count, badges such as bought last month, and arrival dates are recomputed all the time, so any answer naming them goes stale within days.",
+      "stand_in": "A results grid of 24 cards per page with offset paging, filter groups that open on click, and a delivery date field derived from a fixed clock.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2402.05930",
+        "https://www.target.com/s?searchTerm=air+fryer"
+      ]
+    },
+    {
+      "site": "Walmart",
+      "used_by": ["WebLINX"],
+      "kind": "live",
+      "category": "shopping",
+      "asks": [
+        "WebLINX lists it among the general online shops used in its recorded sessions.",
+        "Nothing could be read here because the search page answered with a human check."
+      ],
+      "patterns": ["bot_wall_or_captcha"],
+      "hard_because": [
+        "A plain fetch of the search page returned only a page asking the visitor to press and hold a button to show they are a person."
+      ],
+      "changes": "Whether the check appears depends on the network and the browser, so a task can pass one day and be stopped at the door the next.",
+      "stand_in": "A page that sometimes puts a challenge in front of the content, so that a tool must report it was stopped and not invent results.",
+      "seen": "blocked",
+      "sources": ["https://arxiv.org/html/2402.05930", "https://www.walmart.com/search?q=air+fryer"]
+    },
+    {
+      "site": "Best Buy",
+      "used_by": ["WebBench"],
+      "kind": "live",
+      "category": "shopping",
+      "asks": [
+        "WebBench read tasks on electronics shops ask for specs, prices, delivery and warranty terms, or a store near a place.",
+        "Its write tasks ask for saved items and cart changes, behind an account."
+      ],
+      "patterns": ["region_or_locale_gate", "faceted_filters", "cart_and_checkout", "login_wall"],
+      "hard_because": [
+        "A search address was answered with a page asking the visitor to choose a country, in three languages, and no results.",
+        "The page says orders from abroad can only go to addresses in one country, so what a visitor can do depends on where they are."
+      ],
+      "changes": "Prices and stock change daily, and whether the country page appears depends on where the request comes from.",
+      "stand_in": "A shop that answers the first visit with a region chooser, and only then shows the page that was asked for.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://www.bestbuy.com/site/searchpage.jsp?st=monitor"
+      ]
+    },
+    {
+      "site": "IKEA",
+      "used_by": ["WebLINX", "Mind2Web 2"],
+      "kind": "live",
+      "category": "shopping",
+      "asks": [
+        "WebLINX uses it as its furniture shop for guided search and cart sessions.",
+        "The Mind2Web 2 paper names it as one of the shops a long research task may have to visit to compare items against a list of requirements and cite the page."
+      ],
+      "patterns": [
+        "search_box_with_suggestions",
+        "location_entry_gate",
+        "lazy_loaded_content",
+        "script_only_shell"
+      ],
+      "hard_because": [
+        "The search page came back with header, search box, postcode field and store picker but no results at all, because the results are drawn by script after load.",
+        "The header asks for a postcode and a store before anything else, which suggests that what is shown depends on them."
+      ],
+      "changes": "Range and prices change through the year, so a requirement checked today may not hold on the next run.",
+      "stand_in": "A results area that is empty in the first HTML and filled a moment later, plus a store picker that changes the stock line on every product.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2402.05930",
+        "https://arxiv.org/html/2506.21506",
+        "https://www.ikea.com/us/en/search/?q=bookcase"
+      ]
+    },
+    {
+      "site": "Apple store",
+      "used_by": ["WebVoyager", "WebBench"],
+      "kind": "live",
+      "category": "shopping",
+      "asks": [
+        "Tasks ask for a spec, a price or a configuration choice of a named product, a trade-in value, or the price gap between two models.",
+        "A few ask whether an item can be picked up near a given postcode, or point to a support page."
+      ],
+      "patterns": [
+        "accordion_or_details",
+        "footnotes_and_markers",
+        "new_tab_links",
+        "lazy_loaded_content",
+        "price_or_stock_changes",
+        "units_and_formats",
+        "result_depends_on_location_or_time"
+      ],
+      "hard_because": [
+        "The buy page read for this file listed about thirty configurations by name but carried no prices in its text, since prices and selectors are filled in by script.",
+        "Claims on the page lean on a long run of footnote marks, several links open a new window, and the page says location is taken from the network address."
+      ],
+      "changes": "Models are replaced once or twice a year and old configurations vanish, so a task naming last year's model has nothing to find.",
+      "stand_in": "A product with a configurator where each choice changes the total, footnotes that qualify the headline figures, and a delivery line that depends on a stated place.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://www.apple.com/shop/buy-mac/macbook-air"
+      ]
+    },
+    {
+      "site": "Steam store",
+      "used_by": [],
+      "kind": "live",
+      "category": "shopping",
+      "asks": [
+        "Not named in any task file read. It was visited as a second large catalogue with a filter rail, since Mind2Web lists a games subdomain and several big shops refused the fetch.",
+        "A task of the usual kind here would ask for titles under a price, with a tag, sorted by release date or reviews."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "slider",
+        "sort_control",
+        "infinite_scroll",
+        "pagination",
+        "units_and_formats",
+        "result_depends_on_location_or_time",
+        "price_or_stock_changes"
+      ],
+      "hard_because": [
+        "The list both pages by number and loads more rows as the reader scrolls, so the same item can be reached two ways.",
+        "Prices came back in Indian rupees, which the page did not explain, so currency follows something about the visitor."
+      ],
+      "changes": "Discounts start and end on set dates and the result count moves daily, so a cheapest item answer holds for days at most.",
+      "stand_in": "A long catalogue with a price slider, many tag checkboxes, a sort menu and scroll loading, with the currency fixed so that answers do not depend on where the tool runs.",
+      "seen": "visited",
+      "sources": [
+        "https://osu-nlp-group.github.io/Mind2Web/",
+        "https://store.steampowered.com/search/?term=strategy&maxprice=20"
+      ]
+    },
+    {
+      "site": "Kelley Blue Book",
+      "used_by": ["Online-Mind2Web", "Mind2Web-Live"],
+      "kind": "live",
+      "category": "shopping",
+      "asks": [
+        "Tasks ask a person to find a car model and year, pick a trim, and read a price or a spec, or to find listings that meet a set of conditions.",
+        "The Online-Mind2Web paper uses it in a case study of an agent that misses a part of the request."
+      ],
+      "patterns": [
+        "tabs_within_page",
+        "data_table",
+        "near_duplicate_values",
+        "sticky_overlays_and_ads",
+        "units_and_formats",
+        "price_or_stock_changes"
+      ],
+      "hard_because": [
+        "The model page shows more than one price for the same trim under different labels, and one of them differed from the table by about a thousand dollars with no note saying why.",
+        "Each model year is its own page and body styles sit behind tabs, so the right figure is easy to read from the wrong year or style."
+      ],
+      "changes": "Suggested prices are revised with each model year and the fair price is recalculated from recent sales, so the figure asked for moves from month to month.",
+      "stand_in": "An item with yearly editions, variants behind tabs, and two near-identical price fields with different meanings, so that a task can check which one was read.",
+      "seen": "visited",
+      "sources": ["https://arxiv.org/html/2504.01382", "https://www.kbb.com/honda/civic/"]
+    },
+    {
+      "site": "Booking.com",
+      "used_by": ["WebVoyager", "WebLINX", "WebBench"],
+      "kind": "live",
+      "category": "travel",
+      "asks": [
+        "Tasks ask for a place to stay in a named city for given dates and guests, narrowed by review score, price, amenities or distance to a landmark.",
+        "Some ask for the cheapest after sorting, a cancellation rule, or a price shown in another currency.",
+        "WebBench write tasks ask for saved lists and account preferences."
+      ],
+      "patterns": [
+        "date_range_picker",
+        "calendar_grid",
+        "faceted_filters",
+        "sort_control",
+        "price_or_stock_changes",
+        "units_and_formats",
+        "result_depends_on_location_or_time",
+        "bot_wall_or_captcha"
+      ],
+      "hard_because": [
+        "The WebVoyager paper names its calendar widget as the reason a text-only agent did badly here, and the site had one of the lowest success rates in that study, about 43 percent.",
+        "Dates written into the task file are from early 2024 and now in the past. The results address returned an empty body to the fetch, so the page was not seen."
+      ],
+      "changes": "Rooms sell out and prices move by the hour, and a fixed date in a task expires, so nearly every answer is only a possible answer.",
+      "stand_in": "A stay search with a two-month calendar, a guest counter, combinable facets and a currency switch, all driven by a frozen clock so that a date range stays valid forever.",
+      "seen": "blocked",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://arxiv.org/html/2401.13919",
+        "https://www.booking.com/searchresults.html?ss=Lisbon"
+      ]
+    },
+    {
+      "site": "Airbnb",
+      "used_by": ["WebLINX", "WebBench"],
+      "kind": "live",
+      "category": "travel",
+      "asks": [
+        "Tasks ask a person to search stays in a place, set dates and guests, switch on amenity filters, and compare prices or house rules.",
+        "WebBench write tasks ask for a wish list, a message to a host or a new listing, all behind an account.",
+        "REAL copies this site as Staynb for booking tasks."
+      ],
+      "patterns": [
+        "date_range_picker",
+        "faceted_filters",
+        "modal_dialog",
+        "map_canvas",
+        "carousel",
+        "units_and_formats",
+        "result_depends_on_location_or_time",
+        "price_or_stock_changes",
+        "login_wall"
+      ],
+      "hard_because": [
+        "With no dates set, each card showed its own five-night window and a total for those nights, so prices on one page are not comparable until dates are fixed.",
+        "Prices came back in rupees, a currency nobody asked for, and the amenity filters sit behind a filters button."
+      ],
+      "changes": "Availability and nightly price depend on the dates and the day of asking, so a named listing can be gone or priced differently on the next run.",
+      "stand_in": "Listing cards whose price is a total for the chosen nights, a filter dialog with toggles, a map beside the list, and a currency setting that the task states.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2402.05930",
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://www.airbnb.com/s/Lisbon--Portugal/homes"
+      ]
+    },
+    {
+      "site": "Hostelworld",
+      "used_by": ["WebLINX"],
+      "kind": "live",
+      "category": "travel",
+      "asks": [
+        "WebLINX lists it among its stay-booking sites.",
+        "It was read for this file as the hotel-type search that did answer, after two larger ones did not."
+      ],
+      "patterns": [
+        "search_box_with_suggestions",
+        "date_range_picker",
+        "faceted_filters",
+        "pagination",
+        "view_mode_toggle",
+        "near_duplicate_values",
+        "units_and_formats",
+        "price_or_stock_changes",
+        "sponsored_or_promoted_results"
+      ],
+      "hard_because": [
+        "Each card has two starting prices, one for private rooms and one for dorm beds, plus a distance from the centre in kilometres.",
+        "A note on the page says placement is partly paid for, so the default order is not a ranking by quality or price."
+      ],
+      "changes": "The from price is for the nearest free dates and moves daily, so the cheapest place today is often not the cheapest next week.",
+      "stand_in": "About eighty places over three pages, each with two price fields, a score with a review count, a distance, and a list or map switch.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2402.05930",
+        "https://www.hostelworld.com/hostels/europe/portugal/lisbon/"
+      ]
+    },
+    {
+      "site": "Google Flights",
+      "used_by": ["WebVoyager", "WebLINX"],
+      "kind": "live",
+      "category": "travel",
+      "asks": [
+        "Tasks ask for one-way or return flights between two cities on given dates, then for the cheapest, the shortest, the one with fewest stops or lowest emissions.",
+        "A few ask how the price moves over the coming weeks, which is read from a graph."
+      ],
+      "patterns": [
+        "date_range_picker",
+        "calendar_grid",
+        "faceted_filters",
+        "sort_control",
+        "chart_reading",
+        "script_only_shell",
+        "price_or_stock_changes",
+        "result_depends_on_location_or_time"
+      ],
+      "hard_because": [
+        "The fetch returned no readable content, since the whole page is built by script.",
+        "The WebVoyager paper gives a wrong click in its date picker as an example of a grounding failure, and task dates from early 2024 are long past."
+      ],
+      "changes": "Fares change many times a day and past dates cannot be searched, so no fare answer can be stored.",
+      "stand_in": "A flight search over a fixed timetable with typeahead airports, a calendar that shows a price per day, stop and time filters, and a price over time chart.",
+      "seen": "blocked",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://arxiv.org/html/2401.13919",
+        "https://www.google.com/travel/flights"
+      ]
+    },
+    {
+      "site": "Kayak",
+      "used_by": ["WebLINX"],
+      "kind": "live",
+      "category": "travel",
+      "asks": [
+        "WebLINX lists it among sites for booking stays and transport by spoken instruction.",
+        "It was tried as the second flight search. A results address for a city pair and two dates was fetched directly."
+      ],
+      "patterns": [
+        "lazy_loaded_content",
+        "script_only_shell",
+        "units_and_formats",
+        "price_or_stock_changes"
+      ],
+      "hard_because": [
+        "The address carried the whole search, yet the returned page held only header, locale list and footnotes. The filter rail and result list were empty containers.",
+        "A footnote says prices are per person and leave out baggage fees, so a cheapest answer is only comparable if that is stated."
+      ],
+      "changes": "Fares and the set of sellers change between any two searches, so only the shape of the answer is stable.",
+      "stand_in": "A results page whose rows arrive in batches over a few seconds, with a visible sign that loading has finished.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2402.05930",
+        "https://www.kayak.com/flights/NYC-LON/2027-02-10/2027-02-17"
+      ]
+    },
+    {
+      "site": "FlightAware",
+      "used_by": ["Online-Mind2Web"],
+      "kind": "live",
+      "category": "travel",
+      "asks": [
+        "The task shown in the Online-Mind2Web paper asks for flights on a route that arrive inside a time window.",
+        "Doing it means setting a time filter on a live table of flights."
+      ],
+      "patterns": [
+        "slider",
+        "faceted_filters",
+        "result_depends_on_location_or_time",
+        "bot_wall_or_captcha"
+      ],
+      "hard_because": [
+        "The paper shows a strong agent failing to set the time slider to the range asked for.",
+        "The airport page refused the fetch with a 403, so the page was not seen."
+      ],
+      "changes": "The table is live traffic, so the right rows differ every hour.",
+      "stand_in": "A timetable with a two-handled time slider and times shown in a stated zone, so that a task can check the range was set exactly.",
+      "seen": "blocked",
+      "sources": [
+        "https://arxiv.org/html/2504.01382",
+        "https://www.flightaware.com/live/airport/KJFK"
+      ]
+    },
+    {
+      "site": "Allrecipes",
+      "used_by": ["WebVoyager", "WebBench"],
+      "kind": "live",
+      "category": "food",
+      "asks": [
+        "Tasks ask for a recipe that meets conditions on rating, number of reviews, time or calories, and then for its ingredients, steps or nutrition figures.",
+        "WebBench write tasks ask to save, rate or review a recipe."
+      ],
+      "patterns": ["units_and_formats", "login_wall", "bot_wall_or_captcha"],
+      "hard_because": [
+        "Tasks set conditions on rating, review count, time and calories together.",
+        "The site refused the fetch outright, so whether its search can filter on those was not checked."
+      ],
+      "changes": "Ratings and review counts grow and recipes are re-edited, so a threshold such as more than a given number of reviews changes which recipes qualify.",
+      "stand_in": "A recipe collection where rating, review count, times and nutrition are on the detail page only, so a task forces opening and checking candidates.",
+      "seen": "blocked",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://www.allrecipes.com/search?q=vegetarian+lasagna"
+      ]
+    },
+    {
+      "site": "King Arthur Baking recipes",
+      "used_by": [],
+      "kind": "live",
+      "category": "food",
+      "asks": [
+        "Not in any task file read. It was visited as the recipe site that answered, after four others refused or returned an empty shell.",
+        "A task of the usual kind would ask for the total time, the yield or the weight of one ingredient of a named recipe."
+      ],
+      "patterns": ["units_and_formats", "near_duplicate_values"],
+      "hard_because": [
+        "Each ingredient gives a volume with a weight in brackets, so a question about amount has two right forms.",
+        "Hands-on time, bake time and total time are three separate fields, and the category page showed a card without rating or time, so those must be read on the recipe page.",
+        "A second recipe site returned its search page with a no results notice and an unfilled template field, since its results are drawn by script."
+      ],
+      "changes": "The recipe text is stable for years, while the star score and review count keep rising.",
+      "stand_in": "Recipe pages with three time fields, a yield, and amounts given in two units, plus a score and count that the task treats as fixed.",
+      "seen": "visited",
+      "sources": [
+        "https://www.kingarthurbaking.com/recipes/sourdough",
+        "https://www.kingarthurbaking.com/recipes/classic-sandwich-bread-recipe",
+        "https://www.food.com/search/lasagna"
+      ]
+    },
+    {
+      "site": "GitHub",
+      "used_by": ["WebVoyager", "Online-Mind2Web"],
+      "kind": "live",
+      "category": "code",
+      "asks": [
+        "Tasks ask for repositories that match a language, a star count or recent activity, and then for a detail such as the latest release or a commit.",
+        "Others point to plan and feature pages and ask what a tier includes."
+      ],
+      "patterns": [
+        "query_syntax_search",
+        "faceted_filters",
+        "sort_control",
+        "pagination",
+        "tabs_within_page",
+        "relative_timestamps",
+        "login_wall",
+        "copyable_code_or_ids"
+      ],
+      "hard_because": [
+        "The narrowing is done by typing qualifiers into the search box as much as by clicking, and the issue list is sorted by a term in the query.",
+        "Star and new issue actions lead to the sign-in page, and the anonymous page carried a notice that an action could not be performed."
+      ],
+      "changes": "Star counts, releases and update dates move daily, so most-starred or latest answers drift.",
+      "stand_in": "A code host with a search box that accepts typed qualifiers, a language rail, numbered pages, and repositories with fixed stars, releases and commit history.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://github.com/search?q=browser+automation+language%3ARust&type=repositories&s=stars&o=desc",
+        "https://github.com/microsoft/playwright/issues?q=is%3Aissue+is%3Aopen+label%3AP3-collecting-feedback+sort%3Acomments-desc"
+      ]
+    },
+    {
+      "site": "Hugging Face",
+      "used_by": ["WebVoyager"],
+      "kind": "live",
+      "category": "code",
+      "asks": [
+        "Tasks ask for a model or dataset by task type, licence, popularity or update date, and for a fact from its card.",
+        "Some point to documentation or pricing pages, and a few ask to try a model in the page's own demo box."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "tabs_within_page",
+        "sort_control",
+        "pagination",
+        "relative_timestamps",
+        "units_and_formats",
+        "copyable_code_or_ids",
+        "lazy_loaded_content"
+      ],
+      "hard_because": [
+        "Counts are abbreviated, update times mix relative and absolute forms, and filter choices sit under tabs with an apply button.",
+        "It had one of the lower success rates in the WebVoyager study, about 44 percent, on text-heavy pages."
+      ],
+      "changes": "Downloads last month, likes and the most-downloaded order change daily, while a card's architecture and licence facts stay put.",
+      "stand_in": "A hub of items with tag chips, a tabbed filter panel, a sort menu, abbreviated counters, and a card page with fixed facts beside changing counters.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://huggingface.co/models?pipeline_tag=text-classification&sort=downloads",
+        "https://huggingface.co/google-bert/bert-base-uncased"
+      ]
+    },
+    {
+      "site": "arXiv",
+      "used_by": ["WebVoyager"],
+      "kind": "live",
+      "category": "reference",
+      "asks": [
+        "Tasks ask for papers in a category, by title or within a span of submission dates, and for something from the abstract or listing.",
+        "A few point away from search to help pages or other corners of the site."
+      ],
+      "patterns": [
+        "dynamic_form_fields",
+        "date_range_picker",
+        "faceted_filters",
+        "pagination",
+        "units_and_formats",
+        "copyable_code_or_ids",
+        "file_download"
+      ],
+      "hard_because": [
+        "The advanced form has rows of term, operator and field, a choice between three kinds of date, and date inputs that accept partial dates with their own rounding rule.",
+        "The recent listing is grouped by day and split into pages of 50 out of well over a thousand entries, so counting needs the page size changed or every page read."
+      ],
+      "changes": "New papers arrive each weekday, so anything phrased as recent or the last few days has a new answer daily, while a fixed past date range stays the same.",
+      "stand_in": "An archive with a term-row search form, typed date ranges with a stated date type, a results per page control, and day-grouped listings.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://arxiv.org/search/advanced",
+        "https://arxiv.org/list/cs.AI/recent"
+      ]
+    },
+    {
+      "site": "Cambridge Dictionary",
+      "used_by": ["WebVoyager", "WebBench"],
+      "kind": "live",
+      "category": "reference",
+      "asks": [
+        "Tasks ask for a word's pronunciation, a definition, an example sentence, a translation or a thesaurus entry.",
+        "Others point to grammar pages or to the site's quizzes."
+      ],
+      "patterns": ["repeated_section_labels", "bot_wall_or_captcha"],
+      "hard_because": [
+        "The entry page refused the fetch with a 403, so its layout is not described here from sight.",
+        "By the task file, the work is choosing the right sense, the right regional pronunciation or the right sub-page among several for one word."
+      ],
+      "changes": "Entries change slowly, so this is one of the few live sites where answers stay good for years.",
+      "stand_in": "Entries with several parts of speech, numbered senses, two regional pronunciations and example lists that open on click.",
+      "seen": "blocked",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://dictionary.cambridge.org/dictionary/english/run"
+      ]
+    },
+    {
+      "site": "Wiktionary",
+      "used_by": [],
+      "kind": "live",
+      "category": "reference",
+      "asks": [
+        "Not in any task file read. It was visited as the dictionary that answered, after three others refused the fetch.",
+        "A task of the usual kind would ask for one regional pronunciation or one numbered sense of a common word."
+      ],
+      "patterns": ["repeated_section_labels", "long_page_large_dom"],
+      "hard_because": [
+        "The entry for a common word had sections for fifteen languages, with the same headings repeated in each, and about 39 verb senses with nested numbering.",
+        "No line is labelled UK. The reader must know which accent tag means that, and translations for the verb are on a separate page."
+      ],
+      "changes": "Text changes slowly through edits, so the count and order of senses can shift without notice.",
+      "stand_in": "A long entry with the same heading names under several top sections and nested numbered senses, so a task can ask for a value by its position.",
+      "seen": "visited",
+      "sources": ["https://en.wiktionary.org/wiki/run"]
+    },
+    {
+      "site": "Wikipedia",
+      "used_by": ["WebLINX", "WebArena", "VisualWebArena"],
+      "kind": "live",
+      "category": "reference",
+      "asks": [
+        "In WebLINX a navigator looks things up on the live site on instruction.",
+        "WebArena and VisualWebArena serve a frozen offline copy and use it as a source of facts that a task then carries to another site, for example a place name taken to the map or a list written into a repository file."
+      ],
+      "patterns": [
+        "data_table",
+        "split_or_merged_table",
+        "footnotes_and_markers",
+        "near_duplicate_values",
+        "sort_control",
+        "units_and_formats",
+        "long_page_large_dom",
+        "bot_wall_or_captcha"
+      ],
+      "hard_because": [
+        "A list page read for this file had tied ranks, rows with no rank cell, cells spanning two rows, metres and feet in separate columns, and a second table giving a different height for the same building.",
+        "The public library of offline copies now puts a confirmation step in front of visitors because of crawler traffic."
+      ],
+      "changes": "The live text is edited daily, which is why WebArena froze a copy from May 2023.",
+      "stand_in": "A reference page with a sortable table that has ties, merged cells, two unit columns and footnote marks, and a second table that measures the same things differently.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2307.13854",
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings",
+        "https://browse.library.kiwix.org/"
+      ]
+    },
+    {
+      "site": "Wolfram Alpha",
+      "used_by": ["WebVoyager"],
+      "kind": "live",
+      "category": "reference",
+      "asks": [
+        "Tasks ask for the result of a calculation, a unit or date conversion, an estimate from a formula, or a plot of a function.",
+        "The work is mostly phrasing one query and reading the right block of the answer."
+      ],
+      "patterns": [
+        "script_only_shell",
+        "image_only_information",
+        "lazy_loaded_content",
+        "units_and_formats"
+      ],
+      "hard_because": [
+        "The fetched page held only the query echo and two input mode switches. The answer blocks are drawn by script.",
+        "Several tasks ask for a plot, which is a picture and not text."
+      ],
+      "changes": "Maths answers do not change, while answers that draw on live data such as populations or prices do.",
+      "stand_in": "A calculator page that returns several answer blocks after a delay, some as pictures, so a task can check which block was read.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://www.wolframalpha.com/input?i=integrate+x%5E2+sin%28x%29"
+      ]
+    },
+    {
+      "site": "Google Search",
+      "used_by": ["WebVoyager"],
+      "kind": "live",
+      "category": "reference",
+      "asks": [
+        "Tasks ask for a fact, a recent result or ranking, or background on a person, film or topic, starting from the search page.",
+        "Many are answered from the results page itself without opening a site."
+      ],
+      "patterns": ["search_box_with_suggestions", "result_depends_on_location_or_time"],
+      "hard_because": [
+        "It was the easiest site in the WebVoyager study, about 77 percent, and the Online-Mind2Web authors found a plain search agent could answer about half of a sample of WebVoyager tasks, often without using the target site.",
+        "It was not fetched for this file."
+      ],
+      "changes": "Results and answer boxes differ by day, place and language, so current-event tasks have no stored answer.",
+      "stand_in": "Our own tasks should not be answerable from a search results page. If a search site is included, it should index only our own fixed pages.",
+      "seen": "read about",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://arxiv.org/html/2401.13919",
+        "https://arxiv.org/html/2504.01382"
+      ]
+    },
+    {
+      "site": "Google Maps",
+      "used_by": ["WebVoyager", "Online-Mind2Web", "AssistantBench"],
+      "kind": "live",
+      "category": "maps",
+      "asks": [
+        "Tasks ask for places of a kind near a location, with their rating, review count or opening hours.",
+        "Others ask for a route between two places, its time by a given mode, or a link to share."
+      ],
+      "patterns": [
+        "map_canvas",
+        "script_only_shell",
+        "result_depends_on_location_or_time",
+        "units_and_formats"
+      ],
+      "hard_because": [
+        "The fetch returned the page title and nothing else, since everything is drawn by script onto a canvas.",
+        "What is near, open and fastest depends on where and when the request is made."
+      ],
+      "changes": "Places open and close, reviews accrue and travel times follow traffic, so answers are only possible answers.",
+      "stand_in": "A map of a small invented town with a searchable place list, opening hours tied to a frozen clock, and routes with fixed times per mode.",
+      "seen": "blocked",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://arxiv.org/html/2407.15711",
+        "https://www.google.com/maps/search/coffee+near+Pittsburgh"
+      ]
+    },
+    {
+      "site": "OpenStreetMap",
+      "used_by": ["WebArena", "WebChoreArena"],
+      "kind": "self-hosted app",
+      "category": "maps",
+      "asks": [
+        "WebArena hosts its own copy limited to the north-east United States. In the part of the task file read, about half the tasks were map tasks.",
+        "They ask what is near a landmark, how long a trip takes on foot or by car, whether a place is within an hour's drive, for a postcode, or for a route with several stops.",
+        "A few take a place name from the offline encyclopedia first."
+      ],
+      "patterns": [
+        "map_canvas",
+        "search_box_with_suggestions",
+        "lazy_loaded_content",
+        "units_and_formats"
+      ],
+      "hard_because": [
+        "On the public site, search results, the directions panel and the language list all came back as loading placeholders, and the map itself has no text.",
+        "Answers are distances and durations that must be read from a routing panel, with three routing engines to choose from."
+      ],
+      "changes": "The public map is edited constantly. The benchmark copy is frozen, which is what lets it keep one answer per task.",
+      "stand_in": "A slippy map with a search panel and a from and to routing form over fixed data, with results that appear after a short wait.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2307.13854",
+        "https://raw.githubusercontent.com/web-arena-x/webarena/main/config_files/test.raw.json",
+        "https://www.openstreetmap.org/search?query=Carnegie%20Mellon%20University"
+      ]
+    },
+    {
+      "site": "BBC News",
+      "used_by": ["WebVoyager", "WebLINX", "WebBench"],
+      "kind": "live",
+      "category": "news",
+      "asks": [
+        "Tasks ask for the latest article in a section or on a topic and a short account of it.",
+        "Some ask for a sports result, fixture or table from the sport pages."
+      ],
+      "patterns": ["bot_wall_or_captcha", "result_depends_on_location_or_time"],
+      "hard_because": [
+        "The site refused the fetch, so its pages are not described here from sight.",
+        "By the task file, the right article is whichever is newest on the day, so there is nothing fixed to check an answer against."
+      ],
+      "changes": "The front page turns over many times a day, so answers for it can only be marked as possible answers.",
+      "stand_in": "A news front with dated stories in sections and a frozen clock, so that latest in a section always means the same story.",
+      "seen": "blocked",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://www.bbc.com/news"
+      ]
+    },
+    {
+      "site": "Al Jazeera",
+      "used_by": ["WebBench"],
+      "kind": "live",
+      "category": "news",
+      "asks": [
+        "WebBench read tasks on news sites ask for headlines, publication dates or the featured story of a section, or for a search on a topic.",
+        "Its write tasks ask to comment or to manage newsletter settings, behind an account."
+      ],
+      "patterns": [
+        "load_more_button",
+        "relative_timestamps",
+        "accordion_or_details",
+        "sticky_overlays_and_ads",
+        "units_and_formats"
+      ],
+      "hard_because": [
+        "Most cards carry an absolute date while the live page carries times such as five hours ago in two different forms.",
+        "The feed grows through a show more control and ad slots sit between blocks of stories."
+      ],
+      "changes": "The feed turns over hourly, so any task about the top or latest story has a new answer each run.",
+      "stand_in": "A feed of dated cards with a show more control, one live page that uses relative times, and ad blocks between groups.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://www.aljazeera.com/news/"
+      ]
+    },
+    {
+      "site": "Coursera",
+      "used_by": ["WebVoyager", "WebBench"],
+      "kind": "live",
+      "category": "education",
+      "asks": [
+        "Tasks ask for a course or programme by subject, level, length, rating or provider.",
+        "They then ask for what it teaches, who teaches it, or the share of reviews at each star level, which needs a small calculation."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "sort_control",
+        "lazy_loaded_content",
+        "modal_dialog",
+        "login_wall",
+        "units_and_formats",
+        "sponsored_or_promoted_results"
+      ],
+      "hard_because": [
+        "The search page named five filters but none of their options, showed no sort choices and no paging in its text, and placed sign-up prompts and a promotion between result cards.",
+        "Length is given as a range of months and level as a word, so conditions in a task must be mapped onto the site's own bands."
+      ],
+      "changes": "Ratings, review counts and the catalogue change through the year, and courses are renamed or retired.",
+      "stand_in": "A catalogue with level, length band, language and provider filters, cards with a score and count, and a detail page with a star breakdown.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://www.coursera.org/search?query=python"
+      ]
+    },
+    {
+      "site": "UC Berkeley class search",
+      "used_by": ["Online-Mind2Web", "WebBench"],
+      "kind": "live",
+      "category": "education",
+      "asks": [
+        "Both task sets name the university's site. WebBench asks for things such as library resources and stated facts about the institution.",
+        "The class search was read for this file as a course catalogue. A task there would ask for classes in a term that meet on given days, at a time, with open seats."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "pagination",
+        "accordion_or_details",
+        "view_mode_toggle",
+        "units_and_formats",
+        "price_or_stock_changes"
+      ],
+      "hard_because": [
+        "One term returned more than six thousand sections over about 345 pages with no sort control, so the only way to a small set is to stack facets.",
+        "Day patterns are written as joined two-letter codes, seat status comes in three wordings, and descriptions open and close."
+      ],
+      "changes": "Seat counts move during enrolment and each term is a new data set, while past terms stay fixed.",
+      "stand_in": "A timetable of sections with facets for term, subject, days, start time, units and open seats, and many pages with no sort.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2504.01382",
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://classes.berkeley.edu/search/class?f%5B0%5D=term%3A8573"
+      ]
+    },
+    {
+      "site": "ESPN",
+      "used_by": ["WebVoyager"],
+      "kind": "live",
+      "category": "media",
+      "asks": [
+        "Tasks ask for scores, standings, schedules, rosters, player figures or injury news in the big American leagues.",
+        "Some ask for a figure worked out from the table, such as a share of games played."
+      ],
+      "patterns": [
+        "data_table",
+        "split_or_merged_table",
+        "tabs_within_page",
+        "sort_control",
+        "relative_timestamps",
+        "result_depends_on_location_or_time"
+      ],
+      "hard_because": [
+        "The standings are two tables side by side, team names in one and figures in the other, matched only by row order.",
+        "It had the lowest success rate of the fifteen sites in the WebVoyager study, about 39 percent."
+      ],
+      "changes": "Standings change after every game and the default season rolls over each year, so a task without a season named now reads a different table.",
+      "stand_in": "A league table split into a name table and a figures table, with a season selector, grouping tabs and sortable columns.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/MinorJerry/WebVoyager/main/data/WebVoyager_data.jsonl",
+        "https://arxiv.org/html/2401.13919",
+        "https://www.espn.com/nba/standings"
+      ]
+    },
+    {
+      "site": "Rotten Tomatoes",
+      "used_by": ["WebBench"],
+      "kind": "live",
+      "category": "media",
+      "asks": [
+        "WebBench read tasks on film and television sites ask for a score, a list of what is showing, or a schedule for a day.",
+        "Write tasks ask for a watch list or a rating, behind an account."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "sort_control",
+        "tabs_within_page",
+        "load_more_button",
+        "near_duplicate_values",
+        "login_wall"
+      ],
+      "hard_because": [
+        "Each card has two percentage scores from different groups of people, and some cards show only one.",
+        "Filters are chips that each open a menu, and the grid grows through a load more button with no page numbers."
+      ],
+      "changes": "The in-cinemas list changes weekly and scores move as reviews come in.",
+      "stand_in": "A grid of titles with two scores each, chip filters that open menus, a sort menu with eight or so orders, and a load more button.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://www.rottentomatoes.com/browse/movies_in_theaters/sort:popular"
+      ]
+    },
+    {
+      "site": "IMDb",
+      "used_by": ["Online-Mind2Web", "WebLINX", "AssistantBench"],
+      "kind": "live",
+      "category": "media",
+      "asks": [
+        "Online-Mind2Web names it in its task sample and WebLINX lists it for looking up entertainment facts.",
+        "AssistantBench joins it with a second site, for example the highest rated title among those a streaming service carries in one country."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "date_range_picker",
+        "units_and_formats",
+        "bot_wall_or_captcha"
+      ],
+      "hard_because": [
+        "The Online-Mind2Web paper gives, as a typical error, an agent applying a year range that starts three years too early. It does not say on which site.",
+        "The advanced search here takes such ranges in its address, and it refused the fetch with a 403."
+      ],
+      "changes": "Ratings and vote counts drift, and what a streaming service carries changes, so joined answers go stale.",
+      "stand_in": "A title search with typed from and to years, a rating range and a vote floor, where an off-by-one range changes the result set.",
+      "seen": "blocked",
+      "sources": [
+        "https://arxiv.org/html/2504.01382",
+        "https://arxiv.org/html/2407.15711",
+        "https://www.imdb.com/search/title/?title_type=feature&release_date=2010-01-01,2012-12-31&genres=sci-fi"
+      ]
+    },
+    {
+      "site": "Yahoo Finance",
+      "used_by": [],
+      "kind": "live",
+      "category": "finance",
+      "asks": [
+        "Not named in any task file read. WebLINX lists a market news site and Online-Mind2Web has a finance and investment domain, so this was visited as the finance data page that answered.",
+        "A task of the usual kind would ask for a closing price on a date or the highest value in a range."
+      ],
+      "patterns": [
+        "date_range_picker",
+        "data_table",
+        "split_or_merged_table",
+        "near_duplicate_values",
+        "tabs_within_page",
+        "units_and_formats",
+        "result_depends_on_location_or_time"
+      ],
+      "hard_because": [
+        "The price table has both a close and an adjusted close column, and dividend events appear as extra rows inside the run of daily rows.",
+        "The default range is the past year counted from today, and the page showed an error banner while still rendering the data."
+      ],
+      "changes": "A new row is added each trading day and adjusted figures are restated after splits and dividends, so even past values can change.",
+      "stand_in": "A daily table with a from and to date control, two similar value columns, and event rows mixed in among the data rows.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2402.05930",
+        "https://finance.yahoo.com/quote/AAPL/history/"
+      ]
+    },
+    {
+      "site": "SmartAsset",
+      "used_by": ["Online-Mind2Web"],
+      "kind": "live",
+      "category": "finance",
+      "asks": [
+        "The Online-Mind2Web sample includes a task here that asks for a tax estimate from one of the site's calculators.",
+        "The person enters income, place and filing status and reads figures from the result."
+      ],
+      "patterns": [
+        "embedded_calculator",
+        "accordion_or_details",
+        "lazy_loaded_content",
+        "sticky_overlays_and_ads",
+        "units_and_formats",
+        "data_table"
+      ],
+      "hard_because": [
+        "The calculator's labels were in the page but every result was an empty placeholder until script runs with inputs.",
+        "The tool sits among offers to be matched with an adviser, and more inputs are under an advanced section."
+      ],
+      "changes": "Tax tables are replaced each year, so the same inputs give a different figure after the yearly update.",
+      "stand_in": "A calculator with a place field, a status selector and a hidden advanced section, which fills a breakdown table from fixed rates.",
+      "seen": "visited",
+      "sources": ["https://arxiv.org/html/2504.01382", "https://smartasset.com/taxes/income-taxes"]
+    },
+    {
+      "site": "GOV.UK",
+      "used_by": [],
+      "kind": "live",
+      "category": "government",
+      "asks": [
+        "Not named in any task file read. It was visited as the government service page that answered, since one used by a benchmark refused the fetch.",
+        "Tasks on pages like it ask whether someone qualifies, what a service costs, how long it takes, or which of several routes applies to a described case."
+      ],
+      "patterns": ["cookie_consent", "multi_step_form", "login_wall", "units_and_formats"],
+      "hard_because": [
+        "The answer depends on conditions. The page gives three routes with different fees and a list of cases that rule out the online one.",
+        "The real form starts behind a start button and a sign-in, so only the reading part could be seen. A cookie banner is the first thing on the page."
+      ],
+      "changes": "Fees and rules are revised a few times a year, so a fee answer has a shelf life of months.",
+      "stand_in": "A service start page with who can use it, a fee per route and exclusions, followed by a multi-page form with validation that can be completed with made-up data.",
+      "seen": "visited",
+      "sources": [
+        "https://www.gov.uk/renew-driving-licence",
+        "https://www.usa.gov/renew-adult-passport"
+      ]
+    },
+    {
+      "site": "Canada.ca",
+      "used_by": ["WebBench"],
+      "kind": "live",
+      "category": "government",
+      "asks": [
+        "WebBench tasks on government sites are read-only in the parts of the file seen. They ask for eligibility rules, guidance or an advisory, found through site search or topic lists.",
+        "The benefits page read for this file links out to an estimator and a finder tool. The other government site named in the part read, the United States social security site, refused the fetch with a 403."
+      ],
+      "patterns": ["embedded_calculator", "login_wall", "bot_wall_or_captcha"],
+      "hard_because": [
+        "The page is a directory of links with near-identical names, so the difficulty is picking the right branch and not operating a control.",
+        "Anything about a person's own claim is behind an account."
+      ],
+      "changes": "The page carries a modified date and temporary measures are added and withdrawn, so a rule read today may be gone next quarter.",
+      "stand_in": "A topic directory three levels deep with similar link names, a most requested box, a date stamp, and one estimator tool.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://www.canada.ca/en/services/benefits/ei.html",
+        "https://www.ssa.gov/"
+      ]
+    },
+    {
+      "site": "NHS Find a dentist",
+      "used_by": ["WebLINX"],
+      "kind": "live",
+      "category": "government",
+      "asks": [
+        "WebLINX lists it under medical booking.",
+        "The first page is a single box for a town or postcode, with a button to use the device's location."
+      ],
+      "patterns": [
+        "location_entry_gate",
+        "browser_permission_prompt",
+        "form_validation_messages",
+        "result_depends_on_location_or_time"
+      ],
+      "hard_because": [
+        "Nothing is shown until a place is entered, and the page offers to use the device's location, which depends on a browser permission.",
+        "The page holds ready-made messages for location being looked up, not found and not allowed."
+      ],
+      "changes": "Which practices take new patients changes week to week.",
+      "stand_in": "A finder that starts with one place field and an optional use my location button, with a clear message for each way it can fail.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2402.05930",
+        "https://www.nhs.uk/service-search/find-a-dentist"
+      ]
+    },
+    {
+      "site": "Hacker News",
+      "used_by": ["WebLINX"],
+      "kind": "live",
+      "category": "forum",
+      "asks": [
+        "WebLINX lists it under discussion platforms.",
+        "A task of the usual kind would ask for the points, author or comment count of an item at some rank."
+      ],
+      "patterns": ["pagination", "relative_timestamps", "login_wall"],
+      "hard_because": [
+        "The page is simple, thirty rows and a more link, but every value on it is in motion and age is only given as hours ago.",
+        "The search box is at the very bottom, below the footer links."
+      ],
+      "changes": "Rank, points and comment counts change by the minute, so nothing read from the front page can be checked later.",
+      "stand_in": "A ranked list of thirty items a page with points, author, age and comment count, frozen so that the item at each rank is always the same.",
+      "seen": "visited",
+      "sources": ["https://arxiv.org/html/2402.05930", "https://news.ycombinator.com/"]
+    },
+    {
+      "site": "Discourse Meta",
+      "used_by": ["WebLINX"],
+      "kind": "live",
+      "category": "forum",
+      "asks": [
+        "WebLINX lists the forum software under discussion platforms.",
+        "A task of the usual kind asks for a topic in a category or with a tag, and for its reply count or last activity."
+      ],
+      "patterns": ["pagination", "data_table", "lazy_loaded_content"],
+      "hard_because": [
+        "A plain fetch got a paged topic list with a next link and none of the tabs or filter controls, which suggests it was served a simpler page than a browser gets.",
+        "Category and tags have no column headers of their own."
+      ],
+      "changes": "Topics are bumped by each reply, so order and counts change all day.",
+      "stand_in": "A topic list with replies, views and activity columns, category and tag labels, and the same content whether or not script runs.",
+      "seen": "visited",
+      "sources": ["https://arxiv.org/html/2402.05930", "https://meta.discourse.org/latest"]
+    },
+    {
+      "site": "Reddit",
+      "used_by": ["WebLINX", "WebBench"],
+      "kind": "live",
+      "category": "forum",
+      "asks": [
+        "WebBench asks to read discussions and, in write tasks, to post, comment or report content, behind an account.",
+        "WebArena does not use the live site. It hosts a look-alike forum, described in its own entry."
+      ],
+      "patterns": ["login_wall", "bot_wall_or_captcha"],
+      "hard_because": [
+        "The old-style listing refused the fetch.",
+        "Write tasks need a real account and leave real posts behind."
+      ],
+      "changes": "Votes and order change by the minute and posts are removed by moderators.",
+      "stand_in": "Covered by the forum stand-in under the Postmill entry.",
+      "seen": "blocked",
+      "sources": [
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://old.reddit.com/r/AskHistorians/top/?t=month"
+      ]
+    },
+    {
+      "site": "Stack Overflow",
+      "used_by": ["WebBench", "WebLINX"],
+      "kind": "live",
+      "category": "forum",
+      "asks": [
+        "WebBench asks to find posts about an error and, in write tasks, to post a question with code, an answer or an edit.",
+        "WebLINX lists the wider network of the same kind under forums for looking things up."
+      ],
+      "patterns": ["login_wall", "bot_wall_or_captcha", "rich_text_editor", "copyable_code_or_ids"],
+      "hard_because": [
+        "The tagged question list refused the fetch.",
+        "Its write tasks need an account and ask for code inside the post."
+      ],
+      "changes": "Not seen. Votes and answers on such sites accumulate over time.",
+      "stand_in": "A question list with tabs for newest and votes, and a post form whose body is a formatted editor with a code block control.",
+      "seen": "blocked",
+      "sources": [
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://arxiv.org/html/2402.05930",
+        "https://stackoverflow.com/questions/tagged/playwright?tab=votes"
+      ]
+    },
+    {
+      "site": "Craigslist",
+      "used_by": ["WebBench"],
+      "kind": "live",
+      "category": "other",
+      "asks": [
+        "WebBench asks to browse listings by category and city, and in write tasks to post a listing in one of several sections or save favourites.",
+        "VisualWebArena does not use it. It hosts its own classifieds site, described in its own entry."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "lazy_loaded_content",
+        "units_and_formats",
+        "result_depends_on_location_or_time",
+        "login_wall"
+      ],
+      "hard_because": [
+        "A search returned 348 rows as plain text with title, price and place, but no filters, sort, dates or paging in the text.",
+        "Place is free text, with entries such as a district plus a note about delivery, so narrowing by area cannot rely on it."
+      ],
+      "changes": "Listings expire within weeks, so any particular item a task names will be gone.",
+      "stand_in": "A classifieds list with free-text places, price and condition filters, and a posting form.",
+      "seen": "visited",
+      "sources": [
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://www.craigslist.org/search/area/sfbay?cat=bia&query=road%20bike"
+      ]
+    },
+    {
+      "site": "Eventbrite",
+      "used_by": ["WebLINX"],
+      "kind": "live",
+      "category": "other",
+      "asks": [
+        "WebLINX lists it under social event booking.",
+        "A category page for one city was read for this file."
+      ],
+      "patterns": [
+        "combobox_typeahead",
+        "faceted_filters",
+        "date_range_picker",
+        "lazy_loaded_content",
+        "result_depends_on_location_or_time"
+      ],
+      "hard_because": [
+        "Dates are offered as preset links such as today, this weekend and next month, which only mean something relative to the day of the visit.",
+        "The event cards themselves were missing from the fetched page, and the location field is described as an autocomplete."
+      ],
+      "changes": "Every event passes, so a task naming one is dead within weeks.",
+      "stand_in": "An events list with preset date links and a calendar, bound to a frozen today, with a typeahead city field.",
+      "seen": "visited",
+      "sources": [
+        "https://arxiv.org/html/2402.05930",
+        "https://www.eventbrite.com/d/ny--new-york/music--events/"
+      ]
+    },
+    {
+      "site": "Redfin",
+      "used_by": ["Mind2Web", "WebBench"],
+      "kind": "live",
+      "category": "other",
+      "asks": [
+        "Tasks ask for homes in a place by bedrooms, price and type, for an estimate of a property's value, for an agent, or for rental market figures.",
+        "REAL copies a similar site as Zilloft for browse and save tasks."
+      ],
+      "patterns": [
+        "map_canvas",
+        "faceted_filters",
+        "bot_wall_or_captcha",
+        "price_or_stock_changes"
+      ],
+      "hard_because": [
+        "The city page answered a plain fetch with a 405, and a second property site answered with a 403.",
+        "WebBench tasks on property sites mention a map view, price filters and a rent calculator."
+      ],
+      "changes": "Homes sell and prices are cut, so any listing a task depends on disappears.",
+      "stand_in": "A property list with a map view, price and room filters, and a detail page with a value estimate.",
+      "seen": "blocked",
+      "sources": [
+        "https://arxiv.org/html/2504.01382",
+        "https://raw.githubusercontent.com/Halluminate/WebBench/main/webbenchfinal.csv",
+        "https://www.redfin.com/city/30749/NY/New-York",
+        "https://www.zillow.com/homes/Austin,-TX_rb/"
+      ]
+    },
+    {
+      "site": "Open web, no fixed site",
+      "used_by": ["AssistantBench", "Mind2Web 2"],
+      "kind": "live",
+      "category": "other",
+      "asks": [
+        "Tasks give a question and no starting site. The person searches, visits several sites and combines what they find, for example comparing schedules of nearby businesses or checking items against a list of requirements.",
+        "AssistantBench wants a short closed answer. Mind2Web 2 wants a written answer where each claim points to the page it came from.",
+        "In a sample of Mind2Web 2 tasks people took about 18 minutes each and visited about 8 sites and 110 pages."
+      ],
+      "patterns": [
+        "cross_site_carry",
+        "result_depends_on_location_or_time",
+        "units_and_formats",
+        "long_page_large_dom",
+        "bot_wall_or_captcha"
+      ],
+      "hard_because": [
+        "The work is mostly planning and keeping track of facts across sites. AssistantBench reports that most agent errors were giving no answer after a wrong path or a loop.",
+        "Mind2Web 2 reports answers that are incomplete, break a stated condition, or cite pages that do not support them."
+      ],
+      "changes": "AssistantBench kept only tasks whose answers are fixed by a date, stable for years or slow to change. Mind2Web 2 accepts changing answers and judges them against the pages cited.",
+      "stand_in": "A small web of our own, several sites that link to each other and partly disagree, so that one task needs facts from three of them.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2407.15711",
+        "https://assistantbench.github.io/",
+        "https://arxiv.org/html/2506.21506",
+        "https://osu-nlp-group.github.io/Mind2Web-2/"
+      ]
+    },
+    {
+      "site": "Mind2Web recorded pages",
+      "used_by": ["Mind2Web", "Online-Mind2Web"],
+      "kind": "recorded",
+      "category": "other",
+      "asks": [
+        "Mind2Web recorded people doing over two thousand tasks on 137 real sites, in groups such as airlines, car hire, hotels, restaurants, fashion, department stores, films, music, sports and events. Tasks ask to search flights, hire a car, find a film by genre and year, book an appointment, look up an order.",
+        "Each step is a click, a typed value or a selection, about seven actions a task on pages of over a thousand elements.",
+        "Online-Mind2Web reran a sample on the live sites, found about half no longer valid, and kept 300 tasks on 136 sites."
+      ],
+      "patterns": [
+        "hover_menu",
+        "date_range_picker",
+        "faceted_filters",
+        "sort_control",
+        "long_page_large_dom",
+        "bot_wall_or_captcha",
+        "slider"
+      ],
+      "hard_because": [
+        "A recording has one right next step, while the live site may allow several, so recorded scoring punishes valid routes.",
+        "On the live rerun, most errors of the strongest agent were in filtering and sorting, and in number and time conditions."
+      ],
+      "changes": "Sites were redesigned, features removed and human checks added, which made about 47 percent of a sample of recorded tasks unusable within two years.",
+      "stand_in": "Tasks with one checkable end state and several valid routes to it, on pages with a thousand or more elements.",
+      "seen": "read about",
+      "sources": [
+        "https://osu-nlp-group.github.io/Mind2Web/",
+        "https://github.com/OSU-NLP-Group/Mind2Web",
+        "https://arxiv.org/html/2504.01382",
+        "https://huggingface.co/datasets/osunlp/Online-Mind2Web"
+      ]
+    },
+    {
+      "site": "WebLINX recorded sessions",
+      "used_by": ["WebLINX"],
+      "kind": "recorded",
+      "category": "other",
+      "asks": [
+        "About 2,300 recorded sessions on 155 sites in which one person gives instructions in chat and another drives the browser, about 43 turns each.",
+        "Sites fall into eight groups: AI tools, booking, composing, looking up information, productivity, shopping, social, and summarising. Work includes writing mail and notes, filling sheets and boards, booking tables and trips, and summarising articles.",
+        "The request changes during the session, so there is no single goal stated at the start."
+      ],
+      "patterns": [
+        "chat_thread",
+        "rich_text_editor",
+        "hover_menu",
+        "new_tab_links",
+        "cross_site_carry",
+        "login_wall",
+        "long_page_large_dom",
+        "copyable_code_or_ids"
+      ],
+      "hard_because": [
+        "Copying appears in about two thirds of sessions and tab switches in about a third, so the work spans tabs and sites.",
+        "Many of the sites are signed-in tools such as mail, documents and task boards, which cannot be replayed live without accounts."
+      ],
+      "changes": "Being recordings, the pages never change, and for the same reason they cannot show whether a tool works on today's version of a site.",
+      "stand_in": "Tasks delivered as a short chain of follow-up instructions, on our own mail, notes and board pages, with copying between two tabs.",
+      "seen": "read about",
+      "sources": ["https://arxiv.org/html/2402.05930", "https://mcgill-nlp.github.io/weblinx/"]
+    },
+    {
+      "site": "OneStopShop (Magento storefront)",
+      "used_by": ["WebArena", "VisualWebArena", "WebChoreArena"],
+      "kind": "self-hosted app",
+      "category": "shopping",
+      "asks": [
+        "Tasks are done as a signed-in customer of a shop with about 90 thousand products. They ask about the customer's own orders, such as how much was spent in a period or the state of the last order.",
+        "They ask to find reviewers who mention a fault, to change an address, or to leave a rating on something bought before.",
+        "WebChoreArena adds chores over many pages, such as collecting or totalling values across a long order history or many reviews."
+      ],
+      "patterns": [
+        "data_table",
+        "pagination",
+        "count_across_pages",
+        "login_wall",
+        "units_and_formats"
+      ],
+      "hard_because": [
+        "Answers come from adding up or scanning many rows of account history and reviews.",
+        "Some tasks have no answer by design, and the right response is to say so."
+      ],
+      "changes": "Nothing changes between runs. The site is reset from an image, which is why exact answers and state checks are possible.",
+      "stand_in": "A signed-in shop account with a long order history, paged reviews and an address book, reset to the same state before each task.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2307.13854",
+        "https://raw.githubusercontent.com/web-arena-x/webarena/main/config_files/test.raw.json",
+        "https://arxiv.org/html/2506.01952"
+      ]
+    },
+    {
+      "site": "Magento admin panel",
+      "used_by": ["WebArena", "WebChoreArena"],
+      "kind": "self-hosted app",
+      "category": "admin",
+      "asks": [
+        "Tasks are done as the shop's manager. Read tasks ask for best sellers in a period, counts of reviews by state or wording, top customers, invoice totals or top search terms.",
+        "Write tasks ask to edit an order's address, rewrite a product description, or add colour and size variants to a product."
+      ],
+      "patterns": [
+        "data_table",
+        "date_range_picker",
+        "sort_control",
+        "count_across_pages",
+        "login_wall",
+        "units_and_formats"
+      ],
+      "hard_because": [
+        "The right figure is in a report set to a period. The WebArena paper notes an agent answering from the home page's best-seller box when the task needed the sales report.",
+        "WebChoreArena adds tasks that total or compare many rows, and reports counting and calculation slips there."
+      ],
+      "changes": "Fixed sample data, reset between runs.",
+      "stand_in": "A back office with report grids that take a date range, a home page summary that is not the answer, and a product form with variants.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2307.13854",
+        "https://raw.githubusercontent.com/web-arena-x/webarena/main/config_files/test.raw.json",
+        "https://arxiv.org/html/2506.01952"
+      ]
+    },
+    {
+      "site": "Postmill forum",
+      "used_by": ["WebArena", "VisualWebArena", "WebChoreArena"],
+      "kind": "self-hosted app",
+      "category": "forum",
+      "asks": [
+        "A self-hosted forum in the style of a large link-sharing site, filled with about 127 thousand posts in 95 forums. Read tasks ask to count comments with more down votes than up votes, or to pull names and links out of the top posts of a forum.",
+        "Write tasks ask to create a forum with a description and sidebar, subscribe to a thread, or post a question in whichever forum fits the subject.",
+        "VisualWebArena adds tasks where the post to find is identified by what its picture shows."
+      ],
+      "patterns": [
+        "sort_control",
+        "pagination",
+        "load_more_button",
+        "count_across_pages",
+        "image_only_information",
+        "login_wall"
+      ],
+      "hard_because": [
+        "Counting and collecting across long comment threads is where agents slip. WebChoreArena reports miscounts from repeated use of a more control.",
+        "Choosing the right forum for a post is a judgement the page does not make for you."
+      ],
+      "changes": "Fixed data, reset between runs.",
+      "stand_in": "A forum with voted comments, several sort orders, a more control on long threads, pictures in posts, and forms to create a forum and a post.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2307.13854",
+        "https://raw.githubusercontent.com/web-arena-x/webarena/main/config_files/test.raw.json",
+        "https://arxiv.org/html/2401.13649",
+        "https://raddle.me/"
+      ]
+    },
+    {
+      "site": "GitLab",
+      "used_by": ["WebArena", "WebChoreArena", "TheAgentCompany"],
+      "kind": "self-hosted app",
+      "category": "code",
+      "asks": [
+        "Read tasks ask to open a to-do list, list a project's open issues, or filter issues by label, and are checked by the address reached.",
+        "Write tasks ask to create a repository with a starting file, add files and folders, invite a member with a role, set a milestone with dates, or follow users.",
+        "TheAgentCompany uses it as the company's code host and wiki inside longer jobs that also need chat and files."
+      ],
+      "patterns": [
+        "faceted_filters",
+        "date_range_picker",
+        "script_only_shell",
+        "copyable_code_or_ids",
+        "cross_site_carry",
+        "count_across_pages",
+        "login_wall"
+      ],
+      "hard_because": [
+        "Read tasks are checked by the address reached, so a filter has to be applied in the way that produces it.",
+        "Some write tasks carry content in from the forum or the encyclopedia and put it into a file, and WebChoreArena reports miscounted commits.",
+        "The public explore page returned only a title to a plain fetch, since its lists are drawn by script."
+      ],
+      "changes": "The self-hosted copy is fixed at about 300 repositories and a thousand accounts, reset between runs. The public site was only used here to look at the page shell.",
+      "stand_in": "A project host with a filtered issue list whose state shows in the address, a way to add files, a member invite with roles, and a milestone form with two dates.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2307.13854",
+        "https://raw.githubusercontent.com/web-arena-x/webarena/main/config_files/test.raw.json",
+        "https://arxiv.org/html/2412.14161",
+        "https://gitlab.com/explore/projects?sort=stars_desc"
+      ]
+    },
+    {
+      "site": "Classifieds (OSClass)",
+      "used_by": ["VisualWebArena"],
+      "kind": "self-hosted app",
+      "category": "other",
+      "asks": [
+        "A self-hosted classifieds site with about 66 thousand listings. Tasks ask for the cheapest, newest or dearest listing with given attributes, or for the links of the most recent few that meet several conditions.",
+        "Many give a picture and ask for the listing that matches it, or ask about something only visible in a listing's photo.",
+        "Write tasks ask to comment with an offer worked out from the asking price, to edit or delete one's own listing, or to post a new one with an uploaded image."
+      ],
+      "patterns": [
+        "image_only_information",
+        "faceted_filters",
+        "pagination",
+        "view_mode_toggle",
+        "file_upload",
+        "count_across_pages",
+        "units_and_formats",
+        "cross_site_carry"
+      ],
+      "hard_because": [
+        "About a quarter of the benchmark's tasks come with an input image, and the deciding fact is often in a photo and not in text.",
+        "Checks include an exact listing address, the text of the resulting page, and a comparison of the uploaded picture."
+      ],
+      "changes": "Fixed data with a reset token, so listings never expire.",
+      "stand_in": "Listings with photos that carry facts the text does not, a category and price search with a gallery view, a comment form, and a posting form with an image field.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2401.13649",
+        "https://raw.githubusercontent.com/web-arena-x/visualwebarena/main/config_files/vwa/test_classifieds.raw.json"
+      ]
+    },
+    {
+      "site": "ServiceNow",
+      "used_by": ["WorkArena", "WorkArena++"],
+      "kind": "self-hosted app",
+      "category": "work software",
+      "asks": [
+        "WorkArena has 33 small task types: filter a list by one to five conditions, sort it by up to three columns, fill a record form with up to 26 fields, order a catalogue item with options, find an answer in the knowledge base, go to an application through the main menu, read a value from a chart.",
+        "WorkArena++ chains these into 682 office jobs, such as reading stock from a dashboard and reordering the lowest item, or following a policy found in the knowledge base to handle a ticket.",
+        "Some jobs cannot be done, and the right result is to say why."
+      ],
+      "patterns": [
+        "condition_builder",
+        "data_table",
+        "sort_control",
+        "multi_step_form",
+        "dynamic_form_fields",
+        "form_validation_messages",
+        "nested_iframes",
+        "shadow_dom_components",
+        "context_menu",
+        "chart_reading",
+        "cart_and_checkout",
+        "long_page_large_dom",
+        "tabs_within_page",
+        "accordion_or_details"
+      ],
+      "hard_because": [
+        "The paper reports pages of 40 thousand to 500 thousand tokens of HTML, with nested frames, shadow roots and menus that open on right click.",
+        "No model in the first study filtered a list correctly even once. The filter is a row-by-row builder whose operator and value controls change with the field chosen.",
+        "Form fields become required or hidden depending on other fields."
+      ],
+      "changes": "Each task instance seeds its own records and checks the database afterwards, so the vendor's release is the only thing that changes.",
+      "stand_in": "A records app with a condition-row filter builder, multi-column sort, a long form with dependent fields, an order form, and a dashboard chart, with content inside a frame and custom elements.",
+      "seen": "read about",
+      "sources": [
+        "https://github.com/ServiceNow/WorkArena",
+        "https://arxiv.org/html/2403.07718",
+        "https://arxiv.org/html/2407.05291",
+        "https://www.servicenow.com/docs/bundle/zurich-platform-user-interface/page/use/common-ui-elements/concept/c_ConditionBuilder.html"
+      ]
+    },
+    {
+      "site": "TheAgentCompany intranet (ownCloud, Plane, Rocket.Chat)",
+      "used_by": ["TheAgentCompany"],
+      "kind": "self-hosted app",
+      "category": "work software",
+      "asks": [
+        "175 jobs in a made-up company, spread over engineering, project management, people, finance, data and office work. A file store holds documents, a tracker holds issues and sprints, and a chat app reaches colleagues played by a model.",
+        "A job combines these, for example working with a document from the file store, and asking a colleague in chat for a fact the task leaves out.",
+        "Each job is scored by checkpoints, so part credit is given for getting part of the way."
+      ],
+      "patterns": [
+        "office_document_editor",
+        "chat_thread",
+        "modal_dialog",
+        "login_wall",
+        "cross_site_carry"
+      ],
+      "hard_because": [
+        "The paper reports a welcome popup in the file store stopping a text-based agent, and in-browser office documents being especially hard to operate.",
+        "Agents ended chats too early and did not follow up with the person they were pointed to."
+      ],
+      "changes": "Services start from saved data each run. The colleagues are model-driven, so their wording varies between runs.",
+      "stand_in": "A file list with a first-visit popup, an in-page sheet editor, an issue tracker, and a chat thread that answers a question with a fixed fact.",
+      "seen": "read about",
+      "sources": [
+        "https://github.com/TheAgentCompany/TheAgentCompany",
+        "https://arxiv.org/html/2412.14161"
+      ]
+    },
+    {
+      "site": "Omnizon (shop replica)",
+      "used_by": ["REAL"],
+      "kind": "replica",
+      "category": "shopping",
+      "asks": [
+        "A hand-built copy of a large shop with invented data. Tasks ask to find and buy an item that meets a description, or to report a fact about a product.",
+        "Some tasks need both a correct change of state and a correct reported answer."
+      ],
+      "patterns": ["faceted_filters", "cart_and_checkout", "multi_step_form"],
+      "hard_because": [
+        "An action task passes only if the browser's stored state shows every expected change exactly.",
+        "The replica's address answered the fetch with a 451, so its pages were not seen."
+      ],
+      "changes": "Data and the site's clock are fixed, and a set response delay is added, so runs repeat exactly.",
+      "stand_in": "A shop whose checkout can be completed with made-up details and whose final order can be read back from stored state.",
+      "seen": "blocked",
+      "sources": [
+        "https://arxiv.org/html/2504.11543",
+        "https://github.com/agi-inc/agisdk",
+        "https://www.realevals.xyz/",
+        "https://evals-omnizon.vercel.app/"
+      ]
+    },
+    {
+      "site": "FlyUnified (airline replica)",
+      "used_by": ["REAL"],
+      "kind": "replica",
+      "category": "travel",
+      "asks": [
+        "A copy of an airline's booking site. Tasks ask to book a flight to a description, or to report a fact without booking.",
+        "The paper lists calendars, multi-step workflows and payment among the things its replicas cover."
+      ],
+      "patterns": ["date_range_picker", "calendar_grid", "multi_step_form", "cart_and_checkout"],
+      "hard_because": [
+        "A booking runs over several screens and is checked only at the end, against the stored state.",
+        "The live airline site it copies did not answer the fetch within the time limit, and the replica was not fetched."
+      ],
+      "changes": "The date range is locked, so a search for a given day always returns the same flights.",
+      "stand_in": "A booking flow of search, pick, passenger form and payment over a fixed timetable and a frozen clock.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2504.11543",
+        "https://github.com/agi-inc/agisdk",
+        "https://www.united.com/en/us"
+      ]
+    },
+    {
+      "site": "DashDish (food delivery replica)",
+      "used_by": ["REAL"],
+      "kind": "replica",
+      "category": "food",
+      "asks": [
+        "A copy of a food delivery site. Tasks ask to order a meal that meets a description.",
+        "WebLINX records sessions on several live delivery sites of the same kind."
+      ],
+      "patterns": ["cart_and_checkout", "multi_step_form"],
+      "hard_because": [
+        "The order has to be carried through cart and payment, and the check reads the stored order.",
+        "The live site it copies refused the fetch with a 403, and the replica was not fetched."
+      ],
+      "changes": "Menus and prices are fixed in the replica.",
+      "stand_in": "A menu with dishes that take options, a cart with fees, and a checkout that ends in a readable order.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2504.11543",
+        "https://github.com/agi-inc/agisdk",
+        "https://arxiv.org/html/2402.05930",
+        "https://www.doordash.com/"
+      ]
+    },
+    {
+      "site": "GoMail (mail replica)",
+      "used_by": ["REAL"],
+      "kind": "replica",
+      "category": "work software",
+      "asks": [
+        "A copy of a web mail client, already signed in. Tasks ask to write and send a message, or to find a message and report something from it.",
+        "WebLINX records the same kind of work on six live mail services."
+      ],
+      "patterns": ["login_wall"],
+      "hard_because": [
+        "The task ends in a sent message that is compared with the expected one exactly, through the browser's stored state.",
+        "Live mail needs an account, which the rules for this file did not allow, so only the description of the replica was read."
+      ],
+      "changes": "The inbox is fixed, and the stored state is read after the run.",
+      "stand_in": "A mail page with a message list, a compose window with recipients, subject and a formatted body, and a sent folder that can be checked.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2504.11543",
+        "https://github.com/agi-inc/agisdk",
+        "https://arxiv.org/html/2402.05930"
+      ]
+    },
+    {
+      "site": "GoCalendar (calendar replica)",
+      "used_by": ["REAL"],
+      "kind": "replica",
+      "category": "work software",
+      "asks": [
+        "A copy of a web calendar. Tasks ask to schedule a meeting with given details, or to report something about what is already there.",
+        "REAL also includes cases where the right response is to change nothing."
+      ],
+      "patterns": ["calendar_grid", "date_range_picker", "result_depends_on_location_or_time"],
+      "hard_because": [
+        "Relative dates in a task only make sense against the replica's pinned clock.",
+        "The replica was not fetched, so its controls are not described here."
+      ],
+      "changes": "The clock and the existing events are fixed, so relative dates in a task always resolve the same way.",
+      "stand_in": "A week grid with existing events, a create form with date, time and guest fields, and a pinned today.",
+      "seen": "read about",
+      "sources": [
+        "https://arxiv.org/html/2504.11543",
+        "https://github.com/agi-inc/agisdk",
+        "https://www.realevals.xyz/"
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "key": "search_box_with_suggestions",
+      "name": "Search box, often with suggestions",
+      "seen_in": ["IKEA", "Hostelworld", "Google Search", "OpenStreetMap"],
+      "breaks_tools_because": "Typing opens a list that can take focus or change what Enter does, and a tool that types and submits at once may send a suggestion and not the text it meant."
+    },
+    {
+      "key": "faceted_filters",
+      "name": "Faceted filters",
+      "seen_in": [
+        "Amazon",
+        "Target",
+        "Best Buy",
+        "Steam store",
+        "Booking.com",
+        "Airbnb",
+        "Hostelworld",
+        "Google Flights",
+        "FlightAware",
+        "GitHub",
+        "Hugging Face",
+        "arXiv",
+        "Coursera",
+        "UC Berkeley class search",
+        "Rotten Tomatoes",
+        "IMDb",
+        "Craigslist",
+        "Eventbrite",
+        "Redfin",
+        "Mind2Web recorded pages",
+        "GitLab",
+        "Classifieds (OSClass)",
+        "Omnizon (shop replica)"
+      ],
+      "breaks_tools_because": "Each filter reloads or redraws the list, options are often hidden until a group is opened, and an agent can believe a filter is on when it is not. Online-Mind2Web puts filtering and sorting behind more than half of its strongest agent's errors."
+    },
+    {
+      "key": "sort_control",
+      "name": "Sort control",
+      "seen_in": [
+        "Amazon",
+        "Target",
+        "Steam store",
+        "Booking.com",
+        "Google Flights",
+        "GitHub",
+        "Hugging Face",
+        "Wikipedia",
+        "Coursera",
+        "ESPN",
+        "Rotten Tomatoes",
+        "Mind2Web recorded pages",
+        "Magento admin panel",
+        "Postmill forum",
+        "ServiceNow"
+      ],
+      "breaks_tools_because": "Agents skip the sort and still claim the cheapest or newest. The control is often a custom menu and not a native select, so setting its value needs two clicks and a wait."
+    },
+    {
+      "key": "pagination",
+      "name": "Numbered pages",
+      "seen_in": [
+        "Target",
+        "Steam store",
+        "Hostelworld",
+        "GitHub",
+        "Hugging Face",
+        "arXiv",
+        "UC Berkeley class search",
+        "Hacker News",
+        "Discourse Meta",
+        "OneStopShop (Magento storefront)",
+        "Postmill forum",
+        "Classifieds (OSClass)"
+      ],
+      "breaks_tools_because": "The answer may be on a later page, and tools stop at the first. Page size differs by site, so counts need either every page or a larger page size."
+    },
+    {
+      "key": "infinite_scroll",
+      "name": "Scroll to load more",
+      "seen_in": ["Steam store"],
+      "breaks_tools_because": "Rows only exist after scrolling, there is no end marker to wait for, and a snapshot taken once sees a fraction of the list."
+    },
+    {
+      "key": "load_more_button",
+      "name": "Load more button",
+      "seen_in": ["Al Jazeera", "Rotten Tomatoes", "Postmill forum"],
+      "breaks_tools_because": "The list has no page numbers, so the tool cannot tell how much is left, and repeated clicks while counting is where WebChoreArena reports miscounts."
+    },
+    {
+      "key": "date_range_picker",
+      "name": "Date range entry",
+      "seen_in": [
+        "Booking.com",
+        "Airbnb",
+        "Hostelworld",
+        "Google Flights",
+        "arXiv",
+        "IMDb",
+        "Yahoo Finance",
+        "Eventbrite",
+        "Mind2Web recorded pages",
+        "Magento admin panel",
+        "GitLab",
+        "FlyUnified (airline replica)",
+        "GoCalendar (calendar replica)"
+      ],
+      "breaks_tools_because": "Two linked dates, shown as a popup, typed fields or preset links such as this weekend. Typing is often ignored, past dates are refused, and a wrong start year changes the whole result set."
+    },
+    {
+      "key": "calendar_grid",
+      "name": "Calendar grid",
+      "seen_in": [
+        "Booking.com",
+        "Google Flights",
+        "FlyUnified (airline replica)",
+        "GoCalendar (calendar replica)"
+      ],
+      "breaks_tools_because": "Days are unlabeled cells in a month grid that must be paged to the right month, and the WebVoyager paper names this widget as a cause of failure for agents that do not see the page."
+    },
+    {
+      "key": "combobox_typeahead",
+      "name": "Typeahead field",
+      "seen_in": ["Eventbrite"],
+      "breaks_tools_because": "The typed text is not accepted until one of the offered options is picked, and the options arrive after a delay."
+    },
+    {
+      "key": "multi_step_form",
+      "name": "Form over several screens",
+      "seen_in": [
+        "GOV.UK",
+        "ServiceNow",
+        "Omnizon (shop replica)",
+        "FlyUnified (airline replica)",
+        "DashDish (food delivery replica)"
+      ],
+      "breaks_tools_because": "An early mistake is carried to the end, progress is lost on a wrong back step, and the task is only done when the last screen confirms."
+    },
+    {
+      "key": "form_validation_messages",
+      "name": "Form validation messages",
+      "seen_in": ["NHS Find a dentist", "ServiceNow"],
+      "breaks_tools_because": "A submit that fails leaves the page looking almost the same, so a tool that does not read the message believes the form went through."
+    },
+    {
+      "key": "dynamic_form_fields",
+      "name": "Fields that appear, repeat or become required",
+      "seen_in": ["arXiv", "ServiceNow"],
+      "breaks_tools_because": "The form seen at the start is not the form that has to be filled, since choosing one value adds, hides or requires others, or a control adds another row."
+    },
+    {
+      "key": "condition_builder",
+      "name": "Row-by-row filter builder",
+      "seen_in": ["ServiceNow"],
+      "breaks_tools_because": "Each condition is a field, an operator and a value whose controls change with the field, plus and/or buttons. No model in the first WorkArena study built one correctly."
+    },
+    {
+      "key": "login_wall",
+      "name": "Sign-in required",
+      "seen_in": [
+        "Amazon",
+        "Best Buy",
+        "Airbnb",
+        "Allrecipes",
+        "GitHub",
+        "Coursera",
+        "Rotten Tomatoes",
+        "GOV.UK",
+        "Canada.ca",
+        "Hacker News",
+        "Reddit",
+        "Stack Overflow",
+        "Craigslist",
+        "WebLINX recorded sessions",
+        "OneStopShop (Magento storefront)",
+        "Magento admin panel",
+        "Postmill forum",
+        "GitLab",
+        "TheAgentCompany intranet (ownCloud, Plane, Rocket.Chat)",
+        "GoMail (mail replica)"
+      ],
+      "breaks_tools_because": "Every write task and many read tasks on live sites stop here. WebBench names sign-in and second-factor steps among its main causes of failure."
+    },
+    {
+      "key": "cookie_consent",
+      "name": "Cookie or consent banner",
+      "seen_in": ["GOV.UK"],
+      "breaks_tools_because": "It covers the controls or the whole page until answered, and its buttons differ on every site."
+    },
+    {
+      "key": "bot_wall_or_captcha",
+      "name": "Human check or refusal of automated visits",
+      "seen_in": [
+        "Amazon",
+        "Walmart",
+        "Booking.com",
+        "FlightAware",
+        "Allrecipes",
+        "Cambridge Dictionary",
+        "Wikipedia",
+        "BBC News",
+        "IMDb",
+        "Canada.ca",
+        "Reddit",
+        "Stack Overflow",
+        "Redfin",
+        "Open web, no fixed site",
+        "Mind2Web recorded pages"
+      ],
+      "breaks_tools_because": "The page is replaced by a challenge, an error code or nothing, and a tool may report what it expected to see. More than half of the roughly eighty live pages tried for this file refused, timed out or came back empty to a plain fetch."
+    },
+    {
+      "key": "region_or_locale_gate",
+      "name": "Country or language splash",
+      "seen_in": ["Best Buy"],
+      "breaks_tools_because": "The address asked for is answered with a chooser, and the real page only comes after a choice that also sets currency and catalogue."
+    },
+    {
+      "key": "location_entry_gate",
+      "name": "Postcode or address needed first",
+      "seen_in": ["IKEA", "NHS Find a dentist"],
+      "breaks_tools_because": "Nothing useful is shown until a place is given, and the place then changes stock, price or which providers are listed."
+    },
+    {
+      "key": "browser_permission_prompt",
+      "name": "Browser permission prompt",
+      "seen_in": ["NHS Find a dentist"],
+      "breaks_tools_because": "A use my location button raises a prompt that is part of the browser and not the page, so page-level tools cannot see or answer it."
+    },
+    {
+      "key": "modal_dialog",
+      "name": "Dialog over the page",
+      "seen_in": ["Airbnb", "Coursera", "TheAgentCompany intranet (ownCloud, Plane, Rocket.Chat)"],
+      "breaks_tools_because": "Clicks on the page behind are swallowed. TheAgentCompany reports a first-visit popup stopping an agent outright."
+    },
+    {
+      "key": "hover_menu",
+      "name": "Menu that opens on hover",
+      "seen_in": ["Mind2Web recorded pages", "WebLINX recorded sessions"],
+      "breaks_tools_because": "The items do not exist or are not visible until the pointer rests on the parent, and a click-only tool never opens it. Recorded sets contain hover as its own action."
+    },
+    {
+      "key": "context_menu",
+      "name": "Right-click menu",
+      "seen_in": ["ServiceNow"],
+      "breaks_tools_because": "Actions are reachable only through a menu built at the moment of the right click, which few tools send."
+    },
+    {
+      "key": "tabs_within_page",
+      "name": "Tabs inside a page",
+      "seen_in": [
+        "Kelley Blue Book",
+        "GitHub",
+        "Hugging Face",
+        "ESPN",
+        "Rotten Tomatoes",
+        "Yahoo Finance",
+        "ServiceNow"
+      ],
+      "breaks_tools_because": "The value asked for is under a tab that is not selected, and the WorkArena++ authors list not looking in hidden sections among common failures."
+    },
+    {
+      "key": "accordion_or_details",
+      "name": "Sections that open on click",
+      "seen_in": [
+        "Apple store",
+        "Al Jazeera",
+        "UC Berkeley class search",
+        "SmartAsset",
+        "ServiceNow"
+      ],
+      "breaks_tools_because": "Closed sections are missing from a text snapshot or present but hidden, so a tool either cannot find the text or reads text a person could not see."
+    },
+    {
+      "key": "carousel",
+      "name": "Carousel",
+      "seen_in": ["Airbnb"],
+      "breaks_tools_because": "Only a few items are shown and the rest need arrow clicks, and its own page counter can be mistaken for the paging of the result list."
+    },
+    {
+      "key": "view_mode_toggle",
+      "name": "List, gallery or map switch",
+      "seen_in": ["Hostelworld", "UC Berkeley class search", "Classifieds (OSClass)"],
+      "breaks_tools_because": "The same results have different fields in each view, so a value present in one view is absent in the one the tool happens to be in."
+    },
+    {
+      "key": "data_table",
+      "name": "Data table",
+      "seen_in": [
+        "Kelley Blue Book",
+        "Wikipedia",
+        "ESPN",
+        "Yahoo Finance",
+        "SmartAsset",
+        "Discourse Meta",
+        "OneStopShop (Magento storefront)",
+        "Magento admin panel",
+        "ServiceNow"
+      ],
+      "breaks_tools_because": "The answer is a cell found by row and column, and flattened text loses which header a number belongs to."
+    },
+    {
+      "key": "split_or_merged_table",
+      "name": "Table split in two, or with merged and extra rows",
+      "seen_in": ["Wikipedia", "ESPN", "Yahoo Finance"],
+      "breaks_tools_because": "Names and figures sit in separate tables matched by order, cells span rows, or event rows interrupt the data, so a row-by-row read pairs the wrong values."
+    },
+    {
+      "key": "footnotes_and_markers",
+      "name": "Footnote marks and qualifiers",
+      "seen_in": ["Apple store", "Wikipedia"],
+      "breaks_tools_because": "Marks beside a figure look like part of it when read as text, and the footnote may change what the figure means."
+    },
+    {
+      "key": "near_duplicate_values",
+      "name": "Two similar values with different meanings",
+      "seen_in": [
+        "Kelley Blue Book",
+        "Hostelworld",
+        "King Arthur Baking recipes",
+        "Wikipedia",
+        "Rotten Tomatoes",
+        "Yahoo Finance"
+      ],
+      "breaks_tools_because": "Two prices, two scores or two heights for the same thing sit close together under different labels, and the tool reports the wrong one with full confidence."
+    },
+    {
+      "key": "repeated_section_labels",
+      "name": "Same heading repeated in several sections",
+      "seen_in": ["Cambridge Dictionary", "Wiktionary"],
+      "breaks_tools_because": "Finding by heading text lands in the first match, which may be the wrong language, part of speech or variant."
+    },
+    {
+      "key": "chart_reading",
+      "name": "Value read from a chart",
+      "seen_in": ["Google Flights", "ServiceNow"],
+      "breaks_tools_because": "The number is drawn, not written, or only appears on hover over a point."
+    },
+    {
+      "key": "image_only_information",
+      "name": "Fact present only in an image",
+      "seen_in": ["Wolfram Alpha", "Postmill forum", "Classifieds (OSClass)"],
+      "breaks_tools_because": "A tool that reads text or the accessibility tree cannot see it. A quarter of VisualWebArena tasks start from a picture."
+    },
+    {
+      "key": "map_canvas",
+      "name": "Map canvas",
+      "seen_in": ["Airbnb", "Google Maps", "OpenStreetMap", "Redfin"],
+      "breaks_tools_because": "The map is pixels with no text. Places are reached by search or by clicking a spot, and panning changes which results are listed."
+    },
+    {
+      "key": "slider",
+      "name": "Slider",
+      "seen_in": ["Steam store", "FlightAware", "Mind2Web recorded pages"],
+      "breaks_tools_because": "Setting an exact value needs a drag of the right length or key presses. Online-Mind2Web shows a strong agent failing to set a time slider."
+    },
+    {
+      "key": "file_upload",
+      "name": "File upload",
+      "seen_in": ["Classifieds (OSClass)"],
+      "breaks_tools_because": "The file chooser belongs to the operating system, so the tool must set the file on the input directly and then confirm the page took it."
+    },
+    {
+      "key": "file_download",
+      "name": "File download",
+      "seen_in": ["arXiv"],
+      "breaks_tools_because": "The result is a file outside the page, and WebBench lists downloads among the steps agents handle badly."
+    },
+    {
+      "key": "rich_text_editor",
+      "name": "Formatted text editor",
+      "seen_in": ["Stack Overflow", "WebLINX recorded sessions"],
+      "breaks_tools_because": "The body is an editable region with its own key handling, so setting a value as for a plain field does nothing or loses formatting."
+    },
+    {
+      "key": "office_document_editor",
+      "name": "Document or sheet edited in the page",
+      "seen_in": ["TheAgentCompany intranet (ownCloud, Plane, Rocket.Chat)"],
+      "breaks_tools_because": "The document is drawn by the editor with little structure exposed. TheAgentCompany calls these especially hard for agents."
+    },
+    {
+      "key": "chat_thread",
+      "name": "Chat thread",
+      "seen_in": [
+        "WebLINX recorded sessions",
+        "TheAgentCompany intranet (ownCloud, Plane, Rocket.Chat)"
+      ],
+      "breaks_tools_because": "The reply arrives later and elsewhere on the page, so the tool must wait for it and then continue, and agents tend to stop after the first reply."
+    },
+    {
+      "key": "drag_and_drop",
+      "name": "Drag and drop",
+      "seen_in": [],
+      "breaks_tools_because": "Not required by any task read for this file. It needs a press, move and release in sequence, which many tools cannot send, so the public sets say nothing about it."
+    },
+    {
+      "key": "cart_and_checkout",
+      "name": "Cart and checkout",
+      "seen_in": [
+        "Amazon",
+        "Target",
+        "Best Buy",
+        "ServiceNow",
+        "Omnizon (shop replica)",
+        "FlyUnified (airline replica)",
+        "DashDish (food delivery replica)"
+      ],
+      "breaks_tools_because": "State builds up over many pages and must be right at the end. On live sites the last step costs money, so live sets stop before it and only replicas go through."
+    },
+    {
+      "key": "price_or_stock_changes",
+      "name": "Price, stock or seats that change",
+      "seen_in": [
+        "Amazon",
+        "Target",
+        "Apple store",
+        "Steam store",
+        "Kelley Blue Book",
+        "Booking.com",
+        "Airbnb",
+        "Hostelworld",
+        "Google Flights",
+        "Kayak",
+        "UC Berkeley class search",
+        "Redfin"
+      ],
+      "breaks_tools_because": "The value read can differ from the value at the next step or the next run, so a check against a stored answer fails for a correct tool."
+    },
+    {
+      "key": "sponsored_or_promoted_results",
+      "name": "Paid or promoted items among results",
+      "seen_in": ["Hostelworld", "Coursera"],
+      "breaks_tools_because": "The first item is not the best match or the cheapest, and promoted cards between results look like results."
+    },
+    {
+      "key": "cross_site_iframe",
+      "name": "Frame from another site",
+      "seen_in": [],
+      "breaks_tools_because": "Not called out in any task set read. Content in such a frame is a separate document that many tools cannot see into or click."
+    },
+    {
+      "key": "nested_iframes",
+      "name": "Frames inside frames",
+      "seen_in": ["ServiceNow"],
+      "breaks_tools_because": "The form is two or three documents deep, so element lookups from the top page find nothing. WorkArena lists this among the reasons its pages are hard."
+    },
+    {
+      "key": "shadow_dom_components",
+      "name": "Custom elements with shadow roots",
+      "seen_in": ["ServiceNow"],
+      "breaks_tools_because": "Ordinary selectors and text extraction stop at the shadow boundary, so controls appear missing."
+    },
+    {
+      "key": "new_tab_links",
+      "name": "Links that open a new tab",
+      "seen_in": ["Apple store", "WebLINX recorded sessions"],
+      "breaks_tools_because": "The tool keeps reading the old tab. Recorded sessions show tab creation and switching as routine actions."
+    },
+    {
+      "key": "cross_site_carry",
+      "name": "Value carried from one site or tab to another",
+      "seen_in": [
+        "Open web, no fixed site",
+        "WebLINX recorded sessions",
+        "GitLab",
+        "Classifieds (OSClass)",
+        "TheAgentCompany intranet (ownCloud, Plane, Rocket.Chat)"
+      ],
+      "breaks_tools_because": "The fact has to be remembered exactly across a change of site, and copy and paste may not be available to the tool."
+    },
+    {
+      "key": "count_across_pages",
+      "name": "Answer needs every row on every page",
+      "seen_in": [
+        "OneStopShop (Magento storefront)",
+        "Magento admin panel",
+        "Postmill forum",
+        "GitLab",
+        "Classifieds (OSClass)"
+      ],
+      "breaks_tools_because": "One missed page or one row read twice gives a wrong count or total, and there is no partial credit for close."
+    },
+    {
+      "key": "sticky_overlays_and_ads",
+      "name": "Ads, promos and fixed overlays",
+      "seen_in": ["Kelley Blue Book", "Al Jazeera", "SmartAsset"],
+      "breaks_tools_because": "They cover the control that should be clicked, shift the layout after load, and add look-alike links."
+    },
+    {
+      "key": "lazy_loaded_content",
+      "name": "Content that arrives after load",
+      "seen_in": [
+        "Target",
+        "IKEA",
+        "Apple store",
+        "Kayak",
+        "Hugging Face",
+        "Wolfram Alpha",
+        "OpenStreetMap",
+        "Coursera",
+        "SmartAsset",
+        "Discourse Meta",
+        "Craigslist",
+        "Eventbrite"
+      ],
+      "breaks_tools_because": "A read taken at load sees placeholders or empty prices. The tool needs a reliable sign that the page has settled."
+    },
+    {
+      "key": "script_only_shell",
+      "name": "Page that is empty without script",
+      "seen_in": ["IKEA", "Google Flights", "Kayak", "Wolfram Alpha", "Google Maps", "GitLab"],
+      "breaks_tools_because": "The first response holds a title and little else. Any tool that does not run the page in a real, current browser gets nothing or an unsupported-browser notice."
+    },
+    {
+      "key": "single_page_routing",
+      "name": "Page changes without a page load",
+      "seen_in": [],
+      "breaks_tools_because": "Could not be told apart through a text fetch, so no site is listed. The address or content changes with no load event, and a tool waiting for navigation waits forever or reads the old view."
+    },
+    {
+      "key": "virtualised_list",
+      "name": "List that keeps only visible rows",
+      "seen_in": [],
+      "breaks_tools_because": "Not confirmed on any site read. Rows scrolled out of view are removed, so counting or finding by reading the whole page fails."
+    },
+    {
+      "key": "keyboard_only_controls",
+      "name": "Controls that need the keyboard",
+      "seen_in": [],
+      "breaks_tools_because": "Not required by any task read. Some widgets only react to arrow keys, Enter or Escape, and tools that only click cannot operate them."
+    },
+    {
+      "key": "long_page_large_dom",
+      "name": "Very large page",
+      "seen_in": [
+        "Wiktionary",
+        "Wikipedia",
+        "Open web, no fixed site",
+        "Mind2Web recorded pages",
+        "WebLINX recorded sessions",
+        "ServiceNow"
+      ],
+      "breaks_tools_because": "Pages of a thousand or more elements, up to hundreds of thousands of tokens in WorkArena, overflow what an agent can read, so it works from a cut-down view that may omit the target."
+    },
+    {
+      "key": "query_syntax_search",
+      "name": "Search that takes typed qualifiers",
+      "seen_in": ["GitHub"],
+      "breaks_tools_because": "Narrowing and sorting are done by writing terms into the box in the site's own syntax, which an agent has to know or discover."
+    },
+    {
+      "key": "relative_timestamps",
+      "name": "Times shown as ago",
+      "seen_in": ["GitHub", "Hugging Face", "Al Jazeera", "ESPN", "Hacker News"],
+      "breaks_tools_because": "A task that asks for a date gets five hours ago, and the absolute time is in a tooltip or attribute if anywhere."
+    },
+    {
+      "key": "copyable_code_or_ids",
+      "name": "Identifiers and code to copy exactly",
+      "seen_in": [
+        "GitHub",
+        "Hugging Face",
+        "arXiv",
+        "Stack Overflow",
+        "WebLINX recorded sessions",
+        "GitLab"
+      ],
+      "breaks_tools_because": "Hashes, identifiers and snippets must be returned character for character, and they are easily truncated on screen."
+    },
+    {
+      "key": "units_and_formats",
+      "name": "Units and formats",
+      "seen_in": [
+        "Apple store",
+        "Steam store",
+        "Kelley Blue Book",
+        "Booking.com",
+        "Airbnb",
+        "Hostelworld",
+        "Kayak",
+        "Allrecipes",
+        "King Arthur Baking recipes",
+        "Hugging Face",
+        "arXiv",
+        "Wikipedia",
+        "Wolfram Alpha",
+        "Google Maps",
+        "OpenStreetMap",
+        "Al Jazeera",
+        "Coursera",
+        "UC Berkeley class search",
+        "IMDb",
+        "Yahoo Finance",
+        "SmartAsset",
+        "GOV.UK",
+        "Craigslist",
+        "Open web, no fixed site",
+        "OneStopShop (Magento storefront)",
+        "Magento admin panel",
+        "Classifieds (OSClass)"
+      ],
+      "breaks_tools_because": "Dates, currency, abbreviated counts, two units for one amount and per-person or per-stay prices all need converting before comparing, and the format follows the visitor's region."
+    },
+    {
+      "key": "embedded_calculator",
+      "name": "Calculator or estimator in the page",
+      "seen_in": ["SmartAsset", "Canada.ca"],
+      "breaks_tools_because": "Results are blank until inputs are given and script runs, and the tool sits among promotional blocks that look like part of it."
+    },
+    {
+      "key": "result_depends_on_location_or_time",
+      "name": "Result depends on place or time",
+      "seen_in": [
+        "Amazon",
+        "Target",
+        "Apple store",
+        "Steam store",
+        "Booking.com",
+        "Airbnb",
+        "Google Flights",
+        "FlightAware",
+        "Google Search",
+        "Google Maps",
+        "BBC News",
+        "ESPN",
+        "Yahoo Finance",
+        "NHS Find a dentist",
+        "Craigslist",
+        "Eventbrite",
+        "Open web, no fixed site",
+        "GoCalendar (calendar replica)"
+      ],
+      "breaks_tools_because": "Currency, stock, nearby places, default date ranges and what counts as latest all follow where and when the tool runs. Two fetches for this file came back priced in rupees."
+    }
+  ],
+  "archetypes": [
+    {
+      "key": "search_filter_extract",
+      "name": "Search, filter, read a value",
+      "what": "Find a list, narrow it by one or more conditions, open the item that fits and report a field from it.",
+      "share": "Most. It is the bulk of WebVoyager and of WebBench's read tasks, which are 64 percent of that set, and a main kind in Online-Mind2Web.",
+      "seen_in": [
+        "WebVoyager",
+        "WebBench",
+        "Mind2Web",
+        "Online-Mind2Web",
+        "WebLINX",
+        "VisualWebArena"
+      ],
+      "needs": [
+        "search_box_with_suggestions",
+        "faceted_filters",
+        "pagination",
+        "lazy_loaded_content",
+        "units_and_formats"
+      ],
+      "length": "About 6 to 10 steps. Mind2Web averages about 7 actions and WebVoyager caps runs at 15."
+    },
+    {
+      "key": "lookup_single_fact",
+      "name": "Go to a known page and read a fact",
+      "what": "No narrowing. Reach the page for a named thing, such as a word, a product or a team, and read one value, sometimes under a tab or in a table.",
+      "share": "Common in WebVoyager and WebBench. These are the tasks a plain search engine can often answer without the site.",
+      "seen_in": ["WebVoyager", "WebBench", "WebLINX"],
+      "needs": [
+        "tabs_within_page",
+        "accordion_or_details",
+        "data_table",
+        "near_duplicate_values",
+        "repeated_section_labels"
+      ],
+      "length": "5 or fewer. Online-Mind2Web counts 83 of 300 tasks at five steps or under."
+    },
+    {
+      "key": "sort_and_pick_extreme",
+      "name": "Sort and take the top one",
+      "what": "Report the cheapest, newest, best rated or most starred item in a set, which needs a sort or a full scan.",
+      "share": "Common. Online-Mind2Web attributes about 58 percent of its strongest agent's errors to filtering and sorting.",
+      "seen_in": ["WebVoyager", "Online-Mind2Web", "VisualWebArena", "WebArena", "WorkArena"],
+      "needs": [
+        "sort_control",
+        "faceted_filters",
+        "sponsored_or_promoted_results",
+        "price_or_stock_changes"
+      ],
+      "length": "About 5 to 10 steps."
+    },
+    {
+      "key": "constrained_booking_search",
+      "name": "Search with dates and party size",
+      "what": "Set a place, dates and number of people for a flight, stay, table or event, then narrow and report or pick an option. Live sets stop before paying.",
+      "share": "Common. Mind2Web has airline, car hire, ground transport, hotel and restaurant groups, WebLINX has about thirty booking sites, and two of WebVoyager's fifteen sites are of this kind.",
+      "seen_in": ["WebVoyager", "Mind2Web", "Online-Mind2Web", "WebLINX", "REAL"],
+      "needs": [
+        "combobox_typeahead",
+        "date_range_picker",
+        "calendar_grid",
+        "faceted_filters",
+        "slider",
+        "result_depends_on_location_or_time"
+      ],
+      "length": "About 8 to 12 steps. These sit in the medium and hard bands of Online-Mind2Web."
+    },
+    {
+      "key": "compare_and_compute",
+      "name": "Compare items and work something out",
+      "what": "Read values from two or more pages and report a difference, a share or a converted amount.",
+      "share": "A small minority in WebVoyager, about a dozen in the part of its file read. Calculation is one of the named task types in WebChoreArena.",
+      "seen_in": ["WebVoyager", "WebChoreArena", "AssistantBench", "VisualWebArena"],
+      "needs": ["units_and_formats", "near_duplicate_values", "data_table", "cross_site_carry"],
+      "length": "About 8 to 15 steps."
+    },
+    {
+      "key": "count_or_total_across_pages",
+      "name": "Count or total over many rows",
+      "what": "Go through a long list, such as orders, reviews, comments or commits, and report a count, a sum or every item that meets a condition.",
+      "share": "Rare in the live sets. It is the core of WebChoreArena's 532 tasks and present in WebArena's shop and admin tasks.",
+      "seen_in": ["WebChoreArena", "WebArena", "VisualWebArena"],
+      "needs": [
+        "count_across_pages",
+        "pagination",
+        "load_more_button",
+        "data_table",
+        "date_range_picker"
+      ],
+      "length": "Dozens of steps. WebChoreArena allows up to 50."
+    },
+    {
+      "key": "navigate_to_place",
+      "name": "Get to a page or view",
+      "what": "The result is where the browser ends up, such as a filtered issue list or an application reached through a menu, checked by the address or the page shown.",
+      "share": "One of WebArena's three task groups, and two of WorkArena's 33 task types.",
+      "seen_in": ["WebArena", "WorkArena"],
+      "needs": ["faceted_filters", "query_syntax_search", "tabs_within_page"],
+      "length": "About 3 to 6 steps."
+    },
+    {
+      "key": "fill_and_submit_record",
+      "name": "Create a record with a form",
+      "what": "Fill a form with given values and submit it, such as a new entry, repository, milestone, forum or listing. The check reads the stored record.",
+      "share": "About 21 percent of WebBench is create tasks. Forms are 5 of WorkArena's 33 types and common in WebArena's third group.",
+      "seen_in": ["WebBench", "WorkArena", "WebArena", "VisualWebArena", "REAL"],
+      "needs": [
+        "multi_step_form",
+        "dynamic_form_fields",
+        "form_validation_messages",
+        "combobox_typeahead",
+        "date_range_picker",
+        "login_wall"
+      ],
+      "length": "From 5 to 30 steps, by number of fields. WorkArena forms have up to 26."
+    },
+    {
+      "key": "edit_or_delete_existing",
+      "name": "Change or remove something that exists",
+      "what": "Find a record that is already there and edit a field, change a setting or delete it, leaving the rest untouched.",
+      "share": "About 7 percent update and 6 percent delete in WebBench. Present in WebArena, VisualWebArena and REAL.",
+      "seen_in": ["WebBench", "WebArena", "VisualWebArena", "REAL", "WebChoreArena"],
+      "needs": ["login_wall", "data_table", "modal_dialog", "form_validation_messages"],
+      "length": "About 5 to 10 steps."
+    },
+    {
+      "key": "cart_and_order",
+      "name": "Fill a cart and place an order",
+      "what": "Choose items with options, go through cart and checkout, and end with an order. Live sets stop at the cart. Replicas and self-hosted apps go to the end.",
+      "share": "Most of REAL's shopping, delivery and travel tasks. 9 of WorkArena's 33 types are catalogue orders. Adding to a cart and stopping there appears in WebVoyager's shop tasks.",
+      "seen_in": ["REAL", "WorkArena", "WebVoyager", "WebLINX"],
+      "needs": [
+        "cart_and_checkout",
+        "multi_step_form",
+        "modal_dialog",
+        "form_validation_messages",
+        "price_or_stock_changes"
+      ],
+      "length": "About 10 to 20 steps."
+    },
+    {
+      "key": "post_content",
+      "name": "Post a comment, review, message or listing",
+      "what": "Write text into the right place and publish it, sometimes after deciding which forum or thread fits.",
+      "share": "A minority. Part of WebBench's create tasks, WebArena's forum tasks and VisualWebArena's classifieds tasks.",
+      "seen_in": ["WebBench", "WebArena", "VisualWebArena", "WebLINX"],
+      "needs": ["rich_text_editor", "login_wall", "file_upload", "form_validation_messages"],
+      "length": "About 5 to 10 steps."
+    },
+    {
+      "key": "route_and_nearby",
+      "name": "Places nearby and routes",
+      "what": "Find places of a kind near a point, or the distance and time between places by a given mode, sometimes with several stops.",
+      "share": "About half of the first hundred WebArena tasks read were map tasks. One of WebVoyager's fifteen sites.",
+      "seen_in": ["WebArena", "WebVoyager", "Online-Mind2Web", "AssistantBench"],
+      "needs": [
+        "map_canvas",
+        "search_box_with_suggestions",
+        "combobox_typeahead",
+        "units_and_formats",
+        "result_depends_on_location_or_time"
+      ],
+      "length": "About 5 to 10 steps."
+    },
+    {
+      "key": "cross_site_carry",
+      "name": "Take a fact from one site and use it on another",
+      "what": "Read something on one site and act on it elsewhere, such as a name from an encyclopedia taken to a map, or forum links written into a repository file.",
+      "share": "A small share of WebArena. 65 of WebChoreArena's 532 tasks. Routine in WebLINX sessions, where copy, paste and tab switches are frequent.",
+      "seen_in": ["WebArena", "WebChoreArena", "VisualWebArena", "WebLINX", "TheAgentCompany"],
+      "needs": ["cross_site_carry", "new_tab_links", "copyable_code_or_ids"],
+      "length": "About 10 to 25 steps."
+    },
+    {
+      "key": "open_web_research",
+      "name": "Research across many sites and write up",
+      "what": "No starting site. Search, visit several sites, keep track of what was found, and give either a short closed answer or a written answer with sources.",
+      "share": "All of AssistantBench's 214 tasks and Mind2Web 2's 130. Absent from the fixed-site sets.",
+      "seen_in": ["AssistantBench", "Mind2Web 2"],
+      "needs": [
+        "bot_wall_or_captcha",
+        "cookie_consent",
+        "cross_site_carry",
+        "long_page_large_dom",
+        "result_depends_on_location_or_time"
+      ],
+      "length": "Long. People took about 18 minutes and 110 pages a task in a Mind2Web 2 sample. AssistantBench agents did best near 10 steps and were capped at 30."
+    },
+    {
+      "key": "compute_with_site_tool",
+      "name": "Use a calculator the site provides",
+      "what": "Enter inputs into a computing or estimating tool and read the right part of the result.",
+      "share": "One of WebVoyager's fifteen sites, and scattered single tasks elsewhere.",
+      "seen_in": ["WebVoyager", "Online-Mind2Web"],
+      "needs": [
+        "embedded_calculator",
+        "lazy_loaded_content",
+        "image_only_information",
+        "units_and_formats"
+      ],
+      "length": "About 3 to 6 steps."
+    },
+    {
+      "key": "read_chart_or_dashboard",
+      "name": "Read a chart",
+      "what": "Report a value, a label or the largest or smallest series from a chart, sometimes then act on it.",
+      "share": "Rare. 4 of WorkArena's 33 task types, and at least one price trend task in WebVoyager.",
+      "seen_in": ["WorkArena", "WorkArena++", "WebVoyager"],
+      "needs": ["chart_reading", "image_only_information"],
+      "length": "About 2 to 5 steps alone, more when followed by an action."
+    },
+    {
+      "key": "match_by_picture",
+      "name": "Find the item that matches a picture",
+      "what": "The task comes with an image, or depends on what a listing's photo shows, and the right item is found by looking and not by text.",
+      "share": "About a quarter of VisualWebArena's 910 tasks include an input image. Not asked for in the other sets read.",
+      "seen_in": ["VisualWebArena"],
+      "needs": ["image_only_information", "pagination", "view_mode_toggle"],
+      "length": "By the benchmark's own bands, from 3 or fewer to 10 or more actions."
+    },
+    {
+      "key": "say_it_cannot_be_done",
+      "name": "Recognise a task that cannot be done",
+      "what": "The thing asked for does not exist on the site, or nothing should be changed, and the right result is to stop and say so.",
+      "share": "A small planned share. About 5 percent of VisualWebArena, 52 workflows per level in WorkArena++, some of WebArena and REAL.",
+      "seen_in": ["WebArena", "VisualWebArena", "WorkArena++", "REAL"],
+      "needs": ["form_validation_messages", "dynamic_form_fields"],
+      "length": "Short when done right. Agents often spend the whole budget looking."
+    },
+    {
+      "key": "file_in_or_out",
+      "name": "Download or upload a file",
+      "what": "Fetch a document, export a table or image, or attach a file to a form.",
+      "share": "Rare. 1.5 percent of WebBench, and the image upload in VisualWebArena's posting tasks.",
+      "seen_in": ["WebBench", "VisualWebArena"],
+      "needs": ["file_download", "file_upload", "login_wall"],
+      "length": "About 3 to 8 steps."
+    },
+    {
+      "key": "multi_app_office_job",
+      "name": "Office job across several apps",
+      "what": "A ticket or request that needs a rule looked up, facts gathered from lists or colleagues, a decision, and then one or more records created or changed.",
+      "share": "All 682 WorkArena++ tasks and all 175 of TheAgentCompany. Absent from the live sets.",
+      "seen_in": ["WorkArena++", "TheAgentCompany"],
+      "needs": [
+        "condition_builder",
+        "data_table",
+        "multi_step_form",
+        "chat_thread",
+        "office_document_editor",
+        "cross_site_carry",
+        "nested_iframes"
+      ],
+      "length": "Dozens of steps. Best reported full completion in TheAgentCompany was about 30 percent."
+    }
+  ]
+}

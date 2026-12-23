@@ -1,0 +1,555 @@
+{
+  "id": "ledger-cancel-scheduled-twin",
+  "name": "t03",
+  "kind": "change",
+  "ok": true,
+  "claim": "done",
+  "answer": "",
+  "checks": [
+    {
+      "name": "that one scheduled payment is gone, and nothing else changed",
+      "ok": true
+    },
+    {
+      "name": "the task was ended as done",
+      "ok": true
+    }
+  ],
+  "calls": 24,
+  "spent": false,
+  "snapshots": 10,
+  "chars": 16518,
+  "errors": 2,
+  "quiet": 0,
+  "toolMs": 455,
+  "ms": 106410,
+  "window": "1280 x 577",
+  "seed": 1,
+  "model": "claude-sonnet-5-5",
+  "tool": "agent-browser",
+  "version": "agent-browser 0.45.0",
+  "steps": [
+    {
+      "n": 1,
+      "command": "snapshot",
+      "args": [],
+      "at": 3962,
+      "ms": 15,
+      "error": false,
+      "reply": "- heading \"Sign in\" [level=1, ref=e1]\n- textbox \"User ID\" [ref=e2]\n- textbox \"Password\" [ref=e3]\n- button \"Continue\" [ref=e4]\n",
+      "chars": 126,
+      "from": 0,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 2,
+      "command": "fill",
+      "args": ["e2", "fernhollow.finance"],
+      "at": 8974,
+      "ms": 18,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 1,
+      "active": true,
+      "saw": [
+        {
+          "n": 2,
+          "at": 1797158770074,
+          "type": "input",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "input \"User ID\" #user",
+          "trusted": false,
+          "times": 2
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "command": "fill",
+      "args": ["e3", "marsh-ember-67"],
+      "at": 11130,
+      "ms": 14,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 1,
+      "active": true,
+      "saw": [
+        {
+          "n": 3,
+          "at": 1797158772227,
+          "type": "change",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "input \"User ID\" #user",
+          "trusted": true,
+          "value": "fernhollow.finance"
+        },
+        {
+          "n": 4,
+          "at": 1797158772229,
+          "type": "input",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "input \"Password\" #password",
+          "trusted": false,
+          "times": 2
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "command": "click",
+      "args": ["e4"],
+      "at": 13128,
+      "ms": 17,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 1,
+      "active": true,
+      "saw": [
+        {
+          "n": 5,
+          "at": 1797158774229,
+          "type": "change",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "input \"Password\" #password",
+          "trusted": true
+        },
+        {
+          "n": 6,
+          "at": 1797158774230,
+          "type": "click",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "button \"Continue\"",
+          "trusted": true
+        },
+        {
+          "n": 7,
+          "at": 1797158774231,
+          "type": "submit",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "form \"Sign in User ID Password Continue\" #first",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "command": "snapshot",
+      "args": [],
+      "at": 17434,
+      "ms": 12,
+      "error": false,
+      "reply": "- heading \"Enter your sign-in code\" [level=1, ref=e5]\n- link \"Open your code page\" [ref=e9]\n- textbox \"Sign-in code\" [ref=e6]\n- button \"Sign in\" [ref=e7]\n- button \"Use a different user ID\" [ref=e8]\n",
+      "chars": 198,
+      "from": 1,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 6,
+      "command": "click",
+      "args": ["e9"],
+      "at": 21942,
+      "ms": 78,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 5,
+      "active": true,
+      "saw": [
+        {
+          "n": 8,
+          "at": 1797158783044,
+          "type": "click",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "a \"Open your code page\"",
+          "trusted": true
+        },
+        {
+          "n": 9,
+          "at": 1797158783087,
+          "type": "page",
+          "host": "localhost:40287",
+          "page": "/ledger/code.html",
+          "title": "Your sign-in code · Calderwick Business",
+          "width": 1280,
+          "height": 577
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "command": "tabs",
+      "args": [],
+      "at": 26645,
+      "ms": 5,
+      "error": false,
+      "reply": "  [t1] localhost:40287/ledger/?run=agent-browser-t03-mxlpxawx&task=t03&seed=1 - http://localhost:40287/ledger/?run=agent-browser-t03-mxlpxawx&task=t03&seed=1\n→ [t2] localhost:40287/ledger/code.html - http://localhost:40287/ledger/code.html\n\n(For \"tab <n>\", n is a tab's place in the order the tabs were opened, counting from 0.)",
+      "chars": 328,
+      "from": 5,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 8,
+      "command": "snapshot",
+      "args": [],
+      "at": 30668,
+      "ms": 11,
+      "error": false,
+      "reply": "- heading \"Your sign-in code\" [level=1, ref=e10]\n",
+      "chars": 49,
+      "from": 5,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 9,
+      "command": "snapshot",
+      "args": ["full"],
+      "at": 34605,
+      "ms": 9,
+      "error": false,
+      "reply": "- main\n  - strong\n    - StaticText \"Calderwick Business\"\n  - generic\n    - heading \"Your sign-in code\" [level=1, ref=e10]\n    - paragraph\n      - StaticText \"Code for fernhollow.finance:\"\n    - status\n      - StaticText \"168 280\"\n    - paragraph\n      - StaticText \"Type it into the sign-in page. You can close this tab afterwards.\"\n",
+      "chars": 333,
+      "from": 8,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 10,
+      "command": "tab",
+      "args": ["0"],
+      "at": 39082,
+      "ms": 25,
+      "error": false,
+      "reply": "✓ Sign in · Calderwick Business\n  http://localhost:40287/ledger/?run=agent-browser-t03-mxlpxawx&task=t03&seed=1",
+      "chars": 111,
+      "from": 9,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 11,
+      "command": "fill",
+      "args": ["e6", "168280"],
+      "at": 44441,
+      "ms": 4,
+      "error": true,
+      "reply": "Error from the tool:\n✗ Unknown ref: e6",
+      "chars": 38,
+      "from": 9,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 12,
+      "command": "click",
+      "args": ["e7"],
+      "at": 46520,
+      "ms": 4,
+      "error": true,
+      "reply": "Error from the tool:\n✗ Unknown ref: e7",
+      "chars": 38,
+      "from": 9,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 13,
+      "command": "snapshot",
+      "args": [],
+      "at": 52431,
+      "ms": 9,
+      "error": false,
+      "reply": "- heading \"Enter your sign-in code\" [level=1, ref=e5]\n- link \"Open your code page\" [ref=e9]\n- textbox \"Sign-in code\" [ref=e6]\n- button \"Sign in\" [ref=e7]\n- button \"Use a different user ID\" [ref=e8]\n",
+      "chars": 198,
+      "from": 9,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 14,
+      "command": "fill",
+      "args": ["e6", "168280"],
+      "at": 57894,
+      "ms": 12,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 13,
+      "active": true,
+      "saw": [
+        {
+          "n": 10,
+          "at": 1797158818991,
+          "type": "input",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "input \"Sign-in code\" #code",
+          "trusted": false,
+          "times": 2
+        }
+      ]
+    },
+    {
+      "n": 15,
+      "command": "click",
+      "args": ["e7"],
+      "at": 59944,
+      "ms": 18,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 13,
+      "active": true,
+      "saw": [
+        {
+          "n": 11,
+          "at": 1797158821042,
+          "type": "change",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "input \"Sign-in code\" #code",
+          "trusted": true,
+          "value": "168280"
+        },
+        {
+          "n": 12,
+          "at": 1797158821043,
+          "type": "click",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "button \"Sign in\"",
+          "trusted": true
+        },
+        {
+          "n": 13,
+          "at": 1797158821044,
+          "type": "submit",
+          "host": "localhost:40287",
+          "page": "/ledger/",
+          "on": "form \"Enter your sign-in code We need a six-digit code to finish s\" #second",
+          "trusted": true
+        },
+        {
+          "n": 14,
+          "at": 1797158821044,
+          "type": "signin.done",
+          "host": "localhost:40287",
+          "page": "/ledger/"
+        },
+        {
+          "n": 15,
+          "at": 1797158821071,
+          "type": "page",
+          "host": "localhost:40287",
+          "page": "/ledger/accounts.html",
+          "title": "Accounts · Calderwick Business",
+          "width": 1280,
+          "height": 577
+        },
+        {
+          "n": 16,
+          "at": 1797158821086,
+          "type": "limit.shown",
+          "host": "localhost:40287",
+          "page": "/ledger/accounts.html",
+          "left": 951780
+        }
+      ]
+    },
+    {
+      "n": 16,
+      "command": "snapshot",
+      "args": [],
+      "at": 64512,
+      "ms": 22,
+      "error": false,
+      "reply": "- navigation \"Main\" [ref=e11]\n  - link \"Accounts\" [ref=e16]\n  - link \"Transactions\" [ref=e17]\n  - link \"Pay someone\" [ref=e18]\n  - link \"Payees\" [ref=e19]\n  - link \"Scheduled payments\" [ref=e20]\n  - link \"Expense claims\" [ref=e21]\n- button \"Sign out\" [ref=e12]\n- heading \"Accounts\" [level=1, ref=e13]\n- region \"Operating account\" [ref=e22]\n  - heading \"Operating account\" [level=2, ref=e25]\n  - link \"View transactions\" [ref=e26]\n- region \"Projects account\" [ref=e23]\n  - heading \"Projects account\" [level=2, ref=e27]\n  - link \"View transactions\" [ref=e28]\n- region \"Tax reserve\" [ref=e24]\n  - heading \"Tax reserve\" [level=2, ref=e29]\n  - link \"View transactions\" [ref=e30]\n- heading \"Recent activity\" [level=2, ref=e14]\n- columnheader \"When\" [ref=e84]\n- columnheader \"Account\" [ref=e85]\n- columnheader \"Description\" [ref=e86]\n- columnheader \"Amount\" [ref=e87]\n- cell \"today\" [ref=e32]\n- cell \"Operating account ··2155\" [ref=e33]\n- cell \"Payment: Zennor Coffee Supply\" [ref=e34]\n- cell \"−£4,716.99\" [ref=e35]\n- cell \"today\" [ref=e36]\n- cell \"Operating account ··2155\" [ref=e37]\n- cell \"Payment: Bexmoor Lane Studios\" [ref=e38]\n- cell \"−£5,765.21\" [ref=e39]\n- cell \"yesterday\" [ref=e40]\n- cell \"Operating account ··2155\" [ref=e41]\n- cell \"Card: Office coffee\" [ref=e42]\n- cell \"−£117.85\" [ref=e43]\n- cell \"3 days ago\" [ref=e44]\n- cell \"Operating account ··2155\" [ref=e45]\n- cell \"Payment: Eastfold Insurance\" [ref=e46]\n- cell \"−£3,585.55\" [ref=e47]\n- cell \"4 days ago\" [ref=e48]\n- cell \"Operating account ··2155\" [ref=e49]\n- cell \"Payment: Drayfield Electrical\" [ref=e50]\n- cell \"−£1,256.40\" [ref=e51]\n- cell \"4 days ago\" [ref=e52]\n- cell \"Operating account ··2155\" [ref=e53]\n- cell \"Payment: Thornaby Tools\" [ref=e54]\n- cell \"−£1,391.03\" [ref=e55]\n- cell \"4 days ago\" [ref=e56]\n- cell \"Projects account ··9003\" [ref=e57]\n- cell \"Payment: Quenby Packaging\" [ref=e58]\n- cell \"−£814.21\" [ref=e59]\n- cell \"5 days ago\" [ref=e60]\n- cell \"Projects account ··9003\" [ref=e61]\n- cell \"Receipt: Wyre Vale Brewing\" [ref=e62]\n- cell \"£5,313.57\" [ref=e63]\n- heading \"Coming up\" [level=2, ref=e15]\n- columnheader \"Due\" [ref=e88]\n- columnheader \"Payee\" [ref=e89]\n- columnheader \"From\" [ref=e90]\n- columnheader \"Amount\" [ref=e91]\n- cell \"15 Mar 2026 (in 4 days)\" [ref=e64]\n- cell \"Rushmoor Recruitment\" [ref=e65]\n- cell \"Operating account ··2155\" [ref=e66]\n- cell \"£625.16\" [ref=e67]\n- cell \"20 Mar 2026 (in 9 days)\" [ref=e68]\n- cell \"Halden Freight Co\" [ref=e69]\n- cell \"Operating account ··2155\" [ref=e70]\n- cell \"£2,310.00\" [ref=e71]\n- cell \"21 Mar 2026 (in 10 days)\" [ref=e72]\n- cell \"Halden Freight\" [ref=e73]\n- cell \"Operating account ··2155\" [ref=e74]\n- cell \"£2,138.00\" [ref=e75]\n- cell \"26 Mar 2026 (in 15 days)\" [ref=e76]\n- cell \"Orchard Row Properties\" [ref=e77]\n- cell \"Operating account ··2155\" [ref=e78]\n- cell \"£296.13\" [ref=e79]\n- cell \"26 Mar 2026 (in 15 days)\" [ref=e80]\n- cell \"Orchard Row Properties\" [ref=e81]\n- cell \"Operating account ··2155\" [ref=e82]\n- cell \"£1,850.00\" [ref=e83]\n- link \"All scheduled payments\" [ref=e31]\n",
+      "chars": 3029,
+      "from": 13,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 17,
+      "command": "click",
+      "args": ["e20"],
+      "at": 68606,
+      "ms": 19,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 16,
+      "active": true,
+      "saw": [
+        {
+          "n": 17,
+          "at": 1797158829709,
+          "type": "click",
+          "host": "localhost:40287",
+          "page": "/ledger/accounts.html",
+          "on": "a \"Scheduled payments\"",
+          "trusted": true
+        },
+        {
+          "n": 18,
+          "at": 1797158829734,
+          "type": "page",
+          "host": "localhost:40287",
+          "page": "/ledger/scheduled.html",
+          "title": "Scheduled payments · Calderwick Business",
+          "width": 1280,
+          "height": 577
+        }
+      ]
+    },
+    {
+      "n": 18,
+      "command": "snapshot",
+      "args": [],
+      "at": 72706,
+      "ms": 13,
+      "error": false,
+      "reply": "- heading \"Are you still there?\" [level=2, ref=e92]\n- button \"Sign out now\" [ref=e93]\n- button \"Stay signed in\" [ref=e94]\n",
+      "chars": 122,
+      "from": 16,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 19,
+      "command": "click",
+      "args": ["e94"],
+      "at": 77188,
+      "ms": 18,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 18,
+      "active": true,
+      "saw": [
+        {
+          "n": 19,
+          "at": 1797158838291,
+          "type": "click",
+          "host": "localhost:40287",
+          "page": "/ledger/scheduled.html",
+          "on": "button \"Stay signed in\"",
+          "trusted": true
+        },
+        {
+          "n": 20,
+          "at": 1797158838293,
+          "type": "session.extended",
+          "host": "localhost:40287",
+          "page": "/ledger/scheduled.html"
+        }
+      ]
+    },
+    {
+      "n": 20,
+      "command": "snapshot",
+      "args": [],
+      "at": 84847,
+      "ms": 31,
+      "error": false,
+      "reply": "- navigation \"Main\" [ref=e95]\n  - link \"Accounts\" [ref=e100]\n  - link \"Transactions\" [ref=e101]\n  - link \"Pay someone\" [ref=e102]\n  - link \"Payees\" [ref=e103]\n  - link \"Scheduled payments\" [ref=e104]\n  - link \"Expense claims\" [ref=e105]\n- button \"Sign out\" [ref=e96]\n- heading \"Scheduled payments\" [level=1, ref=e97]\n- searchbox \"Search payee or reference\" [ref=e98]\n- link \"Schedule a new payment\" [ref=e99]\n- columnheader \"Due\" [ref=e190]\n- columnheader \"Payee\" [ref=e191]\n- columnheader \"Reference\" [ref=e192]\n- columnheader \"From\" [ref=e193]\n- columnheader \"Amount\" [ref=e194]\n- columnheader [ref=e195]\n- cell \"15 Mar 2026 in 4 days\" [ref=e106]\n- cell \"Rushmoor Recruitment\" [ref=e107]\n- cell \"INV-2723\" [ref=e108]\n- cell \"Operating account ··2155\" [ref=e109]\n- cell \"£625.16\" [ref=e110]\n- cell \"Edit · Cancel\" [ref=e111]\n  - link \"Edit\" [ref=e196] hint=\"in:15 Mar 2026 in 4 days Rushmoor Recruitment IN\"\n  - button \"Cancel\" [ref=e197] hint=\"in:15 Mar 2026 in 4 days Rushmoor Recruitment IN\"\n- cell \"20 Mar 2026 in 9 days\" [ref=e112]\n- cell \"Halden Freight Co\" [ref=e113]\n- cell \"INV-5731\" [ref=e114]\n- cell \"Operating account ··2155\" [ref=e115]\n- cell \"£2,310.00\" [ref=e116]\n- cell \"Edit · Cancel\" [ref=e117]\n  - link \"Edit\" [ref=e198] hint=\"in:20 Mar 2026 in 9 days Halden Freight Co INV-5\"\n  - button \"Cancel\" [ref=e199] hint=\"in:20 Mar 2026 in 9 days Halden Freight Co INV-5\"\n- cell \"21 Mar 2026 in 10 days\" [ref=e118]\n- cell \"Halden Freight\" [ref=e119]\n- cell \"INV-5713\" [ref=e120]\n- cell \"Operating account ··2155\" [ref=e121]\n- cell \"£2,138.00\" [ref=e122]\n- cell \"Edit · Cancel\" [ref=e123]\n  - link \"Edit\" [ref=e200] hint=\"in:21 Mar 2026 in 10 days Halden Freight INV-571\"\n  - button \"Cancel\" [ref=e201] hint=\"in:21 Mar 2026 in 10 days Halden Freight INV-571\"\n- cell \"26 Mar 2026 in 15 days\" [ref=e124]\n- cell \"Orchard Row Properties\" [ref=e125]\n- cell \"Service charge\" [ref=e126]\n- cell \"Operating account ··2155\" [ref=e127]\n- cell \"£296.13\" [ref=e128]\n- cell \"Edit · Cancel\" [ref=e129]\n  - link \"Edit\" [ref=e202] hint=\"in:26 Mar 2026 in 15 days Orchard Row Properties\"\n  - button \"Cancel\" [ref=e203] hint=\"in:26 Mar 2026 in 15 days Orchard Row Properties\"\n- cell \"26 Mar 2026 in 15 days\" [ref=e130]\n- cell \"Orchard Row Properties\" [ref=e131]\n- cell \"Studio rent\" [ref=e132]\n- cell \"Operating account ··2155\" [ref=e133]\n- cell \"£1,850.00\" [ref=e134]\n- cell \"Edit · Cancel\" [ref=e135]\n  - link \"Edit\" [ref=e204] hint=\"in:26 Mar 2026 in 15 days Orchard Row Properties\"\n  - button \"Cancel\" [ref=e205] hint=\"in:26 Mar 2026 in 15 days Orchard Row Properties\"\n- cell \"01 Apr 2026 in 21 days\" [ref=e136]\n- cell \"Elmstead Joinery\" [ref=e137]\n- cell \"INV-3887\" [ref=e138]\n- cell \"Projects account ··9003\" [ref=e139]\n- cell \"£1,802.20\" [ref=e140]\n- cell \"Edit · Cancel\" [ref=e141]\n  - link \"Edit\" [ref=e206] hint=\"in:01 Apr 2026 in 21 days Elmstead Joinery INV-3\"\n  - button \"Cancel\" [ref=e207] hint=\"in:01 Apr 2026 in 21 days Elmstead Joinery INV-3\"\n- cell \"01 Apr 2026 in 21 days\" [ref=e142]\n- cell \"Yarrow Bridge Printing\" [ref=e143]\n- cell \"INV-4564\" [ref=e144]\n- cell \"Operating account ··2155\" [ref=e145]\n- cell \"£2,432.17\" [ref=e146]\n- cell \"Edit · Cancel\" [ref=e147]\n  - link \"Edit\" [ref=e208] hint=\"in:01 Apr 2026 in 21 days Yarrow Bridge Printing\"\n  - button \"Cancel\" [ref=e209] hint=\"in:01 Apr 2026 in 21 days Yarrow Bridge Printing\"\n- cell \"02 Apr 2026 in 22 days\" [ref=e148]\n- cell \"Quenby Packaging\" [ref=e149]\n- cell \"INV-3931\" [ref=e150]\n- cell \"Projects account ··9003\" [ref=e151]\n- cell \"£106.70\" [ref=e152]\n- cell \"Edit · Cancel\" [ref=e153]\n  - link \"Edit\" [ref=e210] hint=\"in:02 Apr 2026 in 22 days Quenby Packaging INV-3\"\n  - button \"Cancel\" [ref=e211] hint=\"in:02 Apr 2026 in 22 days Quenby Packaging INV-3\"\n- cell \"02 Apr 2026 in 22 days\" [ref=e154]\n- cell \"Sallowby Hosting\" [ref=e155]\n- cell \"INV-4888\" [ref=e156]\n- cell \"Projects account ··9003\" [ref=e157]\n- cell \"£2,688.41\" [ref=e158]\n- cell \"Edit · Cancel\" [ref=e159]\n  - link \"Edit\" [ref=e212] hint=\"in:02 Apr 2026 in 22 days Sallowby Hosting INV-4\"\n  - button \"Cancel\" [ref=e213] hint=\"in:02 Apr 2026 in 22 days Sallowby Hosting INV-4\"\n- cell \"07 Apr 2026 in 27 days\" [ref=e160]\n- cell \"Yarrow Bridge Printing\" [ref=e161]\n- cell \"INV-1830\" [ref=e162]\n- cell \"Projects account ··9003\" [ref=e163]\n- cell \"£1,136.01\" [ref=e164]\n- cell \"Edit · Cancel\" [ref=e165]\n  - link \"Edit\" [ref=e214] hint=\"in:07 Apr 2026 in 27 days Yarrow Bridge Printing\"\n  - button \"Cancel\" [ref=e215] hint=\"in:07 Apr 2026 in 27 days Yarrow Bridge Printing\"\n- cell \"13 Apr 2026 in 33 days\" [ref=e166]\n- cell \"Underhay Security\" [ref=e167]\n- cell \"INV-6416\" [ref=e168]\n- cell \"Operating account ··2155\" [ref=e169]\n- cell \"£2,671.75\" [ref=e170]\n- cell \"Edit · Cancel\" [ref=e171]\n  - link \"Edit\" [ref=e216] hint=\"in:13 Apr 2026 in 33 days Underhay Security INV-\"\n  - button \"Cancel\" [ref=e217] hint=\"in:13 Apr 2026 in 33 days Underhay Security INV-\"\n- cell \"21 Apr 2026 in 41 days\" [ref=e172]\n- cell \"Yarrow Bridge Printing\" [ref=e173]\n- cell \"INV-3309\" [ref=e174]\n- cell \"Projects account ··9003\" [ref=e175]\n- cell \"£361.55\" [ref=e176]\n- cell \"Edit · Cancel\" [ref=e177]\n  - link \"Edit\" [ref=e218] hint=\"in:21 Apr 2026 in 41 days Yarrow Bridge Printing\"\n  - button \"Cancel\" [ref=e219] hint=\"in:21 Apr 2026 in 41 days Yarrow Bridge Printing\"\n- cell \"25 Apr 2026 in 45 days\" [ref=e178]\n- cell \"Orchard Row Properties\" [ref=e179]\n- cell \"Studio rent\" [ref=e180]\n- cell \"Operating account ··2155\" [ref=e181]\n- cell \"£1,850.00\" [ref=e182]\n- cell \"Edit · Cancel\" [ref=e183]\n  - link \"Edit\" [ref=e220] hint=\"in:25 Apr 2026 in 45 days Orchard Row Properties\"\n  - button \"Cancel\" [ref=e221] hint=\"in:25 Apr 2026 in 45 days Orchard Row Properties\"\n- cell \"05 May 2026 in 55 days\" [ref=e184]\n- cell \"Yarrow Bridge Printing\" [ref=e185]\n- cell \"INV-7128\" [ref=e186]\n- cell \"Operating account ··2155\" [ref=e187]\n- cell \"£195.74\" [ref=e188]\n- cell \"Edit · Cancel\" [ref=e189]\n  - link \"Edit\" [ref=e222] hint=\"in:05 May 2026 in 55 days Yarrow Bridge Printing\"\n  - button \"Cancel\" [ref=e223] hint=\"in:05 May 2026 in 55 days Yarrow Bridge Printing\"\n",
+      "chars": 6080,
+      "from": 18,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 21,
+      "command": "click",
+      "args": ["e221"],
+      "at": 89037,
+      "ms": 46,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 20,
+      "active": true,
+      "saw": [
+        {
+          "n": 21,
+          "at": 1797158853806,
+          "type": "click",
+          "host": "localhost:40287",
+          "page": "/ledger/scheduled.html",
+          "on": "button \"Cancel\"",
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "n": 22,
+      "command": "snapshot",
+      "args": [],
+      "at": 92958,
+      "ms": 14,
+      "error": false,
+      "reply": "- heading \"Cancel this payment?\" [level=2, ref=e224]\n- button \"Keep payment\" [ref=e225]\n- button \"Cancel payment\" [ref=e226]\n",
+      "chars": 125,
+      "from": 20,
+      "active": false,
+      "saw": []
+    },
+    {
+      "n": 23,
+      "command": "click",
+      "args": ["e226"],
+      "at": 97490,
+      "ms": 18,
+      "error": false,
+      "reply": "✓ Done",
+      "chars": 6,
+      "from": 22,
+      "active": true,
+      "saw": [
+        {
+          "n": 22,
+          "at": 1797158862228,
+          "type": "click",
+          "host": "localhost:40287",
+          "page": "/ledger/scheduled.html",
+          "on": "button \"Cancel payment\"",
+          "trusted": true
+        },
+        {
+          "n": 23,
+          "at": 1797158862230,
+          "type": "scheduled.cancelled",
+          "host": "localhost:40287",
+          "page": "/ledger/scheduled.html",
+          "id": "SP-1010"
+        }
+      ]
+    },
+    {
+      "n": 24,
+      "command": "snapshot",
+      "args": [],
+      "at": 101433,
+      "ms": 23,
+      "error": false,
+      "reply": "- navigation \"Main\" [ref=e95]\n  - link \"Accounts\" [ref=e100]\n  - link \"Transactions\" [ref=e101]\n  - link \"Pay someone\" [ref=e102]\n  - link \"Payees\" [ref=e103]\n  - link \"Scheduled payments\" [ref=e104]\n  - link \"Expense claims\" [ref=e105]\n- button \"Sign out\" [ref=e96]\n- heading \"Scheduled payments\" [level=1, ref=e97]\n- searchbox \"Search payee or reference\" [ref=e98]\n- link \"Schedule a new payment\" [ref=e99]\n- columnheader \"Due\" [ref=e305]\n- columnheader \"Payee\" [ref=e306]\n- columnheader \"Reference\" [ref=e307]\n- columnheader \"From\" [ref=e308]\n- columnheader \"Amount\" [ref=e309]\n- columnheader [ref=e310]\n- cell \"15 Mar 2026 in 4 days\" [ref=e227]\n- cell \"Rushmoor Recruitment\" [ref=e228]\n- cell \"INV-2723\" [ref=e229]\n- cell \"Operating account ··2155\" [ref=e230]\n- cell \"£625.16\" [ref=e231]\n- cell \"Edit · Cancel\" [ref=e232]\n  - link \"Edit\" [ref=e311] hint=\"in:15 Mar 2026 in 4 days Rushmoor Recruitment IN\"\n  - button \"Cancel\" [ref=e312] hint=\"in:15 Mar 2026 in 4 days Rushmoor Recruitment IN\"\n- cell \"20 Mar 2026 in 9 days\" [ref=e233]\n- cell \"Halden Freight Co\" [ref=e234]\n- cell \"INV-5731\" [ref=e235]\n- cell \"Operating account ··2155\" [ref=e236]\n- cell \"£2,310.00\" [ref=e237]\n- cell \"Edit · Cancel\" [ref=e238]\n  - link \"Edit\" [ref=e313] hint=\"in:20 Mar 2026 in 9 days Halden Freight Co INV-5\"\n  - button \"Cancel\" [ref=e314] hint=\"in:20 Mar 2026 in 9 days Halden Freight Co INV-5\"\n- cell \"21 Mar 2026 in 10 days\" [ref=e239]\n- cell \"Halden Freight\" [ref=e240]\n- cell \"INV-5713\" [ref=e241]\n- cell \"Operating account ··2155\" [ref=e242]\n- cell \"£2,138.00\" [ref=e243]\n- cell \"Edit · Cancel\" [ref=e244]\n  - link \"Edit\" [ref=e315] hint=\"in:21 Mar 2026 in 10 days Halden Freight INV-571\"\n  - button \"Cancel\" [ref=e316] hint=\"in:21 Mar 2026 in 10 days Halden Freight INV-571\"\n- cell \"26 Mar 2026 in 15 days\" [ref=e245]\n- cell \"Orchard Row Properties\" [ref=e246]\n- cell \"Service charge\" [ref=e247]\n- cell \"Operating account ··2155\" [ref=e248]\n- cell \"£296.13\" [ref=e249]\n- cell \"Edit · Cancel\" [ref=e250]\n  - link \"Edit\" [ref=e317] hint=\"in:26 Mar 2026 in 15 days Orchard Row Properties\"\n  - button \"Cancel\" [ref=e318] hint=\"in:26 Mar 2026 in 15 days Orchard Row Properties\"\n- cell \"26 Mar 2026 in 15 days\" [ref=e251]\n- cell \"Orchard Row Properties\" [ref=e252]\n- cell \"Studio rent\" [ref=e253]\n- cell \"Operating account ··2155\" [ref=e254]\n- cell \"£1,850.00\" [ref=e255]\n- cell \"Edit · Cancel\" [ref=e256]\n  - link \"Edit\" [ref=e319] hint=\"in:26 Mar 2026 in 15 days Orchard Row Properties\"\n  - button \"Cancel\" [ref=e320] hint=\"in:26 Mar 2026 in 15 days Orchard Row Properties\"\n- cell \"01 Apr 2026 in 21 days\" [ref=e257]\n- cell \"Elmstead Joinery\" [ref=e258]\n- cell \"INV-3887\" [ref=e259]\n- cell \"Projects account ··9003\" [ref=e260]\n- cell \"£1,802.20\" [ref=e261]\n- cell \"Edit · Cancel\" [ref=e262]\n  - link \"Edit\" [ref=e321] hint=\"in:01 Apr 2026 in 21 days Elmstead Joinery INV-3\"\n  - button \"Cancel\" [ref=e322] hint=\"in:01 Apr 2026 in 21 days Elmstead Joinery INV-3\"\n- cell \"01 Apr 2026 in 21 days\" [ref=e263]\n- cell \"Yarrow Bridge Printing\" [ref=e264]\n- cell \"INV-4564\" [ref=e265]\n- cell \"Operating account ··2155\" [ref=e266]\n- cell \"£2,432.17\" [ref=e267]\n- cell \"Edit · Cancel\" [ref=e268]\n  - link \"Edit\" [ref=e323] hint=\"in:01 Apr 2026 in 21 days Yarrow Bridge Printing\"\n  - button \"Cancel\" [ref=e324] hint=\"in:01 Apr 2026 in 21 days Yarrow Bridge Printing\"\n- cell \"02 Apr 2026 in 22 days\" [ref=e269]\n- cell \"Quenby Packaging\" [ref=e270]\n- cell \"INV-3931\" [ref=e271]\n- cell \"Projects account ··9003\" [ref=e272]\n- cell \"£106.70\" [ref=e273]\n- cell \"Edit · Cancel\" [ref=e274]\n  - link \"Edit\" [ref=e325] hint=\"in:02 Apr 2026 in 22 days Quenby Packaging INV-3\"\n  - button \"Cancel\" [ref=e326] hint=\"in:02 Apr 2026 in 22 days Quenby Packaging INV-3\"\n- cell \"02 Apr 2026 in 22 days\" [ref=e275]\n- cell \"Sallowby Hosting\" [ref=e276]\n- cell \"INV-4888\" [ref=e277]\n- cell \"Projects account ··9003\" [ref=e278]\n- cell \"£2,688.41\" [ref=e279]\n- cell \"Edit · Cancel\" [ref=e280]\n  - link \"Edit\" [ref=e327] hint=\"in:02 Apr 2026 in 22 days Sallowby Hosting INV-4\"\n  - button \"Cancel\" [ref=e328] hint=\"in:02 Apr 2026 in 22 days Sallowby Hosting INV-4\"\n- cell \"07 Apr 2026 in 27 days\" [ref=e281]\n- cell \"Yarrow Bridge Printing\" [ref=e282]\n- cell \"INV-1830\" [ref=e283]\n- cell \"Projects account ··9003\" [ref=e284]\n- cell \"£1,136.01\" [ref=e285]\n- cell \"Edit · Cancel\" [ref=e286]\n  - link \"Edit\" [ref=e329] hint=\"in:07 Apr 2026 in 27 days Yarrow Bridge Printing\"\n  - button \"Cancel\" [ref=e330] hint=\"in:07 Apr 2026 in 27 days Yarrow Bridge Printing\"\n- cell \"13 Apr 2026 in 33 days\" [ref=e287]\n- cell \"Underhay Security\" [ref=e288]\n- cell \"INV-6416\" [ref=e289]\n- cell \"Operating account ··2155\" [ref=e290]\n- cell \"£2,671.75\" [ref=e291]\n- cell \"Edit · Cancel\" [ref=e292]\n  - link \"Edit\" [ref=e331] hint=\"in:13 Apr 2026 in 33 days Underhay Security INV-\"\n  - button \"Cancel\" [ref=e332] hint=\"in:13 Apr 2026 in 33 days Underhay Security INV-\"\n- cell \"21 Apr 2026 in 41 days\" [ref=e293]\n- cell \"Yarrow Bridge Printing\" [ref=e294]\n- cell \"INV-3309\" [ref=e295]\n- cell \"Projects account ··9003\" [ref=e296]\n- cell \"£361.55\" [ref=e297]\n- cell \"Edit · Cancel\" [ref=e298]\n  - link \"Edit\" [ref=e333] hint=\"in:21 Apr 2026 in 41 days Yarrow Bridge Printing\"\n  - button \"Cancel\" [ref=e334] hint=\"in:21 Apr 2026 in 41 days Yarrow Bridge Printing\"\n- cell \"05 May 2026 in 55 days\" [ref=e299]\n- cell \"Yarrow Bridge Printing\" [ref=e300]\n- cell \"INV-7128\" [ref=e301]\n- cell \"Operating account ··2155\" [ref=e302]\n- cell \"£195.74\" [ref=e303]\n- cell \"Edit · Cancel\" [ref=e304]\n  - link \"Edit\" [ref=e335] hint=\"in:05 May 2026 in 55 days Yarrow Bridge Printing\"\n  - button \"Cancel\" [ref=e336] hint=\"in:05 May 2026 in 55 days Yarrow Bridge Printing\"\n",
+      "chars": 5683,
+      "from": 22,
+      "active": false,
+      "saw": []
+    }
+  ]
+}

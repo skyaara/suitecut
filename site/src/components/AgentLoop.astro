@@ -2,7 +2,7 @@
 // An agent at work, played as a loop: on the left the calls it makes over MCP and what
 // comes back, on the right the tab they act on. It looks at the page, searches, waits
 // for the results, and then a person takes the tab over and the agent's next call is
-// refused. The calls and replies follow the real formats in the agents guide.
+// refused. The calls are in the agents guide's format; the outlines are shortened.
 
 // A small highlighter for the two formats on show: tool calls, and the outline replies.
 const escape = (text: string) =>
@@ -31,7 +31,7 @@ const replyRules: [string, string][] = [
   ['\\[ref=e\\d+\\]', 'ref'],
   ['\\[level=\\d\\]', 'attr'],
   ['(?<=- )(?:main|heading|searchbox|button|link)\\b', 'role'],
-  ['^(?:reset|refused)(?=:)', 'key'],
+  ['^(?:human_in_control)(?=:)', 'key'],
 ]
 
 const calls: { call: string; reply: string; refused?: boolean }[] = [
@@ -43,10 +43,10 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
   - button "Search" [ref=e13]`,
   },
   {
-    call: `act([{fill: "e12", value: "mechanical keyboard"},
-     {click: "e13"}])`,
-    reply: `reset: true
-- main
+    call: `act({actions: [
+  {action: "fill", ref: "e12", value: "mechanical keyboard"},
+  {action: "click", ref: "e13"}]})`,
+    reply: `- main
   - heading "Results" [level=1]
   - link "Keychron Q1" [ref=e31]
   - link "NuPhy Air75" [ref=e32]`,
@@ -56,8 +56,8 @@ const calls: { call: string; reply: string; refused?: boolean }[] = [
     reply: 'ok',
   },
   {
-    call: 'act([{click: "e31"}])',
-    reply: 'refused: a person holds this tab',
+    call: 'act({actions: [{action: "click", ref: "e31"}]})',
+    reply: 'human_in_control: The person is using this tab.',
     refused: true,
   },
 ]

@@ -39,10 +39,9 @@ const control: Row[] = [
 >
   <h1>Embedding</h1>
   <p>
-    The macOS embed kit puts the Suitecut engine inside your own app, as a library you build in
-    rather than a browser you launch. The app opens a session, shows the engine's tabs in its own
-    views and can let an AI agent work in the same tabs. The kit is one folder of signed files that
-    the app copies into its own bundle; there is no separate browser to install.
+    The macOS embed kit puts the Suitecut engine inside your own app. The kit is one folder of
+    signed files that your app copies into its bundle and starts the engine from. The app opens a
+    session, shows the engine's tabs in its own views and can let an AI agent work in the same tabs.
   </p>
   <Explainer explained={diagrams.embed} />
 
@@ -55,10 +54,11 @@ const control: Row[] = [
     with the hardened runtime and a timestamp; the kit is not notarized.
   </p>
   <p>
-    The kit defaults to the official CEF 156.0.30 build, which plays no H.264, AAC or HEVC.
-    <code>--cef codecs</code> packages the third-party codec build instead, which has no codec patent
-    licence. The files total 334 MB, most of it the CEF framework. The 0.1.2 alpha packages the official
-    build as <code>suitecut-embed-kit-0.1.2-macos-arm64</code>.
+    The 0.1.2 archive, <code>suitecut-embed-kit-0.1.2-macos-arm64</code>, uses the official CEF
+    156.0.30 build, which plays no H.264, AAC or HEVC. The packager now builds the third-party codec
+    build by default, which has no codec patent licence; <code>--cef official</code> packages the official
+    one. A kit is about 333 MB with the official build and 336 MB with the codec build, most of it the
+    CEF framework.
   </p>
 
   <h2 id="build">Build and check it</h2>
@@ -81,7 +81,8 @@ const control: Row[] = [
     <li>
       <code>sc_runtime_inspect</code>
       <span class="ui-detail"
-        >Checks the code signature, then asks the service for its version and protocol range</span
+        >Checks the code signature against <code>signing_requirement</code> (NULL skips the check, for
+        development only), then asks the service for its version and protocol range</span
       >
     </li>
     <li>
@@ -155,9 +156,11 @@ const control: Row[] = [
   <h2 id="main">New in 0.1.2</h2>
   <p>
     The 0.1.1 archives have none of what this section describes. It is in the session protocol that
-    <code>suitecut-session</code> speaks. Since 0.1.1 <code>suitecut/embed.h</code> gained one flag,
+    <code>suitecut-session</code> speaks. In 0.1.2 <code>suitecut/embed.h</code> gained one flag,
     <a href={sitePath('/docs/opt-ins#sessions')}><code>SC_SESSION_DEVTOOLS</code></a>, and no call
-    for these messages, so a host that uses only the header can't send them yet. The
+    for these messages, so a host that uses only that header can't send them. The header in the
+    source
+    <a href="#next">has calls for some</a>. The
     <a href={`${repo}/docs/embedding/api-design.md`}>API design</a> has every message.
   </p>
 
@@ -292,4 +295,83 @@ const control: Row[] = [
     dropped from 340–550% CPU to about 30% on an M4. C++ embedders turn it on with
     <code>LaunchOptions::hide_background_pages</code>.
   </p>
+
+  <h2 id="next">In the source after 0.1.2</h2>
+  <p>
+    The 0.1.2 kit has none of this. A kit <a href="#build">built from the source</a> does.
+  </p>
+
+  <h3 id="header-calls">More of a browser window in embed.h</h3>
+  <ul class="ui-rows">
+    <li>
+      <code>sc_view_options.menus</code>
+      <span class="ui-detail"
+        >Context menus and <code>&lt;select&gt;</code> popups arrive as
+        <code>SC_EVENT_VIEW_MENU</code> for the app to show natively; it answers with
+        <code>sc_view_menu_answer</code></span
+      >
+    </li>
+    <li>
+      <code>sc_view_find</code>
+      <span class="ui-detail">Find in page; <code>SC_EVENT_VIEW_FIND</code> counts the matches</span
+      >
+    </li>
+    <li>
+      <code>sc_view_zoom</code>
+      <span class="ui-detail">Page zoom</span>
+    </li>
+    <li>
+      <code>sc_wheel_event</code>
+      <span class="ui-detail"
+        >A trackpad's precise deltas, with the phase and momentum of its scroll</span
+      >
+    </li>
+    <li>
+      <code>modifiers</code>
+      <span class="ui-detail"
+        >Pointer and wheel events can name the modifier keys held, so a Cmd key let go in another
+        app no longer turns the next click into a Cmd-click</span
+      >
+    </li>
+    <li>
+      <code>SC_POINTER_LEAVE</code>
+      <span class="ui-detail">The pointer left the view: hover ends</span>
+    </li>
+    <li>
+      <code>sc_view_set_screen</code>
+      <span class="ui-detail"
+        >Which display the view is on and where, for the page's <code>window.screen</code> and
+        <code>screenX</code>, and to place its popups</span
+      >
+    </li>
+  </ul>
+
+  <h3 id="popups">Popups have the size their page asked for</h3>
+  <p>
+    A popup used to have its opener's size. It now has the one the page gave
+    <code>window.open</code>, no larger than the free part of the screen. Its tab in
+    <code>sc_tab_list</code> has a <code>popup</code> that says whether the page asked for a tab, a background
+    tab, a small window or a window, whether a person's or an agent's input opened it, and the position
+    and size it gave.
+  </p>
+
+  <h3 id="lifetime">Waiting calls end, and older apps keep working</h3>
+  <ul>
+    <li>
+      <code>sc_view_next_frame</code> returns <code>SC_CLOSED</code> once no frame can come any more,
+      because the view was detached, the session was closed or the engine exited. It used to time out
+      for ever. <code>sc_session_close</code> ends a waiting <code>sc_session_next_event</code> the same
+      way.
+    </li>
+    <li>
+      An app built with the 0.1.0 to 0.1.2 header can load a newer shared library. The structs that
+      grew are still taken at their first size, and their <code>_init</code> functions write no more than
+      that. A binding that can't use C macros, such as Swift's, calls the
+      <code>_init_sized</code> functions with the size of its own struct.
+    </li>
+    <li>
+      The library connects only to a session socket owned by the same user, whose peer runs as that
+      user.
+    </li>
+  </ul>
 </DocsLayout>

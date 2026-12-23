@@ -1,8 +1,8 @@
 ---
 // Two ways a frame gets from a page to your code, side by side, each drawn as a
 // track a frame travels down. Over the DevTools protocol each frame becomes a JPEG in base64,
-// waits for an acknowledgement and some never arrive; in suitecut every painted
-// frame goes straight from CEF to your view, with the sound beside it.
+// waits for an acknowledgement and some never arrive; in Suitecut the newest painted frame
+// goes from CEF to your view on the GPU, and the sound comes from the engine beside it.
 import Icon from './Icon.astro'
 
 const slow = [
@@ -11,23 +11,23 @@ const slow = [
   { name: 'Base64 in JSON', detail: 'a third larger' },
   { name: 'Debugging port', detail: 'waits for an ack' },
   { name: 'Parse and decode', detail: 'back to pixels' },
-  { name: 'Your code', detail: 'a picture, late' },
+  { name: 'Your code', detail: 'some frames, late' },
 ]
 
 const fast = [
-  { name: 'CEF paints', detail: 'OnPaint, inside your app' },
-  { name: 'IOSurface', detail: 'stays on the GPU' },
-  { name: 'Your view', detail: 'every frame, on time' },
+  { name: 'CEF paints', detail: 'on the GPU, in the engine' },
+  { name: 'IOSurface', detail: 'shared, not copied' },
+  { name: 'Your view', detail: 'the newest frame' },
 ]
 
 const sound = [
   { name: 'Audio callback', detail: '48 kHz PCM' },
   { name: 'Same clock', detail: 'stamped with the frames' },
-  { name: 'Recording, stream', detail: 'MP4, WebM, RTMP' },
+  { name: 'Recording, stream', detail: 'MP4, WebM, RTMP, TCP' },
 ]
 
 const costs = [
-  'Commands and pictures share one JSON channel, usually a debugging port',
+  'Commands and pictures share one JSON channel, a debugging port or pipe',
   'Frames arrive as JPEG or PNG images, base64-encoded inside JSON',
   'The browser waits for each acknowledgement, so frames in between never arrive',
   'No page sound: recordings made this way are silent',
@@ -35,8 +35,8 @@ const costs = [
 
 const gains = [
   'No debugging port: commands travel over a private pipe',
-  'Every painted frame, from CEF’s own paint callback, with its paint ID',
-  'Frames stay on the GPU as IOSurfaces on macOS; nothing is re-encoded',
+  'Frames from CEF’s own paint callbacks, not screenshots',
+  'On macOS, NV12 views stay on the GPU as IOSurfaces; nothing is re-encoded',
   'Sound as 48 kHz PCM on the same clock as the frames',
 ]
 ---
@@ -45,7 +45,7 @@ const gains = [
   <article class="cf-lane cf-slow">
     <header class="cf-head">
       <h3>Chromium over a debugging port</h3>
-      <p>How Puppeteer, Playwright and most agent tools see a page</p>
+      <p>How Puppeteer and Playwright get a page’s video</p>
     </header>
     <div class="cf-tracks" aria-hidden="true">
       <div class="cf-col">

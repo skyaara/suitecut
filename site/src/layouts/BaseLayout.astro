@@ -28,7 +28,11 @@ const {
   wide = false,
   robots,
 } = Astro.props
-const canonicalUrl = new URL(Astro.url.pathname, Astro.site)
+// Pages are built as files (docs.html), but their address has no .html and no trailing slash.
+const canonicalUrl = new URL(
+  Astro.url.pathname.replace(/(?:\/index)?\.html$/u, '').replace(/(.)\/+$/u, '$1') || '/',
+  Astro.site,
+)
 const socialImageUrl = new URL(sitePath(socialImage), Astro.site)
 const repository = 'https://github.com/skyaara/suitecut'
 import GitHubMark from '../components/GitHubMark.astro'
@@ -57,6 +61,19 @@ import GitHubMark from '../components/GitHubMark.astro'
     <ClientRouter />
     <script is:inline>
       document.documentElement.classList.add('js')
+      // The theme is set before the page paints: the reader's choice if they made one, else
+      // the system's. The header's switch changes it.
+      ;(() => {
+        let saved = null
+        try {
+          saved = localStorage.getItem('theme')
+        } catch {}
+        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute('content', dark ? '#1a1a18' : '#fcfcfb')
+      })()
     </script>
   </head>
   <body>
@@ -68,8 +85,8 @@ import GitHubMark from '../components/GitHubMark.astro'
         <div class="footer-brand">
           <a class="wordmark" href={sitePath('/')} aria-label="Suitecut home"><Logo /></a>
           <p>
-            The CEF engine you embed: Chromium Embedded Framework behind a C++ SDK with a C ABI, a
-            command line that is also an MCP server, and a kit for Mac apps.
+            A Chromium engine on CEF, built for AI agents: a C++ SDK with a C ABI, a command line
+            that is also an MCP server, and a kit for Mac apps.
           </p>
         </div>
         <nav aria-label="Documentation">

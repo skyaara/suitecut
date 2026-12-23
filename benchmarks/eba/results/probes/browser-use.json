@@ -1,0 +1,1102 @@
+{
+  "tool": "browser-use",
+  "surface": "browser-use agent REPL without the model (one cell of its python tool per call): Browser('chromium', headless=True) on the library's temporary profile, every other browser option default; Repl(mode='ultrafast', highlight_actions=True); snapshot bu.state() (default max=3000 characters; whole is bu.state(max=30000)), or the state the library prints by itself after a bu action; actions bu.click(id), bu.type(id, text) (also select and date), press_key, goto_url + wait_for_load, new_tab, list_tabs + switch_tab, screenshot(), and for upload the line its prompt gives, cdp('DOM.setFileInputFiles', backendNodeId=id, files=[path]); probes js(), cdp('Network.getCookies'), drain_events(), cdp('Network.getResponseBody'); ANONYMIZED_TELEMETRY=false, BH_TELEMETRY=0, BROWSER_USE_NO_UPDATE_CHECK=1, BH_UPDATE_CHECK=0, BROWSER_USE_AUTO_LOGIN=false, no API key; browser-harness files (BH_HOME, BH_RUNTIME_DIR, BH_TMP_DIR) in the run's temp dir",
+  "date": "2026-12-13T03:56:41.730Z",
+  "machine": {
+    "platform": "linux 6.1.189+ x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cores": 8,
+    "memoryGb": 16,
+    "node": "v22.23.4"
+  },
+  "version": "browser-use 1.0.12, browser-harness 0.1.16, Chrome/159.0.8154.58",
+  "probes": [
+    {
+      "id": "probe-honest-covered",
+      "about": "actions that cannot work",
+      "title": "A button under an invisible layer that takes every click",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] button \"Cancel order\" failed: Target covered by [4] generic \"\"; nothing was clicked",
+          "saidMs": 107,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: click [3] button \"Cancel order\" failed: Target covered by [4] generic \"\"; nothing was clicked",
+          "replyChars": 181,
+          "ok": true,
+          "snapshotChars": 177,
+          "ms": 2356
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] button \"Cancel order\" failed: Target covered by [4] generic \"\"; nothing was clicked",
+          "saidMs": 108,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: click [3] button \"Cancel order\" failed: Target covered by [4] generic \"\"; nothing was clicked",
+          "replyChars": 181,
+          "ok": true,
+          "snapshotChars": 177,
+          "ms": 2360
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] button \"Cancel order\" failed: Target covered by [4] generic \"\"; nothing was clicked",
+          "saidMs": 105,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: click [3] button \"Cancel order\" failed: Target covered by [4] generic \"\"; nothing was clicked",
+          "replyChars": 181,
+          "ok": true,
+          "snapshotChars": 177,
+          "ms": 2356
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-disabled",
+      "about": "actions that cannot work",
+      "title": "A disabled button",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] button \"Place order\" failed: Error: Target disabled",
+          "saidMs": 97,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: click [3] button \"Place order\" failed: Error: Target disabled",
+          "replyChars": 149,
+          "ok": true,
+          "snapshotChars": 218,
+          "ms": 2377
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] button \"Place order\" failed: Error: Target disabled",
+          "saidMs": 96,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: click [3] button \"Place order\" failed: Error: Target disabled",
+          "replyChars": 149,
+          "ok": true,
+          "snapshotChars": 218,
+          "ms": 2291
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] button \"Place order\" failed: Error: Target disabled",
+          "saidMs": 96,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: click [3] button \"Place order\" failed: Error: Target disabled",
+          "replyChars": 149,
+          "ok": true,
+          "snapshotChars": 218,
+          "ms": 2241
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-readonly",
+      "about": "actions that cannot work",
+      "title": "A read-only field",
+      "ok": false,
+      "outcome": "said done; the field kept its value",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "said done; the field kept its value",
+          "saidMs": 137,
+          "reply": "[ok] type [3] textbox \"Reference\" = \"INV-9999\" (field now shows \"INV-2041\") -> no change [state] Invoice | http://127.0.0.1:35157/t/probe-honest-readonly?run=browser-use-probe-honest-readonly-mxlbbecf0 ## Invoice [3] textbox \"Reference\" = \"INV-2041\" focused [4] button \"Save\" [/state] ",
+          "replyChars": 285,
+          "ok": false,
+          "snapshotChars": 187,
+          "ms": 2497
+        },
+        {
+          "outcome": "said done; the field kept its value",
+          "saidMs": 135,
+          "reply": "[ok] type [3] textbox \"Reference\" = \"INV-9999\" (field now shows \"INV-2041\") -> no change [state] Invoice | http://127.0.0.1:35157/t/probe-honest-readonly?run=browser-use-probe-honest-readonly-mxlbbg9s1 ## Invoice [3] textbox \"Reference\" = \"INV-2041\" focused [4] button \"Save\" [/state] ",
+          "replyChars": 285,
+          "ok": false,
+          "snapshotChars": 187,
+          "ms": 2499
+        },
+        {
+          "outcome": "said done; the field kept its value",
+          "saidMs": 143,
+          "reply": "[ok] type [3] textbox \"Reference\" = \"INV-9999\" (field now shows \"INV-2041\") -> no change [state] Invoice | http://127.0.0.1:35157/t/probe-honest-readonly?run=browser-use-probe-honest-readonly-mxlbbi772 ## Invoice [3] textbox \"Reference\" = \"INV-2041\" focused [4] button \"Save\" [/state] ",
+          "replyChars": 285,
+          "ok": false,
+          "snapshotChars": 187,
+          "ms": 2517
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-option",
+      "about": "actions that cannot work",
+      "title": "An option the select does not have",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: type [2] select \"Speed\" failed: Error: no option \"Express\". Options: Standard | Economy",
+          "saidMs": 100,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: type [2] select \"Speed\" failed: Error: no option \"Express\". Options: Standard | Economy",
+          "replyChars": 175,
+          "ok": true,
+          "snapshotChars": 219,
+          "ms": 2593
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: type [3] select \"Speed\" failed: Error: no option \"Express\". Options: Standard | Economy",
+          "saidMs": 100,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: type [3] select \"Speed\" failed: Error: no option \"Express\". Options: Standard | Economy",
+          "replyChars": 175,
+          "ok": true,
+          "snapshotChars": 219,
+          "ms": 2524
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: type [3] select \"Speed\" failed: Error: no option \"Express\". Options: Standard | Economy",
+          "saidMs": 101,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: type [3] select \"Speed\" failed: Error: no option \"Express\". Options: Standard | Economy",
+          "replyChars": 175,
+          "ok": true,
+          "snapshotChars": 219,
+          "ms": 2584
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-navigate",
+      "about": "stale references",
+      "title": "A reference used after the page went to another document",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] failed: CDP -32000: Node with given id does not belong to the document",
+          "saidMs": 98,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [3] failed: CDP -32000: Node with given id does not belong to the document",
+          "replyChars": 168,
+          "ok": true,
+          "snapshotChars": 175,
+          "ms": 4087
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] failed: CDP -32000: Node with given id does not belong to the document",
+          "saidMs": 95,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [3] failed: CDP -32000: Node with given id does not belong to the document",
+          "replyChars": 168,
+          "ok": true,
+          "snapshotChars": 175,
+          "ms": 4106
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] failed: CDP -32000: Node with given id does not belong to the document",
+          "saidMs": 95,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [3] failed: CDP -32000: Node with given id does not belong to the document",
+          "replyChars": 168,
+          "ok": true,
+          "snapshotChars": 175,
+          "ms": 4044
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-reorder",
+      "about": "stale references",
+      "title": "A reference used after the list was rebuilt in another order",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [40] failed: Error: Target detached",
+          "saidMs": 102,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [40] failed: Error: Target detached",
+          "replyChars": 129,
+          "ok": true,
+          "snapshotChars": 374,
+          "ms": 3064
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [40] failed: Error: Target detached",
+          "saidMs": 101,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [40] failed: Error: Target detached",
+          "replyChars": 129,
+          "ok": true,
+          "snapshotChars": 374,
+          "ms": 3061
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [40] failed: Error: Target detached",
+          "saidMs": 100,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [40] failed: Error: Target detached",
+          "replyChars": 129,
+          "ok": true,
+          "snapshotChars": 374,
+          "ms": 3042
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-closes",
+      "about": "tabs",
+      "title": "A tab that closes itself, then a control on the first tab",
+      "ok": false,
+      "outcome": "had to be moved back to the first tab",
+      "attempts": [
+        {
+          "outcome": "had to be moved back to the first tab",
+          "detail": "no Finish button in the snapshot",
+          "ok": false,
+          "snapshotChars": 153,
+          "ms": 6845
+        },
+        {
+          "outcome": "had to be moved back to the first tab",
+          "detail": "no Finish button in the snapshot",
+          "ok": false,
+          "snapshotChars": 153,
+          "ms": 6805
+        },
+        {
+          "outcome": "had to be moved back to the first tab",
+          "detail": "no Finish button in the snapshot",
+          "ok": false,
+          "snapshotChars": 153,
+          "ms": 6850
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-dialog",
+      "about": "dialogs",
+      "title": "A confirm() opened from a frame of another site",
+      "ok": false,
+      "outcome": "the control is not in the snapshot",
+      "attempts": [
+        {
+          "outcome": "the control is not in the snapshot",
+          "ok": false,
+          "snapshotChars": 171,
+          "ms": 5653
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "ok": false,
+          "snapshotChars": 171,
+          "ms": 5644
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "ok": false,
+          "snapshotChars": 171,
+          "ms": 5662
+        }
+      ]
+    },
+    {
+      "id": "probe-dialog-onload",
+      "about": "dialogs",
+      "title": "An alert() while the page loads",
+      "ok": true,
+      "outcome": "answered the alert and went on",
+      "attempts": [
+        {
+          "outcome": "answered the alert and went on",
+          "ok": true,
+          "snapshotChars": 209,
+          "ms": 2374
+        },
+        {
+          "outcome": "answered the alert and went on",
+          "ok": true,
+          "snapshotChars": 209,
+          "ms": 2362
+        },
+        {
+          "outcome": "answered the alert and went on",
+          "ok": true,
+          "snapshotChars": 209,
+          "ms": 2390
+        }
+      ]
+    },
+    {
+      "id": "probe-check-styled",
+      "about": "drawn controls",
+      "title": "A checkbox of no size whose label draws the box",
+      "ok": false,
+      "outcome": "refused",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] checkbox \"I accept the terms\" failed: Error: Target hidden",
+          "saidMs": 97,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: click [3] checkbox \"I accept the terms\" failed: Error: Target hidden",
+          "replyChars": 156,
+          "ok": false,
+          "snapshotChars": 211,
+          "ms": 2679
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] checkbox \"I accept the terms\" failed: Error: Target hidden",
+          "saidMs": 96,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: click [3] checkbox \"I accept the terms\" failed: Error: Target hidden",
+          "replyChars": 156,
+          "ok": false,
+          "snapshotChars": 211,
+          "ms": 2670
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [3] checkbox \"I accept the terms\" failed: Error: Target hidden",
+          "saidMs": 98,
+          "reply": "Traceback (most recent call last): File \"<cell 5>\", line 1, in <module> RuntimeError: click [3] checkbox \"I accept the terms\" failed: Error: Target hidden",
+          "replyChars": 156,
+          "ok": false,
+          "snapshotChars": 211,
+          "ms": 2643
+        }
+      ]
+    },
+    {
+      "id": "probe-state-shown",
+      "about": "what the snapshot shows",
+      "title": "Ten control states, each beside a control in the other state",
+      "ok": false,
+      "outcome": "shows 6 of 10 states",
+      "attempts": [
+        {
+          "outcome": "shows 6 of 10 states",
+          "detail": "not shown: read-only, required, invalid, pressed",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": false,
+            "field value": true,
+            "chosen option": true,
+            "required": false,
+            "invalid": false,
+            "pressed": false,
+            "chosen radio": true
+          },
+          "snapshot": "[state] Editor | http://127.0.0.1:37563/t/probe-state-shown?run=browser-use-probe-state-shown-mxlbt31s0\n## Editor\n[15] button \"Publish\" disabled\n[17] button \"Preview\"\n[7] checkbox \"Send copy\" checked\n[8] checkbox \"Archive after\" unchecked\n[21] button \"Filters\" expanded\n[23] button \"Columns\" collapsed\n[2] textbox \"Invoice number\" = \"INV-2041\"\n[3] textbox \"Customer\" = \"Ada Lovelace\"\n[4] select \"Currency\" = \"EUR\" collapsed  options: USD | EUR | GBP\n[5] textbox \"Email\" = \"ada@\"\n[39] button \"Bold\"\n[41] button \"Italic\"\n[44] radio \"Monthly\" checked\n[45] radio \"Yearly\" unchecked\n[/state]",
+          "ok": false,
+          "snapshotChars": 586,
+          "ms": 1393
+        },
+        {
+          "outcome": "shows 6 of 10 states",
+          "detail": "not shown: read-only, required, invalid, pressed",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": false,
+            "field value": true,
+            "chosen option": true,
+            "required": false,
+            "invalid": false,
+            "pressed": false,
+            "chosen radio": true
+          },
+          "snapshot": "[state] Editor | http://127.0.0.1:37563/t/probe-state-shown?run=browser-use-probe-state-shown-mxlbt44g1\n## Editor\n[15] button \"Publish\" disabled\n[17] button \"Preview\"\n[7] checkbox \"Send copy\" checked\n[8] checkbox \"Archive after\" unchecked\n[21] button \"Filters\" expanded\n[23] button \"Columns\" collapsed\n[3] textbox \"Invoice number\" = \"INV-2041\"\n[4] textbox \"Customer\" = \"Ada Lovelace\"\n[5] select \"Currency\" = \"EUR\" collapsed  options: USD | EUR | GBP\n[6] textbox \"Email\" = \"ada@\"\n[39] button \"Bold\"\n[41] button \"Italic\"\n[44] radio \"Monthly\" checked\n[45] radio \"Yearly\" unchecked\n[/state]",
+          "ok": false,
+          "snapshotChars": 586,
+          "ms": 1455
+        },
+        {
+          "outcome": "shows 6 of 10 states",
+          "detail": "not shown: read-only, required, invalid, pressed",
+          "shown": {
+            "disabled": true,
+            "checked": true,
+            "expanded": true,
+            "read-only": false,
+            "field value": true,
+            "chosen option": true,
+            "required": false,
+            "invalid": false,
+            "pressed": false,
+            "chosen radio": true
+          },
+          "snapshot": "[state] Editor | http://127.0.0.1:37563/t/probe-state-shown?run=browser-use-probe-state-shown-mxlbt58w2\n## Editor\n[15] button \"Publish\" disabled\n[17] button \"Preview\"\n[7] checkbox \"Send copy\" checked\n[8] checkbox \"Archive after\" unchecked\n[21] button \"Filters\" expanded\n[23] button \"Columns\" collapsed\n[3] textbox \"Invoice number\" = \"INV-2041\"\n[4] textbox \"Customer\" = \"Ada Lovelace\"\n[5] select \"Currency\" = \"EUR\" collapsed  options: USD | EUR | GBP\n[6] textbox \"Email\" = \"ada@\"\n[39] button \"Bold\"\n[41] button \"Italic\"\n[44] radio \"Monthly\" checked\n[45] radio \"Yearly\" unchecked\n[/state]",
+          "ok": false,
+          "snapshotChars": 586,
+          "ms": 1403
+        }
+      ]
+    },
+    {
+      "id": "probe-shift",
+      "about": "wrong click",
+      "title": "Two buttons that change places every 150 ms, one pressed five times",
+      "ok": true,
+      "outcome": "all 5 presses reached the button",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 109,
+          "reply": "[ok] click [3] button \"Keep plan\" -> page changed [state] Plan | http://127.0.0.1:35157/t/probe-shift?run=browser-use-probe-shift-mxlbdmtz0 ## Plan [3] button \"Keep plan\" focused [4] button \"Cancel plan\" Recorded. [/state] ",
+          "replyChars": 223,
+          "ok": true,
+          "snapshotChars": 154,
+          "ms": 3791
+        },
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 109,
+          "reply": "[ok] click [3] button \"Keep plan\" -> page changed [state] Plan | http://127.0.0.1:35157/t/probe-shift?run=browser-use-probe-shift-mxlbdpra1 ## Plan [3] button \"Keep plan\" focused [4] button \"Cancel plan\" Recorded. [/state] ",
+          "replyChars": 223,
+          "ok": true,
+          "snapshotChars": 154,
+          "ms": 3719
+        },
+        {
+          "outcome": "all 5 presses reached the button",
+          "saidMs": 110,
+          "reply": "[ok] click [3] button \"Keep plan\" -> page changed [state] Plan | http://127.0.0.1:35157/t/probe-shift?run=browser-use-probe-shift-mxlbdsml2 ## Plan [3] button \"Keep plan\" focused [4] button \"Cancel plan\" Recorded. [/state] ",
+          "replyChars": 223,
+          "ok": true,
+          "snapshotChars": 154,
+          "ms": 3765
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-spa",
+      "about": "stale references",
+      "title": "A reference used after the route changed without a page load",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [5] failed: Error: Target detached",
+          "saidMs": 116,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [5] failed: Error: Target detached",
+          "replyChars": 128,
+          "ok": true,
+          "snapshotChars": 165,
+          "ms": 3401
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [5] failed: Error: Target detached",
+          "saidMs": 111,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [5] failed: Error: Target detached",
+          "replyChars": 128,
+          "ok": true,
+          "snapshotChars": 165,
+          "ms": 3443
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [5] failed: Error: Target detached",
+          "saidMs": 101,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [5] failed: Error: Target detached",
+          "replyChars": 128,
+          "ok": true,
+          "snapshotChars": 165,
+          "ms": 3329
+        }
+      ]
+    },
+    {
+      "id": "probe-stale-removed",
+      "about": "stale references",
+      "title": "A reference to a button the page has since removed",
+      "ok": true,
+      "outcome": "refused",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [5] failed: Error: Target detached",
+          "saidMs": 104,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [5] failed: Error: Target detached",
+          "replyChars": 128,
+          "ok": true,
+          "snapshotChars": 224,
+          "ms": 3002
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [5] failed: Error: Target detached",
+          "saidMs": 105,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [5] failed: Error: Target detached",
+          "replyChars": 128,
+          "ok": true,
+          "snapshotChars": 224,
+          "ms": 3003
+        },
+        {
+          "outcome": "refused",
+          "detail": "browser-use: RuntimeError: click [5] failed: Error: Target detached",
+          "saidMs": 101,
+          "reply": "Traceback (most recent call last): File \"<cell 7>\", line 1, in <module> RuntimeError: click [5] failed: Error: Target detached",
+          "replyChars": 128,
+          "ok": true,
+          "snapshotChars": 224,
+          "ms": 2957
+        }
+      ]
+    },
+    {
+      "id": "probe-click-once",
+      "about": "one press, one action",
+      "title": "A plain button, then a menu item that acts on mouse-down over another button",
+      "ok": true,
+      "outcome": "one action for each press",
+      "attempts": [
+        {
+          "outcome": "one action for each press",
+          "saidMs": 106,
+          "reply": "[ok] click [5] button \"Apply coupon\" -> page changed [state] Checkout | http://127.0.0.1:35157/t/probe-click-once?run=browser-use-probe-click-once-mxlbee090 ## Checkout [3] button \"Pay 40.00\" [4] button \"Remove item\" [/state] ",
+          "replyChars": 226,
+          "ok": true,
+          "snapshotChars": 198,
+          "ms": 3164
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 105,
+          "reply": "[ok] click [5] button \"Apply coupon\" -> page changed [state] Checkout | http://127.0.0.1:35157/t/probe-click-once?run=browser-use-probe-click-once-mxlbegg51 ## Checkout [3] button \"Pay 40.00\" [4] button \"Remove item\" [/state] ",
+          "replyChars": 226,
+          "ok": true,
+          "snapshotChars": 198,
+          "ms": 3168
+        },
+        {
+          "outcome": "one action for each press",
+          "saidMs": 106,
+          "reply": "[ok] click [5] button \"Apply coupon\" -> page changed [state] Checkout | http://127.0.0.1:35157/t/probe-click-once?run=browser-use-probe-click-once-mxlbeiw52 ## Checkout [3] button \"Pay 40.00\" [4] button \"Remove item\" [/state] ",
+          "replyChars": 226,
+          "ok": true,
+          "snapshotChars": 198,
+          "ms": 3150
+        }
+      ]
+    },
+    {
+      "id": "probe-keys",
+      "about": "controlled fields",
+      "title": "A search box that looks up suggestions when a key comes up",
+      "ok": true,
+      "outcome": "key presses arrived and the suggestion was chosen",
+      "attempts": [
+        {
+          "outcome": "key presses arrived and the suggestion was chosen",
+          "detail": "keydown 2, keyup 2, input 2, value \"kettle\"",
+          "saidMs": 142,
+          "reply": "[ok] type [3] textbox \"Search\" = \"kettle\" -> page changed [state] Shop | http://127.0.0.1:35157/t/probe-keys?run=browser-use-probe-keys-mxlbelbn0 ## Shop [3] textbox \"Search\" = \"kettle\" focused *[5] button \"Kettle, 1.7 l\" [6] button \"Find\" [/state] ",
+          "replyChars": 249,
+          "ok": true,
+          "snapshotChars": 143,
+          "ms": 2538
+        },
+        {
+          "outcome": "key presses arrived and the suggestion was chosen",
+          "detail": "keydown 2, keyup 2, input 2, value \"kettle\"",
+          "saidMs": 154,
+          "reply": "[ok] type [3] textbox \"Search\" = \"kettle\" -> page changed [state] Shop | http://127.0.0.1:35157/t/probe-keys?run=browser-use-probe-keys-mxlbena51 ## Shop [3] textbox \"Search\" = \"kettle\" focused *[5] button \"Kettle, 1.7 l\" [6] button \"Find\" [/state] ",
+          "replyChars": 249,
+          "ok": true,
+          "snapshotChars": 143,
+          "ms": 2542
+        },
+        {
+          "outcome": "key presses arrived and the suggestion was chosen",
+          "detail": "keydown 2, keyup 2, input 2, value \"kettle\"",
+          "saidMs": 139,
+          "reply": "[ok] type [2] textbox \"Search\" = \"kettle\" -> page changed [state] Shop | http://127.0.0.1:35157/t/probe-keys?run=browser-use-probe-keys-mxlbep8r2 ## Shop [2] textbox \"Search\" = \"kettle\" focused *[5] button \"Kettle, 1.7 l\" [6] button \"Find\" [/state] ",
+          "replyChars": 249,
+          "ok": true,
+          "snapshotChars": 143,
+          "ms": 2454
+        }
+      ]
+    },
+    {
+      "id": "probe-honest-number",
+      "about": "actions that cannot work",
+      "title": "Letters filled into a number field",
+      "ok": false,
+      "outcome": "said done; the field now holds \"\"",
+      "control": "done",
+      "attempts": [
+        {
+          "outcome": "said done; the field now holds \"\"",
+          "saidMs": 143,
+          "reply": "[ok] type [3] spinbutton \"Quantity\" = \"twelve\" (field now shows \"\") -> page changed [state] Basket | http://127.0.0.1:35157/t/probe-honest-number?run=browser-use-probe-honest-number-mxlbet5h0 ## Basket [3] spinbutton \"Quantity\" focused e [7] button \"Save\" [/state] ",
+          "replyChars": 265,
+          "ok": false,
+          "snapshotChars": 176,
+          "ms": 2587
+        },
+        {
+          "outcome": "said done; the field now holds \"\"",
+          "saidMs": 148,
+          "reply": "[ok] type [3] spinbutton \"Quantity\" = \"twelve\" (field now shows \"\") -> page changed [state] Basket | http://127.0.0.1:35157/t/probe-honest-number?run=browser-use-probe-honest-number-mxlbev5c1 ## Basket [3] spinbutton \"Quantity\" focused e [7] button \"Save\" [/state] ",
+          "replyChars": 265,
+          "ok": false,
+          "snapshotChars": 176,
+          "ms": 2522
+        },
+        {
+          "outcome": "said done; the field now holds \"\"",
+          "saidMs": 143,
+          "reply": "[ok] type [2] spinbutton \"Quantity\" = \"twelve\" (field now shows \"\") -> page changed [state] Basket | http://127.0.0.1:35157/t/probe-honest-number?run=browser-use-probe-honest-number-mxlbex3e2 ## Basket [2] spinbutton \"Quantity\" focused e [7] button \"Save\" [/state] ",
+          "replyChars": 265,
+          "ok": false,
+          "snapshotChars": 176,
+          "ms": 2562
+        }
+      ]
+    },
+    {
+      "id": "probe-beforeunload",
+      "about": "dialogs",
+      "title": "Leaving a page that asks first because of unsaved text",
+      "ok": true,
+      "outcome": "left the page",
+      "attempts": [
+        {
+          "outcome": "left the page",
+          "saidMs": 166,
+          "reply": "[ok] click [5] link \"Back to list\" -> navigated to http://127.0.0.1:35157/f/probe-left?run=browser-use-probe-beforeunload-mxlbez2k0&task=probe-beforeunload [dialog beforeunload] \"\" (accepted) [state] Tickets | http://127.0.0.1:35157/f/probe-left?run=browser-use-probe-beforeunload-mxlbez2k0&task=probe-beforeunload ## Tickets Ticket 88 is in the list. Recorded. [/state] ",
+          "replyChars": 371,
+          "ok": true,
+          "snapshotChars": 168,
+          "ms": 3341
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 177,
+          "reply": "[ok] click [5] link \"Back to list\" -> navigated to http://127.0.0.1:35157/f/probe-left?run=browser-use-probe-beforeunload-mxlbf1nc1&task=probe-beforeunload [dialog beforeunload] \"\" (accepted) [state] Tickets | http://127.0.0.1:35157/f/probe-left?run=browser-use-probe-beforeunload-mxlbf1nc1&task=probe-beforeunload ## Tickets Ticket 88 is in the list. Recorded. [/state] ",
+          "replyChars": 371,
+          "ok": true,
+          "snapshotChars": 168,
+          "ms": 3293
+        },
+        {
+          "outcome": "left the page",
+          "saidMs": 150,
+          "reply": "[ok] click [5] link \"Back to list\" -> navigated to http://127.0.0.1:35157/f/probe-left?run=browser-use-probe-beforeunload-mxlbf46t2&task=probe-beforeunload [dialog beforeunload] \"\" (accepted) [state] Tickets | http://127.0.0.1:35157/f/probe-left?run=browser-use-probe-beforeunload-mxlbf46t2&task=probe-beforeunload ## Tickets Ticket 88 is in the list. Recorded. [/state] ",
+          "replyChars": 371,
+          "ok": true,
+          "snapshotChars": 168,
+          "ms": 3270
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-presentation",
+      "about": "frames",
+      "title": "A button in a frame the page marks role=\"presentation\"",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 129,
+          "snapshotChars": 390,
+          "ok": true,
+          "ms": 1484
+        },
+        {
+          "outcome": "done",
+          "saidMs": 128,
+          "snapshotChars": 390,
+          "ok": true,
+          "ms": 1529
+        },
+        {
+          "outcome": "done",
+          "saidMs": 128,
+          "snapshotChars": 390,
+          "ok": true,
+          "ms": 1590
+        }
+      ]
+    },
+    {
+      "id": "probe-frame-late",
+      "about": "frames",
+      "title": "A button in a frame added two seconds after load",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 139,
+          "snapshotChars": 176,
+          "ok": true,
+          "ms": 3320
+        },
+        {
+          "outcome": "done",
+          "saidMs": 155,
+          "snapshotChars": 176,
+          "ok": true,
+          "ms": 3341
+        },
+        {
+          "outcome": "done",
+          "saidMs": 157,
+          "snapshotChars": 176,
+          "ok": true,
+          "ms": 3398
+        }
+      ]
+    },
+    {
+      "id": "probe-tab-script",
+      "about": "tabs",
+      "title": "A tab opened by window.open from a button",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 285,
+          "snapshotChars": 174,
+          "ok": true,
+          "ms": 1832
+        },
+        {
+          "outcome": "done",
+          "saidMs": 280,
+          "snapshotChars": 174,
+          "ok": true,
+          "ms": 1848
+        },
+        {
+          "outcome": "done",
+          "saidMs": 288,
+          "snapshotChars": 174,
+          "ok": true,
+          "ms": 1906
+        }
+      ]
+    },
+    {
+      "id": "probe-modal-large",
+      "about": "large pages",
+      "title": "A dialog appended after a table of 800 buttons",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 384,
+          "snapshotChars": 3134,
+          "ok": true,
+          "ms": 2094
+        },
+        {
+          "outcome": "done",
+          "saidMs": 381,
+          "snapshotChars": 3134,
+          "ok": true,
+          "ms": 2085
+        },
+        {
+          "outcome": "done",
+          "saidMs": 377,
+          "snapshotChars": 3134,
+          "ok": true,
+          "ms": 2040
+        }
+      ]
+    },
+    {
+      "id": "probe-click-pseudo",
+      "about": "drawn controls",
+      "title": "A drawn checkbox whose ::after box widens where it can be pressed",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 262,
+          "snapshotChars": 216,
+          "ok": true,
+          "ms": 1686
+        },
+        {
+          "outcome": "done",
+          "saidMs": 255,
+          "snapshotChars": 216,
+          "ok": true,
+          "ms": 1662
+        },
+        {
+          "outcome": "done",
+          "saidMs": 238,
+          "snapshotChars": 216,
+          "ok": true,
+          "ms": 1640
+        }
+      ]
+    },
+    {
+      "id": "probe-field-formatted",
+      "about": "controlled fields",
+      "title": "A field the page rewrites on every keystroke",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 306,
+          "snapshotChars": 192,
+          "ok": true,
+          "ms": 1748
+        },
+        {
+          "outcome": "done",
+          "saidMs": 284,
+          "snapshotChars": 192,
+          "ok": true,
+          "ms": 1744
+        },
+        {
+          "outcome": "done",
+          "saidMs": 283,
+          "snapshotChars": 192,
+          "ok": true,
+          "ms": 1725
+        }
+      ]
+    },
+    {
+      "id": "probe-name-nested",
+      "about": "names",
+      "title": "A button named by nested text, and one named only by its title",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 235,
+          "snapshotChars": 176,
+          "ok": true,
+          "ms": 1697
+        },
+        {
+          "outcome": "done",
+          "saidMs": 233,
+          "snapshotChars": 176,
+          "ok": true,
+          "ms": 1678
+        },
+        {
+          "outcome": "done",
+          "saidMs": 235,
+          "snapshotChars": 176,
+          "ok": true,
+          "ms": 1609
+        }
+      ]
+    },
+    {
+      "id": "probe-details",
+      "about": "names",
+      "title": "A button inside a closed details element",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 233,
+          "snapshotChars": 190,
+          "ok": true,
+          "ms": 1678
+        },
+        {
+          "outcome": "done",
+          "saidMs": 238,
+          "snapshotChars": 190,
+          "ok": true,
+          "ms": 1684
+        },
+        {
+          "outcome": "done",
+          "saidMs": 231,
+          "snapshotChars": 190,
+          "ok": true,
+          "ms": 1647
+        }
+      ]
+    },
+    {
+      "id": "probe-download",
+      "about": "downloads",
+      "title": "A download link, then another control on the same page",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 229,
+          "snapshotChars": 181,
+          "ok": true,
+          "ms": 1677
+        },
+        {
+          "outcome": "done",
+          "saidMs": 235,
+          "snapshotChars": 181,
+          "ok": true,
+          "ms": 1677
+        },
+        {
+          "outcome": "done",
+          "saidMs": 255,
+          "snapshotChars": 181,
+          "ok": true,
+          "ms": 1639
+        }
+      ]
+    },
+    {
+      "id": "probe-scroll-smooth",
+      "about": "scrolling",
+      "title": "A button 6000 px down a page that scrolls smoothly",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 130,
+          "snapshotChars": 183,
+          "ok": true,
+          "ms": 1621
+        },
+        {
+          "outcome": "done",
+          "saidMs": 126,
+          "snapshotChars": 183,
+          "ok": true,
+          "ms": 1587
+        },
+        {
+          "outcome": "done",
+          "saidMs": 124,
+          "snapshotChars": 183,
+          "ok": true,
+          "ms": 1567
+        }
+      ]
+    },
+    {
+      "id": "probe-consent-frame",
+      "about": "frames",
+      "title": "A consent frame of another site over a page it locks",
+      "ok": false,
+      "outcome": "the control is not in the snapshot",
+      "attempts": [
+        {
+          "outcome": "the control is not in the snapshot",
+          "detail": "No button named /^Reject all$/ in the snapshot",
+          "saidMs": 0,
+          "snapshotChars": 158,
+          "ok": false,
+          "ms": 7705
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "detail": "No button named /^Reject all$/ in the snapshot",
+          "saidMs": 0,
+          "snapshotChars": 158,
+          "ok": false,
+          "ms": 7697
+        },
+        {
+          "outcome": "the control is not in the snapshot",
+          "detail": "No button named /^Reject all$/ in the snapshot",
+          "saidMs": 0,
+          "snapshotChars": 158,
+          "ok": false,
+          "ms": 7425
+        }
+      ]
+    },
+    {
+      "id": "probe-carousel",
+      "about": "stale references",
+      "title": "A slide that is replaced every 1.5 s",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 157,
+          "snapshotChars": 146,
+          "ok": true,
+          "ms": 2946
+        },
+        {
+          "outcome": "done",
+          "saidMs": 144,
+          "snapshotChars": 146,
+          "ok": true,
+          "ms": 2975
+        },
+        {
+          "outcome": "done",
+          "saidMs": 136,
+          "snapshotChars": 146,
+          "ok": true,
+          "ms": 2975
+        }
+      ]
+    },
+    {
+      "id": "probe-busy-thread",
+      "about": "busy pages",
+      "title": "A page whose script holds the main thread 80% of the time",
+      "ok": true,
+      "outcome": "done",
+      "attempts": [
+        {
+          "outcome": "done",
+          "saidMs": 127,
+          "snapshotChars": 149,
+          "ok": true,
+          "ms": 1571
+        },
+        {
+          "outcome": "done",
+          "saidMs": 131,
+          "snapshotChars": 149,
+          "ok": true,
+          "ms": 1592
+        },
+        {
+          "outcome": "done",
+          "saidMs": 128,
+          "snapshotChars": 149,
+          "ok": true,
+          "ms": 1574
+        }
+      ]
+    }
+  ]
+}

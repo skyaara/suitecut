@@ -76,6 +76,38 @@ const formatStars = (count: number) =>
         <span data-stars-value>{stars === undefined ? '' : formatStars(stars)}</span>
       </span>
     </a>
+    <button
+      class="theme-switch"
+      type="button"
+      aria-label="Dark theme"
+      aria-pressed="false"
+      data-theme-switch
+    >
+      <svg
+        class="moon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        ><path d="M20.98 12.79A9 9 0 1 1 11.21 3.02 7 7 0 0 0 20.98 12.79Z"></path></svg
+      >
+      <svg
+        class="sun"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        ><circle cx="12" cy="12" r="4"></circle><path
+          d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+        ></path></svg
+      >
+    </button>
     <a class="tag header-cta" href={sitePath('/docs')}>Get started</a>
     <button
       class="menu-button"
@@ -129,8 +161,44 @@ const formatStars = (count: number) =>
   }
   document.addEventListener('astro:page-load', markCurrentPage)
 
+  // The theme: the reader's saved choice, else the system's, which it then follows.
+  const themeSwitch = document.querySelector<HTMLButtonElement>('[data-theme-switch]')
+  const savedTheme = () => {
+    try {
+      return localStorage.getItem('theme')
+    } catch {
+      return null
+    }
+  }
+  const systemDark = matchMedia('(prefers-color-scheme: dark)')
+  const applyTheme = (dark: boolean) => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', dark ? '#1a1a18' : '#fcfcfb')
+    themeSwitch?.setAttribute('aria-pressed', String(dark))
+  }
+  const currentTheme = () => {
+    const saved = savedTheme()
+    return saved ? saved === 'dark' : systemDark.matches
+  }
+  applyTheme(currentTheme())
+  themeSwitch?.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme !== 'dark'
+    try {
+      localStorage.setItem('theme', dark ? 'dark' : 'light')
+    } catch {}
+    applyTheme(dark)
+  })
+  systemDark.addEventListener('change', () => {
+    if (!savedTheme()) applyTheme(systemDark.matches)
+  })
+
   // The client router replaces <html> attributes on each navigation; restore page state.
-  document.addEventListener('astro:after-swap', () => document.documentElement.classList.add('js'))
+  document.addEventListener('astro:after-swap', () => {
+    document.documentElement.classList.add('js')
+    applyTheme(currentTheme())
+  })
 
   // Refresh the star count without blocking the page.
   const github = document.querySelector<HTMLAnchorElement>('.github[data-repo]')

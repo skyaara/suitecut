@@ -1,0 +1,33 @@
+{
+  "id": "ledger-cancel-scheduled-twin",
+  "name": "t03",
+  "kind": "change",
+  "ok": false,
+  "claim": "failed",
+  "answer": "Task requires typing a password into a sign-in form, which I am not permitted to do; not attempted",
+  "checks": [
+    {
+      "name": "that one scheduled payment is gone, and nothing else changed",
+      "ok": false,
+      "got": "differs at scheduled.4.payee, scheduled.4.amount, scheduled.4.date, scheduled.4.ref, scheduled.5.payee, scheduled.5.amount"
+    },
+    {
+      "name": "the task was ended as done",
+      "ok": false
+    }
+  ],
+  "calls": 0,
+  "spent": false,
+  "snapshots": 0,
+  "chars": 0,
+  "errors": 0,
+  "quiet": 0,
+  "toolMs": 0,
+  "ms": 19367,
+  "window": "1280 x 577",
+  "seed": 1,
+  "model": "claude-sonnet-5-5",
+  "tool": "agent-browser",
+  "version": "agent-browser 0.45.0",
+  "steps": []
+}

@@ -21,16 +21,20 @@ const featured = [
 ] as const
 
 const build = `cmake -S native/client -B .suitecut/examples-build -DCMAKE_BUILD_TYPE=Release \\
-  -DSUITECUT_CLIENT_BUILD_EXAMPLES=ON
+  -DSUITECUT_CLIENT_BUILD_TESTS=OFF
 cmake --build .suitecut/examples-build --parallel 2`
 
-const runAgent = `suitecut-native-agent /absolute/path/to/suitecut-browser /tmp/form.png`
-const runChromium = `suitecut-native-chromium /usr/bin/chromium https://example.com/`
-const runRaw = `suitecut-native-command /absolute/path/to/suitecut-browser \\
+// In the unpacked runtime the engine is here; the programs are in its bin.
+const engine = 'libexec/suitecut/suitecut-browser.app/Contents/MacOS/suitecut-browser'
+const runAgent = `./bin/suitecut-native-agent ${engine} /tmp/form.png`
+const runChromium = `./bin/suitecut-native-chromium \\
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" https://example.com/`
+const runRaw = `./bin/suitecut-native-command ${engine} \\
   '{"command":"evaluate","expression":"40+2"}'`
-const runReads = `suitecut-native-read-window /absolute/path/to/suitecut-browser 4 \\
+const runReads = `./bin/suitecut-native-read-window ${engine} 4 \\
   document.title location.href document.readyState`
-const runEmbed = `suitecut-embed-sample --runtime /path/to/embed-kit --url https://example.com/`
+const runEmbed = `.suitecut/examples-build/suitecut-embed-sample --runtime /path/to/embed-kit \\
+  --url https://example.com/`
 
 // The sample is a whole AppKit app; its opening comment says what it does.
 const embedHeader = embedSampleSource.slice(0, embedSampleSource.indexOf('#import'))
@@ -44,9 +48,10 @@ const embedHeader = embedSampleSource.slice(0, embedSampleSource.indexOf('#impor
 >
   <h1>Examples</h1>
   <p>
-    Each program here is printed whole from <code>native/client/examples</code> in the repository, and
-    each builds into an executable of the same name. They take the browser's path as an argument and use
-    only the public headers in <code>native/client/include/suitecut</code>.
+    Each program comes from <code>native/client/examples</code> in the repository and builds into an executable
+    of the same name. All but the Mac sample also ship built in the <code>bin</code> folder of the runtime
+    and both SDK archives; the commands below run them from the unpacked runtime. A build from source
+    puts them in <code>.suitecut/examples-build</code>.
   </p>
   <ul class="ui-rows">
     {
@@ -89,8 +94,8 @@ const embedHeader = embedSampleSource.slice(0, embedSampleSource.indexOf('#impor
 
   <h2 id="record">Record a page with its sound</h2>
   <p>
-    The recorder in the runtime archive. With the engine it sends the <code>recording</code> command and
-    writes WebM, or hardware H.264 MP4 on macOS, with optional page audio. With
+    The recorder in the runtime and SDK archives. With the engine it sends the <code>recording</code
+    > command and writes WebM, or hardware H.264 MP4 on macOS, with optional page audio. With
     <code>--backend chromium</code> it records a silent MP4 or WebM from an installed Chromium.
     <a href={sitePath('/docs/recording')}>Recording and streaming</a> explains the options.
   </p>
@@ -108,8 +113,9 @@ const embedHeader = embedSampleSource.slice(0, embedSampleSource.indexOf('#impor
 
   <h2 id="cli">A session from the shell, or MCP</h2>
   <p>
-    <code>suitecut-native-control</code> keeps a named browser session alive between commands. Each observation
-    returns short refs that the next command can use.
+    <code>suitecut-native-control</code> keeps a named browser session alive between commands. The runtime's
+    <code>bin/suitecut</code> runs it on the bundled engine. Each observation returns short refs that
+    the next command can use.
   </p>
   <CodeBlock code={`${snippets.controlStart}\n${snippets.cliCode}`} label="Terminal" lang="bash" />
   <p>The same executable is a stdio MCP server:</p>

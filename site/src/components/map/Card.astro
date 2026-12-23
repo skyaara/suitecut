@@ -1,0 +1,150 @@
+---
+// A card on the benchmark map: a white box with a title, an optional line under it, and whatever
+// is put inside. The page's script finds it by `data-card`, lists it in the outline under
+// `title`, walks to it in the order the cards come in the document, and links to it as `#id`.
+interface Props {
+  /** A slug that stays the same: the card's link, and what its read mark is kept under. */
+  id: string
+  title: string
+  /** One or two sentences under the title. */
+  note?: string
+  /** How many columns wide the card is. */
+  width?: number
+  class?: string
+  style?: string
+}
+
+const { id, title, note, width = 1, class: className, style, ...rest } = Astro.props
+const styles = [`--span: ${String(width)}`, style].filter(Boolean).join('; ')
+---
+
+<article
+  class:list={['card', className]}
+  data-card={id}
+  data-title={title}
+  aria-labelledby={`${id}-title`}
+  style={styles}
+  {...rest}
+>
+  <h3 class="card-title" id={`${id}-title`} data-far={title}>{title}</h3>
+  {note && <p class="card-note">{note}</p>}
+  <slot />
+</article>
+
+<style>
+  .card {
+    position: relative;
+    box-sizing: border-box;
+    flex: none;
+    width: calc(var(--span) * (var(--column) + var(--card-gap)) - var(--card-gap));
+    padding: 22px 24px 24px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--card);
+  }
+
+  .card-title {
+    margin: 0 0 8px;
+    color: var(--heading);
+    font: 600 22px / 28px var(--sans);
+    letter-spacing: -0.01em;
+  }
+
+  .card-note {
+    margin: 0 0 14px;
+    color: var(--muted);
+  }
+</style>
+
+<style is:global>
+  /* What a card's content can use, in any section. These are global because the content is
+     written in the section's component, where this component's own styles do not reach. The
+     element rules are inside :where(), so a class in a section's own styles overrides them. */
+  .map-page :where(.card h4) {
+    margin: 18px 0 6px;
+    color: var(--muted);
+    font: 500 14px / 20px var(--sans);
+  }
+
+  .map-page :where(.card p) {
+    margin: 0 0 10px;
+  }
+
+  .map-page :where(.card > :last-child) {
+    margin-bottom: 0;
+  }
+
+  .map-page :where(.card ul, .card ol) {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .map-page :where(.card li + li) {
+    margin-top: 4px;
+  }
+
+  /* A table of results. `fine` greys a cell that needs no comment, `noted` marks one that does. */
+  .map-page .grid-table {
+    width: 100%;
+    border-collapse: collapse;
+    font: 400 14px / 20px var(--sans);
+  }
+
+  .map-page .grid-table th {
+    padding: 6px 10px 8px 0;
+    border-bottom: 1px solid var(--rule-strong);
+    color: var(--muted);
+    font-weight: 500;
+    text-align: left;
+    vertical-align: bottom;
+  }
+
+  .map-page .grid-table td {
+    padding: 7px 10px 7px 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .map-page .grid-table td:first-child {
+    color: var(--heading);
+  }
+
+  .map-page .grid-table .fine {
+    color: var(--muted);
+  }
+
+  .map-page .grid-table .noted {
+    color: var(--heading);
+    font-weight: 500;
+  }
+
+  /* A tick: the check icon in the one green the page has. */
+  .map-page .tick {
+    display: inline-flex;
+    color: var(--credit);
+  }
+
+  .map-page .tick .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Terms beside what they mean. */
+  .map-page .record {
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    gap: 8px 14px;
+    margin: 0;
+  }
+
+  .map-page .record dt {
+    color: var(--heading);
+    font-weight: 500;
+  }
+
+  .map-page .record dd {
+    margin: 0;
+    color: var(--muted);
+  }
+</style>

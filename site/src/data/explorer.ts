@@ -141,7 +141,7 @@ export const regions: readonly Region[] = [
     id: 'tooling',
     group: 'tooling',
     name: 'Tests and tooling',
-    path: 'tests, benchmarks, scripts, docs',
+    path: 'tests, model-checking, benchmarks, scripts, docs',
     box: { line: 'Tests, benchmarks, build scripts and docs.' },
     x: 1320,
     y: 1060,
@@ -265,7 +265,7 @@ export const parts: readonly Part[] = [
     y: 670,
     plain:
       'The same library as a terminal command with named sessions, and as an MCP server that an AI agent connects to.',
-    tech: 'MCP over stdio. Tool groups: core, network, state, debug, media and all; the CLI enforces the chosen catalogue on every call.',
+    tech: 'MCP over stdio. Tool groups: core, network, state, debug, media, devtools and all, or one code tool in code mode; the CLI enforces the chosen catalogue on every call.',
     paths: [
       `${sdk}/examples/control_cli.cpp`,
       `${sdk}/examples/control_cli.hpp`,
@@ -479,11 +479,11 @@ export const parts: readonly Part[] = [
     id: 'engine-app',
     group: 'engine',
     name: 'App shell',
-    kind: 'Mac and Linux',
+    kind: 'macOS, Linux untested',
     x: 1740,
     y: 690,
     plain:
-      'Where the engine meets the operating system: its Mac and Linux entry points, windows, profiles and menus.',
+      'Where the engine meets the operating system: its Mac and Linux entry points, windows, profiles and menus. The Linux entry point is not tested for 0.1.2.',
     tech: 'Platform entry points (main_mac.mm, main_linux.cc), helpers, the renderer app, profiles and window glue.',
     paths: ['native/browser/app', 'native/browser/resources', 'native/browser/entitlements'],
   },
@@ -640,7 +640,7 @@ export const parts: readonly Part[] = [
       name: 'Work',
       kind: 'queues and shutdown',
       plain: 'Queues and schedules the engine’s work, so nothing is lost when it shuts down.',
-      tech: 'Accepted work, dispatch queues, budgets, shutdown fences and the Linux endpoint.',
+      tech: 'Accepted work, dispatch queues, budgets, reply credits and shutdown fences.',
       paths: ['native/browser/work'],
     },
     {
@@ -689,7 +689,7 @@ export const parts: readonly Part[] = [
     h: 100,
     plain:
       'The Chromium Embedded Framework: real Chromium, the same engine as Chrome, made to be built into other programs. Suitecut pins it and builds the engine on it.',
-    tech: 'Pinned in native/browser/cef-build.json. The official archive by default; a codec build adds H.264, AAC and HEVC.',
+    tech: 'Pinned in native/browser/cef-build.json. The 0.1.2 archives shipped the official build; the macOS pin and the kit packager now default to a third-party codec build with H.264, AAC and HEVC.',
     paths: [
       'native/browser/cef-build.json',
       'native/browser/cef-codecs.json',
@@ -745,18 +745,30 @@ export const parts: readonly Part[] = [
     group: 'tooling',
     name: 'SDK tests',
     kind: 'unit and package',
-    x: 1640,
+    x: 1595,
     y: 1130,
     plain:
       'Unit tests, integrations and the check that the installed package builds cleanly in other projects.',
     paths: [`${sdk}/tests`, `${sdk}/tools`],
   },
   {
+    id: 'tool-model-checking',
+    group: 'tooling',
+    name: 'Model checking',
+    kind: 'every order of events',
+    x: 1840,
+    y: 1130,
+    plain:
+      'Chromium reports on a page from several processes, in no fixed order. These programs try the orders on the engine’s own iframe and request code.',
+    paths: ['model-checking'],
+    doc: docs.how,
+  },
+  {
     id: 'tool-benchmarks',
     group: 'tooling',
     name: 'Benchmarks',
     kind: 'against other tools',
-    x: 1930,
+    x: 2085,
     y: 1130,
     plain: 'Measures Suitecut against other browser tools on real pages and tasks.',
     paths: ['benchmarks'],
@@ -767,7 +779,7 @@ export const parts: readonly Part[] = [
     group: 'tooling',
     name: 'Build and release',
     kind: 'fetch, build, sign',
-    x: 2220,
+    x: 2330,
     y: 1130,
     plain:
       'Fetches the pinned CEF, builds FFmpeg and other dependencies, signs and packages the runtime and the Mac embed kit.',
@@ -778,7 +790,7 @@ export const parts: readonly Part[] = [
     group: 'tooling',
     name: 'Docs and this site',
     kind: 'how it all works',
-    x: 2510,
+    x: 2575,
     y: 1130,
     plain: 'Design notes, internals and release notes, and the website you are reading.',
     paths: ['docs', 'site/src'],
@@ -818,7 +830,7 @@ export const links: readonly Link[] = [
   {
     from: 'you-code',
     to: 'engine-protocol',
-    label: 'JSON lines',
+    label: 'JSON in, packets out',
     dashed: true,
     route: { lane: 20 },
     view: 'direct',
@@ -919,7 +931,7 @@ export const views: readonly View[] = [
   {
     id: 'direct',
     name: 'Direct',
-    line: 'Run the engine app yourself and talk to it in JSON lines.',
+    line: 'Run the engine app yourself and send it JSON commands and read its packets.',
     parts: [
       'you-code',
       'engine-protocol',
