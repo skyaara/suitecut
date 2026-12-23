@@ -236,6 +236,7 @@ struct CdpBackend::Impl {
   std::deque<CdpAutomatic> automatic;
   std::deque<Packet> events;
   std::map<int, Packet> page_ready;
+  std::set<int> closed_pages;
   std::map<std::string, int> session_pages;
   std::map<int, std::string> page_sessions;
   std::map<std::string, int> target_pages;
@@ -388,6 +389,7 @@ struct CdpBackend::Impl {
     runtime.pages.erase(found);
     std::lock_guard lock(mutex);
     page_ready.erase(id);
+    closed_pages.insert(id);
     session_pages.erase(page.session);
     page_sessions.erase(id);
     target_pages.erase(page.target);
@@ -1156,6 +1158,10 @@ Packet CdpBackend::wait_ready(int page, std::chrono::milliseconds timeout) {
   if (found == impl_->page_ready.end())
     throw std::runtime_error("Chromium backend closed before page readiness");
   return found->second;
+}
+bool CdpBackend::page_closed(int page) const {
+  std::lock_guard lock(impl_->mutex);
+  return impl_->closed_pages.contains(page);
 }
 ClientStats CdpBackend::stats() const {
   ClientStats counters;

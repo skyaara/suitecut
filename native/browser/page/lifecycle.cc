@@ -900,8 +900,11 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
     if (snapshot) {
       snapshot->SetString("closedReason", close_error);
       Complete(id, true, "", Json(snapshot));
-    } else
+    } else {
+      // These replies go out before the page-closed event, so they say it themselves.
+      action_outcomes_.Code(id, "pageClosed");
       Complete(id, false, close_error);
+    }
   }
   if (!screenshot_assertion_retirement_.Size()) operations_.Clear();
   bookkeeping_operations_.clear();

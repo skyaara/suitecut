@@ -387,8 +387,17 @@ AgentDriver::~AgentDriver() {
     }
   }
 }
-void AgentDriver::forget_page(int id) {
-  if (id == 1) throw std::invalid_argument("The main page stays until the owning Browser closes");
+void AgentDriver::Activate(int id) {
+  std::erase(order_, id);
+  order_.push_back(id);
+  active_ = id;
+  closed_ = 0;
+}
+void AgentDriver::Deactivate(int id) {
+  std::erase(order_, id);
+  active_ = order_.back();  // The main page is always in it.
+}
+void AgentDriver::Gone(int id) {
   const auto found = pages_.find(id);
   if (found == pages_.end()) return;
   // The engine already closed it; the page's own closePage then finds no page
@@ -404,8 +413,40 @@ void AgentDriver::forget_page(int id) {
     }
     contexts_.erase(context);
   }
+  if (active_ == id && !closed_) closed_ = id;
+  Deactivate(id);
+}
+void AgentDriver::forget_page(int id) {
+  if (id == 1) throw std::invalid_argument("The main page stays until the owning Browser closes");
+  Gone(id);
   DropIncognitoPage(id);
-  if (active_ == id) active_ = 1;
+}
+void AgentDriver::DropClosed() {
+  std::vector<int> gone;
+  for (const auto& [id, page] : pages_)
+    if (id != 1 && page.closed()) gone.push_back(id);
+  for (const int id : gone) Gone(id);
+  if (!gone.empty()) RetireIncognito();
+}
+int AgentDriver::closed_page() {
+  DropClosed();
+  return closed_;
+}
+void AgentDriver::RetireIncognito() {
+  if (!incognito_ || std::any_of(incognito_pages_.begin(), incognito_pages_.end(),
+                                 [&](int id) { return pages_.contains(id); }))
+    return;
+  // A page that closed itself may have left a popup that the host has yet to adopt, and closing
+  // the context would close that too.
+  try {
+    const auto open = incognito_->pages();
+    if (!(open.is_array() ? open : open.at("pages")).as_array().empty()) return;
+    incognito_->close();
+  } catch (...) {
+    return;
+  }
+  incognito_.reset();
+  incognito_pages_.clear();
 }
 void AgentDriver::DropIncognitoPage(int id) {
   // Its last page gone, an incognito context goes too, and with it what
@@ -1277,6 +1318,7 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
   }
   if (name == "pages") {
     const auto action = text(args, "action", "list");
+    if (action == "list" || action == "switch") DropClosed();
     if (action == "new") {
       if (args.contains("url")) CheckUrl(args.at("url").as_string());
       // Where the page keeps its cookies and storage: the default profile,
@@ -1295,13 +1337,15 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
       if ((incognito || !profile.empty()) && attached_)
         throw std::invalid_argument("Saved and incognito profiles need SuiteCut's own engine");
       if (incognito) {
+        DropClosed();
+        RetireIncognito();
         if (!incognito_) incognito_.emplace(browser_.new_context());
         auto created = incognito_->new_page(options);
         const int id = created.id();
         incognito_pages_.insert(id);
         if (args.contains("url")) created.navigate(args.at("url").as_string());
         pages_.emplace(id, std::move(created));
-        active_ = id;
+        Activate(id);
         return Json{{"pageId", id}, {"isolatedContext", true}};
       }
       if (!profile.empty()) {
@@ -1319,7 +1363,7 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
         const int id = created.id();
         if (args.contains("url")) created.navigate(args.at("url").as_string());
         pages_.emplace(id, std::move(created));
-        active_ = id;
+        Activate(id);
         return Json{{"pageId", id}, {"isolatedContext", false}};
       }
       std::optional<Context> context;
@@ -1329,7 +1373,7 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
       if (args.contains("url")) created.navigate(args.at("url").as_string());
       if (context) contexts_.emplace(id, std::move(*context));
       pages_.emplace(id, std::move(created));
-      active_ = id;
+      Activate(id);
       return Json{{"pageId", id}, {"isolatedContext", attached_}};
     }
     if (action == "adopt") {
@@ -1353,7 +1397,7 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
       const int id = static_cast<int>(requested);
       if (!pages_.contains(id)) throw std::invalid_argument("Unknown driver page");
       if (action == "switch")
-        active_ = id;
+        Activate(id);
       else {
         if (id == 1)
           throw std::invalid_argument("Close the owning Browser to retire its main page");
@@ -1366,7 +1410,7 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
         snapshots_.erase(id);
         recordings_.erase(id);
         DropIncognitoPage(id);
-        if (active_ == id) active_ = 1;
+        Deactivate(id);
       }
     } else if (action != "list")
       throw std::invalid_argument("Unknown pages action");
@@ -1394,6 +1438,7 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
       for (const auto& [id, context] : contexts_) ask(context, false);
       for (const auto& [profile, context] : profiles_) ask(context, false);
       if (incognito_) ask(*incognito_, false);
+      DropClosed();
     }
     Json::array listed;
     for (const auto& [id, unused] : pages_) {
@@ -1477,8 +1522,8 @@ Json AgentDriver::call(const std::string& name, const Json& requested) {
     page.restore_storage_state(fields.at("state"));
     return Json::object{};
   }
-  for (const auto& family :
-       {"network", "dialog", "console", "initScript", "emulation", "download", "tracing", "profiler"})
+  for (const auto& family : {"network", "dialog", "console", "initScript", "emulation", "download",
+                             "tracing", "profiler"})
     if (name == family) return page.command(family, args.at("fields"));
   throw std::invalid_argument("Unknown native agent tool: " + name);
 }

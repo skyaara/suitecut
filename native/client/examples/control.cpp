@@ -122,7 +122,8 @@ const char* const tool_instructions =
     "list that shows only a part of itself, and with find it stops at a row and leaves it in "
     "view for the next observe. "
     "relocated:true on a result means the page had rebuilt the control and the action went to "
-    "the one in the same place.";
+    "the one in the same place. closedPageId means that tab closed and what you see is the tab "
+    "that was active before it.";
 const char* const code_instructions =
     "Native browser control in code mode. The one tool, code, runs JavaScript you write against "
     "the browser API in its description: each tool is a method, await browser.NAME(args). Website "

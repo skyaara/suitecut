@@ -466,6 +466,7 @@ struct BidiBackend::Impl {
   std::deque<std::shared_ptr<Work>> normal, controls;
   std::deque<Automatic> automatic;
   std::map<int, Packet> ready_pages;
+  std::set<int> closed_pages;
   std::map<std::string, int> page_ids;
   std::map<int, std::string> page_contexts;
   std::map<std::string, std::string> parents;
@@ -553,6 +554,7 @@ struct BidiBackend::Impl {
     page_ids.erase(name);
     page_contexts.erase(id);
     ready_pages.erase(id);
+    closed_pages.insert(id);
     states.erase(id);
     owned_pages.erase(name);
   }
@@ -1667,6 +1669,10 @@ Packet BidiBackend::wait_ready(int page, std::chrono::milliseconds timeout) {
   if (found == impl_->ready_pages.end())
     throw std::runtime_error("Firefox closed before page readiness");
   return found->second;
+}
+bool BidiBackend::page_closed(int page) const {
+  std::lock_guard lock(impl_->mutex);
+  return impl_->closed_pages.contains(page);
 }
 ClientStats BidiBackend::stats() const {
   ClientStats out;

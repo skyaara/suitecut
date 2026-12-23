@@ -88,6 +88,8 @@ class Page {
   Page(const Page&) = delete;
   Page& operator=(const Page&) = delete;
   int id() const noexcept { return page_; }
+  // Whether the browser has said that the page closed. A page can close itself (window.close()).
+  bool closed() const;
   void close(Timeout timeout = Timeout{5000});
   Json navigate(const std::string& url, const std::string& wait_until = "load") const;
   Json go_back(const std::string& wait_until = "load") const;

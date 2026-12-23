@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -38,6 +39,11 @@ int engine() {
   // Each re-render gives the page's elements new refs and makes the ones before it stale.
   int generation = 0;
   bool extra = false, dialog = false;
+  // Pages 2 and 3 are tabs that can close themselves.
+  std::set<std::int64_t> closed;
+  const auto page_closed = [](std::int64_t page) {
+    packet(Json{{"type", "context"}}, Json{{"event", "page-closed"}, {"pageId", page}});
+  };
   Json last;
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -47,7 +53,23 @@ int engine() {
     bool ok = true;
     std::string error;
     Json failure = Json::object{};
-    if (command == "snapshotReferences" && dialog) {
+    const auto page = q.contains("pageId") ? q.at("pageId").as_int() : 1;
+    std::int64_t closing = 0;
+    if (command == "context") {
+      // No list of pages to give; a page that is closed already is closed at once.
+      ok = q.at("action") == Json("closePage");
+      error = ok ? "" : "The fixture keeps no such list";
+    } else if (closed.contains(page)) {
+      ok = false;
+      error = "Native page is closed or unknown";
+    } else if (command == "snapshotReferences" && page != 1 && unsettled == 9) {
+      // It closes under the reading: the reply that says so comes before the event.
+      ok = false;
+      unsettled = 0;
+      closing = page;
+      error = "Native page is closed";
+      failure = Json{{"code", "pageClosed"}};
+    } else if (command == "snapshotReferences" && dialog) {
       ok = false;
       error = "A dialog is open and the page waits for its answer";
       failure = Json{{"code", "dialogOpen"}};
@@ -121,6 +143,10 @@ int engine() {
         extra = false;
       else if (expression == "broken")
         unsettled = -1;
+      else if (expression == "close")
+        page_closed(closing = page);
+      else if (expression == "closing")
+        unsettled = 9;
       result = Json{{"result", Json{{"value", value}}}};
     } else if (command == "queryEvaluate") {
       result = Json{{"result", Json{{"value", q.contains("elementState")
@@ -192,11 +218,84 @@ int engine() {
     Json head{{"type", "response"}, {"id", q.at("id")}, {"ok", ok}, {"error", error}};
     if (!failure.as_object().empty()) head["failure"] = failure;
     packet(std::move(head), result);
+    if (closing) closed.insert(closing);
+    if (closing && !ok) page_closed(closing);
   }
   return 0;
 }
 std::string first(const Json& observation) {
   return observation.at("snapshot").at(0).at("ref").as_string();
+}
+// A tab that closed itself: the one that was active before it is active again, the next
+// observation says so, and no input meant for the closed tab goes to another.
+void closed_tabs(suitecut::AgentDriver& driver, suitecut::SimpleAgent& simple) {
+  const auto pages = [&](const char* action, int page) {
+    return driver.call("pages", Json{{"action", action}, {"pageId", page}});
+  };
+  const auto run = [&](const char* expression) {
+    return driver.call("evaluate", Json{{"expression", expression}});
+  };
+  const auto refused = [](const Json& result, int page) {
+    return !result.at("ok").as_bool() && result.at("execution") == Json("notSent") &&
+           result.at("error").at("code") == Json("pageClosed") &&
+           result.at("closedPageId") == Json(page);
+  };
+  for (const int page : {2, 3}) pages("adopt", page);
+  pages("switch", 2);
+  pages("switch", 3);
+  const auto ref = first(simple.call("observe"));
+  run("close");
+  const auto listed = driver.call("pages");
+  check(listed.at("activePageId") == Json(2) && listed.at("pages").as_array().size() == 2,
+        "A closed tab leaves the list and the one before it is active");
+  const auto seen = simple.call("observe", Json{{"scope", "#gone"}, {"format", "outline"}});
+  check(seen.at("ok").as_bool() && seen.at("closedPageId") == Json(3),
+        "The next observation says which tab closed");
+  check(!simple.call("observe").contains("closedPageId"), "It is said once");
+  // It closes while it is read, and the reply to that comes before the browser's event.
+  run("closing");
+  const auto under = simple.call("observe");
+  check(under.at("ok").as_bool() && under.at("closedPageId") == Json(2) &&
+            driver.call("pages").at("activePageId") == Json(1),
+        "A tab that closes under a reading gives way to the one before it");
+  // Input for a tab that is gone.
+  for (const int page : {4, 5, 6, 7}) {
+    pages("adopt", page);
+    pages("switch", page);
+    simple.call("observe");
+    run("close");
+    check(driver.call("pages").at("activePageId") == Json(1), "Page 1 is active again");
+    const auto held = run("report").at("mutations");
+    const auto result =
+        page == 4 ? simple.call("act", Json{{"action", "press"}, {"key", "Enter"}})
+        : page == 5
+            ? simple.call("act", Json{{"response", "none"},
+                                      {"actions",
+                                       Json::array{Json{{"action", "press"}, {"key", "Enter"}}}}})
+        : page == 6 ? simple.call("act", Json{{"action", "click"}, {"ref", ref}})
+                    : simple.call("act", Json{{"action", "click"}, {"ref", "button \"Run\""}});
+    check(refused(result, page) && run("report").at("mutations") == held &&
+              (page == 5) != result.contains("observation"),
+          "Input meant for a closed tab goes to no other");
+    check(simple.call("act", Json{{"action", "press"}, {"key", "Tab"}}).at("ok").as_bool(),
+          "The tab that is active now takes the next input");
+  }
+  // One the agent chose itself since needs no such word.
+  pages("adopt", 8);
+  pages("switch", 8);
+  run("close");
+  pages("switch", 1);
+  check(simple.call("act", Json{{"action", "press"}, {"key", "Tab"}}).at("ok").as_bool(),
+        "A tab chosen after one closed takes input");
+  // Closed on request: the one before it is active too, and nobody is told.
+  for (const int page : {9, 10}) {
+    pages("adopt", page);
+    pages("switch", page);
+  }
+  check(pages("close", 10).at("activePageId") == Json(9) &&
+            pages("close", 9).at("activePageId") == Json(1) &&
+            !simple.call("observe").contains("closedPageId"),
+        "Closing a tab goes back to the one before it");
 }
 // An agent's files root (FilesRoot): traversal, links, absolute paths outside
 // it, new files over old ones and programs are refused before anything is
@@ -459,6 +558,7 @@ int main(int argc, char** argv) {
               overtaken.at("execution") == Json("notSent"),
           "A dialog that overtook an unsent action does not make it delivered");
     simple.call("act", Json{{"action", "dialog"}, {"accept", false}});
+    closed_tabs(driver, simple);
     const auto saved =
         simple.call("act", Json{{"action", "press"}, {"key", "S"}, {"response", "outline"}});
     check(

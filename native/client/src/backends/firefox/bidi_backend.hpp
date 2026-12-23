@@ -15,6 +15,7 @@ class BidiBackend {
   std::optional<Packet> poll(std::chrono::milliseconds);
   Packet ready() const;
   Packet wait_ready(int, std::chrono::milliseconds);
+  bool page_closed(int) const;
   ClientStats stats() const;
   void close();
 

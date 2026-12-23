@@ -34,7 +34,7 @@ inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query
   // Password values must not enter AI names through embedded textboxes in a
   // label or containing control. The query name helper already tracks visited
   // elements; seed that set with other password controls without touching DOM.
-  const name=e=>{if(options.ai!==true)return tools.name(e);const password=passwordControls.delete(e);try{return tools.name(e,{},passwordControls);}finally{if(password)passwordControls.add(e);}};
+  const name=(e,context={})=>{if(options.ai!==true)return tools.name(e);const password=passwordControls.delete(e);try{return tools.name(e,context,passwordControls);}finally{if(password)passwordControls.add(e);}};
   const children=e=>{const result=physical(e).filter(node=>!owners.has(node)||owners.get(node)===e);for(const node of owned.get(e)||[])if(!result.includes(node))result.push(node);return result;};
   const block=display=>!!display&&display!=='none'&&display!=='contents'&&!display.startsWith('inline');
   const pseudo=(e,kind)=>{tick();return tools.pseudo(e,kind);};
@@ -64,15 +64,19 @@ inline constexpr char kSuiteCutDOMSemanticSnapshot[] = R"JS(function(scope,query
       // Cursor is inherited: emit a generic pointer scope only where it starts,
       // rather than every decorative descendant inside a clickable container.
       const ai=options.ai===true,up=ai?parent(e):null;
-      const aiGeneric=ai&&(!frame.role||['none','presentation','generic'].includes(frame.role))&&(
+      // The summary of a details element has no ARIA role, and it is what a person presses to open
+      // the rest. An agent gets it as the disclosure it is: a button that is expanded or not, named
+      // by its content. A role its author gave it stays if that role can be expanded too.
+      const disclosure=ai&&e.localName==='summary'&&e.parentElement?.localName==='details'&&e===e.parentElement.querySelector(':scope>summary')&&!supports.expanded.includes(frame.role);
+      const aiGeneric=ai&&!disclosure&&(!frame.role||['none','presentation','generic'].includes(frame.role))&&(
         e instanceof HTMLInputElement||e===scope||e.tabIndex>=0||e.hasAttribute('tabindex')||e.hasAttribute('onclick')||typeof e.onclick==='function'||
         (e.isContentEditable&&!up?.isContentEditable)||
         (style(e).cursor==='pointer'&&(!up||style(up).cursor!=='pointer')));
       // Password/date/etc inputs have no implicit ARIA textbox role. Keep them
       // discoverable by reference/label without advertising a role query that
       // the standards-based matcher cannot resolve.
-      const r=aiGeneric?'generic':frame.role;if(!native&&r&&(aiGeneric||!['none','presentation','generic'].includes(r))){
-        const node={role:r,name:name(e),children:result};if(options.captureReferences)referenceNodes.set(node,e);const states={};if(tools.state(e,'disabled'))states.disabled=true;
+      const r=disclosure?'button':aiGeneric?'generic':frame.role;if(!native&&r&&(aiGeneric||!['none','presentation','generic'].includes(r))){
+        const node={role:r,name:disclosure?tools.normalize(name(e,{embedded:true})):name(e),children:result};if(options.captureReferences)referenceNodes.set(node,e);const states={};if(tools.state(e,'disabled'))states.disabled=true;
         // Snapshot presence is distinct from selector matching's default false:
         // ordinary buttons have no toggle state; explicit false remains real.
         for(const key of ['checked','pressed','selected','expanded','level'])if(supports[key].includes(r)){if(key==='pressed'&&!['true','false','mixed'].includes(e.getAttribute('aria-pressed')))continue;const value=tools.state(e,key);if(value!==undefined&&(key!=='level'||(Number.isInteger(value)&&value>=1&&value<=100000)))states[key]=key==='checked'&&r==='radio'&&value==='mixed'?false:value;}

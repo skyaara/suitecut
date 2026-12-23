@@ -96,7 +96,8 @@ class CommandError : public std::runtime_error {
   // The header's `failure` object; empty when there is nothing to say.
   Json failure() const;
   // staleReference, notFound, ambiguous, covered, hidden, disabled, offscreen, moving, readOnly,
-  // notFocusable, optionMissing, optionDisabled, notApplicable or timeout; empty for the rest.
+  // notFocusable, optionMissing, optionDisabled, notApplicable, pageClosed, dialogOpen or timeout;
+  // empty for the rest.
   std::string code;
   std::string waiting_for;  // what the action was still waiting for, in words
   bool timed_out = false;   // its deadline ended it
@@ -136,6 +137,9 @@ class Transport {
   Packet ready() const;
   Packet wait_ready(int page_id,
                     std::chrono::milliseconds timeout = std::chrono::milliseconds{30000});
+  // Whether the browser has said that this page closed. Its event and the replies to the page's
+  // last commands come in order, so after a command fails this says whether that is why.
+  bool page_closed(int page_id) const;
   ClientStats stats() const;
   // The SuiteCut engine's process, for a viewer that checks who sent it a
   // frame. Empty for an attached or CDP/BiDi browser.
