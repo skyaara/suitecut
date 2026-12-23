@@ -4,12 +4,12 @@
 
 Serves small pages on several local sites, has iframes move between those sites
 with random delays, and writes what the engine received about frames as one
-event per line, a blank line between recordings. native/browser/tests/frame_ownership_test.cc replays the
-recordings and checks the orders it explores against them. Record again when the
-CEF pin changes:
+event per line, a blank line between recordings. frame_ownership_test.cc replays
+the recordings and checks the orders it explores against them. Record again when
+the CEF pin changes:
 
-  python3 scripts/record-frame-events.py --cli CONTROL --engine ENGINE \\
-      --output native/browser/tests/frame-events
+  python3 model-checking/frames/record.py --cli CONTROL --engine ENGINE \\
+      --output model-checking/frames/recordings
 """
 import argparse
 import concurrent.futures

@@ -161,7 +161,7 @@ class NetworkControls {
     if (bodies_) bodies_->publication().degraded = authentication_->degraded;
   }
   // Everything this is told, in order, and everything it says, for a recording that
-  // network_order_test replays (scripts/record-network-events.py). Unset unless one is made.
+  // network_order_test replays (model-checking/network/record.py). Unset unless one is made.
   using Trace = std::function<void(const char* what, const std::string& session, Dict data)>;
   void SetTrace(Trace trace) {
     trace_ = std::move(trace);
@@ -1040,9 +1040,9 @@ class NetworkControls {
       // for an archive that records this page.
       const bool bodies_read =
           request_reads_ || (observer_ && (!observer_active_ || observer_active_()));
-      const bool read_post = bodies_read && post_reads_ &&
-                             CaptureNativePostData(request.info).kind ==
-                                 NativePostData::Kind::Unavailable;
+      const bool read_post =
+          bodies_read && post_reads_ &&
+          CaptureNativePostData(request.info).kind == NativePostData::Kind::Unavailable;
       if (bodies_read) PrepareBody(request.info, now_() + 30000);
       request.resource = data->GetString("type").ToString();
       request.navigation = request.resource == "Document";

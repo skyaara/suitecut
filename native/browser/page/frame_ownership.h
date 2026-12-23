@@ -28,8 +28,8 @@
 //   - When a session's process dies its contexts and the frames inside its document go. The
 //     session stays open: it still speaks for the frame, which has no document until the next.
 //
-// tests/frame_ownership_test.cc tries this against every order Chromium's reports can come in,
-// and writes docs/internals/native-frame-ownership.md.
+// model-checking/frames/frame_ownership_test.cc tries this against every order Chromium's reports
+// can come in, and writes model-checking/frames/SPEC.md.
 namespace suitecut {
 struct FrameContexts {
   int context = 0, utility_context = 0;

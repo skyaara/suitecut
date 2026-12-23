@@ -8,8 +8,8 @@ random delays, and writes what reached NetworkControls (native/browser/network/n
 as one event per line, a blank line between recordings. network_order_test replays the recordings
 and checks the orders it explores against them. Record again when the CEF pin changes:
 
-  python3 scripts/record-network-events.py --cli CONTROL --engine ENGINE \\
-      --output native/browser/tests/network-events
+  python3 model-checking/network/record.py --cli CONTROL --engine ENGINE \\
+      --output model-checking/network/recordings
 """
 import argparse
 import concurrent.futures

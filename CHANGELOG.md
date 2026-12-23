@@ -212,7 +212,7 @@ Iframes that move between processes:
   it.
 - `page/frame_ownership.h` now decides which session speaks for a frame. Its test
   tries every order the reports can come in, and writes the
-  [spec](docs/internals/native-frame-ownership.md).
+  [spec](model-checking/frames/SPEC.md).
 
 Network requests:
 
@@ -241,8 +241,10 @@ Network requests:
   host. It was named and then taken back.
 - Closing a page while request bodies are still being read no longer hands one of them
   to a page that is already gone.
-- `tests/network_order_test.cc` tries the orders in which all this can be reported,
-  and writes the [spec](docs/internals/native-network-order.md).
+- A second checker tries the orders in which all this can be reported, and writes the
+  [spec](model-checking/network/SPEC.md). Both checkers, the recordings of real pages
+  they replay and the bugs planted to test them are in
+  [`model-checking/`](model-checking/README.md).
 
 Hidden pages:
 

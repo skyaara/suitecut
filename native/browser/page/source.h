@@ -345,7 +345,8 @@ class Source : public CefClient,
   void DetachFrame(const std::string& root, bool for_good = false);
   void RequestFrameTree(const std::string& session);
   // For SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS: which session speaks for each frame, and with which
-  // contexts. tests/frame_ownership_test.cc has to come to the same from the same events.
+  // contexts. model-checking/frames/frame_ownership_test.cc has to come to the same from the same
+  // events.
   void LogFrameOwners() const;
   // A frame now shows the document `loader`: its load milestones start over and the requests
   // its previous document left unanswered end. Nothing changes when it already showed it.

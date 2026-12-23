@@ -64,10 +64,10 @@ parallel service registry or a second set of lifecycle state.
 - `page/frame_ownership.h` owns a page's frames and the DevTools child sessions of
   those in other processes. It alone changes which session speaks for a frame and
   which contexts the frame has; the rest of Source reads them. See the
-  [generated spec](../../docs/internals/native-frame-ownership.md).
+  [generated spec](../../model-checking/frames/SPEC.md).
 - `network/network_controls.h` puts together what Chromium reports of a request from
   several places, holds and routes it, and decides when it is over. See the
-  [generated spec](../../docs/internals/native-network-order.md).
+  [generated spec](../../model-checking/network/SPEC.md).
 - CEF callback and control state remains on the UI thread. Existing explicit
   physical continuations, generation checks, deadlines and completion receipts
   retain their original owners.
