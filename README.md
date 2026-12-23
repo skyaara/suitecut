@@ -17,6 +17,7 @@ runner) is kept on the `archive/node` branch. It is not developed further.
 | `native/client/`          | C++20 client SDK, versioned C ABI, `suitecut-native-control` CLI and MCP server, macOS embed kit         |
 | `native/shared/`          | CEF-free DOM and ARIA helpers shared by the engine and the Chrome and Firefox backends                   |
 | `native/resource-policy/` | Shared resource policy component                                                                         |
+| `model-checking/`         | Checkers that give the engine every order of Chromium's reports ([README](model-checking/README.md))     |
 | `tests/cef/`              | Real-browser regression suite for the C++ workflows ([README](tests/cef/README.md))                      |
 | `scripts/`                | Packaging, signing and runtime verification scripts in Python ([index](scripts/README.md))               |
 | `docs/`                   | Build, embedding and engineering notes ([index](docs/README.md))                                         |
@@ -106,6 +107,22 @@ python3 tests/cef --engine /absolute/path/to/suitecut-browser \
 
 CI runs these on Linux and macOS for every push and pull request; see
 [CI and releases](docs/ci.md).
+
+### Model checking
+
+Chromium reports to the engine from several processes, and nothing orders what one
+says against what another says. For iframes that change their process and for
+network requests, [`model-checking/`](model-checking/README.md) tries those orders
+against the engine's own classes, as a TLA+ model checker would against a
+description of them: small cases completely, larger ones as far as time allows. It
+replays recordings of real pages to show that its Chromium is like the real one, and
+writes what the engine does as specs for
+[iframes](model-checking/frames/SPEC.md) and
+[requests](model-checking/network/SPEC.md). It runs with the engine's checks:
+
+```sh
+ctest --test-dir .suitecut/native-build -R 'frame-ownership|network-order'
+```
 
 ## License
 

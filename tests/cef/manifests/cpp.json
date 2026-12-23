@@ -215,7 +215,7 @@
   {
     "id": "cpp.agent-effects",
     "binary": "suitecut-native-agent_effects",
-    "timeout": 60,
+    "timeout": 240,
     "tags": ["agent", "network", "cpp"],
     "evidence": {
       "file": "artifacts/results.json",

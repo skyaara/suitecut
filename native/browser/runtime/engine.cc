@@ -85,7 +85,7 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       source->second->recording_snapshot_pending_.clear();
       if (source->second->native_view_stale_ && source->second->browser_ &&
           !source->second->closing_page_)
-        source->second->browser_->GetHost()->Invalidate(PET_VIEW);
+        source->second->Repaint();
     }
 #endif
     contexts_->ContinueCloseContext(context);
@@ -562,6 +562,12 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       Degraded("Native worker archive original request rejected");
     if (*alive && network_archive_->NeedsTick()) WakeTrace();
   };
+  worker_hooks.script_ended = [this, alive = alive_](int context, const std::string& method,
+                                                     Dict params) {
+    if (!*alive) return;
+    for (const auto& [page, source] : sources_)
+      if (contexts_->ContextId(page) == context) source->SharedWorkerScriptEnded(method, params);
+  };
   worker_hooks.resource_event = [this, alive = alive_](int context, const std::string& owner,
                                                        Dict event) {
     const auto kind = event->GetString("event");
@@ -827,7 +833,7 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     for (const auto& [page, source] : sources_)
       if (contexts_->ContextId(page) == context && source->browser_ && !source->closing_page_) {
         source->NativeTraceDOM(lease, 0, "initial", Now() + 5000);
-        source->browser_->GetHost()->Invalidate(PET_VIEW);
+        source->Repaint();
         source->WakeDeadlines();
       }
   };
@@ -1147,7 +1153,7 @@ bool Engine::SelectStreamingSource(const std::string& stream, int page, std::str
     streaming_->Select(stream, page, contexts_->ContextId(page), source->capture_width_,
                        source->capture_height_, source->i420_);
     source->EmitFrame();
-    source->browser_->GetHost()->Invalidate(PET_VIEW);
+    source->Repaint();
     return true;
   } catch (const std::exception& failure) {
     error = failure.what();

@@ -16,3 +16,7 @@ in [`native/browser`](../../native/browser/).
 | [Page route callback removal](native-page-route-removal-contract.md)                          |
 | [Native worker debugger ownership contract](native-worker-debugger-ownership.md)              |
 | [Upstream CEF reports and feature ownership](cef-issues/README.md)                            |
+
+What the engine does with every order of Chromium's reports on iframes and requests
+is specified by the checkers that try them, in
+[`model-checking/`](../../model-checking/README.md).

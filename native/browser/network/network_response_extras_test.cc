@@ -12,107 +12,96 @@ Dict Headers(const std::string& value) {
   result->SetString("actual", value);
   return result;
 }
+using Pair = std::pair<std::string, std::string>;
 int main() {
   assert(cef_api_hash(CEF_API_VERSION, 0));
-  std::vector<std::pair<std::string, std::string>> seen;
-  std::vector<std::string> missing, failures;
+  std::vector<Pair> seen, missing;
   Extras extras(
       [&](const auto& id, Dict headers) {
         seen.emplace_back(id, headers->GetString("actual").ToString());
       },
-      [&](const auto& id, const auto&) { missing.push_back(id); },
-      [&](const auto& error) { failures.push_back(error); });
-  // The first receipt may precede its redirect boundary.
-  assert(extras.Receive("\nreal-id", Headers("first"), 100));
-  assert(seen.empty());
-  assert(extras.Expect("\nreal-id", "one", true, 100));
-  assert((seen == std::vector<std::pair<std::string, std::string>>({{"one", "first"}})));
-  assert(extras.Expect("\nreal-id", "two", false, 100));
-  assert(extras.Expect("\nreal-id", "final", false, 100));
-  extras.Complete("\nreal-id");
-  assert(extras.bytes() == 0 && extras.hops() == 0 && extras.receipts() == 0);
-  // Its equally late arrival belongs to the earlier explicitly marked
-  // hop, even after the next response and final completion have been observed.
-  assert(extras.Expect("child\nsame", "one", true, 100));
-  assert(extras.Expect("child\nsame", "two", false, 100));
-  assert(extras.Expect("child\nsame", "three", true, 100));
-  extras.Complete("child\nsame");
-  assert(extras.Move("child\nsame", "parent\nsame"));
-  assert(extras.Receive("parent\nsame", Headers("late-one"), 100));
-  assert(seen.back() == std::make_pair(std::string("one"), std::string("late-one")));
-  assert(extras.Receive("parent\nsame", Headers("late-three"), 100));
-  assert(seen.back() == std::make_pair(std::string("three"), std::string("late-three")));
-  assert(extras.bytes() == 0);
-  assert(extras.Expect("closing\nid", "closed", true, 100));
-  extras.SessionClosed("closing");
-  assert(missing == std::vector<std::string>({"closed"}) && extras.bytes() == 0);
-  assert(extras.Expect("\nexpired", "expired", true, 100));
+      [&](const auto& id, const auto& why) { missing.emplace_back(id, why); });
+  // A receipt can come before Chromium says it was one to expect.
+  extras.Receive("early", Headers("first"), 0);
+  assert(seen.empty() && extras.receipts() == 1);
+  extras.Expect("early", "one");
+  assert(seen == std::vector<Pair>({{"one", "first"}}));
+  assert(extras.requests() == 0 && extras.receipts() == 0);
+  // One that comes late belongs to the first hop still waiting, also once the request is over.
+  // A hop that was promised none is never expected, so it cannot take another's.
+  extras.Expect("late", "one");
+  extras.Expect("late", "three");
+  extras.Complete("late", 100);
+  extras.Receive("late", Headers("of-one"), 100);
+  assert(seen.back() == Pair("one", "of-one"));
+  extras.Receive("late", Headers("of-three"), 100);
+  assert(seen.back() == Pair("three", "of-three") && extras.requests() == 0);
+  // A request that is still going waits for as long as it takes.
+  extras.Expect("slow", "slow");
+  extras.Receive("slow-answer", Headers("sent"), 0);
+  assert(!extras.NeedsTick());
+  extras.Tick(1e12);
+  assert(missing.empty() && extras.requests() == 2);
+  extras.Receive("slow", Headers("at-last"), 0);
+  extras.Expect("slow-answer", "slow-answer");
+  assert(seen.back() == Pair("slow-answer", "sent") && extras.requests() == 0);
+  // Only once it is over does what is missing run out.
+  extras.Expect("over", "over");
+  extras.Complete("over", 100);
+  assert(extras.NeedsTick());
+  extras.Tick(99);
+  assert(missing.empty());
   extras.Tick(100);
-  assert(missing.back() == "expired" && extras.bytes() == 0);
-  // A genuine migration can precede the response's expected-hop flag. The
-  // original observer can publish its receipt after the new renderer finished.
-  assert(extras.Move("\npre-response", "child\npre-response", 100));
-  assert(extras.aliases() == 1);
-  assert(extras.Expect("child\npre-response", "moved", true, 100));
-  extras.Complete("child\npre-response");
-  assert(extras.Receive("\npre-response", Headers("after-finish"), 100));
-  assert(seen.back() == std::make_pair(std::string("moved"), std::string("after-finish")));
-  assert(extras.bytes() == 0 && extras.aliases() == 0);
-  // A later merge can return to a prior observer without alias loops.
-  assert(extras.Move("\nback", "child\nback", 100));
-  assert(extras.Expect("child\nback", "back", true, 100));
-  assert(extras.Move("child\nback", "\nback", 200));
-  extras.Complete("\nback");
-  assert(extras.Receive("child\nback", Headers("back-wire"), 100));
-  assert(seen.back() == std::make_pair(std::string("back"), std::string("back-wire")) &&
-         extras.bytes() == 0);
-  // An unrelated migration cannot steal an existing original-observer alias
-  // or join a different still-live canonical destination before its response.
-  assert(extras.Move("\nconflict", "owner\nconflict", 100));
-  const auto conflict_bytes = extras.bytes();
-  assert(!extras.Move("unrelated\nconflict", "\nconflict", 100));
-  assert(extras.bytes() == conflict_bytes && extras.aliases() == 1);
-  assert(!extras.Move("unrelated\nconflict", "owner\nconflict", 100));
-  assert(extras.bytes() == conflict_bytes && extras.aliases() == 1);
-  extras.Complete("owner\nconflict");
-  assert(extras.bytes() == 0);
-  failures.clear();
-  assert(extras.Move("\nno-extra", "child\nno-extra", 100));
-  extras.Complete("child\nno-extra");
-  assert(extras.bytes() == 0);
-  assert(extras.Move("\nclose-alias", "child\nclose-alias", 100));
-  extras.SessionClosed("child");
-  assert(extras.bytes() == 0);
-  assert(extras.Move("\nexpired-alias", "child\nexpired-alias", 100));
+  assert(missing.size() == 1 && missing[0].first == "over" &&
+         missing[0].second.find("deadline") != std::string::npos && !extras.NeedsTick());
+  // A receipt of a request nobody reported runs out too, unless the request is reported.
+  extras.Receive("unknown", Headers("unknown"), 100);
+  extras.Receive("reported", Headers("reported"), 100);
+  extras.Live("reported");
   extras.Tick(100);
-  assert(extras.bytes() == 0);
-  // No alias, chain, receipt or byte cap: nothing is evicted or dropped.
-  for (int i = 0; i < 5000; ++i) {
-    assert(extras.Move("old\n" + std::to_string(i), "new\n" + std::to_string(i), 100));
-  }
-  assert(extras.Move("old\nover", "new\nover", 100));
-  assert(extras.aliases() == 5001 && failures.empty());
-  extras.Tick(100);
-  assert(extras.bytes() == 0 && extras.aliases() == 0);
-  auto large = Headers(std::string(1048563, 'a'));
-  for (int i = 0; i < 9; ++i) assert(extras.Receive("\nlarge" + std::to_string(i), large, 100));
-  assert(extras.receipts() == 9 && extras.bytes() > 9 * 1048563 && failures.empty());
-  assert(extras.Receive("\nhuge", Headers(std::string(1048577, 'a')), 100));
-  assert(extras.receipts() == 10);
+  assert(extras.requests() == 1);
+  extras.Expect("reported", "reported");
+  assert(seen.back() == Pair("reported", "reported") && extras.requests() == 0);
+  // A closed session brings no more receipts of the last hop. Those of the hop before still come.
+  extras.Expect("closed", "a");
+  extras.Expect("closed", "b");
+  extras.Abandon("closed", "b");
+  extras.Abandon("closed", "b");
+  extras.Abandon("never-seen", "c");
+  assert(missing.size() == 2 && missing[1].first == "b" &&
+         missing[1].second.find("closed") != std::string::npos && extras.requests() == 1);
+  extras.Receive("closed", Headers("before"), 100);
+  assert(seen.back() == Pair("a", "before") && extras.requests() == 0);
+  // No cap on requests, receipts or their size.
+  for (int i = 0; i < 5000; ++i) extras.Receive("many" + std::to_string(i), Headers("x"), 100);
+  extras.Receive("large", Headers(std::string(9 * 1048577, 'a')), 100);
+  assert(extras.requests() == 5001 && extras.receipts() == 5001);
   extras.Clear();
-  assert(extras.bytes() == 0);
-  // A callback may clear its native owner while several receipts are pending.
+  assert(extras.requests() == 0);
+  extras.Receive("after-clear", Headers("x"), 100);
+  assert(extras.requests() == 0);
+  // A callback may clear its owner while more is waiting.
   Extras* owner = nullptr;
-  int applied = 0;
+  int applied = 0, missed = 0;
   Extras reentrant(
       [&](const auto&, Dict) {
         ++applied;
         owner->Clear();
       },
-      [](const auto&, const auto&) { assert(false); }, [](const auto&) { assert(false); });
+      [](const auto&, const auto&) { assert(false); });
   owner = &reentrant;
-  assert(reentrant.Receive("\nreentrant", Headers("one"), 100));
-  assert(reentrant.Receive("\nreentrant", Headers("two"), 100));
-  assert(reentrant.Expect("\nreentrant", "one", true, 100));
-  assert(applied == 1 && reentrant.bytes() == 0);
+  reentrant.Receive("id", Headers("one"), 0);
+  reentrant.Receive("id", Headers("two"), 0);
+  reentrant.Expect("id", "one");
+  assert(applied == 1 && reentrant.requests() == 0);
+  Extras closing([](const auto&, Dict) { assert(false); },
+                 [&](const auto&, const auto&) {
+                   ++missed;
+                   owner->Clear();
+                 });
+  owner = &closing;
+  closing.Expect("id", "one");
+  closing.Expect("id", "two");
+  closing.Abandon("id", "one");
+  assert(missed == 1 && closing.requests() == 0);
 }

@@ -26,7 +26,8 @@ class NativeNetworkPostPreparation {
   };
   using Read = std::function<void(const std::string&, const std::string&, double, Data, Receipt)>;
   using Reserve = std::function<Reservation(const std::string&)>;
-  using Apply = std::function<void(const std::string&, Dict, bool, const Bytes&, bool)>;
+  // False when nothing is left that the body belongs to.
+  using Apply = std::function<bool(const std::string&, Dict, bool, const Bytes&, bool)>;
   NativeNetworkPostPreparation(NativeNetworkBodyPublication& publication, Read read,
                                Reserve reserve, Apply apply)
       : publication_(publication),
@@ -141,11 +142,12 @@ class NativeNetworkPostPreparation {
               fields->SetBool("postDataUnavailable", true);
           } else
             fields->SetBool("postDataUnavailable", true);
-          // A read that outlived its gate was already published without a body.
+          // A read that outlived its gate was already published without a body. The update that
+          // |apply_| publishes brings it.
           auto apply = apply_;
-          apply(logical, fields, ok, bytes, text);
+          const bool named = apply(logical, fields, ok, bytes, text);
           if (!*alive) return;
-          if (!publication_.Prepared(gate, fields) && body) publication_.Cancel(*body);
+          if (!publication_.Prepared(gate, fields) && body && !named) publication_.Cancel(*body);
         },
         [owners = job.owners, receipt = std::move(reservation.receipt)]() mutable {
           if (owners->settled) return;

@@ -190,6 +190,68 @@ Embedding (`embed.h`):
   Chromium gives the page the whole display as `availWidth` and `availHeight`;
   the free part the app names bounds popups.
 
+Iframes that move between processes:
+
+- An iframe no longer disappears from every snapshot when something looks into it
+  before its first page loads and that page is from the same site, such as an iframe
+  whose first address brings no document. Chromium keeps the script context there and
+  does not report it again; the engine threw it away.
+- Going back or forward to a page that Chromium kept brings its iframes back. Chromium
+  does not report them again, and the ones from the page's own site were missing from
+  the frame list and from every snapshot. The engine now asks for them.
+- A page stays readable when the process of an iframe in it dies. DevTools leaves
+  such an iframe's session open and answers nothing on it, and a snapshot waited up
+  to two seconds for each, so five of them used up the default deadline and every
+  snapshot of the page failed. The iframe is now empty until it navigates again.
+- An iframe that starts to move to another site's process and does not, because the
+  navigation is replaced by one that brings no document, stays readable. The engine
+  went on asking the DevTools session that had closed, and the iframe was missing
+  from every snapshot until it navigated again.
+- A removed iframe no longer comes back in the frame list when the process it was
+  in reports on it late, and the frames inside an iframe whose process dies go with
+  it.
+- `page/frame_ownership.h` now decides which session speaks for a frame. Its test
+  tries every order the reports can come in, and writes the
+  [spec](model-checking/frames/SPEC.md).
+
+Network requests:
+
+- A request that Chromium stops reporting on now ends for the host, with the reason:
+  one of a document that was replaced, of an iframe whose process died, or a shared
+  worker's own script. Waits for it hung until their timeout, a wait for the network
+  to be idle among them, and the page's cache could stay off.
+- Requests made by a worker show the headers that were really sent and received.
+- A request that takes longer than 30 seconds keeps those headers, and after a slow
+  redirect one hop no longer shows the headers of another.
+- A request that ends with its page, iframe or worker shows the headers that were
+  really sent, if they were known by then. A redirect keeps those of its earlier hops.
+- An iframe's navigation that a newer one overtook ends for the host also when the
+  process that was to show it closed before it said anything.
+- The page is no longer closed when a request is called off while its CORS preflight
+  is held for a route, 30 seconds after a worker ends in the same situation, or when
+  an iframe or worker goes away while a command about its requests is on its way.
+- A route callback is not asked about a request that is already over, nor about a
+  redirect by the id of the request before it.
+- Removing the last route turns the cache on again also when a preflight was held at
+  that time.
+- A server that asks for a login twice in a row is answered both times. The request
+  waited for good when the second question came before Chromium had confirmed the
+  first answer.
+- A binary request body that takes longer than a second to read can be read by the
+  host. It was named and then taken back.
+- Closing a page while request bodies are still being read no longer hands one of them
+  to a page that is already gone.
+- A second checker tries the orders in which all this can be reported, and writes the
+  [spec](model-checking/network/SPEC.md). Both checkers, the recordings of real pages
+  they replay and the bugs planted to test them are in
+  [`model-checking/`](model-checking/README.md).
+
+Hidden pages:
+
+- On Linux, a page that is shown again after it hid no longer starts with the picture
+  from before: a viewer, recording or stream gets the page as it is now. CEF answers a
+  request to repaint with the pixels it still has, and the engine passed those on.
+
 Security and packaging:
 
 - On macOS, a session's default directory is now `suitecut-control` in the

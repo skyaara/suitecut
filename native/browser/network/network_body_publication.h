@@ -245,6 +245,22 @@ class NativeNetworkBodyPublication {
   uint64_t QueuedCursor() const { return queued_serial_; }
   uint64_t PublishedCursor() const { return published_serial_; }
   size_t preparations() const { return preparations_.size(); }
+  // What waits, in order, for a test that compares states.
+  std::string Text() const {
+    std::string out;
+    for (const auto& event : events_) {
+      const auto request = event.value->GetDictionary("request");
+      out += event.value->GetString("event").ToString() +
+             (request ? request->GetString("id").ToString() : "") + '<' +
+             (preparations_.contains(event.preparation) ? std::to_string(event.preparation) : "") +
+             (event.seen < 0 ? "," : "s,");
+    }
+    for (const auto& [id, deadline] : preparations_) out += 'p' + std::to_string(id);
+    for (const auto& [id, reservation] : reservations_)
+      out += 'b' + std::to_string(id) + (reservation.ready ? "r" : "");
+    for (const auto& [id, deadline] : canceled_) out += 'x' + std::to_string(id);
+    return out;
+  }
   size_t owners() const { return reservations_.size(); }
   size_t bytes() const { return reserved_bytes_; }
   size_t waiters() const { return waiters_.size(); }

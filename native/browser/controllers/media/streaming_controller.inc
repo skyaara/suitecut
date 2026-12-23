@@ -196,7 +196,7 @@ void StreamingCommand(int id, uint64_t generation, Dict message) {
       auto packet = Header("streaming");
       SendPacket(packet, std::vector<uint8_t>(starting.begin(), starting.end()));
       EmitFrame();
-      browser_->GetHost()->Invalidate(PET_VIEW);
+      Repaint();
       return;
     }
     if (message->GetType("streamId") != VTYPE_STRING ||

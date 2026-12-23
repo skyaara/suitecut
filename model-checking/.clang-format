@@ -1,0 +1,6 @@
+# The style of native/.clang-format, which clang-format does not find from here.
+BasedOnStyle: Google
+Standard: c++20
+ColumnLimit: 100
+# Include order is meaningful in places (CEF and platform headers); keep it.
+SortIncludes: Never

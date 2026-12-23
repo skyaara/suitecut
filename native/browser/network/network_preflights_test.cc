@@ -28,13 +28,13 @@ static Dict Pause(const char* fetch = "actual-fetch", const char* network = "act
 int main() {
   assert(cef_api_hash(CEF_API_VERSION, 0));
   double now = 0;
-  std::vector<std::string> sent, failures, resumed;
+  std::vector<std::string> sent, resumed;
   std::vector<Dict> params;
   std::vector<Controls::Result> receipts;
   auto send = [&](const std::string& session, const std::string& method, Dict data,
                   Controls::Result done, double deadline) {
     assert(session == "real-session");
-    assert(deadline == 100);
+    assert(deadline == (method == "Fetch.continueRequest" && now >= 100 ? 0 : 100));
     sent.push_back(method);
     params.push_back(data);
     receipts.push_back(std::move(done));
@@ -45,10 +45,9 @@ int main() {
            plan.candidates == std::vector<std::string>{"actual-registration"});
     resumed.push_back(data->GetString("networkId"));
   };
-  auto failure = [&](const std::string& error) { failures.push_back(error); };
   suitecut::NativeRouteRegistry::Plan plan{{"actual-registration"}, 0};
   {
-    Controls controls(send, resume, failure, [] {}, [&] { return now; });
+    Controls controls(send, resume, [] {}, [&] { return now; });
     auto pause = Pause();
     assert(controls.Hold(pause, "real-session", plan, 100));
     pause->Clear();  // detached ownership
@@ -68,17 +67,16 @@ int main() {
     assert(headers->GetDictionary(0)->GetString("value") == "https://actual-parent.test");
     assert(headers->GetDictionary(1)->GetString("value") == "DELETE");
     controls.Tick(100);
-    assert(failures.size() == 1 && controls.pending() == 1 &&
-           Controls::global_pending() == 1);  // original logical expiry never fabricates a receipt
+    // Already answered: its deadline changes nothing, only Chromium's receipt ends it.
+    assert(sent.size() == 1 && controls.pending() == 1 && Controls::global_pending() == 1);
     receipts.back()(true, "");
     receipts.clear();
     assert(controls.pending() == 0 && Controls::global_pending() == 0);
   }
   sent.clear();
   params.clear();
-  failures.clear();
   {
-    Controls controls(send, resume, failure, [] {}, [&] { return now; });
+    Controls controls(send, resume, [] {}, [&] { return now; });
     assert(controls.Hold(Pause(), "real-session", plan, 100));
     controls.Resolve([](const auto&, const auto&, const auto&) {
       return Controls::Classification{true, false, false, {}};
@@ -102,8 +100,24 @@ int main() {
   sent.clear();
   params.clear();
   resumed.clear();
+  // Nobody ever said whose preflight it is: it goes on by itself, and the page stays.
   {
-    auto controls = std::make_unique<Controls>(send, resume, failure, [] {}, [&] { return now; });
+    Controls controls(send, resume, [] {}, [&] { return now; });
+    assert(controls.Hold(Pause(), "real-session", plan, 100));
+    controls.Tick(99);
+    assert(sent.empty());
+    now = 100;
+    controls.Tick(now);
+    now = 0;
+    assert(sent == std::vector<std::string>{"Fetch.continueRequest"} && resumed.empty());
+    receipts.back()(false, "Invalid InterceptionId");  // It was called off meanwhile.
+    receipts.clear();
+    assert(controls.pending() == 0 && Controls::global_pending() == 0);
+  }
+  sent.clear();
+  params.clear();
+  {
+    auto controls = std::make_unique<Controls>(send, resume, [] {}, [&] { return now; });
     assert(controls->Hold(Pause(), "real-session", plan, 100));
     controls->Resolve([&](const auto&, const auto&, const auto&) {
       controls.reset();
@@ -112,7 +126,7 @@ int main() {
     assert(!controls && resumed.empty() && Controls::global_pending() == 0);
   }
   {
-    Controls controls(send, resume, failure, [] {}, [&] { return now; });
+    Controls controls(send, resume, [] {}, [&] { return now; });
     auto huge = Pause();
     huge->GetDictionary("request")->SetString("postData", std::string(524288, 'x'));
     // No per-entry, per-page or browser-wide hold cap.
@@ -130,7 +144,7 @@ int main() {
            Controls::global_bytes() == 0);
   }
   {
-    Controls controls(send, resume, failure, [] {}, [&] { return now; });
+    Controls controls(send, resume, [] {}, [&] { return now; });
     assert(controls.Hold(Pause(), "real-session", plan, 100));
     controls.Resolve([](const auto&, const auto&, const auto&) {
       return Controls::Classification{true, true, true, "DELETE"};
@@ -143,16 +157,15 @@ int main() {
     assert(Controls::global_pending() == 0 && Controls::global_bytes() == 0);
   }
   {
-    Controls controls(send, resume, failure, [] {}, [&] { return now; });
+    Controls controls(send, resume, [] {}, [&] { return now; });
     assert(controls.Hold(Pause(), "real-session", plan, 100));
     controls.Resolve([](const auto&, const auto&, const auto&) {
       return Controls::Classification{true, true, true, "DELETE"};
     });
-    const auto before = failures.size();
     controls.SessionClosed("real-session");
     assert(controls.pending() == 0 && Controls::global_pending() == 1);
     receipts.back()(false, "Target closed");
     receipts.clear();
-    assert(failures.size() == before && Controls::global_pending() == 0);
+    assert(Controls::global_pending() == 0);
   }
 }

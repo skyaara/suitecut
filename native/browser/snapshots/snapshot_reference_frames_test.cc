@@ -43,6 +43,7 @@ class Harness final : public CefBaseRefCounted {
   struct Frame {
     std::string parent;
     SnapshotReferenceDocument document;
+    bool crashed = false;
   };
   struct Call {
     std::shared_ptr<SnapshotReferenceCapture> work;
@@ -425,6 +426,26 @@ int main() {
     assert(root->ticket);
     h->String("[{\"role\":\"button\",\"ref\":\"s999e0\"}]");
     assert(h->responses.empty() && h->errors.size() == 1 && h->refs.Active() == 0);
+    h->AckReleases();
+    h->Close();
+    ++groups;
+  }
+  {
+    // The process of the child's document died: the parent's outline comes without waiting for
+    // the frame to get another.
+    CefRefPtr<Harness> h = new Harness();
+    h->frame_states_["child"].document.utility = 0;
+    h->frame_states_["child"].crashed = true;
+    auto root = h->Start();
+    h->String(h->Forest(root, "iframe"));
+    h->Node();
+    assert(h->captures.empty());
+    assert(tasks.size() == 1);
+    drain();
+    assert(h->errors.empty() && h->calls.size() == 1);
+    h->String("[{\"role\":\"iframe\"}]");
+    assert(h->errors.empty() && h->responses.size() == 1 && h->refs.Active() == 1 &&
+           h->reference_frame_batches_.empty());
     h->AckReleases();
     h->Close();
     ++groups;

@@ -290,24 +290,13 @@ auto Source::NativeFrameRequestSession(const std::string& request, const std::st
     image_streams_->Discard(session, request);
   }
   const auto old_key = previous + "\n" + request, new_key = session + "\n" + request;
-  const auto original = documents_.find(old_key);
-  if (documents_.contains(new_key)) {
-    NetworkFatal("Conflicting native frame response session handoff");
-    return;
-  }
-  if (original != documents_.end()) {
-    auto document = documents_.extract(original);
+  if (auto document = documents_.extract(old_key); !document.empty()) {
     document.key() = new_key;
     document.mapped().session = session;
-    documents_.insert(std::move(document));
+    documents_.insert(std::move(document));  // Kept as it is if it moved before.
   }
   action_requests_.Moved(old_key, new_key);
-  auto active = active_requests_.extract(old_key);
-  if (!active.empty()) {
-    if (active_requests_.contains(new_key)) {
-      NetworkFatal("Conflicting native frame active request handoff");
-      return;
-    }
+  if (auto active = active_requests_.extract(old_key); !active.empty()) {
     active.key() = new_key;
     active_requests_.insert(std::move(active));
   }
@@ -354,6 +343,8 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
   if (request.empty()) return;
   const auto key = session + "\n" + request;
   if (method == "Network.requestWillBeSent") {
+    // A late report about a request that is over.
+    if (network_ && !network_->Going(request)) return;
     const auto frame = data->GetString("frameId").ToString();
     const auto loader = data->GetString("loaderId").ToString();
     const auto info = data->GetDictionary("request");

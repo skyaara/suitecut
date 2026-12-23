@@ -10,7 +10,7 @@
 #endif
 #include "dom/closed_shadow_roots.h"
 #include "input/person_prompts.h"
-#include "network/network_request_rows.h"
+#include "page/frame_ownership.h"
 #include "page/window_mode.h"
 #include "runtime/engine.h"
 namespace suitecut::browser {
@@ -274,10 +274,9 @@ class Source : public CefClient,
     std::string session, node_id, context_identity;
     uint64_t renderer_epoch = 0;
   };
-  struct FrameState {
-    std::string id, parent, name, url;
-    int context = 0, utility_context = 0;
-    std::string session, origin, loader, context_identity, utility_identity;
+  // ownership_ decides whose the frame is and which contexts it has.
+  struct FrameState : suitecut::FrameOwner {
+    std::string name, url, loader;
     uint64_t context_generation = 0;
     std::set<std::string> milestones;
     uint64_t navigation = 0;
@@ -285,7 +284,7 @@ class Source : public CefClient,
   };
   void FrameContextChanged(FrameState& frame);
   void FrameContextCreated(Dict data, const std::string& session);
-  void RestoreDisplacedContexts(const std::string& frame);
+  void MainContextInUse(FrameState& frame);
   struct Navigation {
     std::string frame, url, wait, loader, previous_loader, api;
     std::string wanted_url;  // waitForURL: the address the frame must have as well
@@ -335,19 +334,28 @@ class Source : public CefClient,
   };
   void JournalEvent(uint64_t sequence, const std::string& event, const std::string& json);
   void FrameEvent(const char* event, const FrameState& frame);
-  void StoreFrame(Dict info, const char* event, const std::string& session = "",
+  // False if the report is about a document the frame no longer has.
+  bool StoreFrame(Dict info, const char* event, const std::string& session = "",
                   bool restored = false);
   void ImportFrameTree(Dict tree, const std::string& session = "", int observed_tree = 0);
   bool http_user_agent_pending_ = false;
   void MaybeReady();
   bool PopupDocumentCommitted() const;
-  void DetachFrame(const std::string& root);
+  // for_good: it was removed from its page. Otherwise its page is gone, which can come back.
+  void DetachFrame(const std::string& root, bool for_good = false);
+  void RequestFrameTree(const std::string& session);
+  // For SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS: which session speaks for each frame, and with which
+  // contexts. model-checking/frames/frame_ownership_test.cc has to come to the same from the same
+  // events.
+  void LogFrameOwners() const;
   // A frame now shows the document `loader`: its load milestones start over and the requests
   // its previous document left unanswered end. Nothing changes when it already showed it.
-  void FrameDocument(FrameState& frame, const std::string& loader);
+  void FrameDocument(FrameState& frame, const std::string& loader, const std::string& session);
   // Ends a request that Chromium will report no end for: it stops counting as network
-  // activity (the caller drops its active row) and a body read of it fails with `reason`.
-  void EndRequestWithoutEvent(const std::string& key, const char* reason);
+  // activity and a body read of it fails with `reason`.
+  void RequestEndedWithoutEvent(const std::string& request, const std::string& session,
+                                const std::string& reason);
+  void SharedWorkerScriptEnded(const std::string& method, Dict params);
   void InvalidateFrameHandles(const std::string& frame);
   std::string FrameId(Dict message);
   void EnsureUtilityWorld(const std::string& id);
@@ -638,6 +646,8 @@ class Source : public CefClient,
   const bool hide_unneeded_ = CefCommandLine::GetGlobalCommandLine()->GetSwitchValue(
                                   "suitecut-background-tabs") == "hidden";
   bool page_hidden_ = false, liveness_check_pending_ = false;
+  // Set from when the page hides until it has painted again; within Repaint().
+  bool unpainted_since_hidden_ = false, repainting_ = false;
   double live_until_ = 0;
   std::map<std::string, uint64_t> command_counts_;  // per command.action, for diagnostics
   // Body receipts and diagnostics reads in progress: the host's bookkeeping, which neither
@@ -658,6 +668,7 @@ class Source : public CefClient,
   bool NeedsAudio();
   void ScheduleLivenessCheck(double wait_ms);
   void SetPageHidden(bool hidden);
+  void Repaint(PaintElementType type = PET_VIEW);
   void SetFocusEmulation(bool enabled);
   std::string recording_snapshot_pending_;
   double recording_snapshot_due_ms_ = 0;
@@ -685,15 +696,14 @@ class Source : public CefClient,
   std::condition_variable command_capacity_;
   int queued_commands_ = 0;
   SuiteCutOperationRegistry operations_;
-  std::map<std::string, FrameState> frame_states_;
+  suitecut::FrameOwnership<FrameState> ownership_;
+  std::map<std::string, FrameState>& frame_states_ = ownership_.frames();
   std::set<int> native_dom_getters_;
   suitecut::VisibilitySnapshotControls visibility_snapshots_;
   std::map<int, std::string> operation_frames_;
   std::map<int, std::string> operation_sessions_;
-  std::map<std::string, std::string> sessions_;
-  // Contexts another session reported for a frame while a child session owned it, by frame:
-  // the reporting session and its Runtime.executionContextCreated (page/events.cc).
-  std::map<std::string, std::vector<std::pair<std::string, Dict>>> displaced_contexts_;
+  // Each open child session and the frame it was opened for.
+  const std::map<std::string, std::string>& sessions_ = ownership_.sessions();
   std::map<std::string, std::string> native_target_parents_;
   std::map<int, std::string> session_trees_;
   int next_devtools_ = 0;

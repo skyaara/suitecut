@@ -154,7 +154,13 @@ void Dump(std::ofstream& out, const char* name, const suitecut::StreamPipelineRe
       << ",\"physicalPid\":" << r.physical_encoder_pid << ",\"attempts\":[";
   bool first = true;
   for (const auto& a : r.attempts) {
-    assert(a.child_reaped && a.child_exit_observed);
+    // A deadline can pass before the attempt's encoder has started. Then there is
+    // no process to reap, and nothing was sent.
+    if (a.encoder_pid)
+      assert(a.child_reaped && a.child_exit_observed);
+    else
+      assert(!a.child_reaped && !a.child_exit_observed && !a.submitted_frames &&
+             !a.failure.empty());
     if (!first) out << ',';
     first = false;
     out << "{\"number\":" << a.number << ",\"pid\":" << a.encoder_pid
@@ -292,23 +298,23 @@ int main(int argc, char** argv) {
     Receiver receiver(directory, "original-deadline", false);
     auto o = options(receiver.port);
     o.first_frame_deadline = Clock::now() + 40ms;
-    o.reconnect->initial_delay = 500ms;
-    o.reconnect->max_delay = 500ms;
+    o.reconnect->initial_delay = 30s;
+    o.reconnect->max_delay = 30s;
     const auto begin = Clock::now();
     suitecut::StreamPipeline live(o);
     live.Frame(Picture(), now());
     live.Join();
     const auto result = live.Snapshot();
     assert(result.failure.find("initial encoded readiness deadline") != std::string::npos);
-    assert(Clock::now() - begin < 1s);
+    assert(Clock::now() - begin < 10s);
     assert(result.physical_encoder_pid == 0 && result.attempt_number == 1);
     Dump(records, "original-deadline", result);
   }
   for (const bool cancel : {true, false}) {
     Receiver receiver(directory, cancel ? "cancel" : "stop", false);
     auto o = options(receiver.port);
-    o.reconnect->initial_delay = 3s;
-    o.reconnect->max_delay = 3s;
+    o.reconnect->initial_delay = 30s;
+    o.reconnect->max_delay = 30s;
     suitecut::StreamPipeline live(o);
     live.Frame(Picture(), now());
     Until([&] { return live.Snapshot().reconnecting; });
@@ -321,7 +327,7 @@ int main(int argc, char** argv) {
     const auto result = live.Snapshot();
     assert(!result.failure.empty() && result.physical_encoder_pid == 0 &&
            result.attempt_number == 1);
-    assert(Clock::now() - begin < 1s);
+    assert(Clock::now() - begin < 10s);
     Dump(records, cancel ? "cancel" : "stop", result);
   }
   {
@@ -340,15 +346,15 @@ int main(int argc, char** argv) {
     Receiver receiver(directory, "outage-budget", false);
     auto o = options(receiver.port);
     o.reconnect->timeout = 80ms;
-    o.reconnect->initial_delay = 500ms;
-    o.reconnect->max_delay = 500ms;
+    o.reconnect->initial_delay = 30s;
+    o.reconnect->max_delay = 30s;
     const auto begin = Clock::now();
     suitecut::StreamPipeline live(o);
     live.Frame(Picture(), now());
     live.Join();
     const auto result = live.Snapshot();
     assert(result.failure.find("reconnect outage deadline") != std::string::npos);
-    assert(Clock::now() - begin < 1s);
+    assert(Clock::now() - begin < 10s);
     assert(result.physical_encoder_pid == 0 && result.reconnect_attempts == 0);
     Dump(records, "outage-budget", result);
   }

@@ -29,13 +29,11 @@ class NativeNetworkPreflights {
   using Classify = std::function<Classification(const std::string&, const std::string&,
                                                 const NativeRouteRegistry::Plan&)>;
   using Resume = std::function<void(Dict, const std::string&, NativeRouteRegistry::Plan, double)>;
-  NativeNetworkPreflights(Send send, Resume resume, std::function<void(const std::string&)> failure,
-                          std::function<void()> wake, std::function<double()> now,
-                          std::function<void()> settled = {})
+  NativeNetworkPreflights(Send send, Resume resume, std::function<void()> wake,
+                          std::function<double()> now, std::function<void()> settled = {})
       : state_(std::make_shared<State>()) {
     state_->send = std::move(send);
     state_->resume = std::move(resume);
-    state_->failure = std::move(failure);
     state_->wake = std::move(wake);
     state_->now = std::move(now);
     state_->settled = std::move(settled);
@@ -51,7 +49,7 @@ class NativeNetworkPreflights {
   bool Hold(Dict data, const std::string& session, NativeRouteRegistry::Plan plan,
             double deadline) {
     auto state = state_;
-    if (state->closed || state->failed || !data) return false;
+    if (state->closed || !data) return false;
     const auto fetch = data->GetString("requestId").ToString(),
                network = data->GetString("networkId").ToString();
     if (fetch.empty() || network.empty() || !std::isfinite(deadline) || deadline <= state->now())
@@ -81,10 +79,10 @@ class NativeNetworkPreflights {
   }
   void Resolve(const Classify& classify) {
     auto state = state_;
-    if (state->closed || state->failed) return;
+    if (state->closed) return;
     // Classification/resume can synchronously close this owner. Restart from
     // live state after every delivery; no iterator survives a callback.
-    while (!state->closed && !state->failed) {
+    while (!state->closed) {
       std::string key;
       std::shared_ptr<Entry> entry;
       Classification classification;
@@ -93,7 +91,7 @@ class NativeNetworkPreflights {
       for (const auto& [candidate, current] : snapshot)
         if (!current->dispatched && !current->delivering) {
           auto result = classify(current->network, current->session, current->plan);
-          if (state->closed || state->failed) return;
+          if (state->closed) return;
           const auto live = state->entries.find(candidate);
           if (live == state->entries.end() || live->second != current) continue;
           if (result.known) {
@@ -104,10 +102,6 @@ class NativeNetworkPreflights {
           }
         }
       if (!entry) return;
-      if (state->now() >= entry->deadline) {
-        Fail(state, "Native automatic preflight classification deadline expired");
-        return;
-      }
       if (!classification.automatic) {
         entry->delivering = true;
         state->entries.erase(key);
@@ -130,35 +124,22 @@ class NativeNetworkPreflights {
         params = response;
         params->SetString("requestId", entry->fetch);
       }
-      entry->dispatched = true;
-      // Retain the pause and its metadata until this exact physical receipt
-      // or a channel close, including a logical deadline failure.
-      auto send = state->send;
-      send(
-          entry->session, method, params,
-          [state, key, entry](bool ok, const std::string& error) {
-            if (state->closed) return;
-            const auto found = state->entries.find(key);
-            if (found == state->entries.end() || found->second != entry) return;
-            state->entries.erase(found);
-            if (!ok) {
-              Fail(state, "Native automatic preflight control failed: " + error);
-              return;
-            }
-            auto settled = state->settled;
-            if (settled && !state->failed) settled();
-          },
-          entry->deadline);
+      Dispatch(state, entry, method, params, entry->deadline);
     }
   }
+  // Its request was never reported, as when a worker ends while it asks: let it go.
   void Tick(double now) {
     auto state = state_;
-    if (state->closed || state->failed) return;
+    if (state->closed) return;
+    std::vector<std::shared_ptr<Entry>> expired;
     for (const auto& [key, entry] : state->entries)
-      if (now >= entry->deadline) {
-        Fail(state, "Native automatic preflight ownership deadline expired");
-        return;
-      }
+      if (!entry->dispatched && now >= entry->deadline) expired.push_back(entry);
+    for (const auto& entry : expired) {
+      if (state->closed) return;
+      auto params = CefDictionaryValue::Create();
+      params->SetString("requestId", entry->fetch);
+      Dispatch(state, entry, "Fetch.continueRequest", params, 0);
+    }
   }
   // Only Target.detachedFromTarget or real browser OnBeforeClose.
   void SessionClosed(const std::string& session) {
@@ -174,7 +155,6 @@ class NativeNetworkPreflights {
     state->closed = true;
     state->entries.clear();
     state->resume = {};
-    state->failure = {};
     state->send = {};
     state->wake = {};
     state->settled = {};
@@ -210,22 +190,33 @@ class NativeNetworkPreflights {
   struct State {
     Send send;
     Resume resume;
-    std::function<void(const std::string&)> failure;
     std::function<void()> wake;
     std::function<double()> now;
     std::function<void()> settled;
     std::shared_ptr<Budget> budget = std::make_shared<Budget>();
     std::map<std::string, std::shared_ptr<Entry>> entries;
-    bool closed = false, failed = false;
+    bool closed = false;
   };
+  // Retain the pause and its metadata until this exact physical receipt or a channel close.
+  static void Dispatch(const std::shared_ptr<State>& state, const std::shared_ptr<Entry>& entry,
+                       const std::string& method, Dict params, double deadline) {
+    entry->dispatched = true;
+    const auto key = entry->session + "\n" + entry->fetch;
+    auto send = state->send;
+    send(
+        entry->session, method, params,
+        [state, key, entry](bool, const std::string&) {
+          if (state->closed) return;
+          const auto found = state->entries.find(key);
+          if (found == state->entries.end() || found->second != entry) return;
+          // Refused because the request was called off: there is nothing left to hold.
+          state->entries.erase(found);
+          if (auto settled = state->settled) settled();
+        },
+        deadline);
+  }
   static inline size_t global_entries_ = 0, global_bytes_ = 0;
   std::shared_ptr<State> state_;
-  static void Fail(const std::shared_ptr<State>& state, const std::string& error) {
-    if (state->closed || state->failed) return;
-    state->failed = true;
-    auto failure = state->failure;
-    if (failure) failure(error);
-  }
   static bool MeasureValue(CefRefPtr<CefValue> value, size_t& bytes) {
     if (!value) return false;
     bytes += 64;

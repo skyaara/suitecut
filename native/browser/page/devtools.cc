@@ -378,15 +378,10 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
     // A failure usually means the frame navigated or went away mid-call, as ad
     // frames do on CNN. Like Playwright, leave it without a utility world: the
     // next operation that needs one asks again. Error() would end the browser.
+    // The world itself is already known: its Runtime.executionContextCreated comes before this.
     if (success && frame != frame_states_.end() && frame->second.session == session &&
-        frame->second.loader == world.loader) {
-      auto parsed =
-          CefParseJSON(std::string(static_cast<const char*>(result), size), JSON_PARSER_RFC);
-      auto response = parsed ? parsed->GetDictionary() : nullptr;
-      if (response && response->GetType("executionContextId") == VTYPE_INT)
-        frame->second.utility_context = response->GetInt("executionContextId");
+        frame->second.loader == world.loader)
       CheckNavigations();
-    }
     DomWorldsSettled(false);
     return;
   }
@@ -396,14 +391,20 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
     NativeFrameDebuggerTreeReceipt frame_tree_receipt{this, id, session,
                                                       NativeFrameDebuggerAttachment(session)};
     session_trees_.erase(boot);
-    if (expected != session || !sessions_.contains(session)) return;
+    if (expected != session || (!session.empty() && !sessions_.contains(session))) return;
     // A child target that goes away before answering costs only its frames.
     if (!success) return;
     auto parsed =
         CefParseJSON(std::string(static_cast<const char*>(result), size), JSON_PARSER_RFC);
     auto response = parsed ? parsed->GetDictionary() : nullptr;
     auto tree = response ? response->GetDictionary("frameTree") : nullptr;
-    if (tree) ImportFrameTree(tree, session, id);
+    if (tree) {
+      if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS"))
+        std::fprintf(stderr, "native event Page.frameTree session=%s: %s\n", session.c_str(),
+                     Json(tree).c_str());
+      ImportFrameTree(tree, session, id);
+      LogFrameOwners();
+    }
     return;
   }
   if (id == bootstrap_tree_) {
@@ -422,7 +423,10 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
       Error("Native frame tree unavailable");
       return;
     }
+    if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS"))
+      std::fprintf(stderr, "native event Page.frameTree session=: %s\n", Json(tree).c_str());
     ImportFrameTree(tree, "", id);
+    LogFrameOwners();
     SettingsCommit();
     MaybeReady();
     return;

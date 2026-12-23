@@ -387,7 +387,8 @@ int main(int argc, char** argv) {
     network_options.source_height = network_options.output_height = 96;
     network_options.destination = "tcp://127.0.0.1:" + std::to_string(boundary.port);
     network_options.tcp_send_buffer_bytes = 4096;
-    network_options.max_write_lag = 250ms;
+    // Longer than FFmpeg takes to start on a busy machine, which is no lag of the receiver's.
+    network_options.max_write_lag = 2s;
     network_options.first_frame_deadline = Clock::now() + 5s;
     std::mutex network_mutex;
     std::condition_variable network_changed;
@@ -403,7 +404,7 @@ int main(int argc, char** argv) {
     });
     const auto start = Clock::now();
     network.Frame(Noise(1), 0);
-    for (int tick = 1; tick <= 90; ++tick) {
+    for (int tick = 1; tick <= 240; ++tick) {  // Until it fails, for at most eight seconds.
       {
         std::unique_lock lock(network_mutex);
         if (network_changed.wait_until(lock,

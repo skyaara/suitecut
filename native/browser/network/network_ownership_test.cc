@@ -77,10 +77,9 @@ int main() {
   {
     Fixture f;
     f.controller.RejectOversizedPause(f.Oversized("physical2"), "");
+    // Chromium refuses when the request was called off meanwhile: that is no fault of the page.
     f.Ack(false);
-    assert(f.Pending() == 1);
-    assert(f.errors.size() == 1 &&
-           f.errors.front().find("actual dispatch failure") != std::string::npos);
+    assert(f.Pending() == 0 && f.errors.empty());
     f.controller.SessionDetached("");
     assert(f.Pending() == 0);
   }

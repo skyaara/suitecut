@@ -326,6 +326,11 @@ void ReferenceFramesCapture(const std::shared_ptr<SnapshotReferenceFrameBatch>& 
     return;
   }
   if (frame != frame_states_.end()) {
+    // Nothing to read, and nothing to wait for until the frame navigates again.
+    if (frame->second.crashed) {
+      ReferenceFramesAbandon(batch);
+      return;
+    }
     attached = true;
     EnsureUtilityWorld(child);
   }

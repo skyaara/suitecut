@@ -52,6 +52,7 @@ int main() {
       [&](const std::string& id, Preparation::Dict fields, bool, const auto&, bool) {
         assert(id == "logical" && fields->HasKey("postDataBodyId"));
         ++applied;
+        return true;
       });
   const auto gate = prepare.Prepare("logical", "session", "post", 100);
   assert(gate && prepare.Gate("logical") == gate);
@@ -94,7 +95,10 @@ int main() {
                                         },
                                         [&] { ++closed; }};
       },
-      [](const std::string&, Preparation::Dict, bool, const auto&, bool) { assert(false); });
+      [](const std::string&, Preparation::Dict, bool, const auto&, bool) {
+        assert(false);
+        return false;
+      });
   assert(clearing.Prepare("another", "session", "post", 100));
   clearing.Start("another");
   clearing.Clear();
@@ -121,7 +125,10 @@ int main() {
                                         },
                                         [&] { ++physical; }};
       },
-      [](const std::string&, Preparation::Dict, bool, const auto&, bool) { assert(false); });
+      [](const std::string&, Preparation::Dict, bool, const auto&, bool) {
+        assert(false);
+        return false;
+      });
   const auto redirected = redirect.Prepare("old-hop", "session", "same-native-id", 100);
   assert(redirected);
   redirect.Start("old-hop");
@@ -144,7 +151,7 @@ int main() {
           actual_data = std::move(data);
           actual_receipt = std::move(receipt);
         },
-        {}, [](const auto&, auto, bool, const auto&, bool) {});
+        {}, [](const auto&, auto, bool, const auto&, bool) { return true; });
     auto archive = std::make_shared<int>(7);
     std::weak_ptr<int> weak = archive;
     assert(retained.Prepare("physical-archive", "session", "request", 100));
@@ -172,7 +179,10 @@ int main() {
     owner->prepare = std::make_unique<Preparation>(
         publication, [owner](const auto&, const auto&, double, auto, auto) { assert(false); },
         [owner](const auto&) { return Preparation::Reservation{}; },
-        [owner](const auto&, auto, bool, const auto&, bool) { assert(false); });
+        [owner](const auto&, auto, bool, const auto&, bool) {
+          assert(false);
+          return false;
+        });
     owner.reset();
     assert(!weak.expired());
     auto closing = weak.lock();

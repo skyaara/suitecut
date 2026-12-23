@@ -79,7 +79,7 @@ void PauseReady(Dict data, const std::string& session, NativeRouteRegistry::Plan
         if (disposed_) return;
         if (failure == NativeRouteMatcherSelections::Failure::OwnerClosed) return;
         if (!error.empty()) {
-          if (auto parent = RouteRequest(actual->GetString("networkId"), session)) {
+          if (auto parent = RouteRequest(actual->GetString("networkId").ToString())) {
             parent->route_selection_complete = true;
             parent->route_selection_failed = true;
           }

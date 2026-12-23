@@ -854,6 +854,15 @@ class SuiteCutContextWorkers::Client : public CefClient,
       WorkerDetached(session);
       return true;
     }
+    // A script that was loaded before Chromium took our Network.enable is not reported as finished.
+    if (method == "Inspector.workerScriptLoaded")
+      if (const auto worker = worker_sessions_.find(session);
+          worker != worker_sessions_.end() && !worker_targets_.at(worker->second).network_ready)
+        if (auto owner = owner_.lock(); owner && owner->hooks_.script_ended) {
+          auto finished = CefDictionaryValue::Create();
+          finished->SetString("requestId", worker->second);
+          owner->hooks_.script_ended(context_, "Network.loadingFinished", finished);
+        }
     WorkerConsoleRuntimeEvent(method, params, session);
     WorkerRouteFetchRuntimeEvent(method, params, session);
     if (WorkerRuntimeEvent(method, params, session)) return true;
@@ -865,6 +874,11 @@ class SuiteCutContextWorkers::Client : public CefClient,
       if (auto owner = owner_.lock(); owner && owner->hooks_.resource_request)
         owner->hooks_.resource_request(context_, network_policy_target_, session, params);
     WorkerAttributeNetwork(method, params, session);
+    if (method == "Network.loadingFinished" || method == "Network.loadingFailed")
+      if (const auto worker = worker_sessions_.find(session);
+          worker != worker_sessions_.end() && params->GetString("requestId") == worker->second)
+        if (auto owner = owner_.lock(); owner && owner->hooks_.script_ended)
+          owner->hooks_.script_ended(context_, method, params);
     if (network_ && (method.starts_with("Network.") ||
                      (method == "Fetch.requestPaused" || method == "Fetch.authRequired")))
       network_->Event(method, params, session);

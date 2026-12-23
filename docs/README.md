@@ -10,19 +10,20 @@ for apps. Component READMEs live next to their code:
 
 ## Guides and reference
 
-| Document                                                   | What it covers                                                                 |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [Build requirements and local verification](building.md)   | Building and checking the C++ SDK, the CEF runtime and the embed kit           |
-| [Native full runtime](native-full-runtime.md)              | The Linux x64 archive with the SDK, CLI, engine, CEF and FFmpeg                |
-| [Native macOS ARM64 runtime](native-full-runtime-macos.md) | Building, signing and qualifying the macOS runtime                             |
-| [Native continuous publishing](native-publishing.md)       | The engine's `streaming` command: RTMP, RTMPS and TCP publishing, reconnecting |
-| [Shared-browser prototype](shared-browser.md)              | The engine's own-tab-strip window mode and its stdin/stdout control protocol   |
-| [CEF real-browser regression suite](cef-regressions.md)    | The local suite that runs the C++ workflows against the real CEF executable    |
-| [Benchmarks](benchmarks.md)                                | Latest capture measurements and the commands that reproduce them               |
-| [Continuous integration and releases](ci.md)               | The GitHub Actions workflows: what each checks, builds and publishes           |
-| [0.1.0 alpha release record](releases/0.1.0-alpha.md)      | The archives, their hashes and sources, and what was checked                   |
-| [0.1.1 alpha release record](releases/0.1.1-alpha.md)      | The macOS arm64 fix release: archives, hashes, sources and checks              |
-| [0.1.2 alpha release record](releases/0.1.2-alpha.md)      | The third macOS arm64 alpha: archives, hashes, sources and checks              |
+| Document                                                   | What it covers                                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [Build requirements and local verification](building.md)   | Building and checking the C++ SDK, the CEF runtime and the embed kit              |
+| [Native full runtime](native-full-runtime.md)              | The Linux x64 archive with the SDK, CLI, engine, CEF and FFmpeg                   |
+| [Native macOS ARM64 runtime](native-full-runtime-macos.md) | Building, signing and qualifying the macOS runtime                                |
+| [Native continuous publishing](native-publishing.md)       | The engine's `streaming` command: RTMP, RTMPS and TCP publishing, reconnecting    |
+| [Shared-browser prototype](shared-browser.md)              | The engine's own-tab-strip window mode and its stdin/stdout control protocol      |
+| [CEF real-browser regression suite](cef-regressions.md)    | The local suite that runs the C++ workflows against the real CEF executable       |
+| [Model checking](../model-checking/README.md)              | The checkers that try every order of Chromium's reports, and the specs they write |
+| [Benchmarks](benchmarks.md)                                | Latest capture measurements and the commands that reproduce them                  |
+| [Continuous integration and releases](ci.md)               | The GitHub Actions workflows: what each checks, builds and publishes              |
+| [0.1.0 alpha release record](releases/0.1.0-alpha.md)      | The archives, their hashes and sources, and what was checked                      |
+| [0.1.1 alpha release record](releases/0.1.1-alpha.md)      | The macOS arm64 fix release: archives, hashes, sources and checks                 |
+| [0.1.2 alpha release record](releases/0.1.2-alpha.md)      | The third macOS arm64 alpha: archives, hashes, sources and checks                 |
 
 EBA, the benchmark for browsers an agent controls, is specified in
 [`benchmarks/eba/README.md`](../benchmarks/eba/README.md), with the results of

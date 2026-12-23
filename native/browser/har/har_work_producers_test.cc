@@ -37,7 +37,7 @@ int main() {
           data = std::move(actual_data);
           receipt = std::move(actual_receipt);
         },
-        {}, [](const auto&, auto, bool, const auto&, bool) {});
+        {}, [](const auto&, auto, bool, const auto&, bool) { return true; });
     assert(prepare.Prepare("logical", "child", "request", 100));
     assert(prepare.RetainHAR("logical", 1, policy) && prepare.RetainHAR("logical", 1, policy) &&
            prepare.RetainHAR("logical", 1, other));
@@ -64,7 +64,7 @@ int main() {
           data = std::move(d);
           receipt = std::move(r);
         },
-        {}, [](const auto&, auto, bool, const auto&, bool) {});
+        {}, [](const auto&, auto, bool, const auto&, bool) { return true; });
     assert(prepare.Prepare("failed", "", "request", 100) && prepare.RetainHAR("failed", 2, policy));
     prepare.Start("failed");
     auto selected = capture();
@@ -83,7 +83,7 @@ int main() {
     Preparation prepare(
         publication,
         [&](const auto&, const auto&, double, auto, auto r) { receipt = std::move(r); }, {},
-        [](const auto&, auto, bool, const auto&, bool) {});
+        [](const auto&, auto, bool, const auto&, bool) { return true; });
     assert(prepare.Prepare("missing-data", "", "request", 100) &&
            prepare.RetainHAR("missing-data", 3, policy));
     prepare.Start("missing-data");

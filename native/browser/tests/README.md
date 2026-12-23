@@ -22,6 +22,11 @@ callback schedules. Preserve their assertions, deadlines and physical ownership
 checks when moving code. A small callback that would be stored inline in
 `std::function` is useful for checking completion consumption on libc++.
 
+`native-frame-ownership` and `native-network-order` try every order in which Chromium
+can report iframes that change their process, and requests. They live in
+[`model-checking/`](../../../model-checking/README.md), with the recordings they
+replay, the specs they write, and how to search further after a change.
+
 `native-audio-failure` exercises the canonical audio-error callback with
 controlled UI/capture-thread scheduling. It verifies that active errors retain
 their Source until delivery, cancelable beforeunload does not hide failures,
