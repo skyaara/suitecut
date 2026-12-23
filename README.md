@@ -2,8 +2,8 @@
 
 suitecut is a Chromium browser runtime built on CEF. Programs control it from
 C++, C, a command-line tool or MCP, and native apps embed its pages in their own
-windows. Everything that ships is native code; Node.js is used only to build the
-website and run the benchmark harness.
+windows. Everything that ships is native code; Node.js is used only to run the
+benchmark harness.
 
 The earlier Node.js package (recording, narration and rendering, the
 `@suitecut/browser-control` and `@suitecut/shared-browser` npm SDKs, and the test
@@ -22,7 +22,6 @@ runner) is kept on the `archive/node` branch. It is not developed further.
 | `scripts/`                | Packaging, signing and runtime verification scripts in Python ([index](scripts/README.md))               |
 | `docs/`                   | Build, embedding and engineering notes ([index](docs/README.md))                                         |
 | `benchmarks/`             | EBA, a benchmark for browsers an agent controls ([README](benchmarks/eba/README.md)); an older harness   |
-| `site/`                   | The website                                                                                              |
 
 ## Build
 

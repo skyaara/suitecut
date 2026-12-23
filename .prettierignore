@@ -1,5 +1,0 @@
-dist
-.suitecut
-test-results
-node_modules
-site/.astro

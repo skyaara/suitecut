@@ -6,6 +6,7 @@ suitecut against [agent-browser](https://github.com/vercel-labs/agent-browser),
 with one command. Every script is here; nothing is measured anywhere else.
 
 ```bash
+npm ci --prefix benchmarks
 node benchmarks/run.mjs --rounds 3
 ```
 

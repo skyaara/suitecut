@@ -177,7 +177,7 @@ SuiteCut; a second embeddable tool is needed before they mean anything as a comp
 ## Running it
 
 ```bash
-pnpm install
+npm ci --prefix benchmarks
 node benchmarks/eba/run.mjs --tools suitecut,playwright-mcp,chrome-devtools-mcp,agent-browser,browser-use
 node benchmarks/eba/report.mjs
 ```

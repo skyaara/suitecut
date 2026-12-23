@@ -15,8 +15,6 @@ import { clearInterval, clearTimeout, setInterval, setTimeout } from 'node:timer
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
-import * as z from 'zod'
-
 import { Run } from './schema.mjs'
 import { sites as allSites, tasks as allTasks } from './tasks.mjs'
 
@@ -103,9 +101,9 @@ const environment = {
   cores: cpus().length,
   memoryGB: Math.round(totalmem() / 2 ** 30),
   node: process.version,
-  suitecut: z
-    .object({ version: z.string() })
-    .safeParse(JSON.parse(quietRead(join(here, '../package.json')) ?? '{}')).data?.version,
+  suitecut: /^project\(SuiteCutClient VERSION (\d+\.\d+\.\d+)\b/m.exec(
+    quietRead(join(here, '../native/client/CMakeLists.txt')) ?? '',
+  )?.[1],
   // A run on uncommitted changes says so, so its numbers are not credited to the commit.
   commit: quiet('git', ['-C', here, 'describe', '--always', '--dirty']),
   agentBrowser: quiet(process.env.AGENT_BROWSER ?? 'agent-browser', ['--version'])?.replace(

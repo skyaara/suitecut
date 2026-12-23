@@ -1,0 +1,11 @@
+{
+  "name": "suitecut-benchmarks",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
