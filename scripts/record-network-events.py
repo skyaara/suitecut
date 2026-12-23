@@ -296,17 +296,20 @@ class Host:
                            f'echo $$ >{shlex.quote(directory)}/pid\n'
                            f'exec {shlex.quote(str(args.engine.resolve()))} "$@" 2>>{shlex.quote(str(self.log))}\n')
         wrapper.chmod(0o700)
+        self.errors = Path(directory, 'control.log').open('w+')
         self.process = subprocess.Popen(
             [str(args.cli.resolve()), '--backend', 'cef', '--browser', str(wrapper), '--tools', 'all',
              '--events', '--timeout-ms', '15000'],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.errors, text=True)
 
     def call(self, tool, **arguments):
         self.process.stdin.write(json.dumps({'tool': tool, 'arguments': arguments}) + '\n')
         self.process.stdin.flush()
         line = self.process.stdout.readline()
         if not line:
-            raise SystemExit('The control program ended')
+            code = self.process.wait()
+            self.errors.seek(0)
+            raise SystemExit(f'The control program ended with {code}: {self.errors.read()[-2000:]}')
         return json.loads(line)
 
     def network(self, **fields):
