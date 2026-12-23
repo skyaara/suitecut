@@ -617,6 +617,8 @@ class Source : public CefClient,
   const bool hide_unneeded_ = CefCommandLine::GetGlobalCommandLine()->GetSwitchValue(
                                   "suitecut-background-tabs") == "hidden";
   bool page_hidden_ = false, liveness_check_pending_ = false;
+  // Set from when the page hides until it has painted again; within Repaint().
+  bool unpainted_since_hidden_ = false, repainting_ = false;
   double live_until_ = 0;
   std::map<std::string, uint64_t> command_counts_;  // per command.action, for diagnostics
   // Body receipts and diagnostics reads in progress: the host's bookkeeping, which neither
@@ -636,6 +638,7 @@ class Source : public CefClient,
   bool NeedsAudio();
   void ScheduleLivenessCheck(double wait_ms);
   void SetPageHidden(bool hidden);
+  void Repaint(PaintElementType type = PET_VIEW);
   void SetFocusEmulation(bool enabled);
   std::string recording_snapshot_pending_;
   double recording_snapshot_due_ms_ = 0;

@@ -306,7 +306,7 @@ void NativeTraceTick() {
     // A trace starts on the context, not through a page's command: show a
     // hidden page so its screenshots come.
     KeepLive();
-    browser_->GetHost()->Invalidate(PET_VIEW);
+    Repaint();
   }
   std::vector<std::function<void(bool, const std::string&)>> expired;
   for (auto& [id, work] : native_trace_protocol_)

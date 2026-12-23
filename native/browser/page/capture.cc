@@ -18,6 +18,9 @@ namespace suitecut::browser {
   }
   const double captured = native_paint_timestamp_.value_or(Now());
   if (type == PET_VIEW) {
+    // The picture from before the page hid, not one of the page as it is now.
+    if (repainting_ && unpainted_since_hidden_) return;
+    unpainted_since_hidden_ = false;
     native_view_stale_ = false;
 #if defined(__APPLE__)
     native_capture_snapshot_.reset();
@@ -134,7 +137,7 @@ auto Source::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser, PaintElementType 
                                 pixels)) {
     // A surface that changed size mid-copy is skipped; the next paint replaces it.
     Degraded("Native IOSurface paint could not be copied safely");
-    if (browser_) browser_->GetHost()->Invalidate(type);
+    if (browser_) Repaint(type);
     return;
   }
   native_paint_timestamp_ = captured;
@@ -158,7 +161,7 @@ auto Source::SurfaceOutputPaint(PaintElementType type, const CefAcceleratedPaint
                                            static_cast<int>(std::lround(popup_rect_.y * scale_)), 0,
                                            0};
     surface_output_->SetPopup(info.shared_texture_io_surface, rect, at);
-    if (browser_) browser_->GetHost()->Invalidate(PET_VIEW);
+    if (browser_) Repaint();
     return;
   }
   if (surface_output_->Send(info.shared_texture_io_surface, rect) ==
@@ -185,10 +188,10 @@ auto Source::OnPopupShow(CefRefPtr<CefBrowser> browser, bool show) -> void {
 #if defined(__APPLE__)
   if (!show && surface_output_) {
     surface_output_->SetPopup(nullptr, {}, {});
-    if (browser_) browser_->GetHost()->Invalidate(PET_VIEW);
+    if (browser_) Repaint();
   }
 #endif
-  if (show && native_view_stale_ && browser_) browser_->GetHost()->Invalidate(PET_VIEW);
+  if (show && native_view_stale_ && browser_) Repaint();
   if (!show) {
     popup_.clear();
     EmitFrame();
@@ -329,7 +332,7 @@ auto Source::ScheduleRecordingSnapshot(const std::string& id, int delay) -> void
         if (!self->browser_ || !controls->Owns(id, self->page_id_) ||
             controls->Phase(id) != "starting" || controls->Status(id).input_frames)
           return;
-        self->browser_->GetHost()->Invalidate(PET_VIEW);
+        self->Repaint();
         // A busy animated source must await its capture-time frame, never a
         // retimestamped warmup image. Only a quiet compositor needs a snapshot.
         if (Now() - self->last_view_delivery_ms_ < 100) {
@@ -441,7 +444,7 @@ auto Source::ChromeScreencastFrame(Dict params) -> void {
 
 [[gnu::noinline]] auto Source::EmitFrame(double timestamp, bool clocked_capture) -> void {
   if (native_view_stale_) {
-    if (frame_transport_enabled_ && browser_) browser_->GetHost()->Invalidate(PET_VIEW);
+    if (frame_transport_enabled_ && browser_) Repaint();
     return;
   }
   if (!ready_ || view_.empty()) return;

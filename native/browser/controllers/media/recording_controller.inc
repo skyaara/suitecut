@@ -134,7 +134,7 @@ void RecordingCommand(int id, uint64_t generation, Dict message) {
       // The existing fitted view is a held capture; a fresh OSR paint
       // follows. Neither path manufactures an image or changes browser FPS.
       EmitFrame();
-      browser_->GetHost()->Invalidate(PET_VIEW);
+      Repaint();
       // A quiet page may paint for neither, and the encoder prepares only
       // from a frame: keep asking until the recording has one.
       ScheduleRecordingSnapshot(recording_id, 100);

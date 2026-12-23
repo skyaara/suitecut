@@ -18,7 +18,7 @@ void ArtifactAcquireView(int id, int width, int height,
   artifact_view_height_ = height;
   artifact_view_ready_ = std::move(ready);
   browser_->GetHost()->WasResized();
-  browser_->GetHost()->Invalidate(PET_VIEW);
+  Repaint();
 }
 void ArtifactReleaseView(int id) {
   if (artifact_view_owner_ != id) return;
@@ -28,7 +28,7 @@ void ArtifactReleaseView(int id) {
   artifact_view_width_ = artifact_view_height_ = 0;
   if (browser_ && !closing_page_) {
     browser_->GetHost()->WasResized();
-    browser_->GetHost()->Invalidate(PET_VIEW);
+    Repaint();
   }
 }
 bool ArtifactViewPaint(PaintElementType type, int width, int height) {

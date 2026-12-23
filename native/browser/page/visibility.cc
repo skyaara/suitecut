@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "page/source.h"
+#include <utility>
 namespace suitecut::browser {
 namespace {
 // A one-shot check that holds no accepted work: idle, viewer handover and
@@ -91,10 +92,20 @@ void Source::SetPageHidden(bool hidden) {
     return;
   }
 #endif
-  const auto host = browser_->GetHost();
-  host->WasHidden(hidden);
+  // The retained picture is from before the page hid. Whoever subscribes,
+  // records or streams next waits for the paint of the page as it is now.
+  if (hidden) native_view_stale_ = unpainted_since_hidden_ = true;
+  browser_->GetHost()->WasHidden(hidden);
   // A shown page paints again at once, so a viewer or a capture never waits
   // on the next change of a static page.
-  if (!hidden) host->Invalidate(PET_VIEW);
+  if (!hidden) Repaint();
+}
+
+// Without shared textures CEF answers an Invalidate inside the call, with the
+// pixels it already has. OnPaint must know those from a new picture of the page.
+void Source::Repaint(PaintElementType type) {
+  const bool outer = std::exchange(repainting_, true);
+  browser_->GetHost()->Invalidate(type);
+  repainting_ = outer;
 }
 }  // namespace suitecut::browser

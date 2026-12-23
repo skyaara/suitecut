@@ -169,7 +169,7 @@ auto Source::Command(const std::string& line) -> void {
     if (frame_transport_enabled_) {
       // The cached frame may itself reach Node before the ACK. Request a
       // paint after it so a static page always resumes delivery.
-      browser_->GetHost()->Invalidate(PET_VIEW);
+      Repaint();
     }
     return;
   }
@@ -228,7 +228,7 @@ auto Source::Command(const std::string& line) -> void {
     writer_.Reply(id, true);
     // A static page paints nothing by itself; ask for one so the viewer
     // starts with a picture.
-    browser_->GetHost()->Invalidate(PET_VIEW);
+    Repaint();
     if (show_popup_) browser_->GetHost()->Invalidate(PET_POPUP);
     return;
   }

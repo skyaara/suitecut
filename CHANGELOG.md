@@ -77,6 +77,12 @@ Network requests:
 - `tests/network_order_test.cc` tries the orders in which all this can be reported,
   and writes the [spec](docs/internals/native-network-order.md).
 
+Hidden pages:
+
+- On Linux, a page that is shown again after it hid no longer starts with the picture
+  from before: a viewer, recording or stream gets the page as it is now. CEF answers a
+  request to repaint with the pixels it still has, and the engine passed those on.
+
 Security and packaging:
 
 - On macOS, a session's default directory is now `suitecut-control` in the

@@ -113,7 +113,7 @@ void ScreenshotComparisonBegin(int owner, Dict message,
                            !self->operations_.IsCurrent(owner, generation) || !self->browser_ ||
                            self->closing_page_)
                          return;
-                       self->browser_->GetHost()->Invalidate(PET_VIEW);
+                       self->Repaint();
                      })))
       self->engine_.screenshot_comparisons()->Captured(
           self->page_id_, owner, sample, false, "Native screenshot presentation task was rejected",
