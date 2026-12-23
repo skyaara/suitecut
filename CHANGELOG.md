@@ -54,14 +54,10 @@ Network requests:
   worker's own script. Waits for it hung until their timeout, a wait for the network
   to be idle among them, and the page's cache could stay off.
 - Requests made by a worker show the headers that were really sent and received.
-- A service worker's script stays with the worker, which has its body, also when the
-  page hears first that it has arrived.
 - A request that takes longer than 30 seconds keeps those headers, and after a slow
   redirect one hop no longer shows the headers of another.
 - A request that ends with its page, iframe or worker shows the headers that were
   really sent, if they were known by then. A redirect keeps those of its earlier hops.
-- An iframe that is sent on again while it changes its process no longer has the newer
-  navigation reported as failed after 30 seconds.
 - An iframe's navigation that a newer one overtook ends for the host also when the
   process that was to show it closed before it said anything.
 - The page is no longer closed when a request is called off while its CORS preflight
