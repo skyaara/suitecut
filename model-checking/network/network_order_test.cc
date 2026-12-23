@@ -2465,8 +2465,12 @@ std::vector<std::string> Untried(Recorded& seen) {
       scene.hops = hops;
       return Seek(scene, order, wrong);
     };
-    if (std::none_of(kSought.begin(), kSought.end(), shows))
-      out.push_back(order + "   (" + where + ")" + (wrong.empty() ? "" : ": " + wrong));
+    bool shown = std::any_of(kSought.begin(), kSought.end(), shows);
+    if (!shown && moves && wrong.empty()) {
+      ++hops;  // Once its session is gone, nobody says that it was redirected again.
+      shown = std::any_of(kSought.begin(), kSought.end(), shows);
+    }
+    if (!shown) out.push_back(order + "   (" + where + ")" + (wrong.empty() ? "" : ": " + wrong));
   }
   return out;
 }

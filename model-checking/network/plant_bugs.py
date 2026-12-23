@@ -393,7 +393,8 @@ def main():
     parser.add_argument('--build', type=Path, help='the engine build')
     parser.add_argument('--check', action='store_true', help='only see that every bug can be planted')
     parser.add_argument('--only', default='', help='a regular expression for the bugs to plant')
-    parser.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 2) // 2))
+    # A checker uses every core by itself; more than a few at once only wait for each other.
+    parser.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 1) // 4))
     parser.add_argument('--seed', type=int, default=1)
     args = parser.parse_args()
     bugs = [bug for bug in BUGS if re.search(args.only, bug[0])]
