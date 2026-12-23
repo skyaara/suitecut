@@ -523,11 +523,15 @@ struct World {
                : "renderer " + a.session;
   }
 
+  static const char* Type(const Asked& a) {
+    return a.make == Make::Frame ? "Document" : a.make == Make::Script ? "Script" : "Fetch";
+  }
+
   // ---- The page and the network move.
   void Ask(char what) {
     Asked a;
     a.make = what == 'n' || what == 'p'                    ? Make::Frame
-             : what == 's'                                 ? Make::Script
+             : what == 's' || what == 'S'                  ? Make::Script
              : (what == 'c' || what == 'C' || what == 'v') ? Make::Cors
                                                            : Make::Fetch;
     a.owner = Framed(what) ? 'i' : Working(what) ? 'w' : 'm';
@@ -535,10 +539,15 @@ struct World {
     a.session = a.owner == 'i' ? frame_session : a.owner == 'w' ? "W" : "";
     a.network = a.owner == 'w' ? worker_home : a.session;
     a.frame = a.owner == 'i' ? "I" : "main";
-    a.loader = what == 'n' || what == 'p' ? "r" + std::to_string(asked.size())
-               : what == 's'              ? ""
-                                          : Loader(a.owner);
+    a.loader = what == 'n' || what == 'p'   ? "r" + std::to_string(asked.size())
+               : what == 's' || what == 'S' ? ""
+                                            : Loader(a.owner);
     if (what == 's') worker = 's';
+    if (what == 'S') {
+      // A service worker is there before its script, and reports the request for it.
+      a.session = a.network = "W";
+      OpenWorker(true);
+    }
     // The browser calls off a navigation for a newer one, unless its document is about to show.
     if (a.make == Make::Frame) CallOff(a.owner, -1, false);
     asked.push_back(a);
@@ -597,7 +606,7 @@ struct World {
   void Answered(Asked& a, bool wire) {
     a.hops.back().wire = wire;
     a.phase = 'a';
-    if (a.make == Make::Script) {
+    if (a.make == Make::Script && a.session != "W") {
       a.session = "W";
       OpenWorker(true);
     }
@@ -716,9 +725,7 @@ struct World {
         d->SetDictionary("request", info);
         d->SetString("frameId", a.frame);
         d->SetString("loaderId", a.loader);
-        d->SetString("type", a.make == Make::Frame    ? "Document"
-                             : a.make == Make::Script ? "Script"
-                                                      : "Fetch");
+        d->SetString("type", Type(a));
         if (event.kind == Kind::Redirect) {
           d->SetDictionary("redirectResponse", response(event.hop - 1, "P"));
           d->SetBool("redirectHasExtraInfo", event.wire);
@@ -730,7 +737,7 @@ struct World {
         d->SetDictionary("response", response(event.hop, "P"));
         d->SetBool("hasExtraInfo", event.wire);
         d->SetString("frameId", asked[r].frame);
-        d->SetString("type", "Fetch");
+        d->SetString("type", Type(asked[r]));
         Give("Network.responseReceived", d, event.session);
         break;
       case Kind::Data:
@@ -989,9 +996,9 @@ struct World {
     const auto& a = asked[request];
     if (name == "requestfailed") {
       t.error = event->GetString("errorText").ToString();
-      // Unless it was redirected already. The engine cannot know whether it was if it does not
-      // intercept.
-      t.sent = scene.answers_logins && hop == a.hop && a.hops[hop].sent;
+      // Unless it was redirected already. The engine cannot know whether it was if it was not
+      // held.
+      t.sent = scene.answers_logins && !a.holder.empty() && hop == a.hop && a.hops[hop].sent;
       t.got = hop == a.hop && a.hops[hop].got;
       // The report of its real end can be lost with its session, so that only its own error
       // text has to be true. Any other says that the request is over, and it has to be.
@@ -1154,7 +1161,7 @@ struct World {
       const bool can = framed
                            ? (frame == 'i' && Known(frame_session)) || (frame == 'c' && what == 'n')
                        : working ? worker == 'w' && Known("W")
-                                 : what != 's' || worker == '-';
+                                 : (what != 's' && what != 'S') || worker == '-';
       if (can)
         add(std::string("page   ") +
                 (framed    ? "frame "
@@ -1252,6 +1259,16 @@ struct World {
       }
       if (a.phase == 'a' && (a.make != Make::Frame || a.shown))
         add("server ends " + name, [this, i] { End(asked[i], 'f'); });
+      // The page can hear of a service worker's script more than once.
+      if (a.phase == 'a' && a.make == Make::Script && a.network == "W")
+        for (const int times : {1, 2})
+          add("server ends " + name + ", and the browser says so too" +
+                  (times > 1 ? ", twice" : ""),
+              [this, i, times] {
+                for (int n = 0; n < times; ++n)
+                  Push("browser", {Kind::Finished, "", int(i), asked[i].hop});
+                End(asked[i], 'f');
+              });
       if (scene.fails && a.phase == 'a' && a.make == Make::Script)
         add("page   finds that " + name + " is no script", [this, i] { End(asked[i], 'e'); });
       const bool fails = scene.fails && a.phase != 'x' && a.phase != 'a';
@@ -1406,7 +1423,9 @@ struct World {
   void Settle() {
     if ((View::Holds(*engine) || View::Logins(*engine)) &&
         std::all_of(asked.begin(), asked.end(),
-                    [](const Asked& a) { return a.phase == 'x' && a.hops[0].told_asked; }))
+                    [](const Asked& a) { return a.phase == 'x' && a.hops[0].told_asked; }) &&
+        // One that was reported after its frame was gone still has half a minute.
+        std::all_of(told.begin(), told.end(), [](const auto& t) { return t.second.ends > 0; }))
       return Wrong(std::string("every request is over and the engine still ") +
                    (View::Holds(*engine) ? "holds a preflight" : "waits for a login"));
     // A host that is still asked something answers, or the engine answers for it.
@@ -1445,8 +1464,9 @@ struct World {
         // The headers that were really sent and received, if Chromium reported them. Once the
         // engine has ended a request it hears no more of it, but for a worker's: the parent goes
         // on and brings what is left.
-        const bool rest = !abandoned || (scene.answers_logins && hop == a.hop && a.owner == 'w' &&
-                                         t->error == "Target closed");
+        const bool rest =
+            !abandoned || (scene.answers_logins && !a.holder.empty() && hop == a.hop &&
+                           a.owner == 'w' && t->error == "Target closed");
         std::string sent, got;
         Inquire(id, "requestHeaders", &sent);
         Inquire(id, "responseHeaders", &got);
@@ -1626,7 +1646,8 @@ const std::vector<Scene> kSought = {
     {.name = "a fetch", .asks = "f", .plain = true, .fails = true},
     {.name = "a navigation", .asks = "n", .start = "i", .plain = true, .fails = true},
     {.name = "a worker's fetch", .asks = "w", .start = "W", .fails = true, .ends = true},
-    {.name = "a worker's script", .asks = "s", .fails = true, .ends = true},
+    {.name = "a worker's script", .asks = "s", .plain = true, .fails = true, .ends = true},
+    {.name = "a service worker's script", .asks = "S", .plain = true, .fails = true, .ends = true},
     {.name = "a login", .asks = "f", .plain = true, .fails = true, .login = 4},
     {.name = "a navigation's login",
      .asks = "n",
@@ -1926,6 +1947,11 @@ const std::vector<Scene> kScenes = {
      .ends = true,
      .answers_logins = false,
      .whole = true},
+    {.name = "a frame navigates on in another process",
+     .asks = "nn",
+     .start = "i",
+     .fails = true,
+     .whole = true},
     {.name = "a frame leaves after a redirect",
      .asks = "n",
      .start = "i",
@@ -1999,6 +2025,18 @@ const std::vector<Scene> kScenes = {
      .ends = true,
      .unroute = true,
      .late = true},
+    {.name = "a service worker's script",
+     .asks = "Sw",
+     .plain = true,
+     .fails = true,
+     .ends = true,
+     .whole = true},
+    {.name = "a worker's script from the cache",
+     .asks = "sw",
+     .hops = 1,
+     .plain = true,
+     .fails = true,
+     .ends = true},
     {.name = "a worker's preflight",
      .asks = "v",
      .start = "rW",
@@ -2599,6 +2637,8 @@ Every table and example here is what that class did when the test ran it.
    that owns the worker, and those still on their way when a frame changes its
    process come on the session it has next. Redirects of a worker's own script are
    not reported, only held: the script has the headers of the last one.
+   The page can report the end of a service worker's script before the worker does:
+   it ends when the worker, which has its body, says so.
 5. A request can be held for a route before it is reported. The host is then asked
    under an id of its own, `fetch:N`, and it is not asked again when the request is
    reported. Each redirect is held once, also one that leads to the address it comes

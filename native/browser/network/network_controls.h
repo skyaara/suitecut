@@ -972,6 +972,11 @@ class NetworkControls {
       }
       return;
     }
+    // The page can hear before a service worker that its script has arrived. The worker has the
+    // body, and says so itself.
+    if (going && method == "Network.loadingFinished" && current->second.WorkerScript() &&
+        current->second.session != session && worker_parents_.contains(current->second.session))
+      return;
     if (going && current->second.session != session && method != "Network.requestWillBeSent")
       MoveRequest(current->second, session);
     if (method == "Network.loadingFinished" || method == "Network.loadingFailed")
@@ -1573,17 +1578,16 @@ class NetworkControls {
     const auto released = released_natives_.find(loader);
     return released == released_natives_.end() ? 0 : Serial(released->second);
   }
-  // Navigations whose session closed, while the frame shows what was asked for after them, or
-  // what needed no request. Their session can have shown their document, and closed before it
-  // said so. If another does, that is still to be heard.
+  // Navigations that the frame does not wait for any more: it shows what was asked for after
+  // them, or what needed no request while their session closed. A session can have shown their
+  // document, and closed before it said so. If another does, that is still to be heard.
   void ExpectPassed(const std::string& frame) {
     const auto shown = documents_.find(frame);
     if (shown == documents_.end()) return;
     const auto brought = Brought(shown->second);
     for (const auto& [native, request] : requests_)
       if (request.frame == frame && MovesOn(request) && !request.finished &&
-          !sessions_.contains(request.session) &&
-          (!brought || Serial(request.logical_id) < brought) &&
+          (brought ? Serial(request.logical_id) < brought : !sessions_.contains(request.session)) &&
           unclaimed_.emplace(native, now_() + 30000).second)
         wake_();
   }
