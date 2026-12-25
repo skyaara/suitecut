@@ -246,9 +246,25 @@ same are: whatever can happen next has to lead to the same ones.
 | 2, side by side     | up to 4                           | as Chromium was seen to send | 7732   | 0        |
 | 2, side by side     | up to 4                           | any its channels allow       | 9135   | 0        |
 
-To show that it can fail, the test also explores an engine that lets the last session
-to report a context have the frame, the cause of iframes lost before 0.1.2, and
-requires the failure to be found.
+Two frames with any number of moves are more situations than the test can visit each
+time. It walks through them at random instead, 1500 times a size from start to end.
+A walk that chooses evenly among what can happen next is like every other, so most
+walks lean their own way: reports of one process arrive readily and those of another
+late or last of all, the pages move often or seldom, and some walks change their minds
+on the way.
+
+| Frames              | Moves                             | Orders                       | Steps | Different states | Failures |
+| ------------------- | --------------------------------- | ---------------------------- | ----- | ---------------- | -------- |
+| 2, one in the other | any number, up to 2 still unheard | as Chromium was seen to send | 95961 | 13493            | 0        |
+| 2, one in the other | any number, up to 2 still unheard | any its channels allow       | 96128 | 15656            | 0        |
+| 2, side by side     | any number, up to 2 still unheard | as Chromium was seen to send | 99068 | 24956            | 0        |
+| 2, side by side     | any number, up to 2 still unheard | any its channels allow       | 92379 | 24043            | 0        |
+| 2, one in the other | any number, up to 3 still unheard | as Chromium was seen to send | 99937 | 26769            | 0        |
+| 2, side by side     | any number, up to 3 still unheard | any its channels allow       | 97782 | 43593            | 0        |
+
+To show that it can fail, the test also explores and walks an engine that lets the last
+session to report a context have the frame, the cause of iframes lost before 0.1.2, and
+requires the failure to be found both ways.
 
 ## What Chromium was seen to do
 
