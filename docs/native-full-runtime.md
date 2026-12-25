@@ -3,7 +3,13 @@
 For macOS ARM64 builds and qualification, see
 [the macOS runtime recipe](native-full-runtime-macos.md).
 
-`SuiteCutRuntime-0.1.0-linux-x86_64.tar.gz` combines the native C++ SDK,
+No Linux runtime archive has been published. The published runtime archive is
+the macOS arm64 one; the release workflow builds only client SDK archives for
+Linux. This page describes the archive `scripts/package-native-runtime.py`
+builds locally, `SuiteCutRuntime-VERSION-linux-x86_64.tar.gz`, where `VERSION`
+is the client's version in `native/client/CMakeLists.txt`.
+
+The archive combines the native C++ SDK,
 C ABI, agent CLI, native recorder, suitecut engine, pinned CEF 156.0.30 (stable),
 CEF resources/locales/notices, and pinned FFmpeg/ffprobe in one installation.
 The smaller SDK archives remain available for applications using existing browsers.
@@ -50,8 +56,9 @@ CEF uses the existing `Page::command("recording", ...)` protocol, with explicit
 ID. The native recorder is a complete example of both paths. Firefox recording
 is not supplied. An agent records through the `recording` tool of the `media`
 group (`bin/suitecut --session demo --tools media call recording
-'{"fields":{"action":"start","path":"/tmp/demo.webm","audio":true}}'`, then
-`"action":"stop"`), which uses the bundled FFmpeg.
+'{"fields":{"action":"start","path":"demo.webm","audio":true}}'`, then
+`"action":"stop"`), which uses the bundled FFmpeg. A named session's files go
+in its files root, so the path is relative.
 
 ## Build the archive
 

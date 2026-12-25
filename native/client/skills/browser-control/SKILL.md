@@ -4,7 +4,8 @@ Use the installed `suitecut-native-control` executable for browser work. The
 host supplies reasoning; the executable performs native browser operations.
 
 1. Run `suitecut-native-control help` for command syntax. `help network`,
-   `help state`, `help debug`, and `help media` list the optional tools.
+   `help state`, `help debug`, `help media` and `help devtools` list the
+   optional tools.
 2. Start an explicit named session with `--session NAME --browser /absolute/browser
    open URL`. For Firefox add `--backend firefox`; for the SuiteCut engine add
    `--backend cef`. Browser-specific unsupported features return errors.
@@ -58,11 +59,12 @@ host supplies reasoning; the executable performs native browser operations.
    artifacts when the outline lacks needed evidence.
 7. Use `--tools GROUP call TOOL JSON_ARGUMENTS` only for advanced capabilities
    needed by the task. `help GROUP` lists a group's tools and their arguments.
-   CLI artifacts are files: `screenshot --output /absolute/new.png` or
-   `snapshot --output /absolute/new.json`. Existing files are never
-   overwritten.
+   CLI artifacts are files: `screenshot --output new.png` or
+   `snapshot --output new.json`. A session's files go in its files root: a
+   relative path is taken there, and an absolute path outside it is refused.
+   Existing files are never overwritten.
 8. To record the page as video, use `--tools media call recording
-   '{"fields":{"action":"start","path":"/absolute/new.mp4"}}'`, act, then
+   '{"fields":{"action":"start","path":"new.mp4"}}'`, act, then
    `call recording '{"fields":{"action":"stop"}}'`. The reply names the file.
    On the SuiteCut engine `"audio":true` adds the page's sound; the file must
    not exist yet and one page records one video at a time.

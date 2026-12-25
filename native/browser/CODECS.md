@@ -4,7 +4,13 @@
 
 To get that SDK, run `python3 scripts/fetch-cef-sdk.py --pin macosarm64 --dest <new folder>`. It downloads the archive pinned in [`cef-build.json`](cef-build.json), checks its SHA-256 and extracts it.
 
-**The macOS embed kit ships the codec build by default (since 2026-12-08), so it plays H.264, AAC and HEVC.** Sites such as Twitch need them. The codec build is a third-party build with no codec patent licence: shipping it is the same position as Electron apps, which ship these decoders by default. `scripts/package-embed-kit-macos.py --cef official` packages the official archive instead (`macosarm64Official` in [`cef-build.json`](cef-build.json)), with no H.264, AAC or HEVC, for a vendor that wants no proprietary decoders. See [docs/embedding/embed-kit-macos.md](../../docs/embedding/embed-kit-macos.md).
+What each macOS artifact carries:
+
+- The published 0.1.2 runtime archive and embed kit both carry the official CEF build, so neither plays H.264, AAC or HEVC ([release record](../../docs/releases/0.1.2-alpha.md)).
+- The release workflow (`.github/workflows/release.yml`) now packages the runtime archive with `--cef official` and the embed kit with `--cef codecs`. A kit it builds plays H.264, AAC and HEVC; a runtime archive it builds does not.
+- A source build on macOS arm64 uses the pinned codec SDK and plays them.
+
+`scripts/package-embed-kit-macos.py` has packaged the codec build by default since 2026-12-08. Sites such as Twitch need these codecs. The codec build is a third-party build with no codec patent licence: shipping it is the same position as Electron apps, which ship these decoders by default. `scripts/package-embed-kit-macos.py --cef official` packages the official archive instead (`macosarm64Official` in [`cef-build.json`](cef-build.json)), with no H.264, AAC or HEVC, for a vendor that wants no proprietary decoders. See [docs/embedding/embed-kit-macos.md](../../docs/embedding/embed-kit-macos.md).
 
 The official Linux CEF156 runtime lacks H.264/AAC playback, and no Linux codec build is planned for now: building from source needs a very large host (see below), and no CEF156 Linux codec prebuilt exists. Recording and publishing use a separate FFmpeg encoder and do not add browser decoders.
 

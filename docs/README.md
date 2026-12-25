@@ -13,7 +13,7 @@ for apps. Component READMEs live next to their code:
 | Document                                                   | What it covers                                                                    |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [Build requirements and local verification](building.md)   | Building and checking the C++ SDK, the CEF runtime and the embed kit              |
-| [Native full runtime](native-full-runtime.md)              | The Linux x64 archive with the SDK, CLI, engine, CEF and FFmpeg                   |
+| [Native full runtime](native-full-runtime.md)              | The locally built Linux x64 archive (none is published): SDK, CLI, engine, CEF, FFmpeg |
 | [Native macOS ARM64 runtime](native-full-runtime-macos.md) | Building, signing and qualifying the macOS runtime                                |
 | [Native continuous publishing](native-publishing.md)       | The engine's `streaming` command: RTMP, RTMPS and TCP publishing, reconnecting    |
 | [Shared-browser prototype](shared-browser.md)              | The engine's own-tab-strip window mode and its stdin/stdout control protocol      |
@@ -29,8 +29,8 @@ EBA, the benchmark for browsers an agent controls, is specified in
 [`benchmarks/eba/README.md`](../benchmarks/eba/README.md), with the results of
 its published run beside it.
 
-The competitor benchmark (suitecut against agent-browser and browser-use) has
-its own [README](../benchmarks/README.md).
+The older benchmark, which compares suitecut with other tools on public pages,
+has its own [README](../benchmarks/README.md).
 
 ## Embedding
 

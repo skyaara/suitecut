@@ -20,8 +20,28 @@ builds it and runs its native checks on Linux and macOS
 ([CI and releases](../../docs/ci.md)). See
 [macOS packaging and signing](../../docs/native-full-runtime-macos.md).
 
-The implementation transfers CPU BGRA or I420 buffers. It does **not** implement GPU
-texture sharing, hardware encoding or a desktop UI.
+Pages render off screen, and frames reach clients as CPU BGRA or I420 buffers.
+On macOS the engine takes CEF's shared textures (IOSurface) unless
+`--suitecut-shared-texture=0` is given: it copies frames from them and passes the
+surfaces to an embedding app's views. MP4 recording on macOS encodes H.264 through
+VideoToolbox. Linux has no texture sharing and no hardware encoding.
+
+## Engine modes
+
+- A launch by the client SDK always passes `--suitecut-profile`. The engine
+  then shows no window: pages render off screen.
+- A launch without `--suitecut-profile`, such as opening the app from Finder,
+  runs a standalone Chrome-style browser with multiple profiles
+  (`process/standalone.cc`).
+- `--suitecut-window-mode=chrome` shows each page as a Chrome-style window. Frame
+  capture, recording and the live viewer are unavailable for those pages.
+  `--suitecut-new-pages=windows` gives each new page its own window instead of a
+  tab. The client refuses to pass `--suitecut-` switches through its
+  `arguments` option, so these are for direct launches.
+- The client's `headless` option and the CLI's `--headed` flag do not show a
+  window on the engine. `--suitecut-headless=1` only selects the display-free
+  Ozone platform and software GL on Linux, and cancels favicon requests.
+  `--headed` shows a window only on the Chrome and Firefox backends.
 
 ## Build
 
@@ -149,7 +169,6 @@ add their interval closure delay. Original startup/stop deadlines and the
 `maxWriteLagMs` pipe lag limit stalled encoders. suitecut does not limit the
 number of active publishers. CEF
 surfaces, FFmpeg memory and separately retained SDK frames are additional.
-GPU texture sharing remains unimplemented.
 
 
 ## IPC protocol v1

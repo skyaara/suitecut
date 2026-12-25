@@ -29,6 +29,8 @@ in `native/client/tests/integration`; the reusable fixture code is in `support`.
 The runner requires each declared report, success predicate and minimum assertion
 inventory. Exit zero alone cannot pass a test. Every repetition counts, cleanup
 failures remain failures, and the execution plan must match completed identities.
-Workers default to one and cannot exceed four. CI is not configured here.
+Workers default to one and cannot exceed four. CI runs the harness unit tests and
+one case, `cpp.saved-profiles` ([CI and releases](../../docs/ci.md)); the other
+cases run locally.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for adding cases and evidence contracts.

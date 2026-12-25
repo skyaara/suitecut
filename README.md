@@ -5,6 +5,11 @@ C++, C, a command-line tool or MCP, and native apps embed its pages in their own
 windows. Everything that ships is native code; Node.js runs only the benchmark harness
 and one engine check.
 
+suitecut is alpha. The current published version is 0.1.2, a pre-release for
+macOS arm64 only, on the [releases page](https://github.com/skyaara/suitecut/releases).
+Its runtime archive has a `bin/suitecut` launcher that starts the command-line
+tool on the bundled engine. The website is <https://suitecut.dev>.
+
 The earlier Node.js package (recording, narration and rendering, the
 `@suitecut/browser-control` and `@suitecut/shared-browser` npm SDKs, and the test
 runner) is kept on the `archive/node` branch. It is not developed further.
@@ -50,14 +55,15 @@ ctest --test-dir .suitecut/build/client-release --output-on-failure -L unit
 From the command line, one session per name:
 
 ```sh
-suitecut-native-control --session demo --browser /absolute/path/to/suitecut-browser open https://example.com
+suitecut-native-control --session demo --backend cef --browser /absolute/path/to/suitecut-browser open https://example.com
 suitecut-native-control --session demo snapshot
 suitecut-native-control --session demo fill e12 'Ada'
 suitecut-native-control --session demo click e15
 ```
 
-`suitecut-native-control --browser /absolute/path/to/suitecut-browser --mcp`
-runs the same tools as an MCP server. From C++, `SimpleAgent` offers `observe`,
+`suitecut-native-control --backend cef --browser /absolute/path/to/suitecut-browser --mcp`
+runs the same tools as an MCP server. Without `--backend cef` the tool treats
+`--browser` as an installed Chrome or Chromium. From C++, `SimpleAgent` offers `observe`,
 `act` and `wait`:
 
 ```cpp

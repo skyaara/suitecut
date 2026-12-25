@@ -39,7 +39,7 @@ time permits. A short ref names one element until it leaves the page; a ref
 whose element is gone is rejected. `act.actions` executes a list of already known UI actions in order,
 stops on failure, and observes once. `wait` accepts rendered text, a URL, a ref
 state, or a change from the previous observation. Calls share one deadline,
-defaulting to five seconds and capped at 30 seconds; mutations are never retried.
+defaulting to five seconds and capped at 300 seconds (`timeoutMs` 1 to 300000); mutations are never retried.
 
 `delivered` records browser acknowledgement (`null` means an uncertain outcome).
 `effect` confirms only an optional visible UI condition; neither field proves
@@ -263,7 +263,7 @@ suitecut-native-control --session shopping --response none fill e12 'Ada'
 # With response none, the other refs from that observation remain available.
 suitecut-native-control --session shopping click e15
 suitecut-native-control --session shopping snapshot --scope '#checkout'
-suitecut-native-control --session shopping screenshot --output /tmp/checkout.png
+suitecut-native-control --session shopping screenshot --output checkout.png
 suitecut-native-control --session shopping close
 ```
 
@@ -276,8 +276,10 @@ TOOL JSON_ARGUMENTS` exposes an explicitly selected advanced native tool. A
 steps too. `tabs` lists each tab's title and address (Firefox: the address). Use
 `--` before arguments that begin with `--`; text is passed literally without a
 shell. `--output FILE` saves JSON or screenshots in an exclusively created
-mode-0600 file and returns its path and size. A screenshot without `--output`
-gets a unique temporary PNG path. Files remain caller-owned after session close.
+mode-0600 file and returns its path and size. In a named session the file must
+be in the session's [files root](#an-agents-files): a relative path is taken
+there, and a screenshot without `--output` gets a unique PNG name there. Files
+remain caller-owned after session close.
 
 Only `open` starts an absent session. `status` reports the native worker PID;
 `close` retires the owned browser before acknowledging shutdown. The idle timeout
@@ -313,6 +315,15 @@ tools are rejected.
 A shared session's host manages tabs and profiles itself, so its agents have
 no `pages`, `profiles` or `events` tool; with `--code on` (the default) they
 have `code`.
+
+The groups publish the same tools on every backend, but not all of them work
+on every backend today. On SuiteCut's engine, the only backend
+`suitecut-session` runs, `initScript`, `tracing` and `profiler` fail as unknown
+commands, and the `network` tool answers only `harStart`, `harStop` and
+`exportHar`: its `route`, `unroute`, `routes`, `requests`, `responses`, `body`,
+`headers`, `credentials` and `offline` actions fail. `initScript` and those
+`network` actions work on the Chrome/Chromium and Firefox backends; `tracing`
+and `profiler` work on Chrome/Chromium only.
 
 `devtools` is a group of its own because its tools reach what the others
 gate. They can read every cookie, HttpOnly ones included, read response
@@ -995,9 +1006,9 @@ validation; their presence does not imply Firefox support.
 
 ## Browser-control coverage
 
-The public command inventory of **agent-browser 0.39.1** is the coverage
-reference. The table describes the Chromium backend; CEF retains its native
-engine's command availability. This is an independently implemented native browser SDK and agent
+The table below was drawn up in October 2026 against the public command
+inventory of agent-browser 0.39.1. It describes the Chromium backend; CEF
+retains its native engine's command availability. This is an independently implemented native browser SDK and agent
 tool interface. It does not include that product's AI chat application,
 installer/updater or provider ecosystem. The vault, image and media features
 above are independent native implementations. Implemented surfaces

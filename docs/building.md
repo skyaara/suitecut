@@ -47,6 +47,18 @@ Mac. Keep compiler jobs and regression workers bounded; avoid concurrent heavy
 builds while measuring capture throughput. The optional
 `SUITECUT_BROWSER_PRECOMPILED_HEADERS=OFF` switch removes the build optimization.
 
+On Linux, build the engine with Clang (`-DCMAKE_C_COMPILER=clang
+-DCMAKE_CXX_COMPILER=clang++`; CI uses Clang 18). CEF's flags are written for
+Clang, and GCC 13 at `-O3` reports a false `-Wstringop-overread` that CEF's
+`-Werror` makes fatal. On Ubuntu 24.04 the `chrome-sandbox` file in the build
+directory must be owned by root and setuid before the engine runs, because
+the system's AppArmor policy leaves Chromium no other sandbox:
+
+```sh
+sudo chown root:root BUILD_DIR/chrome-sandbox
+sudo chmod 4755 BUILD_DIR/chrome-sandbox
+```
+
 ```sh
 python3 -m unittest discover -s tests/cef/unit -p 'test_*.py'
 python3 tests/cef --list
