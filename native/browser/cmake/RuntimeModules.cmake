@@ -33,8 +33,7 @@ suitecut_browser_module(page page/lifecycle.cc page/bootstrap.cc page/capture.cc
   page/input.cc page/operations.cc page/dom.cc page/network.cc page/commands.cc
   page/host_events.cc page/host_menus.cc page/person_prompts.cc page/visibility.cc
   page/layer_view.cc)
-suitecut_browser_module(process process/app.cc process/main.cc process/standalone.cc
-  process/prototype_tabs.cc)
+suitecut_browser_module(process process/app.cc process/main.cc process/standalone.cc)
 
 # Keep expensive private header parsing bounded without making correctness
 # depend on a PCH. Protocol builds independently with its own direct includes.

@@ -16,7 +16,6 @@ for apps. Component READMEs live next to their code:
 | [Native full runtime](native-full-runtime.md)              | The locally built Linux x64 archive (none is published): SDK, CLI, engine, CEF, FFmpeg |
 | [Native macOS ARM64 runtime](native-full-runtime-macos.md) | Building, signing and qualifying the macOS runtime                                |
 | [Native continuous publishing](native-publishing.md)       | The engine's `streaming` command: RTMP, RTMPS and TCP publishing, reconnecting    |
-| [Shared-browser prototype](shared-browser.md)              | The engine's own-tab-strip window mode and its stdin/stdout control protocol      |
 | [CEF real-browser regression suite](cef-regressions.md)    | The local suite that runs the C++ workflows against the real CEF executable       |
 | [Model checking](../model-checking/README.md)              | The checkers that try every order of Chromium's reports, and the specs they write |
 | [Benchmarks](benchmarks.md)                                | Capture measurements from October 2026, on the earlier CEF pin                    |
