@@ -143,7 +143,6 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
   NativeDeveloperRealmDestroyed();
   // A clock owns the current document, not a recoverable renderer epoch.
   // Keep private Inspector receipts until OnBeforeClose settles them.
-  engine_.contexts()->SnapshotRendererTerminated(page_id_);
   NativeVirtualTimeRendererTerminated();
   native_coverage_inventory_.Detached("");
   NativeCoverageRendererTerminated();

@@ -383,13 +383,12 @@ SuiteCutContextControls::SuiteCutContextControls(Hooks hooks) : hooks_(std::move
   credential_hooks.cancel = hooks_.cancel_credentials;
   credential_hooks.adopt_observed = hooks_.adopt_credentials;
   credential_hooks.publish_owned =
-      [this](int context, int owner,
-             std::shared_ptr<const suitecut::CredentialPage::Config> config) {
+      [this](int context, int, std::shared_ptr<const suitecut::CredentialPage::Config> config) {
         for (const auto& [id, page] : pages_)
           if (page.context == context && !page.closing && page.browser)
             credential_ready_->Register(page.browser->GetIdentifier(),
                                         page.browser->GetHost()->GetRequestContext());
-        return RefreshInitSnapshot(context, owner);
+        return RefreshInitSnapshot(context);
       };
   credentials_ = std::make_shared<suitecut::CredentialControls>(std::move(credential_hooks));
 }
@@ -536,7 +535,7 @@ void SuiteCutContextControls::SetUtilities(std::shared_ptr<SuiteCutUtilityBrowse
       const bool present = state->HasKey("credentials");
       self->credentials_->Restore(owner, context,
                                   present ? state->GetList("credentials") : CefListValue::Create(),
-                                  present, self->SnapshotReply(owner, context, std::move(reply)));
+                                  present, std::move(reply));
     } else
       self->credentials_->Handle(owner, context, "get", CefDictionaryValue::Create(),
                                  std::move(reply));
@@ -657,7 +656,6 @@ void SuiteCutContextControls::PageCreationFailed(int page_id, const std::string&
   if (stopping_ && pages_.empty() && hooks_.idle) hooks_.idle();
 }
 void SuiteCutContextControls::PageClosed(int page_id, const std::string& actual_reason) {
-  SnapshotPageClosed(page_id);
   InitScriptFrameDestroyed(page_id, "");
   ContextBindingPageClosed(page_id);
   const auto page = pages_.find(page_id);
@@ -711,7 +709,6 @@ void SuiteCutContextControls::FinishContext(int context_id) {
   const auto close_reason = context->second.close_reason;
   auto replies = std::move(context->second.close_replies);
   init_snapshot_store_->Drop(context_id);
-  snapshot_publications_.Drop(context_id);
   if (hooks_.context_removed) hooks_.context_removed(context_id);
   contexts_.erase(context);
   if (hooks_.context_gone) hooks_.context_gone(context_id);
@@ -730,9 +727,6 @@ void SuiteCutContextControls::BeginPageClose(int page_id, const std::string& rea
     page->second.closing = true;
     page->second.close_reason = reason;
   }
-  const auto snapshot_peer = snapshot_peers_.find(page_id);
-  if (snapshot_peer != snapshot_peers_.end()) snapshot_peer->second.ready = false;
-  SnapshotCheckWaiters();
   ContextBindingPageClosed(page_id);
   if (hooks_.page_closing) hooks_.page_closing(page_id, page->second.close_reason);
   const auto context = contexts_.find(page->second.context);
@@ -952,7 +946,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     }
     if (storage_) storage_->Diagnostics(result);
     credentials_->Diagnostics(result);
-    SnapshotDiagnostics(result);
     size_t credential_browsers = 0, credential_waiters = 0;
     credential_ready_->Diagnostics(credential_browsers, credential_waiters);
     result->SetInt("credentialReadyBrowsers", static_cast<int>(credential_browsers));
@@ -1065,7 +1058,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     const int page_id = ReservePage(id, 0, 0);
     if (!page_id) {
       init_snapshot_store_->Drop(id);
-      snapshot_publications_.Drop(id);
       credentials_->ContextClosed(id);
       if (hooks_.context_removed) hooks_.context_removed(id);
       contexts_.erase(id);
@@ -1162,10 +1154,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     reply(false, nullptr, "Native browser context is closing");
     return true;
   }
-  if (action == "addInitScript" || action == "exposeBinding" || action == "removeBinding" ||
-      action == "credentialsCreate" || action == "credentialsDelete" ||
-      action == "credentialsInstall")
-    reply = SnapshotReply(params->GetInt("internalOwner"), id, std::move(reply));
   if (action == "credentialsCreate" || action == "credentialsGet" ||
       action == "credentialsDelete" || action == "credentialsInstall") {
     const std::string method = action == "credentialsCreate"   ? "create"
@@ -1207,7 +1195,7 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     for (const int owner : pending)
       CancelContextBinding(owner, "Native context binding was disposed", true);
     context.bindings.Remove(name, entry_id);
-    if (!RefreshInitSnapshot(id, params->GetInt("internalOwner"))) {
+    if (!RefreshInitSnapshot(id)) {
       reply(false, nullptr, "Native binding removal snapshot publication failed");
       return true;
     }
@@ -1495,11 +1483,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
 }
 
 void SuiteCutContextControls::CancelWait(int owner) {
-  snapshot_waits_.erase(owner);
-  snapshot_targets_.erase(owner);
-  for (const auto& [id, flight] : snapshot_flights_)
-    if (flight.owner == owner) snapshot_receipts_.Cancel(id, SnapshotNow());
-  SnapshotWake();
   credentials_->Cancel(owner);
   if (cookies_) cookies_->Cancel(owner);
   if (hooks_.cancel_cookie) hooks_.cancel_cookie(owner);
@@ -1570,7 +1553,6 @@ void SuiteCutContextControls::ApplySettings(Context& context, const std::string&
 #include "controllers/context/context_init_scripts.inc"
 
 #include "controllers/context/context_bindings.inc"
-#include "controllers/context/context_snapshot_publication.inc"
 
 std::string SuiteCutContextControls::RequestPolicyError(int context) const {
   const auto found = contexts_.find(context);

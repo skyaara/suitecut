@@ -274,13 +274,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
   };
   hooks.operation_deadline = hooks.cookie_deadline;
   hooks.operation_now = [] { return Now(); };
-  hooks.operation_generation = [this](int owner) {
-    const auto operation = operations_.Get(owner);
-    return operation ? operation->generation : uint64_t{0};
-  };
-  hooks.operation_current = [this](int owner, uint64_t generation) {
-    return operations_.IsCurrent(owner, generation);
-  };
   hooks.context_cleanup_error = [this](int context) {
     const auto error = har_recording_->Error(context);
     return !error.empty() ? error : context_video_->Error(context);

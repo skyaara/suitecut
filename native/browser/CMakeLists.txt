@@ -483,12 +483,6 @@ suitecut_check(pristine-child-creation CXX20 ASSERTS STRICT SOURCES work/pristin
 
 suitecut_check(renderer-script-sources CXX20 ASSERTS STRICT SOURCES app/renderer_script_sources_test.cc)
 
-# Native shared snapshot transport, publication and physical receiver ownership.
-suitecut_check(init-snapshot-transport CXX20 ASSERTS STRICT SOURCES init/init_snapshot_transport_test.cc)
-suitecut_check(init-snapshot-receiver CXX20 ASSERTS STRICT SOURCES init/init_snapshot_receiver_test.cc)
-suitecut_check(init-snapshot-publication CXX20 ASSERTS STRICT SOURCES init/init_snapshot_publication_test.cc LIBS Threads::Threads)
-suitecut_check(init-snapshot-control CEF CXX20 ASSERTS SOURCES init/init_snapshot_control_test.cc)
-suitecut_check(init-snapshot-message CEF CXX20 ASSERTS SOURCES init/init_snapshot_message_test.cc)
 suitecut_check(init-snapshot-scheme CEF CXX20 ASSERTS SOURCES init/init_snapshot_scheme_test.cc)
 
 add_executable(suitecut-drag-completions-test input/drag_completions_test.cc)

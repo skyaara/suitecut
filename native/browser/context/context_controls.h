@@ -19,9 +19,6 @@
 #include "context/context_permission_scopes.h"
 #include "context/context_bindings.h"
 #include "init/init_snapshot_scheme.h"
-#include "init/init_snapshot_publication.h"
-#include "init/init_snapshot_message.h"
-#include "init/init_snapshot_control.h"
 #include "storage/storage_controls.h"
 #include "http/cookie_controls.h"
 #include "lifecycle/page_before_unload.h"
@@ -59,8 +56,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     std::function<void(int, double)> context_closing;
     std::function<double(int)> operation_deadline;
     std::function<double()> operation_now;
-    std::function<uint64_t(int)> operation_generation;
-    std::function<bool(int, uint64_t)> operation_current;
     std::function<std::string(int)> context_cleanup_error;
     std::function<bool(int)> context_cleanup_ready;
     std::function<void(int, const std::string&)> page_closing;
@@ -133,7 +128,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
   bool SeedPageBindings(int page, std::string& error);
   bool InitScriptFrameCreated(int page_id, CefRefPtr<CefFrame> frame);
   void InitScriptFrameDestroyed(int page_id, const std::string& frame_id);
-  void SnapshotRendererTerminated(int page);
   bool InitScriptMessage(int page_id, CefRefPtr<CefFrame> frame, CefProcessId sender,
                          CefRefPtr<CefProcessMessage> message);
   bool PageOriginObserved(int page, const std::string& url);
@@ -186,57 +180,8 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
   }
   Dict InitScriptSnapshot(int context_id) const;
   Dict BindingConfig(const SuiteCutContextBindings::Entry& entry) const;
-  bool RefreshInitSnapshot(int context, int owner = 0);
-  bool CommitInitSnapshot(int context, std::string text, int owner = 0);
-  double SnapshotNow() const;
-  double SnapshotDeadline(int owner) const;
-  bool SnapshotMessage(int page, CefRefPtr<CefFrame> frame, CefProcessId sender,
-                       CefRefPtr<CefProcessMessage> message);
-  bool SnapshotSend(int page, int owner = 0);
-  void SnapshotBroadcast(int context, int owner);
-  void SnapshotAwait(int owner, int context, uint64_t generation, double deadline, Dict result,
-                     Reply reply);
-  Reply SnapshotReply(int owner, int context, Reply reply);
-  void SnapshotCheckWaiters();
-  void SnapshotWake();
-  void SnapshotTick();
-  void SnapshotFatal(int page, const std::string& reason);
-  void SnapshotPageClosed(int page);
-  void SnapshotDiagnostics(Dict result) const;
-  struct SnapshotPeer {
-    suitecut::InitSnapshotOwner pin;
-    uint64_t request = 0, installed = 0, sent = 0;
-    std::string route;
-    bool ready = false;
-  };
-  struct SnapshotFlight {
-    suitecut::InitSnapshotPin pin;
-    int page = 0, owner = 0;
-    uint64_t request = 0;
-    bool acknowledged = false, installed = false, released = false;
-  };
-  struct SnapshotWait {
-    int context = 0;
-    uint64_t version = 0, generation = 0;
-    double deadline = 0;
-    Dict result;
-    Reply reply;
-    std::map<int, uint64_t> epochs;
-  };
-  suitecut::InitSnapshotPublications snapshot_publications_;
-  suitecut::InitSnapshotReceipts snapshot_receipts_;
-  std::map<int, SnapshotPeer> snapshot_peers_;
-  std::set<int> snapshot_closing_;
-  std::map<uint64_t, SnapshotFlight> snapshot_flights_;
-  std::map<int, SnapshotWait> snapshot_waits_;
-  struct SnapshotTarget {
-    int context = 0;
-    uint64_t version = 0;
-    std::map<int, uint64_t> epochs;
-  };
-  std::map<int, std::shared_ptr<SnapshotTarget>> snapshot_targets_;
-  uint64_t snapshot_next_epoch_ = 0, snapshot_install_acks_ = 0, snapshot_release_acks_ = 0;
-  bool snapshot_timer_ = false;
+  bool RefreshInitSnapshot(int context);
+  bool CommitInitSnapshot(int context, std::string text);
   void RegisterContextBinding(int context, int owner, Dict params, Reply reply);
   void CancelContextBinding(int owner, const std::string& error = "", bool respond = false);
   void ContextBindingPageClosed(int page);

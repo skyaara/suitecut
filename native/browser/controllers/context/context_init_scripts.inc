@@ -29,7 +29,6 @@ bool SuiteCutContextControls::RegisterInitContext(int context_id) {
           kSuiteCutInitScheme, "",
           new SuiteCutInitSnapshotFactory(init_snapshot_store_, context_id, credential_ready_))) {
     init_snapshot_store_->Drop(context_id);
-    snapshot_publications_.Drop(context_id);
     return false;
   }
   found->second.init_scheme_registered = true;
@@ -75,13 +74,6 @@ SuiteCutContextControls::Dict SuiteCutContextControls::BrowserExtraInfo(int page
 }
 bool SuiteCutContextControls::InitScriptFrameCreated(int page_id, CefRefPtr<CefFrame> frame) {
   if (stopping_ || !frame) return true;
-  if (frame->IsMain()) {
-    const auto peer = snapshot_peers_.find(page_id);
-    if (peer != snapshot_peers_.end() && peer->second.route != frame->GetIdentifier().ToString()) {
-      peer->second.ready = false;
-      SnapshotCheckWaiters();
-    }
-  }
   const auto snapshot = InitScriptSnapshot(ContextId(page_id));
   if (!snapshot || (!snapshot->GetInt("version") && !snapshot->GetInt("bindingVersion")))
     return true;
@@ -163,10 +155,10 @@ void SuiteCutContextControls::RegisterInitScript(int context_id, int owner,
           "starting or closing)");
     return;
   }
-  if (!CommitInitSnapshot(context_id, CefWriteJSON(serialized, JSON_WRITER_DEFAULT), owner)) {
+  if (!CommitInitSnapshot(context_id, CefWriteJSON(serialized, JSON_WRITER_DEFAULT))) {
     reply(false, nullptr,
           "addInitScript: suitecut could not publish the init-script snapshot: the context is "
-          "closing or its snapshot version counter is exhausted");
+          "closing");
     return;
   }
   scripts = std::move(proposed);
@@ -199,7 +191,6 @@ void SuiteCutContextControls::RegisterInitScript(int context_id, int owner,
 bool SuiteCutContextControls::InitScriptMessage(int page_id, CefRefPtr<CefFrame> frame,
                                                 CefProcessId sender,
                                                 CefRefPtr<CefProcessMessage> message) {
-  if (SnapshotMessage(page_id, frame, sender, message)) return true;
   if (sender != PID_RENDERER || message->GetName() != "suitecutInitScriptsAck") return false;
   const auto args = message->GetArgumentList();
   if (args->GetSize() != 2 || args->GetType(0) != VTYPE_STRING || args->GetType(1) != VTYPE_BOOL)

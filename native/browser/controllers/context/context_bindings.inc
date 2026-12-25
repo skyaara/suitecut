@@ -10,13 +10,19 @@ SuiteCutContextControls::Dict SuiteCutContextControls::BindingConfig(
   config->SetBool("handle", entry.handle);
   return config;
 }
-bool SuiteCutContextControls::RefreshInitSnapshot(int context, int owner) {
+// What the context's init scheme answers a new document's bootstrap with.
+bool SuiteCutContextControls::CommitInitSnapshot(int context, std::string text) {
+  const auto found = contexts_.find(context);
+  return found != contexts_.end() && !found->second.closing && !text.empty() &&
+         init_snapshot_store_->Set(context, found->second.cef, std::move(text));
+}
+bool SuiteCutContextControls::RefreshInitSnapshot(int context) {
   const auto found = contexts_.find(context);
   if (found == contexts_.end() || found->second.closing) return false;
   auto value = CefValue::Create();
   value->SetDictionary(InitScriptSnapshot(context));
   return found->second.init_scheme_registered &&
-         CommitInitSnapshot(context, CefWriteJSON(value, JSON_WRITER_DEFAULT), owner);
+         CommitInitSnapshot(context, CefWriteJSON(value, JSON_WRITER_DEFAULT));
 }
 bool SuiteCutContextControls::SeedPageBindings(int page, std::string& error) {
   const auto found = contexts_.find(ContextId(page));
@@ -56,7 +62,7 @@ void SuiteCutContextControls::RegisterContextBinding(int context, int owner, Dic
                          quote(entry.bridge) + "," + quote(entry.state) + ",(" + entry.codec +
                          ")," + (entry.handle ? "true" : "false") + ",true)";
   if (!registry.SetBootstrap(entry.name, entry.id, bootstrap) ||
-      !RefreshInitSnapshot(context, owner)) {
+      !RefreshInitSnapshot(context)) {
     registry.Remove(entry.name, entry.id);
     reply(false, nullptr, "Native context binding snapshot refresh failed");
     return;

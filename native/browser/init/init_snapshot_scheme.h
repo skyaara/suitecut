@@ -84,11 +84,7 @@ class SuiteCutInitSnapshotStore : public std::enable_shared_from_this<SuiteCutIn
     }
   };
   bool Set(int id, CefRefPtr<CefRequestContext> context, std::string text) {
-    return SetOwned(id, std::move(context), std::make_shared<const std::string>(std::move(text)));
-  }
-  bool SetOwned(int id, CefRefPtr<CefRequestContext> context,
-                std::shared_ptr<const std::string> text) {
-    if (!text) return false;
+    auto bytes = std::make_shared<const std::string>(std::move(text));
     std::lock_guard<std::mutex> lock(mutex_);
     const auto old = snapshots_.find(id);
     const size_t previous = old == snapshots_.end() ? 0 : old->second.text->size();
@@ -97,10 +93,10 @@ class SuiteCutInitSnapshotStore : public std::enable_shared_from_this<SuiteCutIn
     auto slot = old;
     if (slot == snapshots_.end())
       slot = snapshots_.emplace(id, Snapshot{nullptr, nullptr, SuiteCutInitNewKey()}).first;
-    const auto next = bytes_ - previous + text->size();
+    const auto next = bytes_ - previous + bytes->size();
     // The key lives as long as the context: renderers keep the one they got.
     slot->second.context = std::move(context);
-    slot->second.text = std::move(text);
+    slot->second.text = std::move(bytes);
     bytes_ = next;
     return true;
   }
