@@ -84,9 +84,6 @@ static int RunSuiteCutBrowserMain(const CefMainArgs& args, int argc, char** argv
     std::filesystem::remove_all(actual_profile / "Default" / "Sessions", profile_error);
   Writer writer(output);
   CefRefPtr<App> app = new App(writer);
-#if defined(__linux__)
-  app->BindAcceptedEndpoint(runner_process_endpoint ? &*runner_process_endpoint : nullptr);
-#endif
   if (command->HasSwitch("suitecut-downloads-path")) {
     const auto path = command->GetSwitchValue("suitecut-downloads-path").ToString();
     if (path.empty() || path.front() != '/') return 1;
@@ -101,13 +98,6 @@ static int RunSuiteCutBrowserMain(const CefMainArgs& args, int argc, char** argv
   settings.persist_session_cookies = persistent;
   // Ordinary launches keep an empty cache_path (incognito). Explicit persistent
   // launches use the selected real directory; CEF owns its storage and locks.
-#if defined(__linux__)
-  // Process startup only. Existing SDK browser/page readiness is independent.
-  if (runner_process_endpoint->Enabled() && !runner_process_endpoint->WriteStartup()) {
-    std::fprintf(stderr, "Native runner process startup receipt write failed\n");
-    return 1;
-  }
-#endif
   if (!CefInitialize(args, settings, app, nullptr)) return 1;
   CefRunMessageLoop();
   app->ReleaseSource();
