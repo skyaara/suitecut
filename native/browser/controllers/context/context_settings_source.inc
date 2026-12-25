@@ -199,20 +199,33 @@ void SettingsLocaleRead(const std::string& session, const std::string& error,
                             });
       });
 }
-// The process drops its override with the session that owned it. Offer the
-// locale again to the sessions that shared it; one of them owns it from now on
-// and the others are refused as before.
+// A renderer process drops its locale and its time zone with the session that
+// owned them, and other iframes may live there. Offer both to the sessions that
+// are left: where the process has none, one of them owns it from now on. Else a
+// locale is refused, and a time zone that is not a session's own is ignored.
 void SettingsSessionDetached(const std::string& session) {
   settings_shared_locales_.erase(session);
-  if (closing_page_ || !browser_ || !context_settings_ || !context_settings_->locale) return;
-  const auto shared = settings_shared_locales_;
-  for (const auto& other : shared) {
-    auto params = CefDictionaryValue::Create();
-    params->SetString("locale", *context_settings_->locale);
-    SettingsReadCommand("Emulation.setLocaleOverride", params, other,
-                        [this, other](bool ok, const std::string&) {
-                          if (ok) settings_shared_locales_.erase(other);
-                        });
+  if (closing_page_ || !browser_ || !context_settings_) return;
+  if (context_settings_->locale) {
+    const auto shared = settings_shared_locales_;
+    for (const auto& other : shared) {
+      auto params = CefDictionaryValue::Create();
+      params->SetString("locale", *context_settings_->locale);
+      SettingsReadCommand("Emulation.setLocaleOverride", params, other,
+                          [this, other](bool ok, const std::string&) {
+                            if (ok) settings_shared_locales_.erase(other);
+                          });
+    }
+  }
+  if (context_settings_->timezone) {
+    const auto left = sessions_;
+    for (const auto& [other, frame] : left) {
+      if (other == session || other.empty()) continue;
+      auto params = CefDictionaryValue::Create();
+      params->SetString("timezoneId", *context_settings_->timezone);
+      SettingsReadCommand("Emulation.setTimezoneOverride", params, other,
+                          [](bool, const std::string&) {});
+    }
   }
 }
 void SettingsReadCommand(const std::string& method, Dict params, const std::string& session,
