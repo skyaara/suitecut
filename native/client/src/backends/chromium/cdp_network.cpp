@@ -24,11 +24,7 @@ bool flag(const Json& v, const char* key, bool fallback = false) {
 std::string iso_time(double seconds) {
   const auto value = static_cast<std::time_t>(seconds);
   std::tm tm{};
-#ifdef _WIN32
-  gmtime_s(&tm, &value);
-#else
   gmtime_r(&value, &tm);
-#endif
   std::ostringstream out;
   out << std::put_time(&tm, "%Y-%m-%dT%H:%M:%S") << '.' << std::setw(3) << std::setfill('0')
       << static_cast<int>((seconds - value) * 1000) << 'Z';

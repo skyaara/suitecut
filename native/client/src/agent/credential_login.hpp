@@ -7,12 +7,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#if defined(_WIN32)
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
 #include <arpa/inet.h>
-#endif
 
 namespace suitecut::detail {
 namespace credential_origin_detail {
@@ -34,11 +29,7 @@ inline bool decimal(std::string_view input) {
 inline std::string ipv6(std::string_view host) {
   std::array<unsigned char, 16> address{};
   const std::string text(host);
-#if defined(_WIN32)
-  if (InetPtonA(AF_INET6, text.c_str(), address.data()) != 1) invalid();
-#else
   if (::inet_pton(AF_INET6, text.c_str(), address.data()) != 1) invalid();
-#endif
   std::array<std::uint16_t, 8> words{};
   for (std::size_t i = 0; i < words.size(); ++i)
     words[i] = static_cast<std::uint16_t>((address[2 * i] << 8) | address[2 * i + 1]);

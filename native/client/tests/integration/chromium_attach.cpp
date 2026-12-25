@@ -17,14 +17,12 @@
 #include <string>
 #include <thread>
 #include <vector>
-#ifndef _WIN32
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
 extern char** environ;
-#endif
 
 namespace {
 using suitecut::Json;
@@ -45,7 +43,6 @@ void check(bool condition, const std::string& name, Json& report) {
   report["checks"].as_array().push_back(name);
   std::cout << Json{{"event", "check"}, {"name", name}}.dump() << std::endl;
 }
-#ifndef _WIN32
 struct CallerChrome {
   pid_t pid = -1;
   int exit_status = -1;
@@ -234,7 +231,6 @@ Json caller_state(suitecut::detail::CdpConnection& wire, const std::string& targ
     throw;
   }
 }
-#endif
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -262,9 +258,6 @@ int main(int argc, char** argv) {
               {"scope", "Caller-owned local Chrome attach/detach; no Node/CEF"}};
   int code = 0;
   try {
-#ifdef _WIN32
-    throw std::runtime_error("Native caller-owned Chrome ownership proof requires POSIX");
-#else
     const auto destination = std::filesystem::absolute(output);
     std::filesystem::create_directories(destination.parent_path());
     CallerChrome caller(std::filesystem::absolute(executable).string(),
@@ -376,7 +369,6 @@ int main(int argc, char** argv) {
     check(!caller.alive(), "caller physically retires its own Chrome", report);
     report["baselineState"] = baseline;
     report["passed"] = true;
-#endif
   } catch (const std::exception& error) {
     report["error"] = error.what();
     std::cerr << error.what() << '\n';

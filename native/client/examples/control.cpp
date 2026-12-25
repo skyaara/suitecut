@@ -538,12 +538,8 @@ int main(int argc, char** argv) {
         throw std::invalid_argument(
             "Credential master password environment variable is missing or empty");
       std::string password(source);
-#ifndef _WIN32
       // Browser/encoder children must not inherit the vault master password.
       const bool removed = unsetenv(vault_password_env.c_str()) == 0;
-#else
-      const bool removed = _putenv_s(vault_password_env.c_str(), "") == 0;
-#endif
       if (!removed) {
         OPENSSL_cleanse(password.data(), password.size());
         throw std::runtime_error("Cannot remove credential master password from child environment");

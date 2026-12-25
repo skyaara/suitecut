@@ -86,11 +86,7 @@ std::string iso(double ms) {
   if (!std::isfinite(ms) || ms < 0) ms = 0;
   auto sec = static_cast<std::time_t>(ms / 1000);
   std::tm tm{};
-#ifdef _WIN32
-  gmtime_s(&tm, &sec);
-#else
   gmtime_r(&sec, &tm);
-#endif
   char date[40];
   std::strftime(date, sizeof(date), "%Y-%m-%dT%H:%M:%S", &tm);
   char frac[8];

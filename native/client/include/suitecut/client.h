@@ -3,15 +3,7 @@
 #define SUITECUT_CLIENT_H
 #include <stddef.h>
 #include <stdint.h>
-#if defined(_WIN32) && defined(SUITECUT_CLIENT_SHARED)
-#ifdef SUITECUT_CLIENT_BUILD
-#define SC_API __declspec(dllexport)
-#else
-#define SC_API __declspec(dllimport)
-#endif
-#else
 #define SC_API
-#endif
 #ifdef __cplusplus
 extern "C" {
 #endif

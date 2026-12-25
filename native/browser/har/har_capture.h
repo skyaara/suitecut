@@ -624,11 +624,7 @@ class NativeHARCapture {
   static std::string Date(double ms) {
     const auto whole = static_cast<time_t>(ms / 1000);
     std::tm utc{};
-#ifdef _WIN32
-    gmtime_s(&utc, &whole);
-#else
     gmtime_r(&whole, &utc);
-#endif
     std::ostringstream output;
     output << std::put_time(&utc, "%Y-%m-%dT%H:%M:%S") << '.' << std::setw(3) << std::setfill('0')
            << static_cast<unsigned>(std::fmod(ms, 1000)) << 'Z';

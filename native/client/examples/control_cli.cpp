@@ -11,10 +11,8 @@
 #include <limits>
 #include <openssl/evp.h>
 #include <stdexcept>
-#ifndef _WIN32
 #include <fcntl.h>
 #include <unistd.h>
-#endif
 
 namespace suitecut::control {
 namespace {
@@ -502,7 +500,6 @@ Json save_output(const Json& reply, const std::string& requested, const std::str
     bytes = result.dump();
     bytes += '\n';
   }
-#ifndef _WIN32
   const auto stamp = std::to_string(::getpid()) + "-" +
                      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
   if (!files_root.empty()) {
@@ -535,9 +532,6 @@ Json save_output(const Json& reply, const std::string& requested, const std::str
   }
   return Json{{"ok", true},
               {"result", Json{{"path", path}, {"mimeType", mime}, {"bytes", bytes.size()}}}};
-#else
-  throw std::runtime_error("Exclusive CLI artifacts require POSIX");
-#endif
 }
 // A script often calls a command's name (browser.snapshot, browser.open) where the tool here has
 // another (observe, navigate).

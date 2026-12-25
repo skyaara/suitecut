@@ -9,10 +9,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-#ifndef _WIN32
 #include <poll.h>
 #include <unistd.h>
-#endif
 
 namespace {
 using suitecut::Json;
@@ -167,9 +165,6 @@ int main(int argc, char** argv) {
           "supplemental C ABI disconnect preserves caller state", report);
     c_client.reset();
     std::cout << Json{{"event", "sdkDetached"}, {"passed", true}}.dump() << std::endl;
-#ifdef _WIN32
-    throw std::runtime_error("Supervised TLS ownership workflow currently requires POSIX");
-#else
     pollfd input{STDIN_FILENO, POLLIN, 0};
     if (::poll(&input, 1, 10000) <= 0)
       throw std::runtime_error("Caller did not authorize its own browser shutdown");
@@ -184,7 +179,6 @@ int main(int argc, char** argv) {
     }
     verifier->close();
     report["passed"] = true;
-#endif
   } catch (const std::exception& error) {
     report["error"] = error.what();
     std::cerr << error.what() << '\n';
