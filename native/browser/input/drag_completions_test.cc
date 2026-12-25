@@ -122,19 +122,14 @@ int main() {
     f.now = 10;
     f.core->Tick();
     assert(f.core->Pending() == 1 && f.results.size() == 1 && f.closes == 0);
-    f.now = 30009;
+    // However late the page answers, it stays open and the cleanup runs.
+    f.now = 900000;
     f.core->Tick();
-    assert(f.closes == 0);
-    f.now = 30010;
-    f.core->Tick();
-    assert(f.closes == 1 && f.core->Closing() == 1 && f.core->Pending() == 1 &&
-           !f.core->NeedsTick());
-    f.core->Tick();
-    assert(f.closes == 1);
+    assert(f.closes == 0 && f.core->Pending() == 1 && !f.core->NeedsTick());
     f.Ack();
-    assert(f.calls.empty() && f.budget->records == 1 && f.core->Pending() == 0);
-    f.core->ChannelClosed();
-    assert(f.budget->records == 0);
+    assert(f.calls.size() == 1 && f.calls[0].stage == Core::Stage::DisableIntercept);
+    f.Ack();
+    assert(f.closes == 0 && f.results.size() == 1 && f.budget->records == 0);
     ++groups;
   }
   {
@@ -142,12 +137,9 @@ int main() {
     assert(f.Begin(Core::Kind::Manual, 100000));
     f.now = 3;
     f.core->Cancel(f.scope);
-    f.now = 30002;
+    f.now = 200000;
     f.core->Tick();
-    assert(f.closes == 0);
-    f.now = 30003;
-    f.core->Tick();
-    assert(f.closes == 1);
+    assert(f.closes == 0 && f.results.empty() && f.core->Pending() == 1);
     ++groups;
   }
   {
@@ -158,31 +150,43 @@ int main() {
     f.core->Tick();
     assert(f.closes == 0 && f.results.empty() && f.core->Pending() == 1);
     f.core->Cancel(f.scope);
-    f.now = 929999;
+    f.now = 1800000;
     f.core->Tick();
-    assert(f.closes == 0);
-    f.now = 930000;
-    f.core->Tick();
-    assert(f.closes == 1);
+    assert(f.closes == 0 && f.core->Pending() == 1);
     ++groups;
   }
   {
     Fixture f;
     f.refuse_drop = true;
     assert(f.Begin());
-    assert(f.calls.empty() && f.results.size() == 1 && !f.results[0].ok && f.closes == 1 &&
-           f.budget->records == 1 && f.sends == 1);
-    f.core->ChannelClosed();
-    assert(f.budget->records == 0);
+    assert(f.results.size() == 1 && !f.results[0].ok && f.sends == 2);
+    assert(f.calls.size() == 1 && f.calls[0].stage == Core::Stage::DisableIntercept);
+    f.Ack();
+    assert(f.closes == 0 && f.results.size() == 1 && f.budget->records == 0);
     ++groups;
   }
   {
     Fixture f;
     assert(f.Begin());
     f.Ack(Core::Outcome::Error, "Actual accepted Drop error");
-    assert(f.calls.empty() && f.closes == 1 && f.results[0].error == "Actual accepted Drop error" &&
-           f.budget->records == 1);
-    assert(f.stages == std::vector<Core::Stage>({Core::Stage::Drop}));
+    assert(f.results.size() == 1 && f.results[0].error == "Actual accepted Drop error");
+    assert(f.stages ==
+           std::vector<Core::Stage>({Core::Stage::Drop, Core::Stage::DisableIntercept}));
+    f.Ack();
+    assert(f.closes == 0 && f.results.size() == 1 && f.budget->records == 0);
+    ++groups;
+  }
+  {
+    // The helper pressed the button, so a drop that failed still lets it go.
+    Fixture f;
+    assert(f.Begin(Core::Kind::Helper));
+    f.Ack(Core::Outcome::Error, "Actual accepted Drop error");
+    assert(f.results.size() == 1 && !f.results[0].ok);
+    assert(f.calls[0].stage == Core::Stage::MouseRelease);
+    f.Ack(Core::Outcome::Error, "Actual release error");
+    assert(f.calls[0].stage == Core::Stage::DisableIntercept);
+    f.Ack();
+    assert(f.closes == 0 && f.results.size() == 1 && f.budget->records == 0);
     ++groups;
   }
   {
@@ -190,7 +194,7 @@ int main() {
     assert(f.Begin());
     f.Ack();
     f.Ack(Core::Outcome::Error, "Actual disable error");
-    assert(f.closes == 1 && f.results.size() == 1 && !f.results[0].ok && f.budget->records == 1);
+    assert(f.closes == 0 && f.results.size() == 1 && !f.results[0].ok && f.budget->records == 0);
     ++groups;
   }
   {
@@ -198,7 +202,7 @@ int main() {
     f.refuse_disable = true;
     assert(f.Begin());
     f.Ack();
-    assert(f.closes == 1 && f.budget->records == 1 && f.results.size() == 1 && !f.results[0].ok);
+    assert(f.closes == 0 && f.budget->records == 0 && f.results.size() == 1 && !f.results[0].ok);
     ++groups;
   }
   {
@@ -284,7 +288,11 @@ int main() {
     f.current = false;
     f.core->Cancel(f.scope);
     f.Ack();
-    assert(f.sends == 1 && f.closes == 1 && f.budget->records == 1 && f.results.empty());
+    f.Ack();
+    f.Ack();
+    assert(f.stages == std::vector<Core::Stage>({Core::Stage::Drop, Core::Stage::MouseRelease,
+                                                 Core::Stage::DisableIntercept}));
+    assert(f.closes == 0 && f.budget->records == 0 && f.results.empty());
     ++groups;
   }
   {
@@ -295,7 +303,9 @@ int main() {
     f.current = false;
     f.core->Cancel(f.scope);
     f.Ack();
-    assert(f.sends == 2 && f.closes == 1 && f.budget->records == 1 && f.results.empty());
+    assert(f.calls[0].stage == Core::Stage::DisableIntercept);
+    f.Ack();
+    assert(f.closes == 0 && f.budget->records == 0 && f.results.empty());
     ++groups;
   }
   {
