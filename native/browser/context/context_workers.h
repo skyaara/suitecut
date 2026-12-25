@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "context/context_har_routes.h"
-#include "work/accepted_inspector_work.h"
 #include "context/context_routes.h"
 #include "network/websocket_routes.h"
 #include "context/context_worker_cursor.h"
@@ -82,7 +81,6 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
     std::function<void(int, const std::string&)> error;
     std::function<void(int)> idle;
     std::function<double()> now;
-    std::shared_ptr<suitecut::AcceptedInspectorWork> inspector_work;
     // Native broker ownership, never a page or an SDK-provided context.
     std::function<void(int, int, CefRefPtr<CefRequestContext>, Dict, Dict, double,
                        std::shared_ptr<void>, std::function<bool(bool, Dict, const std::string&)>)>

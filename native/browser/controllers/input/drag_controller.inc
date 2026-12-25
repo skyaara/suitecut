@@ -171,11 +171,6 @@ void NativeDragEvent(Dict data) {
 }
 
 void NativeDragStart(int id, uint64_t generation, Dict message) {
-  if (!locator_handlers_.empty() &&
-      LocatorHandlerBefore(id, generation, message, [this, id, generation, message] {
-        NativeDragStart(id, generation, message);
-      }))
-    return;
   if (NativeWidgetPointerOwned() || NativeDropBusy() || !drag_work_.empty() || mouse_buttons_) {
     Complete(id, false, "Native pointer is already performing a drag or holding a button");
     return;

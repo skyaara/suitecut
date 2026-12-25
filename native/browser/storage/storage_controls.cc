@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 #include "storage/storage_controls.h"
-#include "work/accepted_task_work.h"
-#include "locators/locator_handler_async_work.h"
 #include "storage/storage_scripts.h"
 #include "storage/storage_public_codec.h"
 #include "storage/storage_utf16.h"
@@ -166,19 +164,14 @@ bool ValidateOrigin(Dict value, bool strict_names = true) {
 class StorageTask : public CefTask {
  public:
   explicit StorageTask(std::function<void()> fn) : fn_(std::move(fn)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    fn_();
-  }
+  void Execute() override { fn_(); }
 
  private:
-  suitecut::AcceptedTaskReceipt native_work_;
   std::function<void()> fn_;
   IMPLEMENT_REFCOUNTING(StorageTask);
 };
 }  // namespace
 struct SuiteCutStorageControls::Work {
-  suitecut::NativeLocatorHandlerAsyncWork handler_receipt;
   int owner = 0, context = 0, lease = 0;
   size_t index = 0, bytes = 0;
   bool restore = false, indexed_db = false, opfs = false;

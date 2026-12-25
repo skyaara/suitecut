@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Existing native input work shared by Source and included-source controls.
 struct InputWork {
-  const suitecut::NativeWorkOrigin native_origin = suitecut::CurrentNativeWorkOrigin();
   int owner = 0;
   uint64_t generation = 0;
   Dict message, keyboard_target, pointer_target;

@@ -66,40 +66,30 @@ void WakeDeferredDevTools() {
           // A canceled logical command has not executed yet. Physical readback
           // callbacks retained by Source remain registered and settle normally.
           if (message.trace_owned && !self->NativeTraceDispatchReady(message.id)) {
-            self->NativeInspectorNeverDispatched(message.id);
             continue;
           }
           if (message.operation_owned && !self->devtools_.contains(message.id)) {
-            self->NativeInspectorNeverDispatched(message.id);
             continue;
           }
           const auto tool = self->devtools_.find(message.id);
           if (tool != self->devtools_.end() && self->SendKeysPhysicalPending(tool->second.owner) &&
               !self->operations_.Contains(tool->second.owner) &&
               !self->SendKeysCleanupCommand(message.id) && !tool->second.selector_group_release) {
-            self->NativeInspectorNeverDispatched(message.id);
             self->DeferredDevToolsFailure(message.id);
             continue;
           }
           if (!self->NativeIdleDispatchCurrent(message.id)) {
-            self->NativeInspectorNeverDispatched(message.id);
             self->DeferredDevToolsFailure(message.id);
             continue;
           }
           if (!self->NativeDropDispatchReady(message.id)) {
-            self->NativeInspectorNeverDispatched(message.id);
             continue;
           }
           if (message.final_release) self->MarkFinalReleaseSubmitted(message.id);
           const auto actual_browser = self->browser_;
-          if (!actual_browser) {
-            self->NativeInspectorNeverDispatched(message.id);
-            break;
-          }
-          if (!self->NativeInspectorCall(message.id, message.session, [actual_browser, &message] {
-                return actual_browser->GetHost()->SendDevToolsMessage(message.json.data(),
-                                                                      message.json.size());
-              }))
+          if (!actual_browser) break;
+          if (!actual_browser->GetHost()->SendDevToolsMessage(message.json.data(),
+                                                              message.json.size()))
             self->DeferredDevToolsFailure(message.id);
         }
         if (!self->browser_ || self->closing_page_) {

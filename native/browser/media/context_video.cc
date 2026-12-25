@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #include "media/context_video.h"
-#include "locators/locator_handler_async_work.h"
 #include "media/context_video_files.h"
 #include "media/context_video_policy.h"
 #include "debugger/devtools_utf16.h"
@@ -47,10 +46,8 @@ struct NativeContextVideo::Wait {
   std::string action, path;
   double deadline = 0;
   Reply reply;
-  NativeWorkContinuation origin;
 };
 struct NativeContextVideo::Work {
-  NativeLocatorHandlerAsyncWork handler_receipt;
   enum class Kind { Prepare, Seal, Operation };
   Kind kind = Kind::Operation;
   uint64_t serial = 0;
@@ -407,7 +404,6 @@ void NativeContextVideo::Pump(const std::shared_ptr<Record>& record) {
               wait->action == "delete" ? "" : "Native video artifact was deleted");
       continue;
     }
-    const NativeWorkOriginFrame handler_origin(wait->origin.Origin());
     auto work = std::make_shared<Work>();
     work->record = record;
     work->context = record->context;

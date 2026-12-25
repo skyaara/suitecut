@@ -223,17 +223,14 @@ void Engine::AbortPopup(int opener, int popup_id) {
 }
 void Engine::CompleteContext(int id, bool ok, Dict result, const std::string& error,
                              bool lossless_console) {
-  const auto handler_owner = operations_.Get(id);
-  const suitecut::NativeWorkOriginFrame handler_origin(
-      LocatorHandlerCommandOrigin(id, 0, handler_owner ? handler_owner->generation : 0));
+  const auto operation = operations_.Get(id);
   if (!operations_.Finish(id)) return;
-  if (context_video_) context_video_->Cancel(id, handler_owner->generation);
+  if (context_video_) context_video_->Cancel(id, operation->generation);
   if (const auto prepared = video_preparations_.find(id); prepared != video_preparations_.end()) {
     auto value = std::move(prepared->second.value);
     video_preparations_.erase(prepared);
     context_video_->Discard(std::move(value));
   }
-  ForgetLocatorHandlerCommand(id);
   if (const auto found = trace_context_api_.find(id); found != trace_context_api_.end()) {
     const auto [lease, call] = found->second;
     trace_context_api_.erase(found);
@@ -306,7 +303,6 @@ void Engine::ContextCommand(int id, uint64_t generation, const std::string& acti
 void Engine::Deadlines() {
   if (!startup_operations_.Expired(Now()).empty())
     StartupFailed("Native launch recording startup exceeded its original deadline");
-  TickLocatorHandlers();
   for (const auto& [context, failure] : authentication_failures_) {
     (void)context;
     failure->Tick();
@@ -339,7 +335,6 @@ void Engine::Deadlines() {
   downloads_->Tick();
   Idle();
   if (!startup_operations_.Size() && !context_video_->NeedsTick() &&
-      locator_handler_leases_.empty() &&
       ((closing_ && !authentication_.pending() && !authentication_.physical() &&
         authentication_failures_.empty() && !http_->NeedsTick() && !traces_->NeedsTick() &&
         !trace_preview_->PhysicalCount() && !trace_sources_->PhysicalCount() &&
@@ -362,16 +357,10 @@ void Engine::Deadlines() {
     deadline_timer_active_ = false;
     return;
   }
-  CefPostDelayedTask(
-      TID_UI,
-      new Task(
-          [this, alive = alive_] {
-            if (*alive) Deadlines();
-          },
-          locator_handler_leases_.empty() ? suitecut::AcceptedTaskWork::Kind::Work
-                                          : suitecut::AcceptedTaskWork::Kind::BarrierCoordinator,
-          LocatorHandlerMonitorOrigin()),
-      10);
+  CefPostDelayedTask(TID_UI, new Task([this, alive = alive_] {
+                       if (*alive) Deadlines();
+                     }),
+                     10);
 }
 void Engine::CloseAll() {
   if (closing_) return;
@@ -402,18 +391,17 @@ bool Engine::CanShutdown() const {
   if (streaming_->PhysicalCount()) return false;
 #endif
   return closing_ && sources_.empty() && !context_video_->Physical() &&
-         locator_handler_leases_.empty() && authentication_failures_.empty() &&
-         !authentication_.pending() && !authentication_.physical() &&
-         !websocket_routes_->Physical() && !websocket_routes_->NeedsTick() &&
-         !context_routes_->physical() && !context_routes_->pending() &&
-         !context_unroute_all_->pending() && !context_har_->physical() &&
-         !context_har_->pending() && !har_files_->Physical() && !har_recording_->NeedsTick() &&
-         !contexts_->PageCount() && !utilities_->BrowserCount() && !workers_->BrowserCount() &&
-         !traces_->PhysicalCount() && !trace_preview_->PhysicalCount() &&
-         !trace_sources_->PhysicalCount() && !trace_background_.PhysicalCount() &&
-         !screenshot_comparisons_->NeedsTick() && !screenshot_inputs_->NeedsTick() &&
-         !trace_physical_ && !http_->TracePhysical() && !http_->PhysicalProfiles() &&
-         !downloads_->NeedsTick() && !recordings_->PhysicalCount();
+         authentication_failures_.empty() && !authentication_.pending() &&
+         !authentication_.physical() && !websocket_routes_->Physical() &&
+         !websocket_routes_->NeedsTick() && !context_routes_->physical() &&
+         !context_routes_->pending() && !context_unroute_all_->pending() &&
+         !context_har_->physical() && !context_har_->pending() && !har_files_->Physical() &&
+         !har_recording_->NeedsTick() && !contexts_->PageCount() && !utilities_->BrowserCount() &&
+         !workers_->BrowserCount() && !traces_->PhysicalCount() &&
+         !trace_preview_->PhysicalCount() && !trace_sources_->PhysicalCount() &&
+         !trace_background_.PhysicalCount() && !screenshot_comparisons_->NeedsTick() &&
+         !screenshot_inputs_->NeedsTick() && !trace_physical_ && !http_->TracePhysical() &&
+         !http_->PhysicalProfiles() && !downloads_->NeedsTick() && !recordings_->PhysicalCount();
 }
 void Engine::Idle() {
   shutdown_fence_.Request([this] { return CanShutdown(); },

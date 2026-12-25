@@ -168,16 +168,15 @@ void SuiteCutHTTPControls::BeginDispose(int context_id, Reply reply, int owner) 
     const auto weak = weak_from_this();
     if (hooks_.close_context)
       hooks_.close_context(profile,
-                           suitecut::BindNativeLocatorHandlerAsync(
-                               Reply{[weak, context_id](bool ok, Dict, const std::string& error) {
-                                 if (const auto self = weak.lock()) {
-                                   const auto found = self->contexts_.find(context_id);
-                                   if (found == self->contexts_.end()) return;
-                                   found->second.actually_closed = true;
-                                   if (!ok) found->second.close_error = error;
-                                   self->FinishDispose(context_id);
-                                 }
-                               }}));
+                           Reply{[weak, context_id](bool ok, Dict, const std::string& error) {
+                             if (const auto self = weak.lock()) {
+                               const auto found = self->contexts_.find(context_id);
+                               if (found == self->contexts_.end()) return;
+                               found->second.actually_closed = true;
+                               if (!ok) found->second.close_error = error;
+                               self->FinishDispose(context_id);
+                             }
+                           }});
     else {
       current->second.close_error = "Native HTTP profile close channel is unavailable";
       return;

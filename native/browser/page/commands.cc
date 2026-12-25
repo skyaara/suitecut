@@ -84,8 +84,6 @@ bool KnownCommand(const std::string& command) {
       "input",
       "layerView",
       "locator",
-      "locatorHandlerRegister",
-      "locatorHandlerRemove",
       "navigate",
       "navigateFrame",
       "network",
@@ -268,10 +266,6 @@ auto Source::Command(const std::string& line) -> void {
     return;
   }
 #endif
-  if (command == "locatorHandlerRegister") {
-    LocatorHandlerRegister(id, message);
-    return;
-  }
   if (command == "continueAction") {
     ContinueAction(id, message);
     return;
@@ -316,11 +310,10 @@ auto Source::Command(const std::string& line) -> void {
       command == "handle" && (binding_action == "dispose" || binding_action == "disposeMany");
   const bool highlight_control =
       command == "highlight" && (binding_action == "hide" || binding_action == "claim");
-  const auto operation =
-      (command == "locatorHandlerRemove" || highlight_control || handle_disposal_control ||
-       binding_control || command == "recoverPage" || command == "networkBody" || recording_control)
-          ? operations_.BeginControl(id, Now(), timeout)
-          : operations_.Begin(id, Now(), timeout);
+  const auto operation = (highlight_control || handle_disposal_control || binding_control ||
+                          command == "recoverPage" || command == "networkBody" || recording_control)
+                             ? operations_.BeginControl(id, Now(), timeout)
+                             : operations_.Begin(id, Now(), timeout);
   if (!operation) {
     writer_.Reply(id, false, "Invalid or duplicate native operation");
     return;
@@ -328,10 +321,6 @@ auto Source::Command(const std::string& line) -> void {
   WakeDeadlines();
   // The end of a bookkeeping command starts no grace either (Complete).
   if (bookkeeping) bookkeeping_operations_.insert(id);
-  if (!engine_.TrackLocatorHandlerCommand(id, page_id_, operation->generation)) {
-    Complete(id, false, "Duplicate native locator handler command ID");
-    return;
-  }
   if (command == "evaluate" || command == "queryEvaluate" || command == "locator" ||
       command == "input" || command == "form")
     network_publication_operations_.insert(id);
@@ -347,27 +336,9 @@ auto Source::Command(const std::string& line) -> void {
     return;
   }
   if (!PrepareSnapshotReferenceScope(id, message)) return;
-  if (message->HasKey("locatorHandlerOrigin")) {
-    double cap = 0;
-    if (!engine_.LocatorHandlerAdmission(message, cap) ||
-        (cap && (!operation->deadline_ms || operation->deadline_ms > cap) &&
-         !operations_.BindOriginalDeadline(id, operation->generation, cap))) {
-      Complete(id, false, "Native locator handler child admission is stale or expired");
-      return;
-    }
-  }
   auto run = [this, id, message, command, timeout] {
     if (NativeTraceBegin(id, message, command, timeout)) return;
     DispatchCommand(id, message, command, timeout);
-    if (suitecut::CurrentNativeWorkOrigin().locator_handler_invocation)
-      if (const auto retry = context_retries_.find(id); retry != context_retries_.end()) {
-        auto callback = retry->second;
-        const auto origin = suitecut::CurrentNativeWorkOrigin();
-        retry->second = [origin, callback = std::move(callback)] {
-          const suitecut::NativeWorkOriginFrame scope(origin);
-          callback();
-        };
-      }
   };
   if (!DeferForDomWorlds(id, run)) run();
 }
@@ -377,10 +348,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
   const auto operation = operations_.Get(id);
   if (!operation || !browser_ || closing_page_) return;
   if (SDKBrowserControl(id, operation->generation, message, command, timeout)) return;
-  if (command == "locatorHandlerRemove") {
-    LocatorHandlerRemove(id, message);
-    return;
-  }
   if (command == "highlight") {
     NativeHighlightCommand(id, message);
     return;
@@ -1600,7 +1567,6 @@ auto Source::ReadCommands() -> void {
             if (stopped_) return false;
             ++queued_commands_;
           }
-          suitecut::AcceptedPostReceipt native_post(engine_.AcceptedReader());
           if (!writer_.ReserveReply(stopped_)) {
             {
               std::lock_guard<std::mutex> lock(command_mutex_);
@@ -1609,26 +1575,15 @@ auto Source::ReadCommands() -> void {
             command_capacity_.notify_one();
             return false;
           }
-          const auto native_reader = engine_.AcceptedReader();
-          const auto native_ticket = native_post.Ticket();
-          auto task = new Task([self = CefRefPtr<Source>(this), line = std::move(line),
-                                native_reader, native_ticket] {
+          auto task = new Task([self = CefRefPtr<Source>(this), line = std::move(line)] {
             {
               std::lock_guard<std::mutex> lock(self->command_mutex_);
               --self->queued_commands_;
             }
             self->command_capacity_.notify_one();
-            {
-              const suitecut::AcceptedRouteFrame native_route(native_reader, native_ticket);
-              self->engine_.Route(line);
-            }
-            self->writer_.WorkChanged();
+            self->engine_.Route(line);
           });
-          native_post.AboutToPost();
-          const bool native_posted = CefPostTask(TID_UI, task);
-          native_post.Returned(native_posted);
-          writer_.WorkChanged();
-          if (!native_posted) {
+          if (!CefPostTask(TID_UI, task)) {
             writer_.ReleaseReply();
             {
               std::lock_guard<std::mutex> lock(command_mutex_);
@@ -1646,7 +1601,6 @@ auto Source::ReadCommands() -> void {
   if (!stopped_ && !framer.End()) failure = "Truncated native command stream";
   if (!CefPostTask(TID_UI, new Task([self = CefRefPtr<Source>(this), failure] {
                      if (failure) self->Error(failure);
-                     self->engine_.LocatorHandlerChannelClosed();
                      self->engine_.CloseAll();
                    })) &&
       failure) {

@@ -5,13 +5,9 @@ class SuiteCutInitDeadlineTask : public CefTask {
  public:
   explicit SuiteCutInitDeadlineTask(std::function<void()> callback)
       : callback_(std::move(callback)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    callback_();
-  }
+  void Execute() override { callback_(); }
 
  private:
-  suitecut::AcceptedTaskReceipt native_work_;
   std::function<void()> callback_;
   IMPLEMENT_REFCOUNTING(SuiteCutInitDeadlineTask);
 };

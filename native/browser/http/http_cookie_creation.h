@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "locators/locator_handler_async_work.h"
 #include <algorithm>
 #include <functional>
 #include <vector>
@@ -45,7 +44,7 @@ class HTTPCookieCreationVisitor : public CefCookieVisitor {
   using Done = std::function<void(Times, const std::string&)>;
   using Post = std::function<void(std::function<void()>)>;
   HTTPCookieCreationVisitor(Post post, Done done)
-      : post_(std::move(post)), done_(BindNativeLocatorHandlerAsync(std::move(done))) {}
+      : post_(std::move(post)), done_(std::move(done)) {}
   ~HTTPCookieCreationVisitor() override {
     post_([done = std::move(done_), times = std::move(times_),
            error = std::move(error_)]() mutable { done(std::move(times), error); });

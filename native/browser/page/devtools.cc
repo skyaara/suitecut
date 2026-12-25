@@ -97,7 +97,6 @@ auto ScanReply(std::string_view text, int& id, std::string& session, std::string
 auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* message, size_t size)
     -> bool {
   if (auto tab = AdoptedTab(browser)) return tab->OnDevToolsMessage(browser, message, size);
-  const auto native_inspector_callback = NativeInspectorCallback();
   DevToolsObserverScope observer(devtools_observer_depth_);
   if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS") && diagnostic_messages_++ < 2000)
     std::fprintf(stderr, "native received: %.*s\n", static_cast<int>(std::min(size, size_t(2048))),
@@ -310,8 +309,6 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
 
 auto Source::ToolResult(int id, bool success, const void* result, size_t size,
                         const std::string& session) -> void {
-  const suitecut::NativeWorkOriginFrame native_origin(NativeInspectorReplyOrigin(id, session));
-  NativeInspectorReply(id, session);
   NativeHARPrimaryReceipt(id, success, session);
   // This is the real native reply on the exact root Source channel, not a
   // guessed match to an interleaved process-wide diagnostic reply line.
@@ -673,11 +670,9 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
   const auto json = Json(message);
   const bool final_release = method == "Input.dispatchMouseEvent" && params &&
                              params->GetString("type") == "mouseReleased";
-  NativeInspectorReserve(id, session, method);
   if (devtools_observer_depth_) {
     const bool queued = QueueDeferredDevTools(id, json, final_release, session);
     if (!queued) {
-      NativeInspectorNeverDispatched(id);
       raw_replies_.erase(id);
     }
     return queued;
@@ -703,13 +698,10 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
   if (final_release) MarkFinalReleaseSubmitted(id);
   const auto actual_browser = browser_;
   if (!actual_browser) {
-    NativeInspectorNeverDispatched(id);
     raw_replies_.erase(id);
     return false;
   }
-  const bool sent = NativeInspectorCall(id, session, [actual_browser, &json] {
-    return actual_browser->GetHost()->SendDevToolsMessage(json.data(), json.size());
-  });
+  const bool sent = actual_browser->GetHost()->SendDevToolsMessage(json.data(), json.size());
   // A command that was never sent gets no reply to retire its entry.
   if (!sent) raw_replies_.erase(id);
   return sent;
@@ -771,12 +763,6 @@ auto Source::AutoAttach(const std::string& session) -> void {
 auto Source::DevTools(int owner, const std::string& method, Dict params, DevToolsCallback callback,
                       std::optional<std::string> target_session, bool retained_control,
                       bool lossless_scalars) -> void {
-  const auto handler_owner = operations_.Get(owner);
-  auto handler_native_origin = engine_.LocatorHandlerCommandOrigin(
-      owner, page_id_, handler_owner ? handler_owner->generation : 0);
-  if (const auto input = input_work_.find(owner); input != input_work_.end())
-    handler_native_origin = input->second->native_origin;
-  const suitecut::NativeWorkOriginFrame handler_origin(handler_native_origin);
   if (!browser_ || !operations_.Contains(owner)) return;
   if (ScreenshotAssertionRoute(owner, method, params,
                                SuiteCutArtifactController::ResponseStage::Unknown, callback,

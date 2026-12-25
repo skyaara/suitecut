@@ -125,32 +125,21 @@ int main() {
     Await([&] { return jobs.PhysicalCount() == 0; });
     assert(jobs.Failures() == 1);
   }
-  // Captured native ownership and its handler receipt survive logical task
-  // completion, and retire before the physical reservation is released.
+  // Captured native ownership survives logical task completion, and retires before the physical reservation is released.
   std::promise<void> destroying, destroy;
   auto destroy_gate = destroy.get_future().share();
   {
     suitecut::TraceBackground jobs(1, 1);
-    suitecut::NativeWorkOrigin origin;
-    origin.locator_handler_invocation = suitecut::NextNativeLocatorHandlerInvocation(1000);
-    assert(origin.locator_handler_invocation);
     auto held = std::make_shared<Held>();
     held->entered = &destroying;
     held->gate = destroy_gate;
-    {
-      suitecut::NativeWorkOriginFrame frame(origin);
-      assert(jobs.Submit([owner = std::move(held), origin] {
-        assert(suitecut::CurrentNativeWorkOrigin() == origin);
-      }));
-    }
+    assert(jobs.Submit([owner = std::move(held)] {}));
     destroying.get_future().wait();
     assert(jobs.PhysicalCount() == 1);
     assert(jobs.Submit([] {}));
     assert(jobs.PhysicalCount() == 2);
-    assert(!suitecut::NativeLocatorHandlerAsyncWork::Ready(origin.locator_handler_invocation));
     destroy.set_value();
     Await([&] { return jobs.PhysicalCount() == 0; });
-    assert(suitecut::NativeLocatorHandlerAsyncWork::Ready(origin.locator_handler_invocation));
   }
   // Shutdown drains queued work and joins while its captured owner is still
   // retiring; it cannot return merely because the task body has completed.

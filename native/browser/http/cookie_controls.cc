@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #include "http/cookie_controls.h"
-#include "locators/locator_handler_async_work.h"
 #include "http/http_cookie_projection.h"
 #include "http/cookie_filter.h"
 #include <cmath>
@@ -246,10 +245,10 @@ void CookieControls::Send(int owner, CookieMethod method, Dict params) {
     return;
   }
   channel_(owner, found->second.context, method, params, found->second.deadline,
-           BindNativeLocatorHandlerAsync(Reply{[self = shared_from_this(), owner, method](
-                                                   bool ok, Dict result, const std::string& error) {
+           Reply{[self = shared_from_this(), owner, method](bool ok, Dict result,
+                                                            const std::string& error) {
              self->Received(owner, method, ok, result, error);
-           }}));
+           }});
 }
 void CookieControls::Received(int owner, CookieMethod method, bool ok, Dict result,
                               const std::string& error) {

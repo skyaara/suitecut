@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "work/accepted_work_origin.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -23,7 +22,6 @@ class SelectorWaitControls {
   using Release =
       std::function<void(int, const std::string&, const std::string&, std::function<void()>)>;
   struct State {
-    NativeWorkContinuation native_origin;
     int owner = 0;
     uint64_t generation = 0;
     size_t physical = 0;
@@ -57,15 +55,6 @@ class SelectorWaitControls {
     return true;
   }
   bool Contains(int owner) const { return states_.contains(owner); }
-  bool LocatorHandlerReady(uint64_t invocation) const {
-    for (const auto& [owner, state] : states_) {
-      (void)owner;
-      if (state->native_origin.Origin().locator_handler_invocation == invocation &&
-          (state->physical || !state->groups.empty()))
-        return false;
-    }
-    return true;
-  }
   bool Ready(int owner) const {
     const auto found = states_.find(owner);
     return found != states_.end() && !found->second->physical && found->second->groups.empty();
@@ -174,7 +163,6 @@ class SelectorWaitControls {
       state->groups.erase(group);
       if (life->alive) ReleaseGroups(state);
     };
-    const NativeWorkOriginFrame scope(state->native_origin.Origin());
     release_(state->owner, group.first, group.second, [call] { call->Settle(); });
   }
   bool closed_ = false;

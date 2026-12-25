@@ -91,9 +91,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   // Every page and context shares the routes, keyed by command id. A cancel
   // that names another page's command must not end that page's registration.
   if (operations_.Contains(id)) engine_.websocket_routes().Cancel(id);
-  const auto handler_owner = operations_.Get(id);
-  const suitecut::NativeWorkOriginFrame handler_origin(engine_.LocatorHandlerCommandOrigin(
-      id, page_id_, handler_owner ? handler_owner->generation : 0));
   if (NativeWidgetMouseComplete(id, ok, error, json)) return;
   if (ScreenshotAssertionCompleteRequested(id, ok, error, json)) return;
   if (ok && !AssertionDeadlinePublicationCurrent(id)) return;
@@ -180,8 +177,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   // receipt or a diagnostics read starts no grace: a site's beacons or a
   // polling host would otherwise keep a shown page from ever hiding.
   if (!bookkeeping && !page_hidden_) KeepLive();
-  engine_.ForgetLocatorHandlerCommand(id);
-  LocatorHandlerCancelRemoval(id);
   ScreenshotAssertionFinished(id);
   locator_suggestion_work_.erase(id);
   if (!ok && native_highlights_) native_highlights_->Cancel(id, reference_generation);
@@ -206,7 +201,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   if (selector_waits_) selector_waits_->Cancel(id);
   CancelConsoleMaterialization(id);
   action_pauses_.Cancel(id);
-  LocatorHandlerCancel(id);
   url_predicates_.Cancel(id);
   url_waits_.erase(id);
   event_predicates_.Cancel(id);
@@ -317,15 +311,10 @@ auto Source::ScheduleDeadlines(bool passive) -> void {
   deadline_timer_active_ = true;
   deadline_timer_passive_ = passive;
   const auto generation = ++deadline_timer_generation_;
-  CefPostDelayedTask(TID_UI,
-                     new Task(
-                         [self = CefRefPtr<Source>(this), generation] {
-                           // A timer that WakeDeadlines replaced retires without ticking.
-                           if (generation == self->deadline_timer_generation_) self->Deadlines();
-                         },
-                         passive ? suitecut::AcceptedTaskWork::Kind::PassiveNetworkMonitor
-                                 : suitecut::AcceptedTaskWork::Kind::Work,
-                         LocatorHandlerMonitorOrigin()),
+  CefPostDelayedTask(TID_UI, new Task([self = CefRefPtr<Source>(this), generation] {
+                       // A timer that WakeDeadlines replaced retires without ticking.
+                       if (generation == self->deadline_timer_generation_) self->Deadlines();
+                     }),
                      passive ? kPassiveDeadlineIntervalMs : kDeadlineIntervalMs);
 }
 
@@ -363,7 +352,6 @@ auto Source::Deadlines() -> void {
   CheckActionRequests();
   PumpInput();
   PumpFormUploads();
-  LocatorHandlerTick();
   if (sockets_) sockets_->Tick(Now());
   native_websocket_explicit_payloads_.Tick();
   NativeWebSocketRoutePump();
@@ -449,12 +437,9 @@ auto Source::Deadlines() -> void {
       Complete(id, false, "Native operation timed out");
   }
   NativeVirtualTimePumpClose();
-  RendererRecoveryHandlerTick();
   deadlines_ticking_ = false;
   const bool non_network_deadlines_ready =
-      (operations_.Size() == 0 || LocatorHandlerLogicalReady()) &&
-      !LocatorHandlerNeedsSourceTick() && !RendererRecoveryHandlerPending() &&
-      (!handle_disposals_ || !handle_disposals_->Size()) &&
+      operations_.Size() == 0 && (!handle_disposals_ || !handle_disposals_->Size()) &&
       (!snapshot_references_ || !snapshot_references_->NeedsTick()) &&
       !NativeHighlightNeedsTick() && !NativeVirtualTimeNeedsTick() && !NativeTraceNeedsTick() &&
       !NativePristineNeedsTick() && !NativeDebuggerNeedsTick() && !NativeDropNeedsTick() &&

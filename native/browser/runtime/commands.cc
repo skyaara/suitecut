@@ -2,7 +2,6 @@
 #include "page/source.h"
 namespace suitecut::browser {
 #include "controllers/artifacts/screenshot_input_engine.inc"
-#include "controllers/dom/locator_handler_engine.inc"
 void Engine::Route(const std::string& line) {
   auto parsed = CefParseJSON(line, JSON_PARSER_RFC);
   auto message = parsed ? parsed->GetDictionary() : nullptr;
@@ -13,38 +12,6 @@ void Engine::Route(const std::string& line) {
   }
   const int id = message->GetInt("id");
   const auto command = message->GetString("command").ToString();
-  if (LocatorHandlerControl(id, command, message)) return;
-  double locator_handler_deadline = 0;
-  if (message->HasKey("locatorHandlerOrigin") &&
-      !LocatorHandlerAdmission(message, locator_handler_deadline)) {
-    writer_.Reply(id, false, "Native locator handler child admission is stale or expired");
-    return;
-  }
-  if (message->HasKey("locatorHandlerOrigin") &&
-      !suitecut::NativeLocatorHandlerCallbackCommandAllowed(
-          command, message->GetString("action").ToString())) {
-    writer_.Reply(id, false,
-                  "This native browser command is not supported inside a locator handler callback");
-    return;
-  }
-  if (message->HasKey("locatorHandlerOrigin") && command == "input" &&
-      message->GetString("backend") == "cef") {
-    writer_.Reply(id, false, "Direct CEF input is not supported inside a locator handler callback");
-    return;
-  }
-  auto handler_native_origin = suitecut::CurrentNativeWorkOrigin();
-  if (message->HasKey("locatorHandlerOrigin")) {
-    uint64_t token = 0;
-    Source::ActionHookInteger(message->GetDictionary("locatorHandlerOrigin"), "token", token);
-    handler_native_origin.locator_handler_invocation = token;
-  }
-  if (handler_native_origin.locator_handler_invocation &&
-      !suitecut::BindCurrentNativeLocatorHandlerTask(
-          handler_native_origin.locator_handler_invocation)) {
-    writer_.Reply(id, false, "Native locator handler task ownership is unavailable");
-    return;
-  }
-  const suitecut::NativeWorkOriginFrame handler_origin(handler_native_origin);
   if (closing_) {
     writer_.Reply(id, false, "Native browser is closing");
     return;
@@ -106,26 +73,12 @@ void Engine::Route(const std::string& line) {
       writer_.Reply(id, false, "Invalid or duplicate native context operation ID");
       return;
     }
-    if (locator_handler_deadline &&
-        (!operation->deadline_ms || operation->deadline_ms > locator_handler_deadline) &&
-        !operations_.BindOriginalDeadline(id, operation->generation, locator_handler_deadline)) {
-      CompleteContext(id, false, nullptr,
-                      "Native locator handler child original deadline is invalid");
-      return;
-    }
-    if (!TrackLocatorHandlerCommand(id, 0, operation->generation)) {
-      CompleteContext(id, false, nullptr, "Duplicate native locator handler command ID");
-      return;
-    }
     operation = operations_.Get(id);
     if (!deadline_timer_active_) {
       deadline_timer_active_ = true;
-      CefPostDelayedTask(TID_UI,
-                         new Task(
-                             [this, alive = alive_] {
-                               if (*alive) Deadlines();
-                             },
-                             suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
+      CefPostDelayedTask(TID_UI, new Task([this, alive = alive_] {
+                           if (*alive) Deadlines();
+                         }),
                          10);
     }
     if (command == "http") {
@@ -476,24 +429,6 @@ void Engine::Route(const std::string& line) {
                                   }))
         CompleteContext(id, false, nullptr, "Invalid or duplicate native context console wait");
       return;
-    }
-    if (action == "close" && handler_native_origin.locator_handler_invocation &&
-        params->GetType("contextId") == VTYPE_INT) {
-      for (const auto& [owner, source] : locator_handler_leases_) {
-        (void)owner;
-        const auto work = source->locator_handler_active_;
-        if (work && work->token == handler_native_origin.locator_handler_invocation)
-          work->close_contexts.insert(params->GetInt("contextId"));
-      }
-    }
-    if (action == "closePage" && handler_native_origin.locator_handler_invocation &&
-        params->GetType("pageId") == VTYPE_INT) {
-      for (const auto& [owner, source] : locator_handler_leases_) {
-        (void)owner;
-        const auto work = source->locator_handler_active_;
-        if (work && work->token == handler_native_origin.locator_handler_invocation)
-          work->close_pages.insert(params->GetInt("pageId"));
-      }
     }
     if (action == "closePage" && params->GetType("pageId") == VTYPE_INT) {
       const int page = params->GetInt("pageId"), context = contexts_->ContextId(page);

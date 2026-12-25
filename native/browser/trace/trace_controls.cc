@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #include "trace/trace_controls.h"
-#include "work/accepted_task_work.h"
 #include "trace/trace_raw_files.h"
 #include <atomic>
 #include <algorithm>
@@ -71,13 +70,9 @@ bool TraceArtifactPath(const std::string& requested, std::string& path, std::str
 class TraceTask : public CefTask {
  public:
   explicit TraceTask(std::function<void()> fn) : fn_(std::move(fn)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    fn_();
-  }
+  void Execute() override { fn_(); }
 
  private:
-  suitecut::AcceptedTaskReceipt native_work_;
   std::function<void()> fn_;
   IMPLEMENT_REFCOUNTING(TraceTask);
 };
@@ -100,7 +95,6 @@ bool Boolean(CefRefPtr<CefDictionaryValue> config, const char* key, bool& value)
 }
 }  // namespace
 struct TraceControls::Pending {
-  NativeLocatorHandlerAsyncWork handler_receipt;
   size_t bytes = 0;
   int context;
   uint64_t generation;
@@ -805,7 +799,6 @@ void TraceControls::Tick(double now) {
     auto work = std::move(found->second);
     terminal_.erase(found);
     stopping_.erase(work.context);
-    const NativeWorkOriginFrame handler_origin(work.origin.Origin());
     Handle(owner, work.context, std::move(work.config), work.deadline,
            std::exchange(work.reply, nullptr));
   }

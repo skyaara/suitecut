@@ -62,7 +62,6 @@ void NativeTargetSessionDetached(const std::string& root) {
     }
     for (auto& callback : ax_detached)
       callback(false, "{\"message\":\"Native retained command session was detached\"}");
-    NativeInspectorSessionDetached(child);
     // The frames inside the session's documents ended with them. Its own frame lives on: only
     // Page.frameDetached(reason=remove) ends that.
     for (const auto& held : ownership_.Held(child)) DetachFrame(held);

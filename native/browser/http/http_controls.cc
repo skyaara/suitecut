@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "http/http_controls.h"
 #include "network/route_fetch_policy.h"
-#include "work/accepted_task_work.h"
-#include "locators/locator_handler_async_work.h"
 #include <cerrno>
 #include <algorithm>
 #include <cctype>
@@ -204,7 +202,6 @@ void SuiteCutHTTPControls::RouteFetchContext(int owner, BrowserContext browser, 
 }
 void SuiteCutHTTPControls::Handle(int owner, Dict params, Reply reply, double original_deadline,
                                   std::shared_ptr<void> physical_lease) {
-  reply = suitecut::BindNativeLocatorHandlerAsync(std::move(reply));
   if (closed_) {
     reply(false, nullptr, "Native HTTP engine is closed");
     return;
@@ -949,20 +946,15 @@ void SuiteCutHTTPControls::SendRequest(const std::shared_ptr<State>& state,
     }
     return true;
   };
-  request.checkpoint = suitecut::BindNativeLocatorHandlerAsync(std::move(request.checkpoint));
-  request.refresh_cookie_header =
-      suitecut::BindNativeLocatorHandlerAsync(std::move(request.refresh_cookie_header));
-  request.receive_cookies =
-      suitecut::BindNativeLocatorHandlerAsync(std::move(request.receive_cookies));
-  auto received = suitecut::BindNativeLocatorHandlerAsync(
+  auto received =
       suitecut::NativeCurlTransport::Data{[weak, owner, generation](const void* data, size_t size) {
         const auto self = weak.lock();
         return self && self->Data(owner, generation, data, size);
-      }});
-  auto completed = suitecut::BindNativeLocatorHandlerAsync(suitecut::NativeCurlTransport::Done{
+      }};
+  auto completed = suitecut::NativeCurlTransport::Done{
       [weak, owner, generation](suitecut::NativeCurlTransport::Response response) {
         if (auto self = weak.lock()) self->Complete(owner, generation, std::move(response));
-      }});
+      }};
   if (!transport_.Start(owner, std::move(request), std::move(received), std::move(completed),
                         failure))
     Stop(owner, failure);

@@ -66,7 +66,6 @@ auto Source::OnLoadError(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
     return tab->OnLoadError(browser, frame, code, routed_arg3, routed_arg4);
   if (frame->IsMain() && recovery_requested_ && code != ERR_ABORTED) {
     recovery_requested_ = false;
-    RendererRecoveryHandlerFailed("Native handler renderer recovery navigation failed");
     std::vector<int> failed;
     for (const auto& [id, nav] : navigations_)
       if (nav.recovery) failed.push_back(id);
@@ -145,7 +144,6 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
   engine_.screenshot_inputs()->PageClosed(page_id_);
   recovery_requested_ = false;
   failed_renderer_views_ = renderer_views_;
-  RendererRecoveryHandlerFailed("Native renderer terminated during handler recovery");
   engine_.recordings()->ClosePage(page_id_);
 #if defined(OS_LINUX) || defined(__APPLE__)
   engine_.streaming()->FailPage(page_id_);

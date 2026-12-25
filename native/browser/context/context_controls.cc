@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "context/context_controls.h"
 #include "app/context_menus.h"
-#include "work/accepted_task_work.h"
 #include "context/context_settings.h"
 #include "work/inbound_string.h"
 #include "http/cookie_filter.h"
@@ -24,13 +23,9 @@ using Reply = SuiteCutContextControls::Reply;
 class ContextPolicyCloseTask : public CefTask {
  public:
   explicit ContextPolicyCloseTask(std::function<void()> task) : task_(std::move(task)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    task_();
-  }
+  void Execute() override { task_(); }
 
  private:
-  suitecut::AcceptedTaskReceipt native_work_;
   std::function<void()> task_;
   IMPLEMENT_REFCOUNTING(ContextPolicyCloseTask);
 };

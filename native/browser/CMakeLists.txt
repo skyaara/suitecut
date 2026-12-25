@@ -890,12 +890,6 @@ target_include_directories(suitecut-assertion-deadline-source-test SYSTEM PRIVAT
 target_link_libraries(suitecut-assertion-deadline-source-test PRIVATE libcef_lib libcef_dll_wrapper)
 add_test(NAME native-assertion-deadline-source COMMAND suitecut-assertion-deadline-source-test)
 
-# One process-owned raw Inspector receipt lane, independently of logical owners.
-# This component does not establish Engine accepted-work idle or enable reuse.
-suitecut_check(accepted-inspector-work CXX20 ASSERTS EXCEPTIONS STRICT SOURCES work/accepted_inspector_work_test.cc)
-
-# Native reader/UI and stdout full-publication boundaries; no Engine idle grant.
-suitecut_check(accepted-stream-work CXX20 ASSERTS EXCEPTIONS STRICT SOURCES work/accepted_stream_work_test.cc)
 foreach(unroute_check har_work_receipts context_unroute_waits context_unroute_all har_work_producers network_context_unroute)
   string(REPLACE "_" "-" unroute_name "${unroute_check}")
   suitecut_engine_source(unroute_file ${unroute_check}_test.cc)
@@ -910,24 +904,10 @@ endforeach()
 
 # Requests of detached targets retire; a full response table evicts instead of failing.
 
-# Actual native C++ task/captured-state lifetime; no Engine idle capability.
-suitecut_check(accepted-task-work CXX20 ASSERTS EXCEPTIONS STRICT SOURCES work/accepted_task_work_test.cc)
-
 # Completed creation really destroys watchdog captures before discharging work.
 suitecut_check(creation-watchdog CXX20 ASSERTS EXCEPTIONS STRICT SOURCES work/creation_watchdog_test.cc)
 set_tests_properties(native-creation-watchdog PROPERTIES TIMEOUT 30)
 
-# Genuine native creation provenance.
-set(native_work_checks accepted_work_origin accepted_work_origin_integration accepted_worker_monitor)
-foreach(work_check IN LISTS native_work_checks)
-  string(REPLACE "_" "-" work_name "${work_check}")
-  suitecut_engine_source(work_file ${work_check}_test.cc)
-  add_executable(suitecut-${work_name}-test ${work_file})
-  target_compile_features(suitecut-${work_name}-test PRIVATE cxx_std_20)
-  target_compile_options(suitecut-${work_name}-test PRIVATE -UNDEBUG -fexceptions -Wall -Wextra -Werror)
-  target_link_libraries(suitecut-${work_name}-test PRIVATE Threads::Threads)
-  add_test(NAME native-${work_name} COMMAND suitecut-${work_name}-test)
-endforeach()
 # Assertion-only retained renderer/restore/view ownership. These controls use the
 # same includes as Source; activation is supplied by the complete adapter.
 foreach(screenshot_check retirement sender controller cleanup capture)
@@ -972,7 +952,6 @@ include(cmake/page_activation.cmake)
 suitecut_check(targeted-keyboard CEF CXX20 ASSERTS EXCEPTIONS STRICT SOURCES input/targeted_keyboard_test.cc)
 
 suitecut_check(idle-controls CXX20 ASSERTS STRICT SOURCES lifecycle/idle_controls_test.cc)
-include(cmake/locator_handlers.cmake)
 
 # Keep ordinary SDK/engine builds focused on the browser. Existing component
 # controls remain available by explicit target or as an opt-in default build.

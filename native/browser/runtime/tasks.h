@@ -1,25 +1,14 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "work/accepted_task_work.h"
 #include "work/creation_watchdog.h"
 #include "include/cef_task.h"
 namespace suitecut::browser {
-suitecut::NativeWorkOrigin LocatorHandlerMonitorOrigin() noexcept;
 class Task : public CefTask {
  public:
-  explicit Task(std::function<void()> callback,
-                suitecut::AcceptedTaskWork::Kind kind = suitecut::AcceptedTaskWork::Kind::Work,
-                suitecut::NativeWorkOrigin origin = suitecut::CurrentNativeWorkOrigin(),
-                std::source_location where = std::source_location::current())
-      : native_work_(kind, suitecut::NativeProcessTaskWork(), origin, where),
-        callback_(std::move(callback)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    callback_();
-  }
+  explicit Task(std::function<void()> callback) : callback_(std::move(callback)) {}
+  void Execute() override { callback_(); }
 
  private:
-  suitecut::AcceptedTaskReceipt native_work_;  // Captures below destroy first.
   std::function<void()> callback_;
   IMPLEMENT_REFCOUNTING(Task);
 };

@@ -85,11 +85,6 @@ void ScrollAction(int id, uint64_t generation, Dict config) {
         [this, id, generation](Dict resolved) { ScrollAction(id, generation, resolved); });
     return;
   }
-  if (!locator_handlers_.empty() &&
-      LocatorHandlerBefore(id, generation, config, [this, id, generation, config] {
-        ScrollAction(id, generation, config);
-      }))
-    return;
   if (config->HasKey("nativeHandle")) {
     const auto handle = handles_.find(config->GetInt("nativeHandle"));
     if (handle == handles_.end()) {

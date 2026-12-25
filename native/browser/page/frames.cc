@@ -201,7 +201,6 @@ auto Source::MaybeReady() -> void {
   }
   if (!PrepareInitialHistory()) return;
   if (!engine_.StartupReady(page_id_)) return;
-  native_creation_handler_receipt_.reset();
   ready_ = true;
   auto header = Header("ready");
   header->SetDouble("timestampMs", Now());
@@ -375,16 +374,14 @@ auto Source::DeferForDomWorlds(int id, std::function<void()> run) -> bool {
   if (!dom_worlds_settling_) return false;
   const auto operation = operations_.Get(id);
   if (!operation) return false;
-  const auto origin = suitecut::CurrentNativeWorkOrigin();
   dom_world_waiters_.push_back(
-      [this, id, generation = operation->generation, origin, run = std::move(run)] {
+      [this, id, generation = operation->generation, run = std::move(run)] {
         if (!operations_.IsCurrent(id, generation) || !browser_ || closing_page_) return;
         const auto original = operations_.Get(id);
         if (original && original->deadline_ms > 0 && Now() >= original->deadline_ms) {
           Complete(id, false, "Native operation timed out");
           return;
         }
-        const suitecut::NativeWorkOriginFrame scope(origin);
         run();
       });
   return true;
@@ -398,17 +395,15 @@ auto Source::DomWorldsSettled(bool expired) -> void {
   if (!dom_worlds_settling_ || dom_worlds_release_posted_) return;
   if (!expired && !utility_worlds_.empty()) return;
   dom_worlds_release_posted_ = true;
-  CefPostTask(TID_UI, new Task(
-                          [self = CefRefPtr<Source>(this), expired] {
-                            self->dom_worlds_release_posted_ = false;
-                            if (!self->dom_worlds_settling_) return;
-                            // A frame created meanwhile was asked too; its answer comes back here.
-                            if (!expired && !self->utility_worlds_.empty()) return;
-                            self->dom_worlds_settling_ = false;
-                            auto waiters = std::exchange(self->dom_world_waiters_, {});
-                            for (auto& run : waiters) run();
-                          },
-                          suitecut::AcceptedTaskWork::Kind::Work, suitecut::NativeWorkOrigin{}));
+  CefPostTask(TID_UI, new Task([self = CefRefPtr<Source>(this), expired] {
+                self->dom_worlds_release_posted_ = false;
+                if (!self->dom_worlds_settling_) return;
+                // A frame created meanwhile was asked too; its answer comes back here.
+                if (!expired && !self->utility_worlds_.empty()) return;
+                self->dom_worlds_settling_ = false;
+                auto waiters = std::exchange(self->dom_world_waiters_, {});
+                for (auto& run : waiters) run();
+              }));
 }
 
 auto Source::EnsureUtilityWorld(const std::string& id) -> void {

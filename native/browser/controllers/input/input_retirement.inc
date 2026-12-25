@@ -4,7 +4,6 @@ void CleanupInput(int id) {
   const auto found = input_work_.find(id);
   if (found == input_work_.end()) return;
   const auto work = found->second;
-  const suitecut::NativeWorkOriginFrame handler_origin(work->native_origin);
   if (SendKeysPhysicalPending(id)) return;
   if ((work->standards_send_keys || work->keyboard_target) && CleanupSendKeysSequence(work)) return;
   for (auto it = work->held_keys.rbegin(); !work->keyboard_target && it != work->held_keys.rend();

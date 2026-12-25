@@ -79,8 +79,7 @@ void StreamingCommand(int id, uint64_t generation, Dict message) {
   const auto action = message->GetString("action").ToString();
   CefDictionaryValue::KeyList keys;
   message->GetKeys(keys);
-  const std::set<std::string> common{
-      "version", "id", "pageId", "command", "timeoutMs", "action", "locatorHandlerOrigin"};
+  const std::set<std::string> common{"version", "id", "pageId", "command", "timeoutMs", "action"};
   const std::set<std::string> start{
       "clientToken", "ffmpegPath",    "destination",        "framesPerSecond",  "width",
       "height",      "audio",         "videoCodec",         "audioCodec",       "container",

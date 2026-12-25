@@ -26,7 +26,7 @@ function(suitecut_browser_module name)
 endfunction()
 
 suitecut_browser_module(protocol protocol/values.cc protocol/writer.cc)
-suitecut_browser_module(runtime runtime/tasks.cc runtime/accessors.cc runtime/engine.cc
+suitecut_browser_module(runtime runtime/accessors.cc runtime/engine.cc
   runtime/lifecycle.cc runtime/commands.cc)
 suitecut_browser_module(page page/lifecycle.cc page/bootstrap.cc page/capture.cc
   page/navigation.cc page/devtools.cc page/events.cc page/frames.cc page/handles.cc

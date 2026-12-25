@@ -11,7 +11,6 @@ void ArtifactAcquireView(int id, int width, int height,
     ready(false, "Native physical screenshot lease is unavailable");
     return;
   }
-  if (!ScreenshotAssertionOwns(id)) writer_.PublicationAudit().ScreenshotAdmitted();
   artifact_view_owner_ = id;
   artifact_view_generation_ = operation->generation;
   artifact_view_width_ = width;

@@ -231,7 +231,6 @@ auto Source::PumpInput() -> void {
 }
 
 auto Source::InputStep(std::shared_ptr<InputWork> work) -> void {
-  const suitecut::NativeWorkOriginFrame handler_origin(work->native_origin);
   if (!browser_ || !operations_.IsCurrent(work->owner, work->generation) || work->busy ||
       work->widget_completing)
     return;

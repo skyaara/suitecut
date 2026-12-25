@@ -270,8 +270,7 @@ auto Source::NativeNetworkSend(const std::string& session, const std::string& me
     return;
   }
   network_calls_.emplace(
-      id, NetworkCall{session, suitecut::BindNativeLocatorHandlerAsync(std::move(callback)),
-                      deadline ? deadline : Now() + 30000});
+      id, NetworkCall{session, std::move(callback), deadline ? deadline : Now() + 30000});
   WakeDeadlines();
   if (!SubmitDevTools(id, method, params, session)) {
     const auto found = network_calls_.find(id);

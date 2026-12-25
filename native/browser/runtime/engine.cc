@@ -598,10 +598,9 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     contexts_->ContinueCloseContext(context);
     Idle();
   };
-  worker_hooks.inspector_work = inspector_work_;
   workers_ = std::make_shared<SuiteCutContextWorkers>(std::move(worker_hooks));
-  utilities_ = std::make_shared<SuiteCutUtilityBrowsers>(
-      SuiteCutUtilityBrowsers::HTTPObserver{}, [this] { Idle(); }, inspector_work_);
+  utilities_ = std::make_shared<SuiteCutUtilityBrowsers>(SuiteCutUtilityBrowsers::HTTPObserver{},
+                                                         [this] { Idle(); });
   contexts_->SetUtilities(utilities_);
   SuiteCutHTTPControls::Hooks http_hooks;
   http_hooks.page_context = [this](int page) {
@@ -697,12 +696,9 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
   http_hooks.wake = [this] {
     if (!deadline_timer_active_) {
       deadline_timer_active_ = true;
-      CefPostDelayedTask(TID_UI,
-                         new Task(
-                             [this, alive = alive_] {
-                               if (*alive) Deadlines();
-                             },
-                             suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
+      CefPostDelayedTask(TID_UI, new Task([this, alive = alive_] {
+                           if (*alive) Deadlines();
+                         }),
                          10);
     }
   };
@@ -729,12 +725,9 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
   download_hooks.wake = [this] {
     if (!deadline_timer_active_) {
       deadline_timer_active_ = true;
-      CefPostDelayedTask(TID_UI,
-                         new Task(
-                             [this, alive = alive_] {
-                               if (*alive) Deadlines();
-                             },
-                             suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
+      CefPostDelayedTask(TID_UI, new Task([this, alive = alive_] {
+                           if (*alive) Deadlines();
+                         }),
                          10);
     }
   };
@@ -1076,16 +1069,10 @@ void Engine::TracePaint(int page, int width, int height, double now, const void*
 void Engine::WakeTrace() {
   if (!deadline_timer_active_) {
     deadline_timer_active_ = true;
-    CefPostDelayedTask(
-        TID_UI,
-        new Task(
-            [this, alive = alive_] {
-              if (*alive) Deadlines();
-            },
-            locator_handler_leases_.empty() ? suitecut::AcceptedTaskWork::Kind::Work
-                                            : suitecut::AcceptedTaskWork::Kind::BarrierCoordinator,
-            LocatorHandlerMonitorOrigin()),
-        10);
+    CefPostDelayedTask(TID_UI, new Task([this, alive = alive_] {
+                         if (*alive) Deadlines();
+                       }),
+                       10);
   }
 }
 Engine::~Engine() {

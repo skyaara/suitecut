@@ -30,8 +30,7 @@ bool PostSettingsWatchdog(std::weak_ptr<suitecut::NativeCreationWatchdog>& handl
   if (!CefCurrentlyOn(TID_UI))
     throw std::runtime_error("Native creation watchdog posted outside UI");
   if (!handle.expired()) throw std::runtime_error("Native creation watchdog admission replayed");
-  const auto actual = std::make_shared<suitecut::NativeCreationWatchdog>(
-      std::move(callback), native_creation_origin_.Origin());
+  const auto actual = std::make_shared<suitecut::NativeCreationWatchdog>(std::move(callback));
   handle = actual;
   if (CefPostDelayedTask(TID_UI, new CreationWatchdogTask(actual), 30000)) return true;
   actual->Cancel();

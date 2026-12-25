@@ -466,7 +466,6 @@ auto Source::AdoptedTab(const CefRefPtr<CefBrowser>& browser) -> CefRefPtr<Sourc
 
 auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
   if (auto tab = AdoptedTab(browser)) return tab->OnAfterCreated(browser);
-  const suitecut::NativeWorkOriginFrame native_creation(native_creation_origin_.Origin());
   browser_ = browser;
   own_browser_id_ = browser->GetIdentifier();
   // A window's page has no offscreen paints: frames for recordings, streams
@@ -475,9 +474,6 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
   // A page opened with nothing watching it hides after the grace, as a tab
   // opened in the background does; it goes on loading while hidden.
   KeepLive();
-  NativeInspectorOpened(engine_.AcceptedInspector(), browser->GetIdentifier(),
-                        suitecut::AcceptedInspectorWork::Kind::Page);
-  const auto native_inspector_callback = NativeInspectorCallback();
   NativeDebuggerDomains();  // Install before settings and author bootstrap can release.
   const auto policy_error =
       engine_.contexts()->RequestPolicyError(engine_.contexts()->ContextId(page_id_));
@@ -689,9 +685,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
           callback(false, "Could not allocate native binding command or page closed");
           return;
         }
-        binding_calls_.emplace(
-            id, BindingCall{session, suitecut::BindNativeLocatorHandlerAsync(std::move(callback)),
-                            Now() + 30000});
+        binding_calls_.emplace(id, BindingCall{session, std::move(callback), Now() + 30000});
         if (!SubmitDevTools(id, method, params, session)) {
           const auto found = binding_calls_.find(id);
           if (found != binding_calls_.end()) {
@@ -824,7 +818,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
     tab->OnBeforeClose(actual_browser);
     return;
   }
-  const auto native_inspector_callback = NativeInspectorCallback();
   CloseMenu("closed");
   closing_page_ = true;
   SDKBrowserControlClosed();
@@ -982,9 +975,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   LayerClosed();
   browser_ = nullptr;
   NativeTraceClear();
-  NativeInspectorClosed(actual_browser->GetIdentifier());
-  native_creation_handler_receipt_.reset();
-  RendererRecoveryHandlerClosed();
   engine_.PageClosed(page_id_);
 }
 

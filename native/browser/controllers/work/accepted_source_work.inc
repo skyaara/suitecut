@@ -7,14 +7,12 @@ bool AcceptedWorkReady(bool viewer = false) const { return !AcceptedWorkBlocker(
 const char* AcceptedWorkBlocker(bool viewer = false) const {
   // A crashed page runs no work until recovery, so a viewer can still hand
   // over control of it; recovery itself is joined below.
-  if (locator_handler_active_) return "locator_handler_active_";
   if (!browser_) return "!browser_";
   if (!ready_) return "!ready_";
   if (closing_page_) return "closing_page_";
   if ((renderer_failed_ && !viewer)) return "(renderer_failed_&&!viewer)";
   if (child_bootstrap_failed_) return "child_bootstrap_failed_";
   if (operations_.Size()) return "operations_.Size()";
-  if (RendererRecoveryHandlerPending()) return "RendererRecoveryHandlerPending()";
   if (native_debugger_closing_requested_) return "native_debugger_closing_requested_";
   if (NativePristineNeedsTick()) return "NativePristineNeedsTick()";
   if (!devtools_.empty()) return "!devtools_.empty()";

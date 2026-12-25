@@ -2,8 +2,6 @@
 #include "context/context_workers.h"
 #include "protocol/values.h"
 #include "app/context_menus.h"
-#include "work/accepted_task_work.h"
-#include "locators/locator_handler_async_work.h"
 #include "context/context_worker_event_cursor.h"
 #include "http/cookie_filter.h"
 #include <algorithm>
@@ -41,13 +39,9 @@ namespace {
 class WorkerBrokerTask : public CefTask {
  public:
   explicit WorkerBrokerTask(std::function<void()> fn) : fn_(std::move(fn)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    fn_();
-  }
+  void Execute() override { fn_(); }
 
  private:
-  suitecut::AcceptedTaskReceipt native_work_;
   std::function<void()> fn_;
   IMPLEMENT_REFCOUNTING(WorkerBrokerTask);
 };
@@ -77,22 +71,17 @@ class SuiteCutContextWorkers::Client : public CefClient,
   struct Waiting {
     Dict params;
     Reply reply;
-    suitecut::NativeWorkContinuation origin;
   };
   struct CookieWaiting {
     suitecut::CookieMethod method;
     Dict params;
     double deadline;
     Reply reply;
-    suitecut::NativeWorkContinuation origin;
   };
   struct Record {
     uint64_t sequence;
     std::string event, json;
   };
-  suitecut::NativeWorkContinuation handler_creation_origin_;
-  std::shared_ptr<suitecut::NativeLocatorHandlerAsyncWork> handler_creation_receipt_ =
-      suitecut::RetainNativeLocatorHandlerAsync();
   Client(std::weak_ptr<SuiteCutContextWorkers> owner, int context,
          CefRefPtr<CefRequestContext> request, suitecut::NativeContextWorkerCursors::Lease cursor)
       : owner_(std::move(owner)),
@@ -103,7 +92,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
                           std::to_string(++namespaces_)),
         cursor_(cursor),
         event_sequence_(cursor.initial) {
-    if (auto owner = owner_.lock()) inspector_work_ = owner->hooks_.inspector_work;
     worker_context_channel_ = true;
     worker_service_fetch_ = true;
     worker_websocket_attach_ = [this](const std::string& session, const std::string&,
@@ -162,11 +150,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
                                          request_context_);
   }
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {
-    const suitecut::NativeWorkOriginFrame handler_origin(handler_creation_origin_.Origin());
     browser_ = browser;
-    NativeInspectorOpened(inspector_work_, browser->GetIdentifier(),
-                          suitecut::AcceptedInspectorWork::Kind::Broker);
-    const auto native_inspector_callback = NativeInspectorCallback();
     runtime_style_ = browser->GetHost()->GetRuntimeStyle();
     observer_ = browser->GetHost()->AddDevToolsMessageObserver(this);
     if (closing_page_) {
@@ -518,7 +502,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
                                   }
                                   for (size_t i = 0; i < infos->GetSize(); ++i)
                                     Discover(infos->GetDictionary(i));
-                                  handler_creation_receipt_.reset();
                                   FlushCookieControls();
                                   Flush();
                                 });
@@ -654,7 +637,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
     request_reads_->Read(session, request, deadline, std::move(reply), std::move(receipt));
   }
   void OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) override {
-    const auto native_inspector_callback = NativeInspectorCallback();
     closing_page_ = true;
     if (auto owner = owner_.lock(); owner && owner->hooks_.detach_websocket)
       owner->hooks_.detach_websocket(network_policy_target_ + "/ws:");
@@ -706,12 +688,9 @@ class SuiteCutContextWorkers::Client : public CefClient,
     request_context_ = nullptr;
     const auto owners = operations_.Ids();
     for (int id : owners) Complete(id, false, "Native context worker channel closed");
-    handler_creation_receipt_.reset();
-    NativeInspectorClosed(actual_browser->GetIdentifier());
     if (auto owner = owner_.lock()) owner->Closed(this);
   }
   bool OnDevToolsMessage(CefRefPtr<CefBrowser>, const void* message, size_t size) override {
-    const auto native_inspector_callback = NativeInspectorCallback();
     if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS") && diagnostic_messages_++ < 2000)
       std::fprintf(stderr, "native context worker received context=%d: %.*s\n", context_,
                    int(std::min(size, size_t(65536))), static_cast<const char*>(message));
@@ -814,7 +793,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
         WorkerConsoleSessionRemoved(closed);
         WorkerDetached(closed);
         // Chrome never answers what this session was sent; end those rows too.
-        NativeInspectorSessionDetached(closed);
         std::vector<DevToolsCallback> callbacks;
         for (auto it = controls_.begin(); it != controls_.end();)
           if (it->second.session == closed) {
@@ -888,8 +866,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
     return true;
   }
   void ToolResult(int id, bool ok, const std::string& json, const std::string& session) {
-    const suitecut::NativeWorkOriginFrame native_origin(NativeInspectorReplyOrigin(id, session));
-    NativeInspectorReply(id, session);
     if (WorkerToolResult(id, ok, json.data(), json.size(), session)) return;
     if (const auto found = controls_.find(id); found != controls_.end()) {
       if (found->second.session != session) {
@@ -963,7 +939,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
     if (found == cookie_waiting_.end() || !ready_ || closing_page_) return;
     auto pending = std::move(found->second);
     cookie_waiting_.erase(found);
-    const suitecut::NativeWorkOriginFrame handler_origin(pending.origin.Origin());
     if (pending.deadline && pending.deadline <= Now()) {
       cookie_owners_.erase(owner);
       pending.reply(false, nullptr, "Native cookie original deadline expired before dispatch");
@@ -1046,7 +1021,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
   void Run(int owner) {
     const auto request = waiting_.find(owner);
     if (request == waiting_.end() || !operations_.Contains(owner)) return;
-    const suitecut::NativeWorkOriginFrame handler_origin(request->second.origin.Origin());
     const auto action = request->second.params->GetString("action").ToString();
     if (action == "waitEvent") {
       const auto kind = request->second.params->GetString("kind").ToString();
@@ -1190,19 +1164,14 @@ class SuiteCutContextWorkers::Client : public CefClient,
                          auto job = self->dispatch_queue_.Pop();
                          if (!self->browser_ || self->closing_page_) break;
                          if (!self->DispatchCurrent(*job)) {
-                           self->NativeInspectorNeverDispatched(job->id);
                            continue;
                          }
                          const auto actual_browser = self->browser_;
                          if (!actual_browser) {
-                           self->NativeInspectorNeverDispatched(job->id);
                            break;
                          }
-                         if (!self->NativeInspectorCall(
-                                 job->id, job->session, [actual_browser, &job] {
-                                   return actual_browser->GetHost()->SendDevToolsMessage(
-                                       job->json.data(), job->json.size());
-                                 }))
+                         if (!actual_browser->GetHost()->SendDevToolsMessage(job->json.data(),
+                                                                             job->json.size()))
                            self->DeferredFailure(
                                job->id, "CEF rejected deferred native context worker command");
                        }
@@ -1212,7 +1181,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
                      }))) {
       dispatch_task_ = false;
       while (auto job = dispatch_queue_.Pop()) {
-        NativeInspectorNeverDispatched(job->id);
         DeferredFailure(job->id, "CEF rejected native context worker UI dispatch task");
       }
     }
@@ -1229,9 +1197,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
                        : worker_calls_.contains(id) ? Owner::Bootstrap
                        : devtools_.contains(id)     ? Owner::Operation
                                                     : Owner::None;
-    NativeInspectorReserve(id, session, method);
     if (!dispatch_queue_.Push(id, Json(packet), owner, session)) {
-      NativeInspectorNeverDispatched(id);
       // A rejected resume/bootstrap must not leave an author target paused.
       // Closing this private debugger channel releases its attachment.
       if (!dispatch_close_task_) {
@@ -1247,7 +1213,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
     WakeDispatch();
     return true;
   }
-#include "controllers/work/accepted_inspector_owner.inc"
   int SendDevTools(const std::string& method, Dict params = nullptr,
                    const std::string& session = "") {
     const int id = AllocateDevToolsId();
@@ -1261,7 +1226,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
       return 0;
     }
     controls_.emplace(id, Control{session, original_deadline ? original_deadline : Now() + 30000,
-                                  suitecut::BindNativeLocatorHandlerAsync(std::move(callback))});
+                                  std::move(callback)});
     WakeDeadlines();
     if (!SubmitDevTools(id, method, params, session)) {
       auto call = std::move(controls_.at(id));
@@ -1282,12 +1247,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
                 std::optional<std::string> session = std::nullopt, bool retained = false,
                 bool lossless_scalars = false) {
     if (!operations_.Contains(owner)) return;
-    const auto handler = waiting_.find(owner);
-    auto actual = suitecut::CurrentNativeWorkOrigin();
-    actual.locator_handler_invocation = 0;
-    const suitecut::NativeWorkOriginFrame handler_origin(
-        handler == waiting_.end() ? actual : handler->second.origin.Origin());
-    callback = suitecut::BindNativeLocatorHandlerAsync(std::move(callback));
     const int id = AllocateDevToolsId();
     if (!id) {
       Complete(owner, false, "Context worker DevTools ID exhausted");
@@ -1302,11 +1261,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
     }
   }
   void Complete(int owner, bool ok, const std::string& error = "", const std::string& json = "") {
-    const auto handler = waiting_.find(owner);
-    auto actual = suitecut::CurrentNativeWorkOrigin();
-    actual.locator_handler_invocation = 0;
-    const suitecut::NativeWorkOriginFrame handler_origin(
-        handler == waiting_.end() ? actual : handler->second.origin.Origin());
     if (ok && !closing_page_ && network_ && publication_eligible_.contains(owner)) {
       const auto operation = operations_.Get(owner);
       const auto cursor = network_->QueuedPublication();

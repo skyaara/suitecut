@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "locators/locator_handler_async_work.h"
 #include <functional>
 #include <map>
 #include <memory>
@@ -97,7 +96,6 @@ class TraceControls : public std::enable_shared_from_this<TraceControls> {
     Dict config;
     double deadline;
     Reply reply;
-    NativeWorkContinuation origin;
   };
   void Finish(int owner, uint64_t generation, bool ok, const std::string& error,
               Dict result = nullptr);

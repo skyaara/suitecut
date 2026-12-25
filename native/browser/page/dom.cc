@@ -550,15 +550,6 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
                      });
     return;
   }
-  if (!pointer_work && !locator_handlers_.empty() &&
-      (action == "click" || action == "tap" || action == "hover" || action == "fill" ||
-       action == "clear") &&
-      !drag_work_.contains(id) && !config->HasKey("formNode") &&
-      LocatorHandlerBefore(id, generation, config,
-                           [this, id, generation, selector, action, text, config] {
-                             LocatorAction(id, generation, selector, action, text, config);
-                           }))
-    return;
   browser_->GetHost()->SetFocus(true);
   const bool pause_before_stable = !pointer_work && config->GetBool("pauseBeforeStable") &&
                                    !config->GetBool("resumeBeforeStable");
@@ -1384,8 +1375,6 @@ auto Source::QueryEvaluate(int id, uint64_t generation, Dict message) -> void {
 }
 
 auto Source::RetryContext(int id) -> void {
-  if (const auto owner = operations_.Get(id); owner && LocatorHandlerPaused(id, owner->generation))
-    return;
   if (const auto screenshot = screenshot_assertion_work_.find(id);
       screenshot != screenshot_assertion_work_.end()) {
     ScreenshotAssertionFreeze(screenshot->second->identity, false, nullptr,

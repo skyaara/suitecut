@@ -145,7 +145,6 @@ class Source {
   }
   void LocatorAction(int, uint64_t, const std::string&, const std::string&, const std::string&,
                      Dict) {}
-  bool LocatorHandlerBefore(int, uint64_t, Dict, std::function<void()>) { return false; }
   bool NativeWidgetPointerOwned() const { return false; }
   void Ack(bool ok = true, const std::string& json = "{}") {
     assert(!calls.empty());
@@ -227,7 +226,6 @@ class Source {
   double mouse_x_ = 17, mouse_y_ = 23;
   static inline double now = 1;
   std::shared_ptr<WidgetMouse> native_widget_mouse_;
-  std::map<int, int> locator_handlers_;
   std::vector<Call> calls, cleanup, routed;
   std::vector<Result> results;
 };

@@ -31,15 +31,6 @@ auto Engine::ContextConsole(int page, Dict info) -> void {
     Degraded("Native context console journal rejected payload");
 }
 
-auto Engine::AcceptedInspector() const noexcept
-    -> std::shared_ptr<suitecut::AcceptedInspectorWork> {
-  return inspector_work_;
-}
-
-auto Engine::AcceptedReader() const noexcept -> std::shared_ptr<suitecut::AcceptedReaderWork> {
-  return reader_work_;
-}
-
 auto Engine::settings() -> suitecut::ContextSettingsRegistry& { return settings_; }
 
 auto Engine::geolocation() -> suitecut::NativeContextGeolocation& { return geolocation_; }
@@ -123,15 +114,6 @@ auto Engine::HTTPDiagnostics(Dict output) const -> void {
   output->SetDouble("nativeSourceRegistryEntries", double(sources_.size()));
   output->SetDouble("nativeContextRegistryEntries", double(contexts_->ContextCount()));
   output->SetDouble("nativePageRegistryEntries", double(contexts_->PageCount()));
-  const auto tasks = suitecut::NativeProcessTaskWork().Inspect();
-  output->SetDouble("nativeTasksQueued", double(tasks.queued));
-  output->SetDouble("nativeTasksExecuting", double(tasks.executing));
-  output->SetDouble("nativeTasksReturnedHeld", double(tasks.returned_held));
-  output->SetDouble("nativeTasksAdmitted", double(tasks.admitted));
-  output->SetDouble("nativeTasksReturned", double(tasks.returned));
-  output->SetDouble("nativeTasksDestroyed", double(tasks.destroyed));
-  output->SetDouble("nativeTasksNeverExecuted", double(tasks.never_executed));
-  output->SetBool("nativeTasksPoisoned", tasks.poisoned);
   const auto allocator = suitecut::InspectNativeGlibcMemory();
   output->SetBool("nativeGlibcAllocatorStatsAvailable", allocator.available);
   if (allocator.available) {
@@ -141,17 +123,6 @@ auto Engine::HTTPDiagnostics(Dict output) const -> void {
     output->SetDouble("nativeGlibcMmapBytes", double(allocator.mmap_bytes));
     output->SetDouble("nativeGlibcTopReleasableBytes", double(allocator.top_releasable_bytes));
   }
-  const auto receipts = inspector_work_->Inspect();
-  output->SetInt("nativeAcceptedInspectorChannels", int(receipts.channels));
-  output->SetInt("nativeAcceptedInspectorQueued", int(receipts.queued));
-  output->SetInt("nativeAcceptedInspectorSubmitted", int(receipts.submitted));
-  output->SetInt("nativeAcceptedInspectorCallbacks", int(receipts.callbacks));
-  output->SetBool("nativeAcceptedInspectorPoisoned", receipts.poisoned);
-  output->SetBool("nativeAcceptedInspectorReceiptLaneReady", inspector_work_->ReceiptLaneReady());
-  output->SetString("nativeAcceptedInspectorAccepted", std::to_string(receipts.accepted));
-  output->SetString("nativeAcceptedInspectorReplies", std::to_string(receipts.replied));
-  output->SetString("nativeAcceptedInspectorRefused", std::to_string(receipts.refused));
-  output->SetString("nativeAcceptedInspectorUnwound", std::to_string(receipts.unwound));
   output->SetInt("nativeRequestBodyPhysical", int(suitecut::NativeRequestBodyReads::Physical()));
   output->SetInt("nativePrivateBodyQueuedReads",
                  int(suitecut::NativePrivateResponseSession::Waiting()));

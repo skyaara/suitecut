@@ -247,12 +247,6 @@ void FormAction(int id, uint64_t generation, Dict config, bool verify = false) {
                      });
     return;
   }
-  if (!locator_handlers_.empty() && !verify && !config->HasKey("formNode") &&
-      (config->GetString("action") == "setChecked" ||
-       config->GetString("action") == "selectOption") &&
-      LocatorHandlerBefore(id, generation, config,
-                           [this, id, generation, config] { FormAction(id, generation, config); }))
-    return;
   const auto action = config->GetString("action").ToString();
   if (!config->HasKey("formNode")) {
     FormResolveNode(id, generation, config, [this, id, generation, verify](Dict pinned) {
@@ -1015,9 +1009,8 @@ void FormNativeControl(std::shared_ptr<FormNativeSelectionWork> work, const std:
     callback(false, "Native file-selection control id exhausted");
     return;
   }
-  devtools_.emplace(
-      wire, DevToolsCall{work->owner, suitecut::BindNativeLocatorHandlerAsync(std::move(callback)),
-                         work->session, true, true});
+  devtools_.emplace(wire,
+                    DevToolsCall{work->owner, std::move(callback), work->session, true, true});
   if (!SubmitDevTools(wire, method, params, work->session)) {
     const auto found = devtools_.find(wire);
     if (found != devtools_.end()) {

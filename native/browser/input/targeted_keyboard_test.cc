@@ -7,7 +7,6 @@
 #include "include/cef_api_hash.h"
 #include "include/base/cef_ref_counted.h"
 #include "work/inbound_string.h"
-#include "work/accepted_work_origin.h"
 #include "work/operation_registry.h"
 #include "input/send_keys_sequence.h"
 #include <algorithm>

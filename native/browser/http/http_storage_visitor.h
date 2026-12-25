@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "locators/locator_handler_async_work.h"
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -24,7 +23,7 @@ class NativeHTTPStorageVisitor : public CefCookieVisitor {
       : control_(std::move(control)),
         budget_(std::move(budget)),
         post_(std::move(post)),
-        done_(BindNativeLocatorHandlerAsync(std::move(done))),
+        done_(std::move(done)),
         cookies_(CefListValue::Create()) {}
   ~NativeHTTPStorageVisitor() override {
     auto result = CefDictionaryValue::Create();

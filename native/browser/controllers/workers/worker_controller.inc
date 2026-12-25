@@ -127,7 +127,6 @@ bool WorkerBootstrapSend(const std::string& session, const std::string& method, 
     worker_calls_.erase(id);
     return false;
   }
-  NativeInspectorResident(id);
   WakeDeadlines();
   return true;
 }

@@ -223,7 +223,7 @@ class Source : public CefClient,
   struct ChildBootstrap {
     std::string frame;
     bool ignored = false;
-    int phase = 0, remaining = 2;
+    int phase = 0, remaining = 0;
     double deadline = 0;
     bool late = false;
   };
@@ -524,8 +524,6 @@ class Source : public CefClient,
 #include "controllers/artifacts/screenshot_assertion_cleanup.inc"
 #include "controllers/artifacts/screenshot_assertion_finalization.inc"
 #include "controllers/lifecycle/action_hooks.inc"
-#include "controllers/dom/locator_handler_references.inc"
-#include "controllers/dom/locator_handler_source.inc"
 #include "controllers/network/websocket_predicates.inc"
 #include "controllers/network/websocket_routing.inc"
 #include "controllers/network/websocket_policy_source.inc"
@@ -533,7 +531,6 @@ class Source : public CefClient,
 #include "controllers/lifecycle/virtual_time_source.inc"
 #include "controllers/lifecycle/crash_controller.inc"
 #include "controllers/lifecycle/recovery_controller.inc"
-#include "controllers/work/accepted_inspector_owner.inc"
 #include "controllers/debugger/devtools_dispatch.inc"
 #include "controllers/lifecycle/url_predicates.inc"
 #include "controllers/lifecycle/action_navigation.inc"
@@ -595,9 +592,6 @@ class Source : public CefClient,
   void DispatchCommand(int id, Dict message, const std::string& command, double timeout);
 #include "controllers/work/accepted_source_work.inc"
   void ReadCommands();
-  const suitecut::NativeWorkContinuation native_creation_origin_;
-  std::shared_ptr<suitecut::NativeLocatorHandlerAsyncWork> native_creation_handler_receipt_ =
-      suitecut::RetainNativeLocatorHandlerAsync();
   Writer& writer_;
   Engine& engine_;
   const int page_id_;

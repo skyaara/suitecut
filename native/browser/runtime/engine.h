@@ -48,19 +48,6 @@ class Engine {
   // buffered for it.
   bool response_bodies() const { return ResponseBodiesEnabled(); }
   void ContextConsole(int page, Dict info);
-  std::shared_ptr<suitecut::AcceptedInspectorWork> AcceptedInspector() const noexcept;
-  std::shared_ptr<suitecut::AcceptedReaderWork> AcceptedReader() const noexcept;
-  uint64_t RetainLocatorHandler(int page, CefRefPtr<Source> source);
-  void WakeLocatorHandlers();
-  void TickLocatorHandlers();
-  bool LocatorHandlerControl(int id, const std::string& command, Dict message);
-  bool LocatorHandlerAdmission(Dict message, double& deadline) const;
-  void LocatorHandlerChannelClosed();
-  bool TrackLocatorHandlerCommand(int id, int page, uint64_t generation);
-  void ForgetLocatorHandlerCommand(int id);
-  suitecut::NativeWorkOrigin LocatorHandlerCommandOrigin(int id, int page,
-                                                         uint64_t generation) const;
-  bool LocatorHandlerDescendantsReady(uint64_t invocation) const;
   std::string http_user_agent_;
   suitecut::ContextSettingsRegistry& settings();
   suitecut::NativeContextGeolocation& geolocation();
@@ -102,10 +89,6 @@ class Engine {
  private:
   Writer& writer_;
   std::map<std::string, uint64_t> degraded_;
-  std::shared_ptr<suitecut::AcceptedInspectorWork> inspector_work_ =
-      std::make_shared<suitecut::AcceptedInspectorWork>();
-  std::shared_ptr<suitecut::AcceptedReaderWork> reader_work_ =
-      std::make_shared<suitecut::AcceptedReaderWork>();
   int width_, height_, fps_;
   double scale_;
   bool i420_, closing_ = false, deadline_timer_active_ = false;
@@ -116,14 +99,6 @@ class Engine {
   std::set<int> worker_setting_contexts_;
   suitecut::NativeShutdownFence shutdown_fence_;
   std::map<int, CefRefPtr<Source>> sources_;
-  std::map<int, CefRefPtr<Source>> locator_handler_leases_;
-  uint64_t locator_handler_invocation_ = 0;
-  struct LocatorHandlerCommand {
-    suitecut::NativeWorkOrigin origin;
-    int page = 0;
-    uint64_t generation = 0;
-  };
-  std::map<int, LocatorHandlerCommand> locator_handler_commands_;
   CefRefPtr<Source> reader_source_;
   std::shared_ptr<SuiteCutContextControls> contexts_;
   std::shared_ptr<SuiteCutContextWorkers> workers_;

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "locators/locator_handler_async_work.h"
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -136,7 +135,6 @@ class DownloadControls : public std::enable_shared_from_this<DownloadControls> {
     std::shared_ptr<DownloadFiles> files;
     std::shared_ptr<DownloadQuotaLease> quota;
     CefRefPtr<CefDownloadItemCallback> callback;
-    std::map<uint64_t, std::shared_ptr<NativeLocatorHandlerAsyncWork>> handler_cancellations;
   };
   struct Wait {
     int owner = 0;
@@ -144,10 +142,8 @@ class DownloadControls : public std::enable_shared_from_this<DownloadControls> {
     std::string id, action, path, root;
     double deadline = 0;
     Reply reply;
-    NativeWorkContinuation origin;
   };
   struct Copy {
-    NativeLocatorHandlerAsyncWork handler_receipt;
     int owner = 0;
     std::string id;
     double deadline = 0;
