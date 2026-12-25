@@ -125,7 +125,8 @@ int main() {
     Await([&] { return jobs.PhysicalCount() == 0; });
     assert(jobs.Failures() == 1);
   }
-  // Captured native ownership survives logical task completion, and retires before the physical reservation is released.
+  // Captured native ownership survives logical task completion, and retires before the physical
+  // reservation is released.
   std::promise<void> destroying, destroy;
   auto destroy_gate = destroy.get_future().share();
   {

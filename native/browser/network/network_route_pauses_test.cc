@@ -78,7 +78,7 @@ struct Fixture {
   }
   Dict Last(const char* kind) {
     for (auto it = events.rbegin(); it != events.rend(); ++it)
-      if ((*it)->GetString("event") == kind) return (*it)->Copy(false);
+      if ((*it)->GetString("event") == kind) return *it;
     assert(false);
     return nullptr;
   }

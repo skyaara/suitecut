@@ -733,8 +733,6 @@ foreach(unroute_check har_work_receipts context_unroute_waits context_unroute_al
   add_test(NAME native-${unroute_name} COMMAND suitecut-${unroute_name}-test)
 endforeach()
 
-# Requests of detached targets retire; a full response table evicts instead of failing.
-
 # Completed creation really destroys watchdog captures before discharging work.
 suitecut_check(creation-watchdog CXX20 ASSERTS EXCEPTIONS STRICT SOURCES work/creation_watchdog_test.cc)
 set_tests_properties(native-creation-watchdog PROPERTIES TIMEOUT 30)

@@ -144,6 +144,6 @@ int main(int argc, char** argv) {
   }
   assert(
       !operations.Begin(1, std::numeric_limits<double>::max(), std::numeric_limits<double>::max()));
-  std::printf("%u differential framing and %u operation schedules passed (seed 0x41c0ffee)\n", count,
-              count);
+  std::printf("%u differential framing and %u operation schedules passed (seed 0x41c0ffee)\n",
+              count, count);
 }
