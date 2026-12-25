@@ -41,6 +41,9 @@ Agents:
   `staleReference` at once, or follow the element that took its place, as a
   click did. They waited out their whole time. A box the page draws anew when
   it is clicked is no longer reported as not ticked.
+- An empty list of files clears a file input, as documented: `upload` with no
+  files, or `set_input_files({})`. It always failed. The page gets `input` and
+  `change`, which Chromium does not mark as trusted.
 - A `fill` or `select` whose time ran out while the engine was looking for the
   field says that nothing was sent. It was sometimes reported as uncertain.
 - `wait` for a text finds it when the page has it in several elements side by

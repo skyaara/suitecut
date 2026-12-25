@@ -180,7 +180,7 @@
         },
         {
           "path": "checks",
-          "minItems": 38
+          "minItems": 43
         },
         {
           "path": "checks",

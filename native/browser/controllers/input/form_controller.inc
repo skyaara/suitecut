@@ -633,6 +633,26 @@ bool FormFileCurrent(int id, uint64_t generation) {
   }
   return true;
 }
+// Chromium takes an empty DOM.setFileInputFiles for a cancelled chooser and
+// leaves the input as it was, so an empty list goes through the input's value.
+void FormClearFiles(int id, uint64_t generation, Dict config, const std::string& key) {
+  auto params = CefDictionaryValue::Create();
+  params->SetString("objectId", config->GetString("formNode"));
+  params->SetString("functionDeclaration", kSuiteCutClearFiles);
+  params->SetBool("returnByValue", true);
+  context_retries_.erase(id);
+  FormFileMutation(id, generation, "Runtime.callFunctionOn", params,
+                   [this, id, config, key](bool ok, const std::string& json) {
+                     auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
+                     auto result = parsed ? parsed->GetDictionary() : nullptr;
+                     if (!ok || !result || result->HasKey("exceptionDetails")) {
+                       FormError(id, "setInputFiles", result);
+                       return;
+                     }
+                     upload_store_.Replace(key, FrameId(config), 0, nullptr);
+                     Complete(id, true);
+                   });
+}
 void FormUpload(int id, uint64_t generation, Dict config) {
   if (!operations_.IsCurrent(id, generation)) return;
   if (config->HasKey("uploadToken")) {
@@ -642,10 +662,6 @@ void FormUpload(int id, uint64_t generation, Dict config) {
   if (config->GetList("files")->GetSize() == 1 &&
       config->GetList("files")->GetDictionary(0)->GetBool("directory")) {
     FormUploadFolder(id, generation, config);
-    return;
-  }
-  if (config->GetList("files")->GetSize() == 0) {
-    FormNativeSelection(id, generation, config, false);
     return;
   }
   auto describe = CefDictionaryValue::Create();
@@ -694,6 +710,10 @@ void FormUpload(int id, uint64_t generation, Dict config) {
                }
              } catch (const std::exception& error) {
                Complete(id, false, error.what());
+               return;
+             }
+             if (paths->GetSize() == 0) {
+               FormClearFiles(id, generation, config, key);
                return;
              }
              form_uploads_[id] = staged;

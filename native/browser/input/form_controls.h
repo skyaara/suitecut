@@ -65,6 +65,16 @@ inline constexpr const char* kSuiteCutSelectOptions = R"JS((nodes,choices,force)
   return {ready:true,values:Array.from(e.selectedOptions,option=>option.value)};
 })JS";
 
+// Runs on the file input. The events are what a person's choice sends, except
+// that Chromium does not mark them trusted. An empty input sends none.
+inline constexpr const char* kSuiteCutClearFiles = R"JS(function(){
+  const had=this.files.length>0;
+  this.value='';
+  if(!had)return;
+  this.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+  this.dispatchEvent(new Event('change',{bubbles:true}));
+})JS";
+
 inline std::string SuiteCutSelectScript() {
   std::string result = kSuiteCutSelectOptions;
   result.replace(result.find("INSPECT"), 7, kSuiteCutFormInspect);
