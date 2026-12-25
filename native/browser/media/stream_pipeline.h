@@ -103,5 +103,9 @@ class StreamPipeline {
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };
+// Takes the destination's stream key and credentials out of text that leaves
+// the engine: FFmpeg names the address it was given in its errors. The host and
+// the application stay, so a failure still says where it happened.
+std::string HideStreamSecrets(std::string text, const std::string& destination);
 void ValidateStreamPipelineOptions(const StreamPipelineOptions& options);
 }  // namespace suitecut
