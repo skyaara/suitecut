@@ -87,4 +87,4 @@ complete corresponding source and applicable third-party notices before public
 redistribution; provider links alone are not a substitute. The manifest records
 this publication hold. Stock CEF playback capabilities are unchanged by bundling
 FFmpeg: FFmpeg's H.264/AAC support does not enable those codecs inside CEF.
-The separately pending custom CEF patches/codec-enabled build are not included.
+No CEF patches and no codec-enabled CEF build are included.

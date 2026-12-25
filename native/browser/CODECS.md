@@ -23,9 +23,9 @@ proprietary_codecs = true
 ffmpeg_branding = "Chrome"
 ```
 
-The profile retains software VP8/VP9, AV1 and common audio paths, and includes HLS/MPEG2TS parsers. Native HLS behavior still needs separate playback acceptance. It does not force platform-only codec flags. It is independent of the experimental vendor-fix bundle under [`cef-patches/`](cef-patches/README.md); those patches are not applied.
+The profile retains software VP8/VP9, AV1 and common audio paths, and includes HLS/MPEG2TS parsers. Native HLS behavior still needs separate playback acceptance. It does not force platform-only codec flags.
 
-A source build follows the CEF build recipe in `cef-patches/README.md` and needs a conservative **500 GiB free disk / 64 GiB RAM** host; this is a provisioning policy, not a measured minimum. Any resulting SDK must be checked against the version pin (CMake enforces it) and tested with real playback before use.
+A source build uses CEF's own `automate-git.py` at the revision [`cef-codecs.json`](cef-codecs.json) pins, with its GN options in `GN_DEFINES`, then `cef/tools/make_distrib.py --ninja-build --x64-build --minimal`. It needs a conservative **500 GiB free disk / 64 GiB RAM** host; this is a provisioning policy, not a measured minimum. Any resulting SDK must be checked against the version pin (CMake enforces it) and tested with real playback before use.
 
 ## macOS arm64: third-party CEF 156.0.30 prebuilt
 

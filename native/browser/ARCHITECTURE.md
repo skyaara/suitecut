@@ -134,8 +134,3 @@ CI builds the engine and runs its CTest checks, except those labelled
 `local-only`, and one real-browser regression case
 ([CI and releases](../../docs/ci.md)). This layout does not change the fixed
 macOS signing policy.
-
-Sealed, unapplied candidates under `cef-patches/` retain their historical base
-paths and hashes. This split does not activate or rebase those candidates.
-Rebase and requalify a candidate against the current controller paths before
-enabling a custom CEF feature.

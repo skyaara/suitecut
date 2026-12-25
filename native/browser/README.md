@@ -218,8 +218,8 @@ Default native builds leave component-check executables out of `all`. Explicit
 check targets still work; `-DSUITECUT_BUILD_BROWSER_CHECKS=ON` includes them in
 the default build.
 
-Custom-library candidates stay [isolated](cef-patches/README.md); ordinary builds do not apply or activate them. Backend-dependent features are enabled only when the actual protocol contract is present; see
-`docs/internals/cef-issues/README.md`. The stock library remains unchanged.
+The engine uses stock CEF, without patches. What it lacks because of that, and what
+was reported upstream, is in `docs/internals/cef-issues/README.md`.
 
 ## macOS geolocation fallback
 

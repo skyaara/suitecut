@@ -1,8 +1,8 @@
 # Native limits
 
 suitecut does not impose its own size, count, byte, concurrency or retention
-limits in `native/browser`, `native/shared`, the standalone C/C++ SDK
-(`native/client`) or its experimental Chromium/CEF patches (`cef-patches/`).
+limits in `native/browser`, `native/shared` or the standalone C/C++ SDK
+(`native/client`).
 This includes limits that only copied a Chromium number (192 MiB DevTools bodies, 1,000 frames per
 page): Chromium, Blink, V8, CEF, FFmpeg and VideoToolbox now enforce their own
 limits and return their own errors.

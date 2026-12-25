@@ -51,10 +51,6 @@ Behavior of individual engine features.
 | [Native debugger collected-script cache](features/native-debugger-script-cache.md) | The collected-script source cache, now left to V8's own policy                 |
 | [Native HAR metadata](features/native-har-metadata.md)                             | HAR `postData` params, compression, cookies and other recorded metadata        |
 
-Notes on the engine's patches to CEF and Chromium (WebSocket routing,
-original-widget input receipts and others) are in
-[`native/browser/cef-patches`](../native/browser/cef-patches/README.md).
-
 ## Internals
 
 [Engineering notes](internals/README.md): design contracts, verification records,

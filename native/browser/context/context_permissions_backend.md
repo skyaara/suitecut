@@ -23,10 +23,7 @@ invalid requesting origins, and pages/contexts already irreversibly closing.
 Wildcard grants apply only to actual HTTP(S) requesting origins. An inherited
 about:blank frame can still use the real HTTP(S) origin reported by CEF.
 
-A separate pinned source repair is in
-`cef-patches/chromium156-separate-midi-permissions.md`. It covers the underlying
-registry, Blink descriptor and ordinary MIDI transport authority. It does
-not activate ordinary MIDI in the stock binary. Client certificate key import
+Client certificate key import
 remains outside public CEF's context-local API: `OnSelectClientCertificate` can
 select only an existing Chromium-owned certificate; it cannot import a supplied
 PEM/PFX/private key into an isolated request context. No certificate success is

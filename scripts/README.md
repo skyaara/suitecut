@@ -12,7 +12,7 @@ CEF executable or local toolchains, and none publish anything.
 | `sign-native-macos.py`, `native_macos_signing.py`             | Sign macOS bundles with the shared signing policy                    |
 | `verify-native-macos-recording.py`                            | Measure encoded frames and audio from a native runtime's recording   |
 | `run-cef-regressions.py`                                      | Compatibility entry point for `tests/cef`                            |
-| `verify-cef-upstream.py`, `check-cef-fix-bundle.py`           | Run CEF's own parser and string tests; check CEF patch bundles       |
+| `verify-cef-upstream.py`                                      | Run CEF's own parser and string tests                                |
 | `fuzz-native-control.py`                                      | Fuzz the native session IPC with a supplied test engine              |
 
 Scripts stay in one flat directory because several locate the repository root
