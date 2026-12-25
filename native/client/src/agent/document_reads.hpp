@@ -67,9 +67,19 @@ inline Json evaluate_script(const Page& page, const std::string& expression) {
     return evaluate_in_current_document(page, expression, script_never_ran);
   } catch (const std::exception& error) {
     if (script_never_ran(error) || !document_replaced(error)) throw;
-    throw std::runtime_error(std::string(error.what()) +
-                             "; the page navigated while the script ran, so it may have partly run "
-                             "and was not run again");
+    const auto told = std::string(error.what()) +
+                      "; the page navigated while the script ran, so it may have partly run "
+                      "and was not run again";
+    // The same failure with more said: what the engine told the program about it stays.
+    if (const auto* command = dynamic_cast<const CommandError*>(&error)) {
+      CommandError again(told);
+      again.code = command->code;
+      again.waiting_for = command->waiting_for;
+      again.timed_out = command->timed_out;
+      again.not_sent = command->not_sent;
+      throw again;
+    }
+    throw std::runtime_error(told);
   }
 }
 

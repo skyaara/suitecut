@@ -333,6 +333,9 @@ class Host {
 
   OwnerAgent& AgentOf(const std::string& owner);
   Json Run(OwnerAgent& agent, const std::string& name, const Json& arguments);
+  // A tabs step of |owner|'s act sequence, with the owner's call lock held:
+  // what it may do here in place of the pages tool agents don't have.
+  Json StepTabs(const std::string& owner, OwnerAgent& agent, const Json& request, bool check_only);
   // Runs one agent call (a tool, or a script of them) on |page|.
   void AgentCall(OwnerAgent& agent, int page, const std::string& tool, const Json& arguments,
                  Claim claim, std::uint64_t held, const std::set<std::string>* allowed,

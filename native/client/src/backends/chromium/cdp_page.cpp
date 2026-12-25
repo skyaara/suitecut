@@ -727,19 +727,30 @@ Json download_command(CdpRuntime& runtime, CdpPage& page, const Json& fields, De
           std::filesystem::equivalent(canonical_source, destination))
         return Json{{"path", destination.string()}};
       // Copy in bounded chunks so cancellation/deadline stops file work promptly.
+      // The source is opened first: a download that cannot be read leaves the destination as
+      // it was.
       std::ifstream input(canonical_source, std::ios::binary);
+      if (!input) throw std::runtime_error("Cannot open download source or destination");
       std::ofstream output(destination, std::ios::binary | std::ios::trunc);
-      if (!input || !output) throw std::runtime_error("Cannot open download source or destination");
-      char buffer[65536];
-      while (input) {
-        check_deadline(deadline);
-        input.read(buffer, sizeof buffer);
-        output.write(buffer, input.gcount());
-        if (!output) throw std::runtime_error("Cannot write download destination");
+      if (!output) throw std::runtime_error("Cannot open download source or destination");
+      try {
+        char buffer[65536];
+        while (input) {
+          check_deadline(deadline);
+          input.read(buffer, sizeof buffer);
+          output.write(buffer, input.gcount());
+          if (!output) throw std::runtime_error("Cannot write download destination");
+        }
+        if (!input.eof()) throw std::runtime_error("Cannot read completed download");
+        output.close();
+        if (!output) throw std::runtime_error("Cannot finish download destination");
+      } catch (...) {
+        // Part of the file is not the download: nothing is left where it was going.
+        output.close();
+        std::error_code ignored;
+        std::filesystem::remove(destination, ignored);
+        throw;
       }
-      if (!input.eof()) throw std::runtime_error("Cannot read completed download");
-      output.close();
-      if (!output) throw std::runtime_error("Cannot finish download destination");
       return Json{{"path", destination.string()}};
     }
     pause(deadline);

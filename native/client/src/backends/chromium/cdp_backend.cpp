@@ -104,15 +104,8 @@ Json context_params(const std::string& context) {
   return context.empty() ? Json(Json::object{}) : Json{{"browserContextId", context}};
 }
 bool cdp_error_is(const std::exception& error, int code, const std::string& message) {
-  const std::string text = error.what();
-  constexpr std::string_view prefix = "CDP error: ";
-  if (!text.starts_with(prefix)) return false;
-  try {
-    const auto detail = Json::parse(std::string_view(text).substr(prefix.size()));
-    return detail.at("code").as_int() == code && detail.at("message").as_string() == message;
-  } catch (...) {
-    return false;
-  }
+  const auto* answered = dynamic_cast<const ProtocolError*>(&error);
+  return answered && answered->is(code) && answered->message() == message;
 }
 }  // namespace
 
@@ -901,7 +894,11 @@ struct CdpBackend::Impl {
           runtime.wire->call(internal->method, std::move(internal->params), internal->session,
                              Clock::now() + std::chrono::seconds{5});
         } catch (const std::exception& error) {
-          fail_terminal(std::string("Automatic network continuation failed: ") + error.what());
+          // The page or frame a paused request belonged to can be gone by now, and the browser
+          // then refuses the follow-up or never answers it. That ends the one request. Only a
+          // connection that has ended fails everything else with it.
+          if (runtime.wire->closed())
+            fail_terminal(std::string("Automatic network continuation failed: ") + error.what());
         }
         continue;
       }

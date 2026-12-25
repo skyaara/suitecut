@@ -847,7 +847,7 @@ struct CdpConnection::Impl {
   std::size_t event_bytes = 0;
   std::uint64_t commands = 0, responses = 0, dropped_events = 0;
   int next_id = 0;
-  bool closing = false, finished = false, started = false;
+  bool closing = false, started = false;
   const bool attached;
   std::function<bool(const Json&)> event_handler;
   std::exception_ptr terminal;
@@ -972,7 +972,7 @@ struct CdpConnection::Impl {
                                                             : std::string{})
                                  : error.dump();
         it->second.result.set_exception(
-            std::make_exception_ptr(failure("Browser protocol error: " + message)));
+            std::make_exception_ptr(ProtocolError("Browser protocol error: " + message, error)));
       } else if (value.contains("result"))
         it->second.result.set_value(std::move(value.at("result")));
       else
@@ -1526,7 +1526,6 @@ struct CdpConnection::Impl {
     close_fd(error_output);
     {
       std::lock_guard lock(mutex);
-      finished = true;
       begin_close_locked(false);
       changed.notify_all();
     }
@@ -1652,6 +1651,11 @@ std::optional<Json> CdpConnection::poll(std::chrono::milliseconds timeout) {
   if (state.terminal) std::rethrow_exception(state.terminal);
   return std::nullopt;
 }
+bool CdpConnection::closed() const {
+  const auto& state = *impl_;
+  std::lock_guard lock(state.mutex);
+  return state.closing || state.terminal;
+}
 ClientStats CdpConnection::stats() const {
   const auto& state = *impl_;
   std::lock_guard lock(state.mutex);
@@ -1684,7 +1688,14 @@ void CdpConnection::close() {
   std::lock_guard close_lock(state.close_mutex);
   {
     std::lock_guard lock(state.mutex);
-    state.begin_close_locked(true);
+    try {
+      state.begin_close_locked(true);
+    } catch (...) {
+      // The closing message could not be made. The connection is marked closing by then, and
+      // it closes without the message: leaving here would destroy the I/O thread unjoined.
+      state.changed.notify_all();
+      state.wake();
+    }
   }
 #ifndef _WIN32
   if (state.io.joinable())

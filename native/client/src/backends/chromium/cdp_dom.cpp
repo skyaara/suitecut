@@ -24,15 +24,9 @@ void pause(Deadline deadline) {
       std::min(deadline, std::chrono::steady_clock::now() + std::chrono::milliseconds(20)));
 }
 bool missing_context(const std::exception& error) {
-  const std::string message = error.what(), prefix = "CDP error: ";
-  if (!message.starts_with(prefix)) return false;
-  try {
-    const auto detail = Json::parse(message.substr(prefix.size()));
-    return detail.at("code") == Json(-32000) &&
-           detail.at("message") == Json("Cannot find context with specified id");
-  } catch (...) {
-    return false;
-  }
+  const auto* answered = dynamic_cast<const ProtocolError*>(&error);
+  return answered && answered->is(-32000) &&
+         answered->message() == "Cannot find context with specified id";
 }
 void reset_world(CdpPage& page) {
   page.isolated_context = 0;
@@ -40,14 +34,13 @@ void reset_world(CdpPage& page) {
   page.isolated_frame.clear();
 }
 struct ScopedModifiers {
-  CdpRuntime& rt;
   CdpPage& page;
   CdpFrameScope& scope;
   Deadline deadline;
   std::vector<std::string> added;
-  ScopedModifiers(CdpRuntime& runtime, CdpPage& target, CdpFrameScope& frame, const Json& request,
-                  Deadline limit, bool pointer)
-      : rt(runtime), page(target), scope(frame), deadline(limit) {
+  ScopedModifiers(CdpPage& target, CdpFrameScope& frame, const Json& request, Deadline limit,
+                  bool pointer)
+      : page(target), scope(frame), deadline(limit) {
     if (!pointer || !request.contains("modifiers")) return;
     if (!request.at("modifiers").is_array())
       throw std::runtime_error("Native pointer modifiers must be an array");
@@ -475,7 +468,7 @@ Json drag(CdpRuntime& rt, CdpPage& page, CdpFrameScope& source_scope, const Json
 }  // namespace
 std::unique_ptr<CdpFrameScope> cdp_resolve_frame(CdpRuntime& rt, CdpPage& page, const Json& request,
                                                  Deadline deadline) {
-  auto scope = std::make_unique<CdpFrameScope>(rt, page, deadline);
+  auto scope = std::make_unique<CdpFrameScope>(rt, page);
   if (request.contains("frame") && !request.at("frame").is_null())
     scope->enter_frame(request.at("frame").as_string(), deadline);
   if (request.contains("framePath")) {
@@ -537,7 +530,7 @@ Json cdp_dom_command(CdpRuntime& rt, CdpPage& page, const Json& request, Deadlin
       action != "focus" && action != "scrollIntoViewIfNeeded" && action != "inputValue" &&
       action != "selectOption")
     throw std::runtime_error("Unsupported native Chrome DOM action: " + action);
-  ScopedModifiers modifiers(rt, page, *frame_scope, request, deadline, pointer);
+  ScopedModifiers modifiers(page, *frame_scope, request, deadline, pointer);
   std::string last_reason = "element to be ready";
   for (;;) {
     if (std::chrono::steady_clock::now() >= deadline) {

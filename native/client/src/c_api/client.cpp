@@ -62,9 +62,19 @@ sc_status boundary(sc_error* error, Fn fn) noexcept {
 void check_client(sc_client* client) {
   if (!client) throw std::invalid_argument("Client is null");
 }
-std::string command(const char* json, size_t size) {
+// A command that is not one is the caller's argument, not a failure of the browser.
+suitecut::Json command(const char* json, size_t size) {
   if (!json || !size) throw std::invalid_argument("Command is null or empty");
-  return std::string(json, size);
+  suitecut::Json parsed;
+  try {
+    parsed = suitecut::Json::parse(std::string_view(json, size));
+  } catch (const std::exception& e) {
+    throw std::invalid_argument(std::string("Command is not valid JSON: ") + e.what());
+  }
+  if (!parsed.is_object() || !parsed.contains("command") || !parsed.at("command").is_string() ||
+      parsed.at("command").as_string().empty())
+    throw std::invalid_argument("Native command must be a JSON object with command");
+  return parsed;
 }
 }  // namespace
 extern "C" {
@@ -107,9 +117,19 @@ static sc_status launch_client(const sc_launch_options* options, sc_client** out
         config.tls_client_certificate = connection->tls_client_certificate;
       if (connection->tls_client_key) config.tls_client_key = connection->tls_client_key;
       if (connection->headers_json) {
-        const auto headers = suitecut::Json::parse(connection->headers_json);
-        for (const auto& [key, value] : headers.as_object())
+        suitecut::Json headers;
+        try {
+          headers = suitecut::Json::parse(connection->headers_json);
+        } catch (const std::exception& e) {
+          throw std::invalid_argument(std::string("headers_json is not valid JSON: ") + e.what());
+        }
+        if (!headers.is_object())
+          throw std::invalid_argument("headers_json must be an object of strings");
+        for (const auto& [key, value] : headers.as_object()) {
+          if (!value.is_string())
+            throw std::invalid_argument("headers_json must be an object of strings");
           config.connect_headers.emplace(key, value.as_string());
+        }
       }
     }
     if (options->profile) config.profile = options->profile;
@@ -210,7 +230,7 @@ sc_status sc_client_submit(sc_client* client, const char* json, size_t size, uin
     // Allocate the public handle before accepting any remote work.
     auto handle = std::make_unique<sc_request>(client->transport, suitecut::Request{});
     handle->request =
-        client->transport->submit(command(json, size), std::chrono::milliseconds(timeout));
+        client->transport->submit_json(command(json, size), std::chrono::milliseconds(timeout));
     *out = handle.release();
   });
 }
@@ -222,7 +242,7 @@ sc_status sc_client_call(sc_client* client, const char* json, size_t size, uint3
     if (!out) throw std::invalid_argument("Packet output is null");
     auto packet = std::make_unique<sc_packet>();
     packet->packet =
-        client->transport->call(command(json, size), std::chrono::milliseconds(timeout));
+        client->transport->call_json(command(json, size), std::chrono::milliseconds(timeout));
     *out = packet.release();
   });
 }

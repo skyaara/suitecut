@@ -225,7 +225,9 @@ least 1); mouse `event:doubleclick` is also supported.
 
 A sequence of `act` can also read: `{"action":"get","kind":"value","ref"}`,
 `{"action":"read",...}` and `{"action":"tabs","do":"switch","pageId"}` answer in
-that step's result what the `get`, `read` and `pages` tools do. A step that opens a
+that step's result what the `get`, `read` and `pages` tools do. In a shared session a
+`tabs` step only lists the owner's tabs and switches among them, since the session
+opens and closes tabs itself. A step that opens a
 dialog ends the sequence, unless the next step is the `dialog` action that answers
 it.
 
@@ -1215,9 +1217,9 @@ also default to no limit.
 Completed futures and packets belong to the application; retaining an arbitrary
 number of completed results also retains their buffers. Caller-set queue limits
 do not cap application-owned results. JSON preserves exact signed 64-bit integers and
-uses finite doubles for larger numeric values. It requires valid Unicode scalar
-strings; use raw packet payloads if you need to preserve serialized lone UTF-16
-surrogates from JavaScript.
+uses finite doubles for larger numeric values. Its strings are Unicode scalar
+values: a lone UTF-16 surrogate that a page's string carries is read as U+FFFD.
+Use raw packet payloads if you need to preserve lone surrogates from JavaScript.
 
 C++ objects use RAII. C callers must destroy returned packets and request handles
 with their matching functions. Those objects may outlive the client handle;

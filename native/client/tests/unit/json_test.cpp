@@ -65,6 +65,21 @@ int main() {
           "Unicode escape decoding failed");
     check(Json::parse(Json(unicode).dump()).as_string() == unicode,
           "Unicode string roundtrip failed");
+    // Half of a surrogate pair, as a browser writes a JavaScript string that holds one: it reads
+    // as U+FFFD and what follows it is read as itself.
+    const std::string lost = "\xef\xbf\xbd";
+    for (const auto& [text, read] : std::vector<std::pair<std::string, std::string>>{
+             {R"("\ud800")", lost},
+             {R"("\udc00")", lost},
+             {R"("a\ud800x")", "a" + lost + "x"},
+             {R"("\ud800\u0041")", lost + "A"},
+             {R"("\ud800\n")", lost + "\n"},
+             {R"("\ud800\ud800\udc00")", lost + "\xf0\x90\x80\x80"},
+             {R"("\udc00\ud800")", lost + lost}}) {
+      const auto value = Json::parse(text);
+      check(value.as_string() == read, "A lone surrogate escape was not read as U+FFFD");
+      check(Json::parse(value.dump()) == value, "A replaced surrogate did not roundtrip");
+    }
     std::string controls;
     for (int i = 0; i < 32; ++i) controls += static_cast<char>(i);
     check(Json::parse(Json(controls).dump()).as_string() == controls, "Control quoting failed");
@@ -101,10 +116,7 @@ int main() {
                             "\"\\x20\"",
                             "\"\\u123\"",
                             "\"\\uZZZZ\"",
-                            "\"\\ud800\"",
-                            "\"\\udc00\"",
-                            "\"\\ud800x\"",
-                            "\"\\ud800\\u0041\"",
+                            "\"\\ud800\\u12\"",
                             "\"line\nfeed\""})
       rejects([&] { (void)Json::parse(text); });
     for (const std::string& invalid :

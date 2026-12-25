@@ -13,6 +13,7 @@
 #include "suitecut/agent_tools.hpp"
 
 #include <iostream>
+#include <limits>
 
 #ifndef SUITECUT_SESSION_VERSION
 #define SUITECUT_SESSION_VERSION "0.0.0"
@@ -98,17 +99,21 @@ int main(int argc, char** argv) {
       else if (argument == "--profile")
         host.launch.profile = value();
       else if (argument == "--scale") {
-        host.view_scale = static_cast<int>(Json::parse(value()).as_int());
-        if (host.view_scale != 1 && host.view_scale != 2)
-          throw std::invalid_argument("--scale is 1 or 2");
+        // The number is checked as it was given: narrowed first, 4294967297 would pass as 1.
+        const auto scale = Json::parse(value()).as_int();
+        if (scale != 1 && scale != 2) throw std::invalid_argument("--scale is 1 or 2");
+        host.view_scale = static_cast<int>(scale);
       }
       else if (argument == "--view-fps") {
-        host.view_fps = static_cast<int>(Json::parse(value()).as_int());
-        if (host.view_fps < 1 || host.view_fps > 240)
-          throw std::invalid_argument("--view-fps is 1 to 240");
-      } else if (argument == "--idle-ms")
-        session.idle_ms = static_cast<int>(Json::parse(value()).as_int());
-      else if (argument == "--tools")
+        const auto fps = Json::parse(value()).as_int();
+        if (fps < 1 || fps > 240) throw std::invalid_argument("--view-fps is 1 to 240");
+        host.view_fps = static_cast<int>(fps);
+      } else if (argument == "--idle-ms") {
+        const auto idle = Json::parse(value()).as_int();
+        if (idle < std::numeric_limits<int>::min() || idle > std::numeric_limits<int>::max())
+          throw std::invalid_argument("--idle-ms is out of range");
+        session.idle_ms = static_cast<int>(idle);
+      } else if (argument == "--tools")
         host.tools = value();
       else if (argument == "--code")
         host.code = on_off(value(), argument);

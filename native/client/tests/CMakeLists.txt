@@ -33,6 +33,7 @@ set(client_unit_sources
   unit/cdp_browser_events_test.cpp
   unit/code_mode_test.cpp
   unit/control_cli_test.cpp
+  unit/control_name_test.cpp
   unit/credentials_test.cpp
   unit/decoder_test.cpp
   unit/fuzz_agent_observation_test.cpp

@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <climits>
 #include <filesystem>
+#include <limits>
 #include <system_error>
 
 namespace suitecut::session {
@@ -237,6 +238,9 @@ Host::OwnerAgent& Host::AgentOf(const std::string& owner) {
     // The navigate tool opens what tabs.open does.
     slot->driver->set_url_schemes(options_.schemes);
     slot->simple = std::make_unique<SimpleAgent>(*slot->driver);
+    slot->simple->set_tabs([this, owner, agent = slot.get()](const Json& request, bool check_only) {
+      return StepTabs(owner, *agent, request, check_only);
+    });
     slot->code = std::make_unique<CodeRunner>(*browser_);
   }
   return *slot;
@@ -412,6 +416,61 @@ Json Host::Run(OwnerAgent& agent, const std::string& name, const Json& arguments
         prepared[key] = agent.simple->target_ref(target.at("value").as_string());
     }
   return agent.driver->call(name, prepared);
+}
+
+Json Host::StepTabs(const std::string& owner, OwnerAgent& agent, const Json& request,
+                    bool check_only) {
+  // The pages tool is kept from agents because tabs are the session's: it
+  // opens them in the owner's profile, counts them and tells the hosts. A
+  // step reaches that tool from inside a call, after the call's own page was
+  // checked, so it gets only what needs no more than that check: the owner's
+  // tabs listed, and one of them shown under the rules a call's page is held to.
+  const auto action = request.contains("action") && request.at("action").is_string()
+                          ? request.at("action").as_string()
+                          : std::string("list");
+  if (action != "list" && action != "switch")
+    throw Refused("forbidden",
+                  "In a shared session a tabs step lists the owner's tabs or "
+                  "switches to one; the session opens and closes them "
+                  "(tabs.open, tabs.close)");
+  // A popup an earlier step opened is the owner's as soon as the engine has
+  // said so; the driver takes its handle here as it would before a call.
+  if (!check_only) SyncPages(owner, agent);
+  if (action == "list") {
+    if (check_only) return Json{};
+    // Asked without an action, the driver lists the pages it holds and asks
+    // the browser for none: the default profile's tabs are every owner's.
+    // It also holds the worker's own first page, which is nobody's tab.
+    auto listed = agent.driver->call("pages");
+    Json::array own;
+    std::lock_guard lock(state_);
+    for (auto& row : listed.at("pages").as_array()) {
+      const auto found = tabs_.find(static_cast<int>(row.at("pageId").as_int()));
+      if (found != tabs_.end() && found->second.owner == owner) own.push_back(std::move(row));
+    }
+    listed["pages"] = std::move(own);
+    return listed;
+  }
+  if (!request.contains("pageId") || !request.at("pageId").is_integer() ||
+      request.at("pageId").as_int() < 1 ||
+      request.at("pageId").as_int() > std::numeric_limits<int>::max())
+    throw Refused("invalid_request", "A tabs switch names its pageId");
+  if (check_only) return Json{};
+  const int page = static_cast<int>(request.at("pageId").as_int());
+  {
+    std::lock_guard lock(state_);
+    auto& tab = Owned(owner, page);
+    if (tab.control == Control::human)
+      throw Refused("human_in_control",
+                    "The person is using this tab. Wait until they hand it back, or ask them.");
+    if (tab.control == Control::unclaimed) {
+      tab.control = Control::agent;
+      ++tab.generation;
+      Changed();
+      EmitTab(page, tab);
+    }
+  }
+  return agent.driver->call("pages", Json{{"action", "switch"}, {"pageId", page}});
 }
 
 std::string Host::CheckedUrl(const Json& value) const {
@@ -1519,11 +1578,8 @@ std::string Host::Title(int page) {
                     {"params", Json{{"expression", "document.title"}, {"returnByValue", true}}}},
                std::chrono::milliseconds(800));
     if (reply.contains("result") && reply.at("result").contains("value") &&
-        reply.at("result").at("value").is_string()) {
-      auto title = reply.at("result").at("value").as_string();
-      if (title.size() > 512) title.resize(512);
-      return title;
-    }
+        reply.at("result").at("value").is_string())
+      return reply.at("result").at("value").as_string();
   } catch (...) {
   }
   return "";

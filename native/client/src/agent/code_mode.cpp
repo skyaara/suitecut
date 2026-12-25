@@ -355,7 +355,12 @@ Json CodeRunner::run(const Json& arguments, const Call& call) {
   }
   if (!call) throw std::invalid_argument("Code mode requires a way to call tools");
   const auto start = Clock::now();
-  const auto deadline = start + std::chrono::milliseconds(budget);
+  // A budget longer than the clock can count ends at the clock's last moment: adding it to now
+  // would overflow.
+  const auto room =
+      std::chrono::duration_cast<std::chrono::milliseconds>(Clock::time_point::max() - start);
+  const auto deadline =
+      budget >= room.count() ? Clock::time_point::max() : start + std::chrono::milliseconds(budget);
   const auto remaining = [&] { return std::chrono::ceil<Timeout>(deadline - Clock::now()); };
   std::int64_t calls = 0;
   const auto reply = [&](bool ok, Json logs) {
@@ -435,8 +440,8 @@ Json CodeRunner::run(const Json& arguments, const Call& call) {
     try {
       event = Json::parse(next->as_string());
     } catch (const std::exception& error) {
-      // Text this client's JSON refuses, such as half of a surrogate pair. The
-      // script is left waiting for an answer that cannot be given: end it.
+      // Text this client's JSON refuses. The script is left waiting for an
+      // answer that cannot be given: end it.
       reset();
       throw std::runtime_error(std::string("The code passed text that is not valid JSON: ") +
                                error.what());

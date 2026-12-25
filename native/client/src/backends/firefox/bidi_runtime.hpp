@@ -29,6 +29,5 @@ struct BidiRuntime {
   Json evaluate(BidiPage&, const std::string&, Deadline, bool isolated = false);
   Json value(BidiPage&, const std::string&, Deadline, bool isolated = false);
 };
-Json bidi_dom_command(BidiRuntime&, BidiPage&, const Json&, Deadline);
 Json bidi_input_command(BidiRuntime&, BidiPage&, const Json&, Deadline);
 }  // namespace suitecut::detail

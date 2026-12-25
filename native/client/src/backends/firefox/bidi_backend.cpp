@@ -107,7 +107,7 @@ bool flag(const Json& j, const char* key, bool fallback = false) {
 }
 void duration(std::chrono::milliseconds timeout, bool zero = false) {
   if (timeout.count() < (zero ? 0 : 1) || timeout > std::chrono::hours(24))
-    throw std::invalid_argument("BiDi timeout must be positive and at most24 hours");
+    throw std::invalid_argument("BiDi timeout must be positive and at most 24 hours");
 }
 int integer(const Json& j, const char* key, int fallback = 0) {
   if (!j.contains(key)) return fallback;
@@ -391,7 +391,7 @@ Json bidi_input_command(BidiRuntime& runtime, BidiPage& page, const Json& fields
     throw std::invalid_argument("Unsupported BiDi input kind");
   const auto delay = fields.contains("delay") ? fields.at("delay").as_int() : 0;
   if (delay < 0 || delay > 120000)
-    throw std::invalid_argument("BiDi input delay must be0..120000ms");
+    throw std::invalid_argument("BiDi input delay must be 0..120000 ms");
   try {
     // Chunk Unicode actions to bound protocol frames independently of input.
     for (std::size_t start = 0; start < steps.size(); start += 256) {
@@ -605,7 +605,12 @@ struct BidiBackend::Impl {
     std::lock_guard lock(mutex);
     if (closing || !terminal_error.empty()) return;
     int page = 0;
-    const auto context = text(params, "context");
+    auto context = text(params, "context");
+    // A log entry names its page in its source, not beside it.
+    if (method == "log.entryAdded" && params.contains("source") &&
+        params.at("source").is_object() && params.at("source").contains("context") &&
+        params.at("source").at("context").is_string())
+      context = params.at("source").at("context").as_string();
     if (method == "browsingContext.contextCreated") {
       if (params.contains("parent") && params.at("parent").is_string()) {
         parents[context] = params.at("parent").as_string();
@@ -1092,7 +1097,7 @@ struct BidiBackend::Impl {
           if (fields.contains("body")) fields.at("body").as_string();
           if (fields.contains("status") &&
               (fields.at("status").as_int() < 100 || fields.at("status").as_int() > 599))
-            throw std::invalid_argument("Firefox mock status must be100..599");
+            throw std::invalid_argument("Firefox mock status must be 100..599");
           const auto pattern = fields.at("pattern").as_string(),
                      behavior = fields.at("behavior").as_string();
           if (pattern.empty() ||
@@ -1215,6 +1220,10 @@ struct BidiBackend::Impl {
           runtime.wire->call(internal->method, internal->params, "",
                              Clock::now() + std::chrono::seconds{5});
         } catch (const std::exception& error) {
+          // The page or frame a paused request belonged to can be gone by now, and Firefox then
+          // refuses the follow-up or never answers it. That ends the one request. Only a
+          // connection that has ended fails everything else with it.
+          if (!runtime.wire->closed()) continue;
           std::lock_guard lock(mutex);
           if (!closing) {
             terminal_error = "Firefox automatic " + internal->method + " failed: " + error.what();

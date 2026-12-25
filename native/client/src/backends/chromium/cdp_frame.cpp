@@ -52,7 +52,6 @@ Json result_value(const Json& result) {
 struct CdpFrameScope::Impl {
   CdpRuntime& rt;
   CdpPage& page;
-  Deadline deadline;
   std::string original_session, original_frame, original_loader, original_isolated_frame;
   int original_context;
   struct Ancestor {
@@ -60,33 +59,25 @@ struct CdpFrameScope::Impl {
     std::string owner;
   };
   std::vector<Ancestor> ancestors;
-  Impl(CdpRuntime& runtime, CdpPage& target, Deadline limit)
+  Impl(CdpRuntime& runtime, CdpPage& target)
       : rt(runtime),
         page(target),
-        deadline(limit),
         original_session(target.session),
         original_frame(target.frame_id),
         original_loader(target.isolated_loader),
         original_isolated_frame(target.isolated_frame),
         original_context(target.isolated_context) {}
   static bool transition(const std::exception& error) {
-    const std::string message = error.what(), prefix = "CDP error: ";
-    if (message == "Targeted Chromium frame is detached") return true;
-    if (!message.starts_with(prefix)) return false;
-    try {
-      const auto detail = Json::parse(message.substr(prefix.size()));
-      const auto reason = detail.at("message").as_string();
-      const auto code = detail.at("code").as_int();
-      return (code == -32000 || code == -32602) &&
-             (reason == "Cannot find context with specified id" ||
-              reason == "No target with given id found" ||
-              reason == "No frame for given id found" || reason == "No frame with given id found" ||
-              reason == "Session with given id not found." ||
-              reason == "Execution context was destroyed." ||
-              reason == "Inspected target navigated or closed");
-    } catch (...) {
-      return false;
-    }
+    if (std::string_view(error.what()) == "Targeted Chromium frame is detached") return true;
+    const auto* answered = dynamic_cast<const ProtocolError*>(&error);
+    if (!answered || !(answered->is(-32000) || answered->is(-32602))) return false;
+    const auto reason = answered->message();
+    return reason == "Cannot find context with specified id" ||
+           reason == "No target with given id found" || reason == "No frame for given id found" ||
+           reason == "No frame with given id found" ||
+           reason == "Session with given id not found." ||
+           reason == "Execution context was destroyed." ||
+           reason == "Inspected target navigated or closed";
   }
   void pause(Deadline limit) {
     cdp_check_active(limit);
@@ -235,8 +226,8 @@ struct CdpFrameScope::Impl {
     }
   }
 };
-CdpFrameScope::CdpFrameScope(CdpRuntime& rt, CdpPage& page, Deadline deadline)
-    : impl_(std::make_unique<Impl>(rt, page, deadline)) {}
+CdpFrameScope::CdpFrameScope(CdpRuntime& rt, CdpPage& page)
+    : impl_(std::make_unique<Impl>(rt, page)) {}
 CdpFrameScope::~CdpFrameScope() {
   auto& p = *impl_;
   CdpCleanupScope cleanup_scope;
@@ -396,7 +387,6 @@ void CdpFrameScope::insert_text(const std::string& text, Deadline deadline) {
     throw;
   }
 }
-bool CdpFrameScope::selected() const { return !impl_->ancestors.empty(); }
 void CdpFrameScope::refresh(Deadline deadline) {
   auto& p = *impl_;
   const auto frame = p.page.frame_id;

@@ -359,6 +359,75 @@ void control_rules(Service& service) {
   host.call("tabs.close", Json{{"page", page}});
 }
 
+// A tabs step of an act sequence reaches the tabs the session keeps from
+// agents' tools. It lists the owner's tabs and shows one of them, under the
+// rules a call's own page is held to, and does nothing else.
+void tabs_steps() {
+  Service service(binary, engine, "steps");
+  require(ok(service.start()), "start a service for tabs steps");
+  const std::string owner = "steps";
+  Client host(service, Client::host(owner));
+  Client agent(service, Client::agent(owner));
+  Client stranger(service, Client::host("steps-stranger"));
+  const int page = page_of(host.result("tabs.open", Json{{"url", "https://steps.test/"}}));
+  const int second = page_of(host.result("tabs.open", Json{{"url", "https://steps.test/b"}}));
+  const int theirs = page_of(stranger.result("tabs.open", Json{{"url", "https://stranger.test/"}}));
+  const auto act = [&](Json step) {
+    return agent
+        .result("agent.call", Json{{"page", page},
+                                   {"tool", "act"},
+                                   {"arguments", Json{{"response", "none"},
+                                                      {"actions", Json::array{std::move(step)}}}}})
+        .at("result");
+  };
+  const auto refused = [](const Json& result) {
+    return result.at("ok") == Json(false) && result.contains("error");
+  };
+  const auto listed = [&] {
+    std::set<std::int64_t> pages;
+    const auto result = act(Json{{"action", "tabs"}, {"do", "list"}});
+    require(result.at("ok") == Json(true), "a tabs step lists: " + result.dump());
+    for (const auto& entry : result.at("results").at(0).at("result").at("pages").as_array())
+      pages.insert(entry.at("pageId").as_int());
+    return pages;
+  };
+  check(listed() == std::set<std::int64_t>{page, second},
+        "a tabs step lists the owner's tabs and takes none of another owner's");
+
+  for (const auto& step : {Json{{"action", "tabs"}, {"do", "adopt"}, {"pageId", theirs}},
+                           Json{{"action", "tabs"}, {"do", "new"}},
+                           Json{{"action", "tabs"}, {"do", "new"}, {"incognito", true}},
+                           Json{{"action", "tabs"}, {"do", "new"}, {"profile", "work"}},
+                           Json{{"action", "tabs"}, {"do", "close"}, {"pageId", second}}}) {
+    const auto result = act(step);
+    check(refused(result) && result.at("execution") == Json("notSent"),
+          "a tabs step does not " + step.at("do").as_string(), result);
+  }
+  check(refused(act(Json{{"action", "tabs"}, {"do", "switch"}, {"pageId", theirs}})),
+        "a tabs step does not show another owner's tab");
+  check(listed() == std::set<std::int64_t>{page, second} &&
+            static_cast<int>(host.result("tabs.list").at("tabs").as_array().size()) == 2 &&
+            control(tab_of(stranger, theirs)) == "unclaimed",
+        "the refused steps opened, took and closed nothing");
+
+  host.result("tabs.take", Json{{"page", second}});
+  const auto generation_taken = generation(tab_of(host, second));
+  check(refused(act(Json{{"action", "tabs"}, {"do", "switch"}, {"pageId", second}})) &&
+            control(tab_of(host, second)) == "human" &&
+            generation(tab_of(host, second)) == generation_taken,
+        "a tabs step does not show a tab the person is using");
+  host.result("tabs.release", Json{{"page", second}});
+  const auto shown = act(Json{{"action", "tabs"}, {"do", "switch"}, {"pageId", second}});
+  check(shown.at("ok") == Json(true) && control(tab_of(host, second)) == "agent",
+        "a tabs step shows the owner's free tab and takes it for the agent", shown);
+  // The next call is on its own page again.
+  check(agent.result("agent.call", Json{{"page", page},
+                                        {"tool", "evaluate"},
+                                        {"arguments", Json{{"expression", "1"}}}})
+                .at("result") == Json(42),
+        "a call after a switching step runs on its own page");
+}
+
 void grants(Service& service) {
   const std::string owner = "granting";
   Client host(service, Client::host(owner));
@@ -2572,6 +2641,8 @@ int main(int argc, char** argv) {
     grants_required();
     std::cerr << "-- raw_tools\n";
     raw_tools();
+    std::cerr << "-- tabs_steps\n";
+    tabs_steps();
     std::cerr << "-- code_off\n";
     code_off();
     std::cerr << "-- engine_exit\n";

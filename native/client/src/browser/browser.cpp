@@ -381,6 +381,7 @@ void Page::wait_for_url(const std::string& url, const std::string& wait) const {
   command("waitForURL", Json{{"url", url}, {"waitUntil", wait}});
 }
 Json Page::wait_for_function(const std::string& expression) const {
+  live(transport_, page_);
   const auto ready = Json::parse(transport_->ready().header);
   if (!ready.contains("backend") || ready.at("backend") == Json("cef")) {
     const auto deadline = std::chrono::steady_clock::now() + timeout_;
@@ -588,6 +589,7 @@ std::vector<std::uint8_t> Page::screenshot(Json options) const {
 }
 Packet Page::pdf_raw(Json options) const {
   object(options);
+  live(transport_, page_);
   const auto ready = Json::parse(transport_->ready().header);
   if (!ready.contains("backend") || ready.at("backend") == Json("cef")) {
     const Json defaults{{"paperWidth", 8.5},
@@ -1036,7 +1038,8 @@ Context Browser::new_context(Json options, Timeout timeout) const {
 void Browser::add_default_cookies(Json cookies, Timeout timeout) const {
   live(transport_, 1);
   if (!cookies.is_array()) throw std::invalid_argument("Native cookies must be an array");
-  context_call(transport_, "addCookies", Json{{"contextId", 1}, {"cookies", std::move(cookies)}},
+  context_call(transport_, "addCookies",
+               Json{{"contextId", default_context(transport_)}, {"cookies", std::move(cookies)}},
                timeout);
 }
 Json Browser::ready() const {

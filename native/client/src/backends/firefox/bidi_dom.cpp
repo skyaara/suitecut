@@ -754,10 +754,17 @@ Json bidi_dom_command(BidiRuntime& rt, BidiPage& page, const Json& request, Dead
       continue;
     if (action == "hover" || flag(request, "trial")) return Json();
     try {
-      mouse(*frame_scope, "down", after.at("x").as_double(), after.at("y").as_double(), request,
-            deadline);
-      mouse(*frame_scope, "up", after.at("x").as_double(), after.at("y").as_double(), request,
-            deadline);
+      // Firefox takes a press and release as they are and counts clicks itself, from presses
+      // that follow each other in one sequence of actions: a click of several goes as one.
+      if (request.contains("clickCount") && request.at("clickCount") != Json(1)) {
+        mouse(*frame_scope, "click", after.at("x").as_double(), after.at("y").as_double(), request,
+              deadline);
+      } else {
+        mouse(*frame_scope, "down", after.at("x").as_double(), after.at("y").as_double(), request,
+              deadline);
+        mouse(*frame_scope, "up", after.at("x").as_double(), after.at("y").as_double(), request,
+              deadline);
+      }
     } catch (...) {
       try {
         BidiCleanupScope cleanup;

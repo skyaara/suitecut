@@ -1053,7 +1053,10 @@ Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only, b
       prepared.as_object().erase("do");
     }
     if (prepared.contains("ref")) vet(prepared.at("ref").as_string(), later);
-    if (prepare_only) return Json{{"ok", true}};
+    if (prepare_only) {
+      if (name == "tabs" && tabs_) tabs_(prepared, true);
+      return Json{{"ok", true}};
+    }
     if (name != "tabs" && page_gone(out)) return out;
     try {
       if (prepared.contains("ref")) {
@@ -1064,8 +1067,9 @@ Json SimpleAgent::step(const Json& args, Deadline deadline, bool prepare_only, b
         if (!matched_.empty()) out["matched"] = std::exchange(matched_, {});
       }
       // The tabs are the browser's, not one page's, so the page's time does not bound them.
-      out["result"] =
-          name == "tabs" ? driver_.call("pages", prepared) : invoke(name, prepared, deadline);
+      out["result"] = name != "tabs" ? invoke(name, prepared, deadline)
+                      : tabs_        ? tabs_(prepared, false)
+                                     : driver_.call("pages", prepared);
       out["ok"] = true;
       out["delivered"] = true;
       out["execution"] = "completed";

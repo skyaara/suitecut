@@ -394,7 +394,7 @@ int main(int argc, char** argv) {
         events = 1;
       else if (argument == "--fps") {
         const auto n = Json::parse(value()).as_int();
-        if (n < 1 || n > 240) throw std::invalid_argument("Frame rate must be1..240");
+        if (n < 1 || n > 240) throw std::invalid_argument("Frame rate must be 1..240");
         options.frames_per_second = static_cast<double>(n);
       } else if (argument == "--mcp")
         mcp = true;
@@ -412,11 +412,12 @@ int main(int argc, char** argv) {
       else if (argument == "--idle-ms") {
         const auto n = Json::parse(value()).as_int();
         if (n < 1000 || n > 86400000)
-          throw std::invalid_argument("Idle timeout must be1000..86400000ms");
+          throw std::invalid_argument("Idle timeout must be 1000..86400000 ms");
         session.idle_ms = static_cast<int>(n);
       } else if (argument == "--timeout-ms") {
         const auto n = Json::parse(value()).as_int();
-        if (n < 1 || n > 300000) throw std::invalid_argument("Command timeout must be1..300000ms");
+        if (n < 1 || n > 300000)
+          throw std::invalid_argument("Command timeout must be 1..300000 ms");
         session.timeout_ms = static_cast<int>(n);
       } else if (argument == "--response")
         response = value();
@@ -428,8 +429,9 @@ int main(int argc, char** argv) {
         text_output = true;
       else if (argument == "--help") {
         std::cout << suitecut::control::cli_help()
-                  << "\nLegacy launch: suitecut-native-control --browser /absolute/browser "
-                     "[--backend chromium|cef|firefox] [--mcp] [--simple]\n"
+                  << "\nMCP server or JSON lines: suitecut-native-control "
+                     "--browser /absolute/browser [--backend chromium|cef|firefox] [--mcp] "
+                     "[--simple]\n"
                      "  --connect PORT|ws://127.0.0.1:PORT/devtools/browser/ID attaches to "
                      "caller-owned Chrome\n"
                      "  --profile PATH --browser-arg ARG --headed --fps N\n"

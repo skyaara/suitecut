@@ -126,7 +126,7 @@ struct CdpNetwork::Impl {
     std::map<std::string, std::string> scripts;
   };
   struct Page {
-    int id = 0, context = 0;
+    int context = 0;
     std::set<std::string> inflight, auth;
     std::map<std::string, int> execution_contexts;
     std::map<std::string, std::string> script_ids;
@@ -445,7 +445,6 @@ void CdpNetwork::setup(CdpRuntime& runtime, CdpPage& page, Deadline deadline) {
   {
     std::lock_guard lock(impl_->mutex);
     auto& state = impl_->pages[page.session];
-    state.id = page.id;
     state.context = page.context;
     settings = impl_->settings[page.context];
   }
@@ -725,7 +724,7 @@ Json CdpNetwork::command(CdpRuntime& runtime, CdpPage& page, const Json& fields,
         if (fields.contains("headers")) headers(fields.at("headers"));
         if (fields.contains("status") &&
             (fields.at("status").as_int() < 100 || fields.at("status").as_int() > 599))
-          throw std::invalid_argument("Mock status must be100..599");
+          throw std::invalid_argument("Mock status must be 100..599");
         route_id = ++impl_->next_route;
         settings.routes.push_back({route_id, fields});
       } else if (action == "unroute") {
