@@ -1472,18 +1472,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
                                       : runtime_style_ == CEF_RUNTIME_STYLE_CHROME ? "chrome"
                                                                                    : "default");
   }
-  bool AcceptedWorkReady() const {
-    return browser_ && ready_ && !closing_page_ && !operations_.Size() && waiting_.empty() &&
-           event_waiters_.empty() && cookie_waiting_.empty() && cookie_owners_.empty() &&
-           cookie_controls_.empty() && controls_.empty() && devtools_.empty() &&
-           dispatch_queue_.Empty() && !dispatch_task_ && !dispatch_close_task_ &&
-           attaching_.empty() && !worker_physical_ && !WorkerNeedsTick() &&
-           !publication_results_.size() && (!request_reads_ || !request_reads_->physical()) &&
-           (!response_reads_ || !response_reads_->physical()) &&
-           (!image_streams_ || !image_streams_->physical()) &&
-           (!network_ || !network_->NeedsTick()) &&
-           (!network_fatal_ || (!network_fatal_->pending() && !network_fatal_->requested()));
-  }
   int context() const { return context_; }
 
  private:
@@ -1666,13 +1654,4 @@ void SuiteCutContextWorkers::Diagnostics(Dict output) const {
     entries->SetDictionary(entries->GetSize(), info);
   }
   output->SetList("nativeWorkerBrokerContexts", entries);
-}
-
-bool SuiteCutContextWorkers::AcceptedWorkReady() const {
-  if (closing_ || close_waits_.size()) return false;
-  for (const auto& [id, client] : clients_) {
-    (void)id;
-    if (!client->AcceptedWorkReady()) return false;
-  }
-  return true;
 }

@@ -28,9 +28,6 @@ class SuiteCutStorageControls : public std::enable_shared_from_this<SuiteCutStor
   void Clear();
   void Diagnostics(Dict output) const;
   size_t Physical() const noexcept { return physical_.size(); }
-  bool AcceptedWorkReady() const noexcept {
-    return physical_.empty() && active_.empty() && closing_.empty() && uploads_.empty();
-  }
   bool PhysicalOwner(int owner) const { return physical_.contains(owner); }
   size_t PhysicalContext(int context) const {
     size_t count = 0;

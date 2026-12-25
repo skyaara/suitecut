@@ -148,10 +148,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
   uint32_t AllowedMediaPermissions(int page_id, const std::string& origin) const;
   // Origins (or "*") whose grant names this permission in the page's context.
   std::vector<std::string> PermissionOrigins(int page_id, const std::string& name) const;
-  bool AcceptedWorkReady() const { return !AcceptedWorkBlocker(); }
-  // The first condition keeping context work from being ready, for diagnostics.
-  // A viewer handover also passes snapshots that earlier documents still hold.
-  const char* AcceptedWorkBlocker(bool viewer = false) const;
   size_t ContextCount() const { return contexts_.size(); }
   size_t PageCount() const { return pages_.size(); }
 

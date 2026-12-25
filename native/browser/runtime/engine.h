@@ -50,19 +50,6 @@ class Engine {
   void ContextConsole(int page, Dict info);
   std::shared_ptr<suitecut::AcceptedInspectorWork> AcceptedInspector() const noexcept;
   std::shared_ptr<suitecut::AcceptedReaderWork> AcceptedReader() const noexcept;
-#if defined(__linux__)
-  void BindAcceptedWork(suitecut::runner::RetainedSourceEndpoint* endpoint);
-  uint64_t AcceptedSourceTicket() const noexcept;
-  static double AcceptedWorkNow();
-  void PumpAcceptedWork();
-  void PostAcceptedWork();
-  void OriginalAcceptedWorkBarrier(int id, Dict message);
-#else
-  uint64_t AcceptedSourceTicket() const noexcept;
-#endif
-  bool AcceptedWorkReady(bool viewer = false) const;
-  std::string AcceptedWorkBlocker(bool viewer = false) const;
-  bool InspectorReceiptsReady(bool viewer) const;
   uint64_t RetainLocatorHandler(int page, CefRefPtr<Source> source);
   void WakeLocatorHandlers();
   void TickLocatorHandlers();
@@ -115,21 +102,6 @@ class Engine {
  private:
   Writer& writer_;
   std::map<std::string, uint64_t> degraded_;
-#if defined(__linux__)
-  struct NativeWorkBarrier {
-    suitecut::runner::RetainedSourceWorkWire::Challenge challenge;
-    int command = 0;
-    suitecut::NativeStreamCut reader{};
-    std::optional<suitecut::runner::RetainedSourceWorkWire::Cuts> cuts;
-    bool observed = false, granted = false, refused = false;
-    uint64_t resume_generation = 0;
-  };
-  suitecut::runner::RetainedSourceEndpoint* native_work_endpoint_ = nullptr;
-  std::unique_ptr<suitecut::AcceptedEngineWorkWake> native_work_wake_;
-  std::optional<NativeWorkBarrier> native_work_;
-  uint64_t native_work_nonce_ = 0, native_work_generation_ = 0;
-  bool native_work_installed_ = false, native_work_posted_ = false;
-#endif
   std::shared_ptr<suitecut::AcceptedInspectorWork> inspector_work_ =
       std::make_shared<suitecut::AcceptedInspectorWork>();
   std::shared_ptr<suitecut::AcceptedReaderWork> reader_work_ =

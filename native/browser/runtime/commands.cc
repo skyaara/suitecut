@@ -50,10 +50,6 @@ void Engine::Route(const std::string& line) {
     return;
   }
   bool duplicate = operations_.Contains(id);
-#if defined(__linux__)
-  duplicate = duplicate || (native_work_ && native_work_->command == id && !native_work_->granted &&
-                            !native_work_->refused);
-#endif
   for (const auto& [page, source] : sources_)
     duplicate = duplicate || source->operations_.Contains(id);
   if (duplicate) {
@@ -61,32 +57,6 @@ void Engine::Route(const std::string& line) {
     writer_.Error("Duplicate active native command ID");
     return;
   }
-  if (command == "viewerIdle") {
-    // A viewer handover observes the existing physical-work predicate without
-    // adding an operation owner of its own. The original reader Work task must
-    // return before this coordinator can truthfully inspect task retirement.
-    if (!CefPostTask(TID_UI, new Task(
-                                 [this, alive = alive_, id] {
-                                   if (!*alive) return;
-                                   auto result = CefDictionaryValue::Create();
-                                   result->SetInt("viewerIdleVersion", 1);
-                                   const auto busy = AcceptedWorkBlocker(true);
-                                   result->SetBool("idle", busy.empty());
-                                   if (!busy.empty()) result->SetString("busy", busy);
-                                   const auto json = Json(result);
-                                   writer_.Reply(id, true, "",
-                                                 std::vector<uint8_t>(json.begin(), json.end()));
-                                 },
-                                 suitecut::AcceptedTaskWork::Kind::BarrierCoordinator)))
-      writer_.Reply(id, false, "Could not schedule native viewer idle probe");
-    return;
-  }
-#if defined(__linux__)
-  if (command == "nativeWorkBarrier") {
-    OriginalAcceptedWorkBarrier(id, message);
-    return;
-  }
-#endif
   if (command == "cancel" && operations_.Contains(message->GetInt("target"))) {
     CompleteContext(message->GetInt("target"), false, nullptr, "Native context operation canceled");
     writer_.Reply(id, true);
@@ -176,8 +146,8 @@ void Engine::Route(const std::string& line) {
     // A storage snapshot asked of a page (Page::storage_state, the agent's state and storage
     // tools) names the page, as it does on the Chromium and Firefox backends: it means that
     // page's context.
-    if ((action == "storageState" || action == "setStorageState") &&
-        !params->HasKey("contextId") && params->GetType("pageId") == VTYPE_INT)
+    if ((action == "storageState" || action == "setStorageState") && !params->HasKey("contextId") &&
+        params->GetType("pageId") == VTYPE_INT)
       if (const int context = contexts_->ContextId(params->GetInt("pageId")))
         params->SetInt("contextId", context);
     // Without request events a context has no worker broker until something needs it

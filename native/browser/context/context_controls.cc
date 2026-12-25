@@ -94,8 +94,8 @@ bool ProfilePath(Dict params, std::string& path, std::string& error) {
     return false;
   }
   std::error_code resolved;
-  const auto root = std::filesystem::canonical(
-      command->GetSwitchValue("suitecut-profile").ToString(), resolved);
+  const auto root =
+      std::filesystem::canonical(command->GetSwitchValue("suitecut-profile").ToString(), resolved);
   if (resolved || !root.is_absolute()) {
     error = "Saved profiles need an engine launched with a persistent profile";
     return false;
@@ -874,7 +874,7 @@ uint32_t SuiteCutContextControls::AllowedPermissions(int page_id, const std::str
          (all == context->second.permissions.end() ? 0 : all->second);
 }
 std::vector<std::string> SuiteCutContextControls::PermissionOrigins(int page_id,
-                                                                  const std::string& name) const {
+                                                                    const std::string& name) const {
   std::vector<std::string> origins;
   const auto page = pages_.find(page_id);
   if (stopping_ || page == pages_.end() || page->second.closing) return origins;
@@ -1576,52 +1576,4 @@ std::string SuiteCutContextControls::RequestPolicyError(int context) const {
   const auto found = contexts_.find(context);
   if (found == contexts_.end()) return "Native request context is closed";
   return found->second.request_policy ? found->second.request_policy->Error() : "";
-}
-
-const char* SuiteCutContextControls::AcceptedWorkBlocker(bool viewer) const {
-  if (stopping_) return "stopping";
-  if (!waits_.empty()) return "waits";
-  if (!cookie_cancellations_.empty()) return "cookie cancellations";
-  if (cookies_ && cookies_->Physical()) return "cookies";
-  if (storage_ && !storage_->AcceptedWorkReady()) return "storage";
-  if (credentials_ && !credentials_->AcceptedWorkReady()) return "credentials";
-  if (!credential_ready_->AcceptedWorkReady()) return "credential readiness";
-  if (!script_batches_.empty()) return "init script batches";
-  if (!script_acks_.empty()) return "init script acknowledgements";
-  if (!binding_batches_.empty()) return "binding batches";
-  if (!snapshot_waits_.empty()) return "init snapshot waits";
-  if (!snapshot_targets_.empty()) return "init snapshot targets";
-  if (!snapshot_closing_.empty()) return "init snapshot closing";
-  if (snapshot_receipts_.AcceptedWork().pending_receipts) return "init snapshot receipts";
-  for (const auto& [id, context] : contexts_) {
-    (void)id;
-    if (context.closing || !context.close_replies.empty()) return "context closing";
-  }
-  for (const auto& [id, page] : pages_) {
-    (void)id;
-    if (!page.browser) return "page without browser";
-    if (page.closing || !page.close_replies.empty()) return "page closing";
-    if (page.before_unload.Pending()) return "page beforeunload";
-    if (page.created_reply) return "page creation reply";
-  }
-  for (const auto& [id, flight] : snapshot_flights_) {
-    (void)id;
-    const auto peer = snapshot_peers_.find(flight.page);
-    // An earlier document, usually one kept in the back/forward cache, holds
-    // an installed snapshot until it is destroyed. It runs no automation.
-    if (viewer && flight.acknowledged && flight.installed && !flight.released &&
-        (peer == snapshot_peers_.end() || peer->second.pin != flight.pin.owner))
-      continue;
-    if (!flight.acknowledged) return "init snapshot flight unacknowledged";
-    if (!flight.installed) return "init snapshot flight uninstalled";
-    if (flight.released) return "init snapshot flight released";
-    if (peer == snapshot_peers_.end()) return "init snapshot flight without peer";
-    if (!peer->second.ready) return "init snapshot peer not ready";
-    if (peer->second.pin != flight.pin.owner || peer->second.installed != flight.pin.version)
-      return "init snapshot peer pin mismatch";
-    if (snapshot_publications_.Current(static_cast<int>(flight.pin.owner.context)).version !=
-        flight.pin.version)
-      return "init snapshot publication superseded";
-  }
-  return nullptr;  // All immutable resident mappings/definitions stay owned.
 }

@@ -40,11 +40,6 @@ auto Engine::AcceptedReader() const noexcept -> std::shared_ptr<suitecut::Accept
   return reader_work_;
 }
 
-#if defined(__linux__)
-#else
-auto Engine::AcceptedSourceTicket() const noexcept -> uint64_t { return 0; }
-#endif
-
 auto Engine::settings() -> suitecut::ContextSettingsRegistry& { return settings_; }
 
 auto Engine::geolocation() -> suitecut::NativeContextGeolocation& { return geolocation_; }

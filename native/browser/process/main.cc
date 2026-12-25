@@ -11,22 +11,7 @@ using namespace suitecut::browser;
 #if defined(__GNUC__)
 __attribute__((noinline))
 #endif
-static int RunSuiteCutBrowserMain(
-    const CefMainArgs& args, int argc, char** argv
-#if defined(__linux__)
-    ,
-    suitecut::runner::RetainedSourceEndpoint::Config runner_process_config
-#endif
-) {
-#if defined(__linux__)
-  std::optional<suitecut::runner::RetainedSourceEndpoint> runner_process_endpoint;
-  try {
-    runner_process_endpoint.emplace(runner_process_config);
-  } catch (const std::exception& error) {
-    std::fprintf(stderr, "Native runner process endpoint: %s\n", error.what());
-    return 1;
-  }
-#endif
+static int RunSuiteCutBrowserMain(const CefMainArgs& args, int argc, char** argv) {
   // CEF and subprocess libraries may print diagnostics to stdout. Reserve a
   // close-on-exec descriptor for media, then redirect ordinary stdout to stderr.
   const int output = dup(STDOUT_FILENO);
@@ -129,13 +114,6 @@ static int RunSuiteCutBrowserMain(
   app = nullptr;
   CefShutdown();
   writer.Stop();
-#if defined(__linux__)
-  // Process shutdown boundary, not idle, CloseReceipt or physical exit.
-  if (runner_process_endpoint->Enabled() && !runner_process_endpoint->WriteShutdownReached(0)) {
-    std::fprintf(stderr, "Native runner process shutdown-boundary receipt write failed\n");
-    return 1;
-  }
-#endif
   return 0;
 }
 
@@ -151,16 +129,6 @@ int RunSuiteCutBrowser(int argc, char** argv) {
   const int encoder = suitecut::MediaEncoderHelperMain(argc, argv);
   if (encoder >= 0) return encoder;
   signal(SIGPIPE, SIG_IGN);
-#if defined(__linux__)
-  // Trivial configuration only; no endpoint owner/buffer spans zygote dispatch.
-  suitecut::runner::RetainedSourceEndpoint::Config runner_process_config;
-  try {
-    runner_process_config = suitecut::runner::RetainedSourceEndpoint::Prepare(argc, argv);
-  } catch (const std::exception& error) {
-    std::fprintf(stderr, "Native runner process endpoint preparation: %s\n", error.what());
-    return 1;
-  }
-#endif
   CefMainArgs args(argc, argv);
 #if !defined(__APPLE__)
   const int code = CefExecuteProcess(args, new SuiteCutRendererApp(), nullptr);
@@ -168,10 +136,5 @@ int RunSuiteCutBrowser(int argc, char** argv) {
 #endif
   if (suitecut::browser::standalone::Requested(argc, argv))
     return suitecut::browser::standalone::Run(args, argc, argv);
-  return RunSuiteCutBrowserMain(args, argc, argv
-#if defined(__linux__)
-                                ,
-                                runner_process_config
-#endif
-  );
+  return RunSuiteCutBrowserMain(args, argc, argv);
 }

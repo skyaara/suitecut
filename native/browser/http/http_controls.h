@@ -79,7 +79,6 @@ class SuiteCutHTTPControls : public std::enable_shared_from_this<SuiteCutHTTPCon
   size_t PhysicalProfiles() const;
   void Clear();
   void Tick(double now);
-  bool AcceptedWorkReady() const;
   bool NeedsTick() const {
     return !uploads_.empty() || !active_.empty() || !storage_queries_.empty() || HasProfileWork() ||
            (tracing_ && tracing_->NeedsTick());

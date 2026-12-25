@@ -553,18 +553,3 @@ void SuiteCutUtilityBrowsers::Diagnostics(Dict output) const {
   output->SetInt("utilityEvaluations", static_cast<int>(calls));
   output->SetInt("utilityAcquisitions", static_cast<int>(acquisitions));
 }
-
-bool SuiteCutUtilityBrowsers::AcceptedWorkReady() const {
-  if (stopping_ || deferred_result_bytes_) return false;
-  for (const auto& [id, lease] : leases_) {
-    (void)id;
-    if (lease->ready) return false;
-  }
-  for (const auto& [id, client] : clients_) {
-    (void)id;
-    if (!client->browser_ || !client->ready_ || client->closing_ || !client->calls_.empty() ||
-        !client->completed_.empty() || client->completion_task_ || !client->closed_.empty())
-      return false;
-  }
-  return true;
-}

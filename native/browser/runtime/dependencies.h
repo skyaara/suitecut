@@ -27,10 +27,6 @@
 #include <poll.h>
 #include <unistd.h>
 
-#if defined(__linux__)
-#include "work/retained_source_endpoint.h"
-#endif
-
 #if defined(__APPLE__)
 #include "media/mac_capture.h"
 #include "media/surface_output.h"
@@ -53,9 +49,6 @@
 #include "locators/locator_handler_async_work.h"
 #include "work/creation_watchdog.h"
 #include "work/accepted_publication_audit.h"
-#if defined(__linux__)
-#include "work/accepted_engine_work_wake.h"
-#endif
 #include "trace/trace_controls.h"
 #include "coverage/coverage_targets.h"
 #include "coverage/coverage_script_inventory.h"

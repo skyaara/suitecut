@@ -31,7 +31,6 @@ class SuiteCutUtilityBrowsers : public std::enable_shared_from_this<SuiteCutUtil
   void Release(int lease, Closed closed = {});
   void Clear();
   void Diagnostics(Dict output) const;
-  bool AcceptedWorkReady() const;
   size_t BrowserCount() const { return clients_.size(); }
 
  private:

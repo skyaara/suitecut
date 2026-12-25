@@ -1411,19 +1411,3 @@ std::string SuiteCutHTTPControls::TimeoutError(int owner) const {
 #include "controllers/network/http_profiles.inc"
 #include "controllers/network/http_api_cookies.inc"
 #include "controllers/network/http_api_origins.inc"
-
-bool SuiteCutHTTPControls::AcceptedWorkReady() const {
-  if (!active_.empty() || !storage_queries_.empty() || !scope_commands_.empty() ||
-      !uploads_.empty() || transport_.size() || preparations_.Size() || lookups_.Size() ||
-      (tracing_ && tracing_->Physical()))
-    return false;
-  for (const auto& [id, context] : contexts_) {
-    (void)id;
-    if (context.initializing || context.closing || !context.physical_owners.empty() ||
-        !context.dispose_replies.empty())
-      return false;
-  }
-  // Idle response buffers, origin snapshots and real cookie jars are resident
-  // worker-context state. Their byte budgets remain charged; do not erase them.
-  return true;
-}

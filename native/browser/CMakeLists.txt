@@ -1007,11 +1007,8 @@ suitecut_check(accepted-task-work CXX20 ASSERTS EXCEPTIONS STRICT SOURCES work/a
 suitecut_check(creation-watchdog CXX20 ASSERTS EXCEPTIONS STRICT SOURCES work/creation_watchdog_test.cc)
 set_tests_properties(native-creation-watchdog PROPERTIES TIMEOUT 30)
 
-# Genuine native creation provenance and descriptor-triggered Engine barrier wake.
+# Genuine native creation provenance.
 set(native_work_checks accepted_work_origin accepted_work_origin_integration accepted_worker_monitor)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  list(APPEND native_work_checks accepted_engine_work_wake)
-endif()
 foreach(work_check IN LISTS native_work_checks)
   string(REPLACE "_" "-" work_name "${work_check}")
   suitecut_engine_source(work_file ${work_check}_test.cc)

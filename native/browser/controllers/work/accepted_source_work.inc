@@ -2,9 +2,6 @@
 // Included inside Source. Only pending automation/backend ownership is
 // joined. Frame state, handles, timers, listeners, routes, uploaded File backing
 // and paused virtual-time policy remain resident under the worker fixture.
-bool InspectorChannelCrashed(const suitecut::AcceptedInspectorWork::Channel& channel) const {
-  return renderer_failed_ && inspector_channel_ && *inspector_channel_ == channel;
-}
 bool AcceptedWorkReady(bool viewer = false) const { return !AcceptedWorkBlocker(viewer); }
 // The first condition keeping native work from being ready, for diagnostics.
 const char* AcceptedWorkBlocker(bool viewer = false) const {

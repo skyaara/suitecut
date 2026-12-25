@@ -1632,8 +1632,7 @@ auto Source::ReadCommands() -> void {
             }
             self->command_capacity_.notify_one();
             {
-              const suitecut::AcceptedRouteFrame native_route(native_reader, native_ticket,
-                                                              self->engine_.AcceptedSourceTicket());
+              const suitecut::AcceptedRouteFrame native_route(native_reader, native_ticket);
               self->engine_.Route(line);
             }
             self->writer_.WorkChanged();

@@ -154,11 +154,6 @@ auto App::OnContextInitialized() -> void {
   settings.windowless_frame_rate = fps;
   settings.background_color = CefColorSetARGB(255, 0, 0, 0);
   engine_ = std::make_unique<Engine>(writer_, width, height, scale, pixel_format == "i420", fps);
-#if defined(__linux__)
-  engine_->BindAcceptedWork(native_work_endpoint_);
-#endif
-  const suitecut::NativeWorkOriginFrame actual_worker_startup(
-      suitecut::NativeWorkOrigin::ResidentWorker(engine_->AcceptedSourceTicket()));
   Dict launch_video;
   int startup_timeout_ms = 0;
   std::string launch_error;

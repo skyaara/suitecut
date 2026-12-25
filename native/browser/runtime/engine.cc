@@ -1097,9 +1097,6 @@ void Engine::WakeTrace() {
 }
 Engine::~Engine() {
   *alive_ = false;
-#if defined(__linux__)
-  if (native_work_wake_) native_work_wake_->Stop();
-#endif
   for (const auto& [context, failure] : authentication_failures_) {
     (void)context;
     failure->Closed();

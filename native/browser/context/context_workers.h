@@ -106,7 +106,6 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
   void ContextGone(int context);
   void Clear();
   bool ContextClosed(int context) const;
-  bool AcceptedWorkReady() const;
   size_t BrowserCount() const;
   void Diagnostics(Dict output) const;
 
