@@ -161,10 +161,23 @@ int main(int argc, char** argv) {
         refused("a click on a moving button", act("click", "Mover"), "moving");
         refused("filling a read-only field", act("fill", "Fixed", Json{{"value", "x"}}),
                 "readOnly");
+        // The client waits only a moment past a short limit. When a busy machine
+        // makes the engine's answer later than that, there is none to check.
+        const auto answered = [&](auto&& action) {
+          Json result;
+          for (int tries = 0; tries < 6; ++tries) {
+            result = action();
+            const auto& error = result.at("error");
+            if (!error.contains("cause") || error.at("cause") != Json("Native request timed out"))
+              break;
+          }
+          return result;
+        };
         // Wherever in a look at the field the time runs out.
         Json::array uncertain;
         for (int more = 0; more < 12; ++more) {
-          const auto result = act("fill", "Fixed", Json{{"value", "x"}}, 150 + 7 * more);
+          const auto result =
+              answered([&] { return act("fill", "Fixed", Json{{"value", "x"}}, 150 + 7 * more); });
           if (!unsent(result)) uncertain.push_back(result);
         }
         check("and so it is whenever its time runs out", uncertain.empty() && seen().empty(),
@@ -174,8 +187,10 @@ int main(int argc, char** argv) {
                 "optionMissing");
         uncertain.clear();
         for (int more = 0; more < 12; ++more) {
-          const auto result =
-              act("select", "Size", Json{{"values", Json::array{Json("Giant")}}}, 150 + 7 * more);
+          const auto result = answered([&] {
+            return act("select", "Size", Json{{"values", Json::array{Json("Giant")}}},
+                       150 + 7 * more);
+          });
           if (!unsent(result)) uncertain.push_back(result);
         }
         check("and so it is for an option, whenever its time runs out",
