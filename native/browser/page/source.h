@@ -376,7 +376,6 @@ class Source : public CefClient,
                        std::function<void()> done);
   void Handle(int id, Dict message, bool frame_ready = false);
 #include "controllers/input/input_work.inc"
-#include "controllers/input/widget_mouse_source.inc"
   double Number(Dict message, const char* key);
   Dict KeyPacket(const std::string& name, bool down);
 #include "controllers/input/input_retirement.inc"

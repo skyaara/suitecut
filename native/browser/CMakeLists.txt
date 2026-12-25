@@ -422,7 +422,6 @@ target_compile_options(suitecut-drag-completions-test PRIVATE -UNDEBUG -fexcepti
 add_test(NAME native-drag-completions COMMAND suitecut-drag-completions-test)
 
 suitecut_check(drag-controller CEF CXX20 ASSERTS EXCEPTIONS SOURCES input/drag_controller_test.cc)
-suitecut_check(widget-mouse-controls CEF CXX20 ASSERTS SOURCES input/widget_mouse_controls_test.cc)
 
 target_include_directories(suitecut-browser PRIVATE "${LIBYUV_ROOT}/include")
 target_link_libraries(suitecut-browser yuv OpenSSL::Crypto)

@@ -11,7 +11,7 @@ void CleanupInput(int id) {
     auto params = KeyPacket(*it, false);
     if (params) SendDevTools("Input.dispatchKeyEvent", params);
   }
-  if (work->held_mouse && work->message->GetString("backend") != "widget" && !NativeDropOwns(id)) {
+  if (work->held_mouse && !NativeDropOwns(id)) {
     auto params =
         MousePacket("mouseReleased", work->message->GetString("button").ToString(), work->count);
     if (work->message->GetString("backend") == "cef")

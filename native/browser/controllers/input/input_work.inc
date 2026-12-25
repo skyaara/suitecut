@@ -7,8 +7,6 @@ struct InputWork {
   std::string kind, action, key, text;
   bool pointer_verified = false;
   bool keyboard_target_prepared = false;
-  bool widget_completing = false, widget_complete_done = false, widget_completion_ok = false;
-  std::string widget_completion_error, widget_completion_json;
   int phase = 0, step = 1, count = 1;
   size_t cursor = 0, character_bytes = 0;
   double start_x = 0, start_y = 0, due = 0;

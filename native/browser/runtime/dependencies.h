@@ -89,7 +89,6 @@
 #include "media/context_video.h"
 #include "media/launch_video_options.h"
 #include "app/native_backend_capabilities.h"
-#include "input/widget_mouse_controls.h"
 #if defined(OS_LINUX) || defined(__APPLE__)
 #include "media/streaming_controls.h"
 #endif

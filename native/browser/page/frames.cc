@@ -161,7 +161,6 @@ auto Source::MaybeReady() -> void {
     return;
   const auto frame = frame_states_.find(main_frame_id_);
   if (frame == frame_states_.end()) return;
-  if (!NativeWidgetMouseReady()) return;
   if (!PrepareInitialHistory()) return;
   if (!engine_.StartupReady(page_id_)) return;
   ready_ = true;
@@ -178,8 +177,6 @@ auto Source::MaybeReady() -> void {
   else
     header->SetDictionary("viewport", viewport);
   auto capabilities = suitecut::NativeBackendCapabilities();
-  capabilities->SetBool("originalWidgetInputReceipts",
-                        native_widget_mouse_ && native_widget_mouse_->available());
   // Only when asked for: a client that did not ask may refuse a capability it
   // does not know.
   if (HostEventsEnabled()) {

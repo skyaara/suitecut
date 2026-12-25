@@ -703,7 +703,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   CloseMenu("closed");
   closing_page_ = true;
   SDKBrowserControlClosed();
-  if (native_widget_mouse_) native_widget_mouse_->ChannelClosed();
   CancelSettingsWatchdogs();
   ScreenshotAssertionChannelClosed();
   NativePristineClosed();

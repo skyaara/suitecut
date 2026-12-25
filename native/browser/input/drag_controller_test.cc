@@ -45,12 +45,6 @@ class Source {
     bool busy = false, manual_prepared = false, held_mouse = false;
     Dict message = CefDictionaryValue::Create();
   };
-  // Stock CEF has no original-widget mouse; it is never held or physical here.
-  struct WidgetMouse {
-    bool held() const { return false; }
-    bool physical() const { return false; }
-    bool available() const { return false; }
-  };
   struct DevToolsCall {
     int owner;
     Reply callback;
@@ -145,7 +139,6 @@ class Source {
   }
   void LocatorAction(int, uint64_t, const std::string&, const std::string&, const std::string&,
                      Dict) {}
-  bool NativeWidgetPointerOwned() const { return false; }
   void Ack(bool ok = true, const std::string& json = "{}") {
     assert(!calls.empty());
     auto call = std::move(calls.front());
@@ -225,7 +218,6 @@ class Source {
   bool refuse = false, synchronous = false, defer = false;
   double mouse_x_ = 17, mouse_y_ = 23;
   static inline double now = 1;
-  std::shared_ptr<WidgetMouse> native_widget_mouse_;
   std::vector<Call> calls, cleanup, routed;
   std::vector<Result> results;
 };

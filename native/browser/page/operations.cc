@@ -88,7 +88,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   }
   // A child iframe failing mid-snapshot leaves that iframe empty.
   if (!ok && ReferenceFramesChildFailed(id)) return;
-  if (NativeWidgetMouseComplete(id, ok, error, json)) return;
   if (ScreenshotAssertionCompleteRequested(id, ok, error, json)) return;
   if (ok && !AssertionDeadlinePublicationCurrent(id)) return;
   if (ok && !ReferenceFrameOperationCurrent(id)) return;

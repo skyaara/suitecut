@@ -39,7 +39,7 @@ void NativeDragCancel(int id) {
   auto intercept = CefDictionaryValue::Create();
   intercept->SetBool("enabled", false);
   SendDevTools("Input.setInterceptDrags", intercept);
-  if (work->held && (!native_widget_mouse_ || !native_widget_mouse_->held())) {
+  if (work->held) {
     if (work->data)
       SendDevTools("Input.dispatchDragEvent", NativeManualDragPacket("dragCancel", work->data));
     else
@@ -138,10 +138,6 @@ void NativeDragTarget(std::shared_ptr<NativeDragWork> work) {
                 "hover", "", work->target);
 }
 void NativeDragEvent(Dict data) {
-  if (NativeWidgetPointerOwned()) {
-    NetworkFatal("Raw original-widget input cannot enter the legacy intercepted drag controller");
-    return;
-  }
   if (NativeDropBusy()) {
     // The last drop is still being cleaned up, so nothing would carry this one.
     SendDevTools("Input.cancelDragging", nullptr);
@@ -171,7 +167,7 @@ void NativeDragEvent(Dict data) {
 }
 
 void NativeDragStart(int id, uint64_t generation, Dict message) {
-  if (NativeWidgetPointerOwned() || NativeDropBusy() || !drag_work_.empty() || mouse_buttons_) {
+  if (NativeDropBusy() || !drag_work_.empty() || mouse_buttons_) {
     Complete(id, false, "Native pointer is already performing a drag or holding a button");
     return;
   }
@@ -254,10 +250,8 @@ Dict NativeManualDragPacket(const std::string& type, Dict data) {
 void NativeManualCancel(int id, bool failed) {
   if (NativeDropOwns(id)) return;
   if (!failed) return;
-  if (native_widget_mouse_ && native_widget_mouse_->held()) return;
   const auto input = input_work_.find(id);
-  if (input == input_work_.end() || input->second->kind != "mouse" || !drag_work_.empty() ||
-      input->second->message->GetString("backend") == "widget")
+  if (input == input_work_.end() || input->second->kind != "mouse" || !drag_work_.empty())
     return;
   if (manual_drag_) {
     SendDevTools("Input.dispatchDragEvent", NativeManualDragPacket("dragCancel", manual_drag_));

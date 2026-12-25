@@ -136,10 +136,6 @@ auto Source::InputCall(std::shared_ptr<InputWork> work, const std::string& metho
     if (type == "mousePressed" || type == "keyDown" || type == "rawKeyDown")
       layer_person_input_ms_ = Now();
   }
-  if (work->message->GetString("backend") == "widget") {
-    NativeWidgetMouseCall(work, method, params, std::move(done));
-    return;
-  }
   if (NativeManualInput(work, method, params, done)) return;
   // A layer page takes a viewer's keys, text and wheel as native events.
   if (work->message->GetString("backend") == "cef" && LayerInput(work, method, params)) {
@@ -231,26 +227,7 @@ auto Source::PumpInput() -> void {
 }
 
 auto Source::InputStep(std::shared_ptr<InputWork> work) -> void {
-  if (!browser_ || !operations_.IsCurrent(work->owner, work->generation) || work->busy ||
-      work->widget_completing)
-    return;
-  // Recheck at queue head: another backend may have been admitted while the
-  // original widget's earlier press was still awaiting its ACK.
-  if (work->kind == "mouse" && native_widget_mouse_ && native_widget_mouse_->held() &&
-      work->message->GetString("backend") != "widget") {
-    Complete(work->owner, false, "Native mouse buttons are owned by the original-widget backend");
-    return;
-  }
-  if (work->message->GetString("backend") == "widget" && mouse_buttons_ &&
-      (!native_widget_mouse_ || !native_widget_mouse_->held())) {
-    Complete(work->owner, false, "Native mouse buttons are owned by the legacy input backend");
-    return;
-  }
-  if (work->message->GetString("backend") == "widget" &&
-      operations_.IsExpired(work->owner, work->generation, Now())) {
-    Complete(work->owner, false, "Native original-widget operation timed out before dispatch");
-    return;
-  }
+  if (!browser_ || !operations_.IsCurrent(work->owner, work->generation) || work->busy) return;
   if (PrepareTargetedKeyboard(work)) return;
   browser_->GetHost()->SetFocus(true);
   const int id = work->owner;
