@@ -7,7 +7,6 @@ struct WorkerTarget {
   uint64_t generation = 0;
   bool runtime_ready = false, network_ready = false, inspector_ready = true, resumed = false,
        resume_ready = false, script_ready = false, published = false, context_destroyed = false;
-  bool coverage_ready = true, coverage_bootstrap_pending = false;
   bool websocket_ready = true, websocket_bootstrap_pending = false, websocket_required = false;
   bool observed = false, bootstrap_failed = false;
   double deadline = 0;
@@ -53,19 +52,8 @@ bool worker_service_fetch_ = false;
 std::function<bool(const WorkerTarget&)> worker_channel_detached_;
 std::function<bool(bool)> worker_event_available_;
 std::function<void()> worker_event_failure_;
-// Optional document-owned JS coverage joins the real dedicated-worker startup
-// barrier. The context broker leaves these hooks empty; no page scope is lent.
-using WorkerCoverageReady = std::function<void(bool, const std::string&)>;
-std::function<void(const std::string&, const std::string&, const std::string&, double,
-                   WorkerCoverageReady)>
-    worker_coverage_attach_;
-std::function<void(const std::string&, const std::string&)> worker_coverage_lost_;
-std::function<bool(int)> worker_coverage_retains_;
-// Source debugger calls retain their own real Inspector ACK/channel lease.
-// The context broker leaves this empty and keeps its existing ordinary drain.
-std::function<bool(int)> worker_debugger_retains_;
-std::function<void(const std::string&, const std::string&, const std::string&, double,
-                   WorkerCoverageReady)>
+using WorkerReady = std::function<void(bool, const std::string&)>;
+std::function<void(const std::string&, const std::string&, const std::string&, double, WorkerReady)>
     worker_websocket_attach_;
 std::function<void(const std::string&)> worker_websocket_detach_;
 std::function<void(const std::string&)> worker_websocket_failure_;
@@ -191,9 +179,6 @@ void WorkerBootstrapFailed(const std::string& id, uint64_t generation, const std
   const auto session = found->second.session;
   // A failing bootstrap must release a paused author target. Report
   // the failure rather than leave a worker silently suspended forever.
-  if (worker_coverage_lost_)
-    worker_coverage_lost_(
-        session, "Actual native worker bootstrap failed before coverage collection: " + error);
   SendDevTools("Runtime.runIfWaitingForDebugger", nullptr, session);
   Error(("Native worker bootstrap failed: " + error).c_str());
 }
@@ -215,8 +200,7 @@ void WorkerMaybeResume(const std::string& id, uint64_t generation) {
   if (found == worker_targets_.end() || found->second.generation != generation) return;
   auto& target = found->second;
   if (target.bootstrap_failed || !target.runtime_ready || !target.network_ready ||
-      !target.inspector_ready || !target.coverage_ready || !target.websocket_ready ||
-      target.resumed)
+      !target.inspector_ready || !target.websocket_ready || target.resumed)
     return;
   target.resumed = true;
   const auto session = target.session;
@@ -235,36 +219,6 @@ void WorkerMaybeResume(const std::string& id, uint64_t generation) {
                              WorkerMaybePublish(id, generation);
                            }))
     WorkerBootstrapFailed(id, generation, "CEF rejected worker resume");
-}
-void WorkerCoverageBootstrap(const std::string& id, uint64_t generation) {
-  const auto found = worker_targets_.find(id);
-  if (found == worker_targets_.end() || found->second.generation != generation ||
-      found->second.coverage_bootstrap_pending)
-    return;
-  if (!worker_coverage_attach_) {
-    found->second.coverage_ready = true;
-    WorkerMaybeResume(id, generation);
-    return;
-  }
-  found->second.coverage_ready = false;
-  found->second.coverage_bootstrap_pending = true;
-  const auto session = found->second.session, kind = found->second.kind;
-  const auto deadline = found->second.deadline;
-  worker_coverage_attach_(session, id, kind, deadline,
-                          [this, id, generation](bool ok, const std::string& error) {
-                            const auto actual = worker_targets_.find(id);
-                            if (actual == worker_targets_.end() ||
-                                actual->second.generation != generation || closing_page_)
-                              return;
-                            actual->second.coverage_bootstrap_pending = false;
-                            if (!ok) {
-                              WorkerBootstrapFailed(id, generation, error);
-                              return;
-                            }
-                            actual->second.coverage_ready = true;
-                            WorkerMaybeResume(id, generation);
-                            WorkerMaybePublish(id, generation);
-                          });
 }
 void WorkerWebSocketBootstrap(const std::string& id, uint64_t generation) {
   const auto found = worker_targets_.find(id);
@@ -338,7 +292,6 @@ bool WorkerAttached(Dict data, const std::string& parent_session) {
   target.kind = kind;
   target.generation = generation;
   target.deadline = Now() + 30000;
-  target.coverage_ready = !worker_coverage_attach_;
   if (info->GetType("parentFrameId") == VTYPE_STRING)
     target.parent_frame = info->GetString("parentFrameId");
   if (target.parent_frame.empty() && worker_sessions_.contains(parent_session))
@@ -415,7 +368,6 @@ bool WorkerAttached(Dict data, const std::string& parent_session) {
                 }))
           self->WorkerBootstrapFailed(id, generation, "CEF rejected worker Network enable");
         self->WorkerWebSocketBootstrap(id, generation);
-        self->WorkerCoverageBootstrap(id, generation);
         // Service worker startup pauses script download before its Runtime and
         // Network agents can acknowledge setup. Submitting those observers first
         // then releasing this initial phase makes their ACKs possible.
@@ -555,14 +507,8 @@ bool WorkerDetached(std::string session) {
     else
       ++it;
   }
-  // Ordinary worker operations retire with their owner. Coverage domain
-  // commands and shared Debugger calls also survive logical bootstrap failure:
-  // Source settles them only
-  // on their own real ACK or the separately observed target-close boundary.
   for (auto it = devtools_.begin(); it != devtools_.end();) {
-    if (it->second.session == session &&
-        (!worker_coverage_retains_ || !worker_coverage_retains_(it->first)) &&
-        (!worker_debugger_retains_ || !worker_debugger_retains_(it->first)))
+    if (it->second.session == session)
       it = devtools_.erase(it);
     else
       ++it;
@@ -668,9 +614,6 @@ bool WorkerRuntimeEvent(const std::string& method, Dict data, const std::string&
   if (method == "Runtime.executionContextDestroyed" &&
       data->GetInt("executionContextId") != target.context)
     return true;
-  if (worker_coverage_lost_)
-    worker_coverage_lost_(
-        session, "Actual native worker execution context was destroyed before coverage collection");
   target.context = 0;
   target.context_destroyed = true;
   WorkerInvalidateHandles(target.id);

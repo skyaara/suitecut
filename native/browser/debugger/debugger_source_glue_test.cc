@@ -12,7 +12,6 @@
 #include <string>
 #include "include/cef_api_hash.h"
 #include "include/cef_parser.h"
-#include "coverage/coverage_controls.h"
 #include "debugger/debugger_domains.h"
 #include "network/network_fatal_teardown.h"
 #include <deque>
@@ -104,21 +103,23 @@ int main() {
   {
     Source source;
     size_t ready = 0, released = 0;
-    assert(source.NativeDebuggerCoverageAcquire("actual", 100, [&](bool ok, auto, const auto&) {
-      assert(ok);
-      ++ready;
-    }));
+    auto domains = source.NativeDebuggerDomains();
+    domains->Acquire("actual", 1, suitecut::DebuggerDomains::Kind::Factory, 100,
+                     [&](bool ok, const std::string&) {
+                       assert(ok);
+                       ++ready;
+                     });
     assert(ready == 0 && source.native_debugger_calls_.size() == 1);
     source.Ack("Debugger.enable");
     source.Ack("Debugger.setSkipAllPauses");
     assert(ready == 1 && source.native_debugger_calls_.empty());
-    assert(source.NativeDebuggerCoverageRelease("actual", 200, [&](bool ok, auto, const auto&) {
+    domains->Release(1, 200, [&](bool ok, const std::string&) {
       assert(ok);
       ++released;
-    }));
+    });
     assert(released == 0);
     source.Ack("Debugger.disable");
-    assert(released == 1 && source.native_coverage_debugger_leases_.empty());
+    assert(released == 1 && !domains->HasLease(1));
     source.NativeDebuggerClosed();
   }
   {
@@ -135,10 +136,11 @@ int main() {
   {
     Source source;
     size_t failed = 0;
-    source.NativeDebuggerCoverageAcquire("actual", 100, [&](bool ok, auto, const auto&) {
-      assert(!ok);
-      ++failed;
-    });
+    source.NativeDebuggerDomains()->Acquire("actual", 1, suitecut::DebuggerDomains::Kind::Factory,
+                                            100, [&](bool ok, const std::string&) {
+                                              assert(!ok);
+                                              ++failed;
+                                            });
     source.Ack("Debugger.enable", false, "{\"message\":\"Session with given id not found.\"}");
     assert(failed == 1 && source.native_debugger_domains_->PhysicalCount() == 0 &&
            source.native_debugger_calls_.empty() && source.devtools_.empty());

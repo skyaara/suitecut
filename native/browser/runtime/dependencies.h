@@ -26,6 +26,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <unistd.h>
+#include <openssl/evp.h>
 
 #if defined(__APPLE__)
 #include "media/mac_capture.h"
@@ -50,21 +51,10 @@
 #include "work/creation_watchdog.h"
 #include "work/accepted_publication_audit.h"
 #include "trace/trace_controls.h"
-#include "coverage/coverage_targets.h"
-#include "coverage/coverage_script_inventory.h"
 #include "work/pristine_dispatch_factories.h"
-#include "work/pristine_dispatch_provenance.h"
 #include "work/pristine_creation_identities.h"
 #include "work/pristine_child_creation.h"
 #include "debugger/debugger_domains.h"
-#include "debugger/developer_debugger_controls.h"
-#include "debugger/developer_debugger_frame_targets.h"
-#include "debugger/developer_debugger_frame_pause.h"
-#include "debugger/developer_debugger_documents.h"
-#include "debugger/developer_debugger_worker_documents.h"
-#include "debugger/developer_debugger_worker_targets.h"
-#include "debugger/developer_debugger_worker_pause.h"
-#include "debugger/developer_debugger_initial_trees.h"
 #include "trace/trace_background.h"
 #include "trace/trace_preview.h"
 #include "trace/trace_dom_tree.h"

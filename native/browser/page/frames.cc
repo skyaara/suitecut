@@ -74,7 +74,6 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
                                                  : Report::Tree,
                                        id, info->GetString("parentId").ToString(), session);
   if (reported && navigated) {
-    NativeFrameDebuggerFrameInvalidated(id, session);
     CompleteCountsInFrame(id);
     if (bindings_ && !restored) bindings_->FrameRemoved(id);
   }
@@ -98,12 +97,7 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
     InvalidateFrameHandles(id);
     upload_store_.DropFrame(id);
   }
-  if (frame.parent.empty() && session.empty()) {
-    main_frame_id_ = id;
-    NativeFrameDebuggerMainObserved();
-  }
-  if (restored && frame.context > 0 && !frame.context_identity.empty())
-    NativeFrameDebuggerDefaultObserved(frame);
+  if (frame.parent.empty() && session.empty()) main_frame_id_ = id;
   if (!*event && id == main_frame_id_ && frame.url == last_cef_load_url_) {
     frame.milestones.insert("commit");
     frame.milestones.insert("DOMContentLoaded");
@@ -133,7 +127,7 @@ auto Source::RequestFrameTree(const std::string& session) -> void {
   if (!SubmitDevTools(id, "Page.getFrameTree", nullptr, session)) session_trees_.erase(id);
 }
 
-auto Source::ImportFrameTree(Dict tree, const std::string& session, int observed_tree) -> void {
+auto Source::ImportFrameTree(Dict tree, const std::string& session) -> void {
   auto info = tree->GetDictionary("frame");
   if (!info) return;
   const auto id = info->GetString("id").ToString();
@@ -145,12 +139,11 @@ auto Source::ImportFrameTree(Dict tree, const std::string& session, int observed
     FrameEvent("frameattached", frame_states_.at(id));
     ObserveRestoredDocument(id);
   }
-  NativeFrameDebuggerInitialAssociated(observed_tree, id, session);
   auto children = tree->GetList("childFrames");
   if (children)
     for (size_t i = 0; i < children->GetSize(); ++i) {
       auto child = children->GetDictionary(i);
-      if (child) ImportFrameTree(child, session, observed_tree);
+      if (child) ImportFrameTree(child, session);
     }
 }
 
@@ -283,9 +276,6 @@ auto Source::FrameDocument(FrameState& frame, const std::string& loader, const s
 auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
   const auto detached = ownership_.Subtree(root);
   for (const auto& frame : detached) {
-    const auto known = frame_states_.find(frame);
-    if (known != frame_states_.end())
-      NativeFrameDebuggerFrameInvalidated(frame, known->second.session);
     NativePristineFrameDetached(frame);
   }
   if (element_states_)

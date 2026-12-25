@@ -65,8 +65,6 @@ bool KnownCommand(const std::string& command) {
       "continueAction",
       "continueEventPredicate",
       "continueURLPredicate",
-      "coverage",
-      "debugger",
       "devtools",
       "diagnostics",
       "dialog",
@@ -157,9 +155,8 @@ auto Source::Command(const std::string& line) -> void {
   if (KnownCommand(command))
     ++command_counts_[failed_action.empty() ? command : command + "." + failed_action];
   const bool failed_owner_control =
-      (command == "debugger" && failed_action == "close") || command == "diagnostics" ||
-      command == "recoverPage" || command == "frameSubscription" || command == "surfaceOutput" ||
-      command == "layerView" || command == "continueEventPredicate" ||
+      command == "diagnostics" || command == "recoverPage" || command == "frameSubscription" ||
+      command == "surfaceOutput" || command == "layerView" || command == "continueEventPredicate" ||
       ((command == "waitEventPredicate" || command == "waitEvent") &&
        message->GetString("event") == "crash") ||
       command == "cancel" || command == "download" || command == "networkBody" ||
@@ -321,11 +318,7 @@ auto Source::Command(const std::string& line) -> void {
       command == "highlight" && (binding_action == "hide" || binding_action == "claim");
   const auto operation =
       (command == "locatorHandlerRemove" || highlight_control || handle_disposal_control ||
-       binding_control ||
-       (command == "debugger" && (binding_action == "open" || binding_action == "close" ||
-                                  binding_action == "resume" || binding_action == "stepOver" ||
-                                  binding_action == "stepInto" || binding_action == "stepOut")) ||
-       command == "recoverPage" || command == "networkBody" || recording_control)
+       binding_control || command == "recoverPage" || command == "networkBody" || recording_control)
           ? operations_.BeginControl(id, Now(), timeout)
           : operations_.Begin(id, Now(), timeout);
   if (!operation) {
@@ -830,10 +823,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       return;
     }
     FormStart(id, operation->generation, message);
-  } else if (command == "debugger") {
-    NativeDeveloperCommand(id, message);
-  } else if (command == "coverage") {
-    NativeCoverageCommand(id, message);
   } else if (command == "artifact") {
     if (FrameId(message) != main_frame_id_) {
       Complete(id, false, "Native page artifacts require the main frame");
@@ -1042,7 +1031,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
             NativeDebuggerDomains()->BeginRaw(operation_sessions_[id], method, lease->deadline_ms);
         if (!raw_receipt) {
           Complete(id, false,
-                   "Raw Debugger command conflicts with native factory/coverage ownership, pending "
+                   "Raw Debugger command conflicts with native factory ownership, pending "
                    "physical work or bounded admission");
           return;
         }
@@ -1362,8 +1351,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("pristineDispatchKnownContexts", native_pristine_seen_.Count());
     response->SetInt("pristineDispatchSourceSessions", native_pristine_sessions_.size());
     if (native_debugger_domains_) native_debugger_domains_->Diagnostics(response);
-    NativeDeveloperDiagnostics(response);
-    if (native_coverage_) native_coverage_->Diagnostics(response);
     response->SetInt("artifactPhysicalCapture",
                      artifacts_ ? static_cast<int>(artifacts_->PhysicalCount()) : 0);
     response->SetInt("nativeTracePhaseJobs",

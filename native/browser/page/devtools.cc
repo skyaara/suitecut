@@ -171,11 +171,6 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
           (envelope->GetString("method") == "Page.frameNavigated" ||
            envelope->GetString("method") == "Runtime.consoleAPICalled" ||
            envelope->GetString("method") == "Runtime.exceptionThrown" ||
-           (native_coverage_ &&
-            (envelope->GetString("method") == "Debugger.scriptParsed" ||
-             envelope->GetString("method") == "CSS.styleSheetAdded" ||
-             envelope->GetString("method") == "Profiler.navigationCoverageFinalized" ||
-             envelope->GetString("method") == "CSS.navigationCoverageFinalized")) ||
            (native_debugger_domains_ && (envelope->GetString("method") == "Debugger.scriptParsed" ||
                                          envelope->GetString("method") == "Debugger.paused")))) {
         std::string lossless, cause;
@@ -195,12 +190,7 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
           Error("Invalid native lossless event identity");
           return true;
         }
-        NativeDeveloperEvent(event->GetString("method").ToString(), params,
-                             event->GetString("sessionId").ToString());
         if (NativeDebuggerEvent(event->GetString("method").ToString(), params,
-                                event->GetString("sessionId").ToString()))
-          return true;
-        if (NativeCoverageEvent(event->GetString("method").ToString(), params,
                                 event->GetString("sessionId").ToString()))
           return true;
         const auto method = event->GetString("method").ToString();
@@ -308,9 +298,7 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
       if (sockets_) sockets_->Event(data->GetString("method"), params, session, Now());
       return true;
     }
-    NativeDeveloperEvent(data->GetString("method").ToString(), params, session);
     if (NativeDebuggerEvent(data->GetString("method").ToString(), params, session)) return true;
-    if (NativeCoverageEvent(data->GetString("method").ToString(), params, session)) return true;
     // params belongs to this message; ToolEvent's handlers may keep what they
     // are given, so they get their own copy, made only for events they handle.
     const auto method = data->GetString("method").ToString();
@@ -389,8 +377,6 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
   const auto boot = session_trees_.find(id);
   if (boot != session_trees_.end()) {
     const auto expected = boot->second;
-    NativeFrameDebuggerTreeReceipt frame_tree_receipt{this, id, session,
-                                                      NativeFrameDebuggerAttachment(session)};
     session_trees_.erase(boot);
     if (expected != session || (!session.empty() && !sessions_.contains(session))) return;
     // A child target that goes away before answering costs only its frames.
@@ -403,14 +389,12 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
       if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS"))
         std::fprintf(stderr, "native event Page.frameTree session=%s: %s\n", session.c_str(),
                      Json(tree).c_str());
-      ImportFrameTree(tree, session, id);
+      ImportFrameTree(tree, session);
       LogFrameOwners();
     }
     return;
   }
   if (id == bootstrap_tree_) {
-    NativeFrameDebuggerTreeReceipt frame_tree_receipt{this, id, session,
-                                                      NativeFrameDebuggerAttachment(session)};
     bootstrap_tree_ = 0;
     if (!success) {
       Error("Native frame bootstrap failed");
@@ -426,7 +410,7 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
     }
     if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS"))
       std::fprintf(stderr, "native event Page.frameTree session=: %s\n", Json(tree).c_str());
-    ImportFrameTree(tree, "", id);
+    ImportFrameTree(tree, "");
     LogFrameOwners();
     SettingsCommit();
     MaybeReady();
@@ -681,8 +665,6 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
       method.starts_with("Accessibility.") || method == "Page.captureScreenshot") {
     raw_replies_[id] = session;
   }
-  const bool initial_tree = native_frame_debugger_trees_.Contains(id);
-  const auto tree_attachment = native_frame_debugger_trees_.ExpectedAttachment(id, session);
   auto message = CefDictionaryValue::Create();
   message->SetInt("id", id);
   message->SetString("method", method);
@@ -693,8 +675,7 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
                              params->GetString("type") == "mouseReleased";
   NativeInspectorReserve(id, session, method);
   if (devtools_observer_depth_) {
-    const bool queued =
-        QueueDeferredDevTools(id, json, final_release, session, initial_tree, tree_attachment);
+    const bool queued = QueueDeferredDevTools(id, json, final_release, session);
     if (!queued) {
       NativeInspectorNeverDispatched(id);
       raw_replies_.erase(id);
@@ -720,11 +701,6 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
                  page_id_, browser_->GetIdentifier(), id);
   }
   if (final_release) MarkFinalReleaseSubmitted(id);
-  if (!NativeFrameDebuggerBeforeSend(id, session, initial_tree, tree_attachment)) {
-    NativeInspectorNeverDispatched(id);
-    raw_replies_.erase(id);
-    return false;
-  }
   const auto actual_browser = browser_;
   if (!actual_browser) {
     NativeInspectorNeverDispatched(id);

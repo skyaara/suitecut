@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Included inside Source. Factory and coverage share this one
-// per-session domain owner. No callbacks retire at logical public cancellation.
+// Included inside Source. One domain owner per session. No callbacks retire at logical public
+// cancellation.
 std::shared_ptr<suitecut::DebuggerDomains> native_debugger_domains_;
 struct NativeDebuggerPhysicalCall {
   std::string session;
@@ -10,7 +10,6 @@ struct NativeDebuggerPhysicalCall {
 std::map<int, NativeDebuggerPhysicalCall> native_debugger_calls_;
 bool native_debugger_closing_requested_ = false;
 std::vector<std::string> native_debugger_resets_;
-std::map<std::string, uint64_t> native_coverage_debugger_leases_;
 uint64_t native_debugger_next_lease_ = 0;
 std::function<double(const std::string&, Dict)> native_debugger_pause_deadline_;
 std::function<void(const std::string&, Dict, const std::string&)> native_debugger_event_observer_;
@@ -165,62 +164,6 @@ std::shared_ptr<suitecut::DebuggerDomains> NativeDebuggerDomains() {
   native_debugger_domains_ = std::make_shared<suitecut::DebuggerDomains>(std::move(hooks));
   return native_debugger_domains_;
 }
-bool NativeDebuggerCoverageAcquire(const std::string& session, double deadline,
-                                   suitecut::CoverageControls::ProtocolReply reply) {
-  if (native_coverage_debugger_leases_.contains(session)) {
-    reply(false, nullptr, "Native coverage Debugger lease is already pending");
-    return true;
-  }
-  const auto lease = NativeDebuggerLease();
-  if (!lease) return false;
-  native_coverage_debugger_leases_[session] = lease;
-  NativeDebuggerDomains()->Acquire(
-      session, lease, suitecut::DebuggerDomains::Kind::Coverage, deadline,
-      [this, session, lease, reply = std::move(reply)](bool ok, const std::string& error) {
-        if (!ok) {
-          // Acquire's deadline is a logical failure. Its shared Debugger command
-          // can still be executing: retain coverage's physical startup receipt
-          // until the failed lease has drained and restored domain policy.
-          NativeDebuggerDomains()->Release(
-              lease, Now() + 30000,
-              [this, session, lease, error, reply = std::move(reply)](bool retired,
-                                                                      const std::string& failure) {
-                const auto found = native_coverage_debugger_leases_.find(session);
-                if (found != native_coverage_debugger_leases_.end() && found->second == lease)
-                  native_coverage_debugger_leases_.erase(found);
-                // A lease that no longer exists has nothing left to restore:
-                // its session detached, or it was never admitted. Only the
-                // coverage command fails. A lease that exists and would not
-                // retire leaves Debugger policy unknown, and that is fatal.
-                if (!retired && !closing_page_ && native_debugger_domains_ &&
-                    native_debugger_domains_->HasLease(lease))
-                  NetworkFatal(failure);
-                reply(false, nullptr, error);
-              });
-          return;
-        }
-        reply(true, nullptr, error);
-      });
-  return true;
-}
-bool NativeDebuggerCoverageRelease(const std::string& session, double deadline,
-                                   suitecut::CoverageControls::ProtocolReply reply) {
-  const auto found = native_coverage_debugger_leases_.find(session);
-  if (found == native_coverage_debugger_leases_.end() || !native_debugger_domains_) {
-    reply(false, nullptr, "Actual native coverage Debugger lease is unavailable");
-    return true;
-  }
-  const auto lease = found->second;
-  native_debugger_domains_->Release(
-      lease, deadline,
-      [this, session, lease, reply = std::move(reply)](bool ok, const std::string& error) {
-        const auto found = native_coverage_debugger_leases_.find(session);
-        if (found != native_coverage_debugger_leases_.end() && found->second == lease)
-          native_coverage_debugger_leases_.erase(found);
-        reply(ok, nullptr, error);
-      });
-  return true;
-}
 bool NativeDebuggerEvent(const std::string& method, Dict params, const std::string& session) {
   if (native_debugger_event_observer_ && method.starts_with("Debugger."))
     native_debugger_event_observer_(method, params, session);
@@ -228,7 +171,6 @@ bool NativeDebuggerEvent(const std::string& method, Dict params, const std::stri
 }
 void NativeDebuggerDetached(const std::string& session) {
   if (native_debugger_domains_) native_debugger_domains_->Detached(session);
-  native_coverage_debugger_leases_.erase(session);
   std::vector<DevToolsCallback> callbacks;
   for (auto it = devtools_.begin(); it != devtools_.end();)
     if (it->second.session == session && native_debugger_calls_.contains(it->first)) {
@@ -243,7 +185,6 @@ void NativeDebuggerClosed() {
   if (native_debugger_domains_) {
     native_debugger_domains_->Closed();
   }
-  native_coverage_debugger_leases_.clear();
   for (const auto& [id, call] : native_debugger_calls_) {
     devtools_.erase(id);
   }

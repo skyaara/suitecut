@@ -343,7 +343,7 @@ class Source : public CefClient,
   // False if the report is about a document the frame no longer has.
   bool StoreFrame(Dict info, const char* event, const std::string& session = "",
                   bool restored = false);
-  void ImportFrameTree(Dict tree, const std::string& session = "", int observed_tree = 0);
+  void ImportFrameTree(Dict tree, const std::string& session = "");
   bool http_user_agent_pending_ = false;
   void MaybeReady();
   bool PopupDocumentCommitted() const;
@@ -493,13 +493,7 @@ class Source : public CefClient,
 #include "controllers/dom/native_highlight_source.inc"
 #include "controllers/observability/trace_source.inc"
 #include "controllers/debugger/native_debugger_controller.inc"
-#include "controllers/observability/coverage_source.inc"
-#include "controllers/debugger/developer_debugger_source.inc"
-#include "controllers/debugger/developer_debugger_documents_source.inc"
-#include "controllers/debugger/developer_debugger_frames_source.inc"
 #include "controllers/workers/worker_controller.inc"
-#include "controllers/workers/developer_debugger_worker_documents_source.inc"
-#include "controllers/workers/developer_debugger_workers_source.inc"
 #include "controllers/workers/worker_session_retirement.inc"
 #include "controllers/workers/worker_console.inc"
 #include "controllers/workers/worker_console_publication.inc"
@@ -659,7 +653,7 @@ class Source : public CefClient,
   // Body receipts and diagnostics reads in progress: the host's bookkeeping, which neither
   // shows a hidden page nor restarts a shown one's grace.
   std::set<int> bookkeeping_operations_;
-  std::set<int> page_waits_;  // Commands that wait for the page (WaitsForPage).
+  std::set<int> page_waits_;        // Commands that wait for the page (WaitsForPage).
   bool deadlines_ticking_ = false;  // inside Deadlines(): wakes wait for its end
 
  public:

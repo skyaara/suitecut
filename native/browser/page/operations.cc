@@ -195,8 +195,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
 #if defined(OS_LINUX) || defined(__APPLE__)
   engine_.streaming()->CancelCommand(id);
 #endif
-  if (native_coverage_) native_coverage_->Cancel(id);
-  NativeDeveloperCancel(id);
   if (native_touch_) native_touch_->Cancel(id);
   WorkerCancel(id);
   ax_captures_.erase(id);
@@ -355,8 +353,6 @@ auto Source::Deadlines() -> void {
     StartInput("mouse");
     StartInput("keyboard");
   }
-  NativeDeveloperTick();
-  if (native_coverage_) native_coverage_->Tick(Now());
   if (page_errors_) page_errors_->Tick();
   if (element_states_) element_states_->Tick();
   if (selector_waits_) selector_waits_->Tick();
@@ -462,7 +458,6 @@ auto Source::Deadlines() -> void {
       (!snapshot_references_ || !snapshot_references_->NeedsTick()) &&
       !NativeHighlightNeedsTick() && !NativeVirtualTimeNeedsTick() && !NativeTraceNeedsTick() &&
       !NativePristineNeedsTick() && !NativeDebuggerNeedsTick() && !NativeDropNeedsTick() &&
-      !NativeDeveloperNeedsTick() && (!native_coverage_ || !native_coverage_->NeedsTick()) &&
       !WorkerNeedsTick() && pending_uploads_.empty() && network_calls_.empty() &&
       (!dialogs_ || !dialogs_->Size()) && (!sockets_ || !sockets_->pending()) &&
       native_routed_events_.empty() && !native_routed_waiter_ &&

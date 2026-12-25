@@ -12,8 +12,6 @@ struct QueuedDevToolsMessage {
   bool final_release;
   bool trace_owned = false;
   std::string session;
-  bool initial_tree = false;
-  uint64_t tree_attachment = 0;
 };
 int devtools_observer_depth_ = 0;
 bool devtools_dispatch_task_ = false;
@@ -93,11 +91,6 @@ void WakeDeferredDevTools() {
             continue;
           }
           if (message.final_release) self->MarkFinalReleaseSubmitted(message.id);
-          if (!self->NativeFrameDebuggerBeforeSend(message.id, message.session,
-                                                   message.initial_tree, message.tree_attachment)) {
-            self->NativeInspectorNeverDispatched(message.id);
-            continue;
-          }
           const auto actual_browser = self->browser_;
           if (!actual_browser) {
             self->NativeInspectorNeverDispatched(message.id);
@@ -117,15 +110,14 @@ void WakeDeferredDevTools() {
         self->WakeDeferredDevTools();
       }));
 }
-bool QueueDeferredDevTools(int id, std::string json, bool final_release, const std::string& session,
-                           bool initial_tree, uint64_t tree_attachment) {
+bool QueueDeferredDevTools(int id, std::string json, bool final_release,
+                           const std::string& session) {
   // Commands sent from inside a DevTools callback wait here for the callback
   // to return. Chromium takes a protocol message of any size, so this does too.
   if (closing_page_) return false;
   const auto charge = json.size() + session.size();
   devtools_dispatch_.push_back({id, std::move(json), devtools_.contains(id), final_release,
-                                native_trace_protocol_.contains(id), session, initial_tree,
-                                tree_attachment});
+                                native_trace_protocol_.contains(id), session});
   devtools_dispatch_bytes_ += charge;
   WakeDeferredDevTools();
   return true;

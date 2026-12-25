@@ -219,7 +219,7 @@ if(APPLE)
   target_include_directories(libcef_lib SYSTEM INTERFACE "${CEF_ROOT}")
   target_compile_definitions(libcef_lib INTERFACE
     SUITECUT_TEST_CEF_LIBRARY="${CEF_ROOT}/Release/Chromium Embedded Framework.framework/Chromium Embedded Framework")
-  add_executable(suitecut-browser MACOSX_BUNDLE artifacts/screenshot_compare.cc artifacts/screenshot_artifact_files.cc artifacts/screenshot_inputs.cc artifacts/screenshot_pixels.cc artifacts/screenshot_png_codec.cc har/har_files.cc har/har_recording.cc har/har_replay_files.cc coverage/coverage_controls.cc coverage/coverage_retention.cc coverage/coverage_targets.cc lifecycle/virtual_time.cc trace/trace_archive.cc trace/trace_journal.cc trace/trace_controls.cc trace/trace_preview.cc trace/trace_sources.cc trace/trace_dom_tree.cc context/context_workers.cc credentials/credential_controls.cc credentials/credential_crypto.cc context/context_controls.cc context/context_geolocation_fallback.cc http/cookie_controls.cc app/utility_browser.cc storage/storage_controls.cc http/http_controls.cc http/api_cookie_jar.cc artifacts/download_controls.cc media/media_pipeline.cc media/recording_controls.cc media/context_video.cc media/stream_pipeline.cc media/streaming_controls.cc http/curl_transport.cc app/main_mac.mm)
+  add_executable(suitecut-browser MACOSX_BUNDLE artifacts/screenshot_compare.cc artifacts/screenshot_artifact_files.cc artifacts/screenshot_inputs.cc artifacts/screenshot_pixels.cc artifacts/screenshot_png_codec.cc har/har_files.cc har/har_recording.cc har/har_replay_files.cc lifecycle/virtual_time.cc trace/trace_archive.cc trace/trace_journal.cc trace/trace_controls.cc trace/trace_preview.cc trace/trace_sources.cc trace/trace_dom_tree.cc context/context_workers.cc credentials/credential_controls.cc credentials/credential_crypto.cc context/context_controls.cc context/context_geolocation_fallback.cc http/cookie_controls.cc app/utility_browser.cc storage/storage_controls.cc http/http_controls.cc http/api_cookie_jar.cc artifacts/download_controls.cc media/media_pipeline.cc media/recording_controls.cc media/context_video.cc media/stream_pipeline.cc media/streaming_controls.cc http/curl_transport.cc app/main_mac.mm)
   add_library(suitecut-mac-capture STATIC media/mac_capture.mm media/mac_encoder.mm media/surface_output.mm)
   target_link_libraries(suitecut-mac-capture PUBLIC "-framework Foundation" "-framework IOSurface" "-framework Metal" "-framework CoreGraphics" "-framework CoreVideo" "-framework CoreMedia" "-framework VideoToolbox")
   target_link_libraries(suitecut-browser suitecut-mac-capture)
@@ -299,7 +299,7 @@ else()
   find_library(SUITECUT_X11_LIBRARY NAMES X11 libX11.so.6 REQUIRED)
   list(REMOVE_ITEM CEF_STANDARD_LIBS X11)
   list(APPEND CEF_STANDARD_LIBS "${SUITECUT_X11_LIBRARY}")
-  add_executable(suitecut-browser artifacts/screenshot_compare.cc artifacts/screenshot_artifact_files.cc artifacts/screenshot_inputs.cc artifacts/screenshot_pixels.cc artifacts/screenshot_png_codec.cc har/har_files.cc har/har_recording.cc har/har_replay_files.cc coverage/coverage_controls.cc coverage/coverage_retention.cc coverage/coverage_targets.cc lifecycle/virtual_time.cc trace/trace_archive.cc trace/trace_journal.cc trace/trace_controls.cc trace/trace_preview.cc trace/trace_sources.cc trace/trace_dom_tree.cc context/context_workers.cc credentials/credential_controls.cc credentials/credential_crypto.cc context/context_controls.cc context/context_geolocation_fallback.cc http/cookie_controls.cc app/utility_browser.cc storage/storage_controls.cc http/http_controls.cc http/api_cookie_jar.cc artifacts/download_controls.cc media/media_pipeline.cc media/recording_controls.cc media/context_video.cc media/stream_pipeline.cc media/streaming_controls.cc http/curl_transport.cc app/main_linux.cc)
+  add_executable(suitecut-browser artifacts/screenshot_compare.cc artifacts/screenshot_artifact_files.cc artifacts/screenshot_inputs.cc artifacts/screenshot_pixels.cc artifacts/screenshot_png_codec.cc har/har_files.cc har/har_recording.cc har/har_replay_files.cc lifecycle/virtual_time.cc trace/trace_archive.cc trace/trace_journal.cc trace/trace_controls.cc trace/trace_preview.cc trace/trace_sources.cc trace/trace_dom_tree.cc context/context_workers.cc credentials/credential_controls.cc credentials/credential_crypto.cc context/context_controls.cc context/context_geolocation_fallback.cc http/cookie_controls.cc app/utility_browser.cc storage/storage_controls.cc http/http_controls.cc http/api_cookie_jar.cc artifacts/download_controls.cc media/media_pipeline.cc media/recording_controls.cc media/context_video.cc media/stream_pipeline.cc media/streaming_controls.cc http/curl_transport.cc app/main_linux.cc)
   SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-browser)
   ADD_LOGICAL_TARGET("libcef_lib" "${CEF_LIB_DEBUG}" "${CEF_LIB_RELEASE}")
   foreach(credential_check IN ITEMS page controls snapshot_owner)
@@ -477,7 +477,6 @@ target_sources(suitecut-browser PRIVATE work/pristine_dispatch_factories.cc)
 suitecut_check(pristine-dispatch-factories CEF CXX20 ASSERTS SOURCES work/pristine_dispatch_factories_test.cc work/pristine_dispatch_factories.cc)
 
 # Bounded authoritative FunctionLocation receipt parsing, never URL inference.
-suitecut_check(pristine-dispatch-provenance CEF CXX20 ASSERTS SOURCES work/pristine_dispatch_provenance_test.cc)
 
 suitecut_check(pristine-child-creation CXX20 ASSERTS STRICT SOURCES work/pristine_child_creation_test.cc)
 
@@ -747,25 +746,11 @@ suitecut_check(context-permission-scopes CXX20 ASSERTS STRICT SOURCES context/co
 
 # Shared actual-session Debugger leases, raw ownership and retained pause fences.
 target_sources(suitecut-browser PRIVATE debugger/debugger_domains.cc)
-target_sources(suitecut-browser PRIVATE debugger/developer_debugger_controls.cc debugger/developer_debugger_breakpoints.cc debugger/developer_debugger_evaluations.cc)
-suitecut_check(developer-debugger CEF CXX20 ASSERTS SOURCES debugger/developer_debugger_controls_test.cc debugger/developer_debugger_controls.cc debugger/developer_debugger_breakpoints.cc debugger/developer_debugger_evaluations.cc debugger/debugger_domains.cc)
-suitecut_check(developer-breakpoints CEF CXX20 ASSERTS SOURCES debugger/developer_debugger_breakpoints_test.cc debugger/developer_debugger_breakpoints.cc)
-suitecut_check(developer-evaluations CEF CXX20 ASSERTS SOURCES debugger/developer_debugger_evaluations_test.cc debugger/developer_debugger_evaluations.cc)
-suitecut_check(debugger-domains CEF CXX20 ASSERTS SOURCES debugger/debugger_domains_test.cc debugger/debugger_domains.cc coverage/coverage_controls.cc coverage/coverage_retention.cc LIBS OpenSSL::Crypto)
+suitecut_check(debugger-domains CEF CXX20 ASSERTS SOURCES debugger/debugger_domains_test.cc debugger/debugger_domains.cc LIBS OpenSSL::Crypto)
 
 # Exercise the actual Source sender include with controlled protocol receipts.
 suitecut_check(debugger-source-glue CEF CXX20 ASSERTS SOURCES debugger/debugger_source_glue_test.cc debugger/debugger_domains.cc LIBS OpenSSL::Crypto)
 
-# Genuine current-document engine measurements and retained native ACK ownership.
-suitecut_check(coverage-controls CEF CXX20 ASSERTS EXCEPTIONS SOURCES coverage/coverage_control_test.cc coverage/coverage_controls.cc coverage/coverage_retention.cc LIBS OpenSSL::Crypto)
-
-# Actual pre-existing scriptParsed metadata across shared Debugger consumers.
-suitecut_check(coverage-script-inventory CEF CXX20 ASSERTS EXCEPTIONS STRICT SOURCES coverage/coverage_script_inventory_test.cc coverage/coverage_controls.cc coverage/coverage_retention.cc LIBS OpenSSL::Crypto)
-suitecut_check(coverage-retention-adapter CEF CXX20 ASSERTS EXCEPTIONS STRICT SOURCES coverage/coverage_retention_adapter_test.cc coverage/coverage_controls.cc coverage/coverage_retention.cc coverage/coverage_targets.cc LIBS OpenSSL::Crypto)
-
-suitecut_check(coverage-retention CEF CXX20 ASSERTS EXCEPTIONS STRICT SOURCES coverage/coverage_retention_test.cc coverage/coverage_retention.cc)
-
-suitecut_check(coverage-ranges CXX20 ASSERTS STRICT SOURCES coverage/coverage_ranges_test.cc)
 
 # Idle raw updates coalesce natively and retain real background ownership.
 suitecut_check(trace-live-raw CXX20 ASSERTS STRICT SOURCES trace/trace_live_raw_test.cc trace/trace_archive.cc trace/trace_journal.cc LIBS OpenSSL::Crypto)
@@ -779,9 +764,6 @@ target_link_libraries(suitecut-trace-live-controls-test libcef_lib libcef_dll_wr
 set_target_properties(suitecut-trace-live-controls-test PROPERTIES BUILD_RPATH "$ORIGIN")
 add_test(NAME native-trace-live-controls COMMAND suitecut-trace-live-controls-test)
 
-# Genuine iframe coverage admission and target-local domain ownership.
-suitecut_check(coverage-dispatch CEF CXX20 ASSERTS EXCEPTIONS SOURCES coverage/coverage_dispatch_test.cc)
-
 add_executable(suitecut-websocket-payload-fuzz-test network/websocket_payload_fuzz_test.cc)
 SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-websocket-payload-fuzz-test)
 target_compile_features(suitecut-websocket-payload-fuzz-test PRIVATE cxx_std_20)
@@ -790,9 +772,6 @@ target_include_directories(suitecut-websocket-payload-fuzz-test SYSTEM PRIVATE "
 target_link_libraries(suitecut-websocket-payload-fuzz-test libcef_lib libcef_dll_wrapper ${CEF_STANDARD_LIBS})
 set_target_properties(suitecut-websocket-payload-fuzz-test PROPERTIES BUILD_RPATH "$ORIGIN")
 add_test(NAME native-websocket-payload-fuzz COMMAND suitecut-websocket-payload-fuzz-test 10000)
-
-
-suitecut_check(coverage-targets CEF CXX20 ASSERTS EXCEPTIONS SOURCES coverage/coverage_targets_test.cc coverage/coverage_targets.cc coverage/coverage_controls.cc coverage/coverage_retention.cc LIBS OpenSSL::Crypto)
 
 # PNG dimensions and pixel arithmetic do not require a live CEF runtime.
 suitecut_check(screenshot-pixels CXX20 ASSERTS EXCEPTIONS SOURCES artifacts/screenshot_pixels_test.cc artifacts/screenshot_pixels.cc)
@@ -899,71 +878,8 @@ target_link_libraries(suitecut-selector-wait-source-test libcef_lib libcef_dll_w
 set_target_properties(suitecut-selector-wait-source-test PROPERTIES BUILD_RPATH "${CEF_BINARY_DIR}")
 add_test(NAME native-selector-wait-source COMMAND suitecut-selector-wait-source-test)
 
-add_executable(suitecut-developer-scripts-test debugger/developer_debugger_scripts_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-scripts-test)
-target_compile_features(suitecut-developer-scripts-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-scripts-test PRIVATE -UNDEBUG)
-add_test(NAME native-developer-scripts COMMAND suitecut-developer-scripts-test)
-add_executable(suitecut-developer-scripts-allocation-test debugger/developer_debugger_scripts_allocation_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-scripts-allocation-test)
-target_compile_features(suitecut-developer-scripts-allocation-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-scripts-allocation-test PRIVATE -UNDEBUG -fexceptions)
-add_test(NAME native-developer-scripts-allocation COMMAND suitecut-developer-scripts-allocation-test)
-
-add_executable(suitecut-developer-frame-scopes-test debugger/developer_debugger_frame_scopes_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-frame-scopes-test)
-target_compile_features(suitecut-developer-frame-scopes-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-frame-scopes-test PRIVATE -UNDEBUG)
-add_test(NAME native-developer-frame-scopes COMMAND suitecut-developer-frame-scopes-test)
-suitecut_check(developer-frame-pause CEF CXX20 ASSERTS SOURCES debugger/developer_debugger_frame_pause_test.cc)
-
-add_executable(suitecut-developer-documents-test debugger/developer_debugger_documents_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-documents-test)
-target_compile_features(suitecut-developer-documents-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-documents-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
-add_test(NAME native-developer-documents COMMAND suitecut-developer-documents-test)
-add_executable(suitecut-developer-documents-allocation-test debugger/developer_debugger_documents_allocation_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-documents-allocation-test)
-target_compile_features(suitecut-developer-documents-allocation-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-documents-allocation-test PRIVATE -UNDEBUG -fexceptions -Wall -Wextra -Werror)
-add_test(NAME native-developer-documents-allocation COMMAND suitecut-developer-documents-allocation-test)
-add_executable(suitecut-developer-initial-trees-test debugger/developer_debugger_initial_trees_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-initial-trees-test)
-target_compile_features(suitecut-developer-initial-trees-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-initial-trees-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
-add_test(NAME native-developer-initial-trees COMMAND suitecut-developer-initial-trees-test)
-add_executable(suitecut-developer-initial-trees-allocation-test debugger/developer_debugger_initial_trees_allocation_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-initial-trees-allocation-test)
-target_compile_features(suitecut-developer-initial-trees-allocation-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-initial-trees-allocation-test PRIVATE -UNDEBUG -fexceptions -Wall -Wextra -Werror)
-add_test(NAME native-developer-initial-trees-allocation COMMAND suitecut-developer-initial-trees-allocation-test)
-add_executable(suitecut-developer-documents-source-test debugger/developer_debugger_documents_source_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-documents-source-test)
-target_compile_features(suitecut-developer-documents-source-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-documents-source-test PRIVATE -UNDEBUG -fexceptions -Wall -Wextra -Werror)
-add_test(NAME native-developer-documents-source COMMAND suitecut-developer-documents-source-test)
-
-# Captured actual frame controller routing and physical channel exclusion.
-suitecut_check(developer-frame-targets CEF CXX20 ASSERTS EXCEPTIONS SOURCES debugger/developer_debugger_frame_targets_test.cc debugger/developer_debugger_controls.cc debugger/developer_debugger_breakpoints.cc debugger/developer_debugger_evaluations.cc debugger/debugger_domains.cc)
-
-add_executable(suitecut-developer-frame-source-test debugger/developer_debugger_frames_source_test.cc debugger/developer_debugger_controls.cc debugger/developer_debugger_breakpoints.cc debugger/developer_debugger_evaluations.cc debugger/debugger_domains.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-frame-source-test)
-target_compile_features(suitecut-developer-frame-source-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-frame-source-test PRIVATE -UNDEBUG -fexceptions)
-target_include_directories(suitecut-developer-frame-source-test SYSTEM PRIVATE "${CEF_ROOT}")
-suitecut_link_cef_test(suitecut-developer-frame-source-test)
-add_test(NAME native-developer-frame-source COMMAND suitecut-developer-frame-source-test)
 
 suitecut_check(expectation-deadline CXX20 ASSERTS STRICT SOURCES artifacts/expectation_deadline_test.cc)
-suitecut_check(developer-worker-documents CXX20 ASSERTS STRICT SOURCES debugger/developer_debugger_worker_documents_test.cc)
-
-add_executable(suitecut-developer-worker-documents-source-test debugger/developer_debugger_worker_documents_source_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-worker-documents-source-test)
-target_include_directories(suitecut-developer-worker-documents-source-test SYSTEM PRIVATE "${CEF_ROOT}")
-target_compile_features(suitecut-developer-worker-documents-source-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-worker-documents-source-test PRIVATE -UNDEBUG -fexceptions -Wall -Wextra -Werror)
-target_link_libraries(suitecut-developer-worker-documents-source-test PRIVATE libcef_lib libcef_dll_wrapper)
-add_test(NAME native-developer-worker-documents-source COMMAND suitecut-developer-worker-documents-source-test)
 
 suitecut_check(assertion-deadline-controls CXX20 ASSERTS STRICT SOURCES artifacts/assertion_deadline_controls_test.cc)
 add_executable(suitecut-assertion-deadline-source-test artifacts/assertion_deadline_source_test.cc)
@@ -1033,16 +949,6 @@ if(OS_LINUX)
   add_test(NAME native-screenshot-artifact-files COMMAND suitecut-screenshot-artifact-files-test)
 endif()
 
-# Actual dedicated-worker debugger adapter and shared controller composition.
-add_executable(suitecut-developer-worker-source-test debugger/developer_debugger_workers_source_test.cc debugger/developer_debugger_controls.cc debugger/developer_debugger_breakpoints.cc debugger/developer_debugger_evaluations.cc debugger/debugger_domains.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-developer-worker-source-test)
-target_include_directories(suitecut-developer-worker-source-test SYSTEM PRIVATE "${CEF_ROOT}")
-target_compile_features(suitecut-developer-worker-source-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-developer-worker-source-test PRIVATE -UNDEBUG -fexceptions)
-target_link_libraries(suitecut-developer-worker-source-test PRIVATE libcef_lib libcef_dll_wrapper ${CEF_STANDARD_LIBS})
-set_target_properties(suitecut-developer-worker-source-test PROPERTIES BUILD_RPATH "$ORIGIN")
-add_test(NAME native-developer-worker-source COMMAND suitecut-developer-worker-source-test)
-set_tests_properties(native-developer-worker-source PROPERTIES TIMEOUT 30)
 # Native-ranked exact-node locator suggestions, controlled Inspector receipts.
 add_executable(suitecut-locator-suggestion-test locators/locator_suggestion_test.cc)
 SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-locator-suggestion-test)

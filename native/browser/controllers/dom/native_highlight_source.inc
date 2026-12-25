@@ -271,20 +271,6 @@ void NativeHighlightCommand(int owner, Dict message) {
       },
       true);
 }
-// Coverage retains its existing physical actual-ACK contract and original
-// publication deadlines. Shared DOM release can keep another consumer.
-bool NativeCoverageDOM(const std::string& session, const std::string& method, double deadline,
-                       suitecut::CoverageControls::ProtocolReply reply) {
-  if (method != "DOM.enable" && method != "DOM.disable") return false;
-  auto ready = [reply = std::move(reply)](bool ok, const std::string& error) {
-    reply(ok, nullptr, error);
-  };
-  if (method == "DOM.enable")
-    NativeDOMDomains()->Acquire(session, "coverage", deadline, std::move(ready));
-  else
-    NativeDOMDomains()->Release(session, "coverage", std::move(ready));
-  return true;
-}
 bool NativeRawDOM(int owner, uint64_t generation, const std::string& session,
                   const std::string& method, double deadline) {
   if (method != "DOM.enable" && method != "DOM.disable") return false;

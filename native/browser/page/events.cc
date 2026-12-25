@@ -75,17 +75,11 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
   // Passive diagnostics only: never route chunk observations through request
   // migration, archive publication, native cursors or SDK event consumers.
   if (method == "Network.dataReceived") return;
-  if (NativeFrameDebuggerRegistrationEvent(method)) return;
   if (NativeVirtualTimeTargetEvent(method, data, session)) return;
   if (data && method == "Page.frameStartedNavigating")
     NativePristineNavigationStarted(session, data->GetString("frameId").ToString());
   if (data && InitSnapshotTraffic(method, data, session)) return;
   if (!data) return;
-  if (native_coverage_ && session.empty() && method == "Page.frameNavigated") {
-    NativeCoverageScripts();
-    auto frame = data->GetDictionary("frame");
-    if (frame && !frame->HasKey("parentId")) native_coverage_->Navigated();
-  }
   if (CredentialEvent(method, data, session)) return;
   if (element_states_ && method == "Runtime.executionContextDestroyed" &&
       data->GetInt("executionContextId") > 0)
@@ -99,8 +93,6 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
     page_errors_->ContextDestroyed(session, data->GetInt("executionContextId"));
   if (page_errors_ && method == "Runtime.executionContextsCleared")
     page_errors_->ContextDestroyed(session);
-  NativeWorkerDebuggerRuntime(method, data, session);
-  NativeDeveloperWorkersChanged();
   WorkerConsoleRuntimeEvent(method, data, session);
   if (WorkerRuntimeEvent(method, data, session)) return;
   WorkerAttributeNetwork(method, data, session);
@@ -219,7 +211,6 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
     const auto worker_generation = worker_generation_;
     if (WorkerAttached(data, session)) {
       NativeWorkerReattached(data, worker_generation);
-      NativeWorkerDebuggerAttached(data, worker_generation);
       return;
     }
     if (info->GetString("type") != "iframe") {
@@ -237,11 +228,8 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
       return;
     }
     if (network_) network_->FrameSessionAttached(child, frame_id);
-    if (!NativeFrameDebuggerAttached(child, session, frame_id)) return;
     // Only observed live Inspector edges belong here.
     native_target_parents_[child] = session;
-    if (const auto known = frame_states_.find(frame_id); known != frame_states_.end())
-      NativeFrameDebuggerFrameInvalidated(frame_id, known->second.session);
     if (auto* frame = ownership_.SessionOpened(child, frame_id, session,
                                                info->GetString("parentFrameId").ToString()))
       FrameContextChanged(*frame);
@@ -294,10 +282,8 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
     const auto id = data->GetString("frameId").ToString();
     if (data->GetString("reason") == "swap") {
       const auto known = frame_states_.find(id);
-      if (known != frame_states_.end() && known->second.session == session) {
-        NativeFrameDebuggerFrameInvalidated(id, session);
+      if (known != frame_states_.end() && known->second.session == session)
         CompleteVisibilityInFrame(id);
-      }
       if (auto* frame = ownership_.Swapped(id, session)) FrameContextChanged(*frame);
       if (network_) network_->FrameLeft(id, session);
       // The document the session had there takes its frames with it.
@@ -313,12 +299,8 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
     if (bindings_ && context > 0) bindings_->ContextRemoved(session, context);
     if (context > 0) CompleteCountsInContext(session, context, destroyed_identity);
     ownership_.ContextDestroyed(session, context, destroyed_identity,
-                                [&](FrameState& frame, bool main) {
-                                  if (main) NativeFrameDebuggerFrameInvalidated(frame.id, session);
-                                  FrameContextChanged(frame);
-                                });
+                                [&](FrameState& frame, bool) { FrameContextChanged(frame); });
   } else {
-    NativeFrameDebuggerContextsCleared(session);
     NativePristineContextsCleared(session);
     CompleteCountsInContext(session);
     if (bindings_) bindings_->ContextRemoved(session);
@@ -354,7 +336,6 @@ auto Source::FrameContextCreated(Dict data, const std::string& session) -> void 
 
 // Also for a context the frame had before: one whose session speaks for the frame again.
 auto Source::MainContextInUse(FrameState& frame) -> void {
-  NativeFrameDebuggerDefaultObserved(frame);
   NativePristineContextCreated(frame.id);
   if (frame.id == main_frame_id_ && settings_bootstrap_) SettingsCommit();
   if (dom_worlds_) EnsureUtilityWorld(frame.id);

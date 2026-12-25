@@ -139,13 +139,9 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
         "Native WebSocket renderer terminated; recreate the page because backend V1 has no "
         "authenticated agent handoff");
   NativeHARPrimaryReset();
-  NativeFrameDebuggerRootRealmInvalidated();
-  NativeDeveloperRealmDestroyed();
   // A clock owns the current document, not a recoverable renderer epoch.
   // Keep private Inspector receipts until OnBeforeClose settles them.
   NativeVirtualTimeRendererTerminated();
-  native_coverage_inventory_.Detached("");
-  NativeCoverageRendererTerminated();
   engine_.screenshot_inputs()->PageClosed(page_id_);
   recovery_requested_ = false;
   failed_renderer_views_ = renderer_views_;
@@ -154,7 +150,6 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
 #if defined(OS_LINUX) || defined(__APPLE__)
   engine_.streaming()->FailPage(page_id_);
 #endif
-  NativeDeveloperChanged();
   renderer_failed_ = true;
   NativePristineRendererFailed();
   SnapshotReferenceRendererClosed();

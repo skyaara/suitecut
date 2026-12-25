@@ -4,8 +4,6 @@
 // no timer, URL match or logical worker failure invokes this boundary.
 void NativeTargetSessionDetached(const std::string& root) {
   for (const auto& child : WorkerSessionClosures(root, native_target_parents_)) {
-    const auto debugger_attachment = NativeFrameDebuggerAttachment(child);
-    const auto worker_debugger_attachment = NativeWorkerDebuggerChannel(child);
     if (element_states_) element_states_->Detached(child);
     NativeWebSocketPolicyDetach(child);
     WorkerConsoleSessionRemoved(child);
@@ -15,11 +13,8 @@ void NativeTargetSessionDetached(const std::string& root) {
     const auto returned_frame = returned ? returned->id : std::string();
     pending_child_bootstraps_.erase(child);
     NativeTraceSessionDetached(child);
-    // Retire coverage only at this target-close boundary, before
-    // retained Inspector callbacks can attempt teardown on a gone session.
     NativePristineSessionDetached(child);
     NativeDebuggerDetached(child);
-    NativeCoverageDetached(child);
     NativeHighlightDetached(child);
     if (snapshot_references_) snapshot_references_->ChannelDestroyed(child);
     OwnerFrameDocumentsDetached(child);
@@ -67,10 +62,6 @@ void NativeTargetSessionDetached(const std::string& root) {
     }
     for (auto& callback : ax_detached)
       callback(false, "{\"message\":\"Native retained command session was detached\"}");
-    NativeFrameDebuggerDetached(child, debugger_attachment);
-    NativeDeveloperWorkerChannelClosed(child, worker_debugger_attachment.observer,
-                                       worker_debugger_attachment.generation);
-    NativeWorkerDebuggerChannelDrained(child, worker_debugger_attachment);
     NativeInspectorSessionDetached(child);
     // The frames inside the session's documents ended with them. Its own frame lives on: only
     // Page.frameDetached(reason=remove) ends that.

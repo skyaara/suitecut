@@ -127,22 +127,8 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
            ")";
   if ((native_pristine_factories_ && native_pristine_factories_->PhysicalCount()))
     return "(native_pristine_factories_&&native_pristine_factories_->PhysicalCount())";
-  if ((native_coverage_ && (native_coverage_->PhysicalCount() || native_coverage_->NeedsTick())))
-    return "(native_coverage_&&(native_coverage_->PhysicalCount()||native_coverage_->NeedsTick()))";
   if ((native_debugger_domains_ && native_debugger_domains_->PhysicalCount()))
     return "(native_debugger_domains_&&native_debugger_domains_->PhysicalCount())";
-  if ((native_developer_debugger_ && native_developer_debugger_->PhysicalCount()))
-    return "(native_developer_debugger_&&native_developer_debugger_->PhysicalCount())";
-  if ((native_frame_debugger_scopes_ && !native_frame_debugger_scopes_->AcceptedWorkReady()))
-    return "(native_frame_debugger_scopes_&&!native_frame_debugger_scopes_->AcceptedWorkReady())";
-  if ((native_frame_developer_debuggers_ &&
-       !native_frame_developer_debuggers_->AcceptedWorkReady()))
-    return "(native_frame_developer_debuggers_&&!native_frame_developer_debuggers_->"
-           "AcceptedWorkReady())";
-  if ((native_worker_developer_debuggers_ &&
-       !native_worker_developer_debuggers_->AcceptedWorkReady()))
-    return "(native_worker_developer_debuggers_&&!native_worker_developer_debuggers_->"
-           "AcceptedWorkReady())";
   if ((native_trace_phases_ && native_trace_phases_->Size()))
     return "(native_trace_phases_&&native_trace_phases_->Size())";
   if ((native_touch_ && (native_touch_->physical() || native_touch_->queued())))

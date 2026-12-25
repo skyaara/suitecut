@@ -3,7 +3,6 @@
 #undef NDEBUG
 #endif
 #include "debugger/debugger_domains.h"
-#include "coverage/coverage_controls.h"
 #include "include/cef_api_hash.h"
 #include <cassert>
 #include <deque>
@@ -418,118 +417,6 @@ int main() {
     h.Ack("Debugger.resume");
     h.domains->Release(1, 200, [](bool ok, const std::string&) { assert(ok); });
     h.Ack("Debugger.removeBreakpoint");
-    h.Ack("Debugger.disable");
-    assert(h.domains->PhysicalCount() == 0);
-    ++groups;
-  }
-  {  // Coverage controller leases the domain without disabling factory.
-    Harness h;
-    size_t ready = 0;
-    h.Acquire(1, Domain::Kind::Factory, ready);
-    h.Ack("Debugger.enable");
-    h.Skip(false);
-    h.domains->Arm(
-        1, Harness::Breakpoint(), [](Dict, double, Domain::Resume) { assert(false); },
-        [](bool ok, const std::string&) { assert(ok); });
-    h.Ack("Debugger.setBreakpointByUrl", true, Harness::BreakpointReply());
-    suitecut::CoverageControls::Hooks hooks;
-    hooks.now = [&]() { return h.now; };
-    hooks.root_target_only = []() { return true; };
-    hooks.author_context = [](int) { return true; };
-    hooks.send = [&](const std::string& method, Dict params, double deadline, Domain::Reply reply) {
-      h.commands.push_back({"", method, params, deadline, std::move(reply)});
-      return true;
-    };
-    hooks.debugger_acquire = [&](double deadline, Domain::Reply reply) {
-      h.domains->Acquire("", 2, Domain::Kind::Coverage, deadline,
-                         [reply = std::move(reply)](bool ok, const std::string& error) {
-                           reply(ok, nullptr, error);
-                         });
-      return true;
-    };
-    hooks.debugger_release = [&](double deadline, Domain::Reply reply) {
-      h.domains->Release(2, deadline,
-                         [reply = std::move(reply)](bool ok, const std::string& error) {
-                           reply(ok, nullptr, error);
-                         });
-      return true;
-    };
-    suitecut::CoverageControls coverage(std::move(hooks));
-    auto params = CefDictionaryValue::Create();
-    params->SetString("action", "startJS");
-    size_t started = 0, stopped = 0;
-    coverage.Handle(1, params, 100, [&](bool ok, const std::string&, const std::string&) {
-      assert(ok);
-      ++started;
-    });
-    h.Cache(false);
-    h.Ack("Profiler.enable");
-    h.Ack("Profiler.startPreciseCoverage");
-    assert(started == 1 && h.commands.empty());
-    coverage.Event("Debugger.paused", Harness::Pause());
-    assert(h.commands.empty());
-    params->SetString("action", "stopJS");
-    coverage.Handle(2, params, 100, [&](bool ok, const std::string&, const std::string& json) {
-      assert(ok && json == "[]");
-      ++stopped;
-    });
-    auto actual = CefDictionaryValue::Create();
-    actual->SetList("result", CefListValue::Create());
-    h.Ack("Profiler.takePreciseCoverage", true, actual);
-    h.Ack("Profiler.stopPreciseCoverage");
-    h.Ack("Profiler.disable");
-    h.Cache(true);
-    assert(stopped == 1 && coverage.PhysicalCount() == 0 && h.commands.empty() &&
-           h.domains->Conflicts("", "Debugger.disable"));
-    h.domains->Release(1, 200, [](bool ok, const std::string&) { assert(ok); });
-    h.Ack("Debugger.removeBreakpoint");
-    h.Ack("Debugger.disable");
-    assert(h.domains->PhysicalCount() == 0);
-    ++groups;
-  }
-  {  // Coverage cancellation during pooled startup retains its acquire receipt.
-    Harness h;
-    size_t ready = 0;
-    h.Acquire(1, Domain::Kind::Factory, ready);
-    suitecut::CoverageControls::Hooks hooks;
-    hooks.now = [&]() { return h.now; };
-    hooks.root_target_only = []() { return true; };
-    hooks.author_context = [](int) { return true; };
-    hooks.send = [](const std::string&, Dict, double, Domain::Reply) {
-      assert(false);
-      return false;
-    };
-    hooks.debugger_acquire = [&](double deadline, Domain::Reply reply) {
-      h.domains->Acquire("", 2, Domain::Kind::Coverage, deadline,
-                         [reply = std::move(reply)](bool ok, const std::string& error) {
-                           reply(ok, nullptr, error);
-                         });
-      return true;
-    };
-    hooks.debugger_release = [&](double deadline, Domain::Reply reply) {
-      h.domains->Release(2, deadline,
-                         [reply = std::move(reply)](bool ok, const std::string& error) {
-                           reply(ok, nullptr, error);
-                         });
-      return true;
-    };
-    suitecut::CoverageControls coverage(std::move(hooks));
-    auto params = CefDictionaryValue::Create();
-    params->SetString("action", "startJS");
-    size_t failed = 0;
-    coverage.Handle(1, params, 100, [&](bool ok, const std::string&, const std::string&) {
-      assert(!ok);
-      ++failed;
-    });
-    coverage.Cancel(1);
-    assert(failed == 1 && coverage.PhysicalCount() == 1 && h.domains->PhysicalCount() == 1);
-    h.Ack("Debugger.enable");
-    h.Cache(false);
-    h.Skip(false);
-    h.Cache(true);
-    assert(ready == 1 && coverage.Ready("startJS") && coverage.PhysicalCount() == 0 &&
-           h.commands.empty());
-    h.domains->Release(1, 200, [](bool ok, const std::string&) { assert(ok); });
     h.Ack("Debugger.disable");
     assert(h.domains->PhysicalCount() == 0);
     ++groups;

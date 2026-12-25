@@ -754,12 +754,8 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
   if (!engine_.PageCreated(page_id_, browser)) return;
   if (blank_tab_) browser->GetMainFrame()->LoadURL("about:blank");
   browser->GetHost()->SetFocus(true);
-  native_frame_debugger_registering_ = true;
   observer_ = browser->GetHost()->AddDevToolsMessageObserver(this);
-  if (!NativeFrameDebuggerObserved()) return;
-  NativeWorkerDebuggerObserved();
   bootstrap_tree_ = AllocateDevToolsId();
-  if (!NativeFrameDebuggerTreePrepare(bootstrap_tree_, "")) return;
   NativeWorkerTargetDiscoveryStart();
   NativeStartPrivateResponseSession();
   CredentialStart();
@@ -814,8 +810,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
     return;
   }
   if (!SubmitDevTools(bootstrap_tree_, "Page.getFrameTree", nullptr, "")) {
-    NativeFrameDebuggerMetadataFailure(
-        "Native debugger initial root tree dispatch was not accepted");
+    NetworkFatal("Native initial root tree dispatch was not accepted");
     return;
   }
   AutoAttach("");
@@ -867,8 +862,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   CredentialClose();
   if (native_touch_) native_touch_->Close();
   NativeDebuggerClosed();
-  NativeDeveloperClosed();
-  NativeCoverageClosed();
   NativeHighlightClosed();
   engine_.screenshot_inputs()->PageClosed(page_id_);
   engine_.screenshot_comparisons()->PageClosed(page_id_);
@@ -943,7 +936,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   keyboard_queue_.clear();
   pressed_keys_.clear();
   devtools_.clear();
-  NativeWorkerDebuggerClosed();
   NativeDropClosed();
   if (handle_disposals_) handle_disposals_->Close();
   context_retries_.clear();

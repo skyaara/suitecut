@@ -526,72 +526,6 @@ int main() {
   }
   {
     auto source = CefRefPtr<Source>(new Source());
-    Source::WorkerCoverageReady coverage_ready;
-    int attached = 0;
-    source->worker_coverage_attach_ = [&](const std::string& session, const std::string& id,
-                                          const std::string& kind, double deadline,
-                                          Source::WorkerCoverageReady ready) {
-      assert(session == "coverage-session" && id == "coverage-worker" && kind == "worker" &&
-             deadline == 30100);
-      ++attached;
-      coverage_ready = std::move(ready);
-    };
-    auto data = Parse(
-        R"({"targetInfo":{"type":"worker","targetId":"coverage-worker","url":"http://fixture.test/worker.js"},"sessionId":"coverage-session"})");
-    assert(source->WorkerAttached(data, ""));
-    RunOne();
-    assert(attached == 1 && coverage_ready);
-    source->AckBoot("Runtime.enable", "coverage-session");
-    source->AckBoot("Network.enable", "coverage-session");
-    auto ready = std::move(source->network_->ready.front());
-    source->network_->ready.clear();
-    ready(true, "");
-    assert(!source->worker_targets_.at("coverage-worker").resumed);
-    source->WorkerCoverageBootstrap("coverage-worker",
-                                    source->worker_targets_.at("coverage-worker").generation);
-    assert(attached == 1);
-    // The controller's real startup completion is the final author-resume gate.
-    coverage_ready(true, "");
-    assert(source->worker_targets_.at("coverage-worker").resumed);
-    source->AckBoot("Runtime.runIfWaitingForDebugger", "coverage-session");
-    int lost = 0;
-    source->worker_coverage_lost_ = [&](const auto& session, const auto& error) {
-      assert(session == "coverage-session" && !error.empty());
-      ++lost;
-    };
-    source->WorkerRuntimeEvent("Runtime.executionContextCreated", Parse(R"({"context":{"id":17}})"),
-                               "coverage-session");
-    source->WorkerRuntimeEvent("Runtime.executionContextsCleared", CefDictionaryValue::Create(),
-                               "coverage-session");
-    assert(lost == 1);
-    source->WorkerClear();
-    assert(source->worker_physical_ == 0);
-  }
-  {
-    auto source = CefRefPtr<Source>(new Source());
-    Attach(source);
-    const auto generation = source->worker_targets_.at("worker-A").generation;
-    const int retained = source->AllocateDevToolsId();
-    int replies = 0, lost = 0;
-    source->worker_coverage_retains_ = [retained](int id) { return id == retained; };
-    source->worker_coverage_lost_ = [&](const auto&, const auto&) { ++lost; };
-    source->devtools_.emplace(retained, Source::DevToolsCall{0,
-                                                             [&](bool ok, const std::string&) {
-                                                               assert(ok);
-                                                               ++replies;
-                                                             },
-                                                             "worker-session-A", "Debugger.enable",
-                                                             CefDictionaryValue::Create(), true});
-    // Bootstrap failure is logical failure, not a transport-close receipt.
-    source->WorkerBootstrapFailed("worker-A", generation, "controlled Runtime failure");
-    assert(lost == 1 && source->worker_targets_.at("worker-A").bootstrap_failed &&
-           source->devtools_.contains(retained) && replies == 0);
-    source->Ack("Debugger.enable", "{}");
-    assert(replies == 1 && source->devtools_.empty());
-    source->WorkerClear();
-  }
-  {
-    auto source = CefRefPtr<Source>(new Source());
     auto attach = [&](const std::string& id, const std::string& session,
                       const std::string& parent) {
       auto data =
@@ -996,30 +930,4 @@ int main() {
     source->WorkerClear();
   }
   assert(scheduled.empty());
-  // The worker module must preserve a shared Debugger command until its
-  // own reply/channel drain. The target-map removal is only logical here.
-  {
-    CefRefPtr<Source> source = new Source;
-    Attach(source);
-    size_t replies = 0;
-    const int held = ++source->next_call, ordinary = ++source->next_call;
-    source->devtools_.emplace(
-        held, Source::DevToolsCall{0,
-                                   [&](bool ok, const auto&) {
-                                     assert(!ok);
-                                     ++replies;
-                                   },
-                                   "worker-session-A", "Debugger.getScriptSource", nullptr, true});
-    source->devtools_.emplace(ordinary,
-                              Source::DevToolsCall{0, [](bool, const auto&) { assert(false); },
-                                                   "worker-session-A", "ordinary", nullptr, false});
-    source->worker_debugger_retains_ = [held](int actual) { return actual == held; };
-    assert(source->WorkerDetached("worker-session-A"));
-    assert(!source->devtools_.contains(ordinary) && source->devtools_.contains(held) &&
-           replies == 0);
-    auto callback = std::move(source->devtools_.at(held).callback);
-    source->devtools_.erase(held);
-    callback(false, "Actual controlled Inspector channel detach receipt");
-    assert(replies == 1 && source->devtools_.empty());
-  }
 }
