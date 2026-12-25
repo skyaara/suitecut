@@ -151,7 +151,6 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
   renderer_failed_ = true;
   NativePristineRendererFailed();
   SnapshotReferenceRendererClosed();
-  NativeHighlightDetached("");
   RememberFailedEpoch();
   const char* reason = "Browser renderer terminated";
   // Only a crash before the first page is ready fails the launch. Afterwards

@@ -855,7 +855,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   CredentialClose();
   if (native_touch_) native_touch_->Close();
   NativeDebuggerClosed();
-  NativeHighlightClosed();
   engine_.screenshot_inputs()->PageClosed(page_id_);
   engine_.screenshot_comparisons()->PageClosed(page_id_);
   screenshot_comparison_samples_.clear();

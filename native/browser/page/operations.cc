@@ -107,10 +107,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
       if (!LocatorPredicateCurrent(work)) return;
     }
   if (ok)
-    if (const auto suggestion = locator_suggestion_work_.find(id);
-        suggestion != locator_suggestion_work_.end())
-      if (!LocatorSuggestionCurrent(suggestion->second)) return;
-  if (ok)
     if (const auto snapshot = aria_json_work_.find(id); snapshot != aria_json_work_.end())
       if (!AriaJSONCurrent(snapshot->second)) return;
   const auto artifact_operation = operations_.Get(id);
@@ -178,8 +174,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   // polling host would otherwise keep a shown page from ever hiding.
   if (!bookkeeping && !page_hidden_) KeepLive();
   ScreenshotAssertionFinished(id);
-  locator_suggestion_work_.erase(id);
-  if (!ok && native_highlights_) native_highlights_->Cancel(id, reference_generation);
   if (snapshot_references_) snapshot_references_->Cancel(id, reference_generation, Now());
   reference_frame_batches_.erase(id);
   if (native_virtual_time_) native_virtual_time_->Cancel(id, Now());
@@ -333,7 +327,6 @@ auto Source::Deadlines() -> void {
   if (handle_disposals_) handle_disposals_->Tick(Now());
   if (snapshot_references_) snapshot_references_->Tick(Now());
   ScreenshotAssertionTick();
-  NativeHighlightTick();
   NativeTraceTick();
   NativePristineTick();
   NativeDebuggerTick();
@@ -441,12 +434,11 @@ auto Source::Deadlines() -> void {
   const bool non_network_deadlines_ready =
       operations_.Size() == 0 && (!handle_disposals_ || !handle_disposals_->Size()) &&
       (!snapshot_references_ || !snapshot_references_->NeedsTick()) &&
-      !NativeHighlightNeedsTick() && !NativeVirtualTimeNeedsTick() && !NativeTraceNeedsTick() &&
-      !NativePristineNeedsTick() && !NativeDebuggerNeedsTick() && !NativeDropNeedsTick() &&
-      !WorkerNeedsTick() && pending_uploads_.empty() && network_calls_.empty() &&
-      (!dialogs_ || !dialogs_->Size()) && (!sockets_ || !sockets_->pending()) &&
-      native_routed_events_.empty() && !native_routed_waiter_ &&
-      !native_websocket_explicit_payloads_.Pending() &&
+      !NativeVirtualTimeNeedsTick() && !NativeTraceNeedsTick() && !NativePristineNeedsTick() &&
+      !NativeDebuggerNeedsTick() && !NativeDropNeedsTick() && !WorkerNeedsTick() &&
+      pending_uploads_.empty() && network_calls_.empty() && (!dialogs_ || !dialogs_->Size()) &&
+      (!sockets_ || !sockets_->pending()) && native_routed_events_.empty() &&
+      !native_routed_waiter_ && !native_websocket_explicit_payloads_.Pending() &&
       (!private_response_ || !private_response_->NeedsTick()) &&
       (!image_streams_ || !image_streams_->NeedsTick()) && !BindingCommandsNeedTick() &&
       (!page_errors_ || !page_errors_->NeedsTick()) &&

@@ -3,7 +3,6 @@
 
 namespace suitecut::browser {
 auto Source::FrameContextChanged(FrameState& frame) -> void {
-  NativeHighlightsFrameChanged(frame.id);
   if (snapshot_references_) {
     snapshot_references_->InvalidateFrame(frame.id, Now());
     WakeDeadlines();
@@ -326,7 +325,6 @@ auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
 }
 
 auto Source::InvalidateFrameHandles(const std::string& frame) -> void {
-  NativeHighlightsFrameChanged(frame);
   ConsoleFrameRemoved(frame);
   for (auto it = handles_.begin(); it != handles_.end();) {
     if (it->second.frame_id != frame) {

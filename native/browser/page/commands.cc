@@ -77,7 +77,6 @@ bool KnownCommand(const std::string& command) {
       "gc",
       "handle",
       "har",
-      "highlight",
       "historyBack",
       "historyForward",
       "host",
@@ -88,8 +87,6 @@ bool KnownCommand(const std::string& command) {
       "navigateFrame",
       "network",
       "networkBody",
-      "normalizeLocator",
-      "pickLocator",
       "queryEvaluate",
       "recording",
       "recoverPage",
@@ -99,7 +96,6 @@ bool KnownCommand(const std::string& command) {
       "screen",
       "snapshotReferences",
       "streaming",
-      "suggestLocator",
       "surfaceOutput",
       "urlPredicate",
       "viewport",
@@ -308,10 +304,8 @@ auto Source::Command(const std::string& line) -> void {
                                  (binding_action == "stop" || binding_action == "cancel");
   const bool handle_disposal_control =
       command == "handle" && (binding_action == "dispose" || binding_action == "disposeMany");
-  const bool highlight_control =
-      command == "highlight" && (binding_action == "hide" || binding_action == "claim");
-  const auto operation = (highlight_control || handle_disposal_control || binding_control ||
-                          command == "recoverPage" || command == "networkBody" || recording_control)
+  const auto operation = (handle_disposal_control || binding_control || command == "recoverPage" ||
+                          command == "networkBody" || recording_control)
                              ? operations_.BeginControl(id, Now(), timeout)
                              : operations_.Begin(id, Now(), timeout);
   if (!operation) {
@@ -348,24 +342,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
   const auto operation = operations_.Get(id);
   if (!operation || !browser_ || closing_page_) return;
   if (SDKBrowserControl(id, operation->generation, message, command, timeout)) return;
-  if (command == "highlight") {
-    NativeHighlightCommand(id, message);
-    return;
-  }
-  if (command == "pickLocator") {
-    BeginLocatorPick(id, message);
-    return;
-  }
-  if (command == "suggestLocator") {
-    BeginLocatorSuggestion(id, message);
-    return;
-  }
-  if (command == "normalizeLocator") {
-    context_retries_[id] = [this, id, message] { BeginLocatorNormalization(id, message); };
-    lazy_queries_[id] = message;
-    BeginLocatorNormalization(id, message);
-    return;
-  }
   if (command == "snapshotReferences") {
     context_retries_[id] = [this, id, message] { BeginReferenceSnapshot(id, message); };
     lazy_queries_[id] = message;
@@ -968,20 +944,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
             "Raw Runtime/Page disable conflicts with native pristine document lifecycle ownership");
         return;
       }
-      if ((method == "DOM.enable" || method == "DOM.disable" || method.starts_with("Overlay.")) &&
-          operations_.IsExpired(id, generation, Now())) {
-        Complete(id, false, "Native operation timed out");
-        return;
-      }
-      if (NativeRawOverlayConflict(operation_sessions_[id], method)) {
-        Complete(id, false, "Raw Overlay mutation conflicts with native highlight ownership");
-        return;
-      }
-      if (NativeRawDOM(id, generation, operation_sessions_[id], method,
-                       operations_.Get(id)->deadline_ms))
-        return;
-      if (method.starts_with("Overlay.") && !method.starts_with("Overlay.get"))
-        native_raw_overlay_sessions_.insert(operation_sessions_[id]);
       const auto loader = frame == frame_states_.end() ? std::string{} : frame->second.loader;
       const auto epoch =
           frame == frame_states_.end() ? uint64_t{} : frame->second.context_generation;
@@ -1013,10 +975,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
           Complete(id, false, "Native operation timed out");
           return;
         }
-        if (method.starts_with("Overlay.") && operations_.IsExpired(id, generation, Now())) {
-          Complete(id, false, "Native operation timed out");
-          return;
-        }
         if (success && method == "Page.getFrameTree") {
           const auto frame = frame_states_.find(FrameId(message));
           if (message->HasKey("frame") &&
@@ -1039,8 +997,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
           Complete(id, true, "", output);
           return;
         }
-        if (success && method == "Overlay.disable")
-          native_raw_overlay_sessions_.erase(operation_sessions_[id]);
         Complete(id, success, success ? "" : "DevTools command failed", json);
       };
       if (raw_debugger) {
@@ -1331,20 +1287,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("temporaryUploadInputs", static_cast<int>(upload_store_.Inputs()));
     response->SetInt("pendingHandles", static_cast<int>(pending_handle_groups_.size()));
     response->SetInt("evaluationGroups", static_cast<int>(evaluation_groups_.size()));
-    response->SetInt("nativeHighlights",
-                     native_highlights_ ? static_cast<int>(native_highlights_->Active()) : 0);
-    response->SetInt("nativeHighlightResidents",
-                     native_highlights_ ? static_cast<int>(native_highlights_->Resident()) : 0);
-    response->SetInt("nativeHighlightPhysical", static_cast<int>(native_highlight_calls_.size()));
-    response->SetInt("nativeHighlightProcessPhysical",
-                     static_cast<int>(NativeHighlightProcessPhysical()));
-    response->SetInt("nativeDOMDomainOwners",
-                     native_dom_domains_ ? static_cast<int>(native_dom_domains_->Owners()) : 0);
-    response->SetInt("nativeDOMDomainPhysical",
-                     native_dom_domains_ ? static_cast<int>(native_dom_domains_->Physical()) : 0);
-    response->SetInt(
-        "nativeDOMDomainReleases",
-        native_dom_domains_ ? static_cast<int>(native_dom_domains_->PendingReleases()) : 0);
     response->SetInt("nativeSnapshotReferenceDispatches",
                      static_cast<int>(reference_dispatch_.Pending()));
     response->SetInt("nativeSnapshotReferenceProcessDispatches",

@@ -71,8 +71,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if (!native_trace_protocol_.empty()) return "!native_trace_protocol_.empty()";
   if (native_trace_png_readbacks_) return "native_trace_png_readbacks_";
   if (native_trace_aria_readbacks_) return "native_trace_aria_readbacks_";
-  if (!native_highlight_calls_.empty()) return "!native_highlight_calls_.empty()";
-  if (NativeHighlightProcessPhysical()) return "NativeHighlightProcessPhysical()";
   if (reference_dispatch_.Pending()) return "reference_dispatch_.Pending()";
   if (suitecut::SnapshotReferenceDispatch::ProcessPending())
     return "suitecut::SnapshotReferenceDispatch::ProcessPending()";
@@ -111,10 +109,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
     return "(selector_waits_&&(selector_waits_->Size()||selector_waits_->PhysicalSize()))";
   if ((owner_frame_controls_ && owner_frame_controls_->PhysicalSize()))
     return "(owner_frame_controls_&&owner_frame_controls_->PhysicalSize())";
-  if ((native_dom_domains_ &&
-       (native_dom_domains_->Physical() || native_dom_domains_->PendingReleases())))
-    return "(native_dom_domains_&&(native_dom_domains_->Physical()||native_dom_domains_->"
-           "PendingReleases()))";
   // Published AI references are resident state during a viewer handover;
   // their installs, releases and borrows must still retire first.
   if ((snapshot_references_ &&

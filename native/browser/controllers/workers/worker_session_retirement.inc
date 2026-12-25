@@ -15,7 +15,6 @@ void NativeTargetSessionDetached(const std::string& root) {
     NativeTraceSessionDetached(child);
     NativePristineSessionDetached(child);
     NativeDebuggerDetached(child);
-    NativeHighlightDetached(child);
     if (snapshot_references_) snapshot_references_->ChannelDestroyed(child);
     OwnerFrameDocumentsDetached(child);
     if (bindings_) bindings_->SessionDetached(child);

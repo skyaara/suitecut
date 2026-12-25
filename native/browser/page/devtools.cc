@@ -818,7 +818,7 @@ auto Source::DevTools(int owner, const std::string& method, Dict params, DevTool
     // This family transfers the duplicate generic eval tracker before the
     // call is submitted, so cancellation cannot bypass the held
     // selector lease with a fire-and-forget release of the same group.
-    if ((locator_suggestion_work_.contains(owner) || element_bounds_operations_.contains(owner) ||
+    if ((element_bounds_operations_.contains(owner) ||
          locator_predicate_operations_.contains(owner) || aria_json_operations_.contains(owner) ||
          assertion_deadlines_.Contains(owner)) &&
         !ReferenceTemporaryGroups(owner)) {

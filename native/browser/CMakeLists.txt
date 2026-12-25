@@ -838,23 +838,6 @@ endforeach()
 
 suitecut_check(snapshot-reference-trace CEF CXX20 ASSERTS EXCEPTIONS SOURCES snapshots/snapshot_reference_trace_test.cc)
 
-# Finite native normalized AST/backend captures and exact Source lifecycle gates.
-foreach(normalization_test metadata capture controller)
-  set(normalization_target suitecut-locator-normalization-${normalization_test}-test)
-  add_executable(${normalization_target} locators/locator_normalization_${normalization_test}_test.cc)
-  SET_EXECUTABLE_TARGET_PROPERTIES(${normalization_target})
-  target_compile_features(${normalization_target} PRIVATE cxx_std_20)
-  target_compile_options(${normalization_target} PRIVATE -UNDEBUG -fexceptions -Wall -Wextra -Werror)
-  target_include_directories(${normalization_target} SYSTEM PRIVATE "${CEF_ROOT}")
-  target_link_libraries(${normalization_target} libcef_lib libcef_dll_wrapper ${CEF_STANDARD_LIBS})
-  set_target_properties(${normalization_target} PROPERTIES BUILD_RPATH "$ORIGIN")
-  add_test(NAME native-locator-normalization-${normalization_test} COMMAND ${normalization_target})
-endforeach()
-
-# Shared actual DOM-domain ownership and genuine Chromium node-tool lifetime.
-suitecut_check(dom-domain-leases CXX20 ASSERTS STRICT SOURCES dom/dom_domain_leases_test.cc)
-suitecut_check(locator-highlights CEF CXX20 ASSERTS SOURCES locators/locator_highlight_controls_test.cc)
-
 # Actual frame-content homographies and the shared selected/fixed geometry path.
 suitecut_check(element-bounds-geometry CXX20 ASSERTS STRICT SOURCES dom/element_bounds_geometry_test.cc)
 suitecut_check(closed-shadow-roots CXX20 ASSERTS STRICT SOURCES dom/closed_shadow_roots_test.cc)
@@ -929,24 +912,6 @@ if(OS_LINUX)
   add_test(NAME native-screenshot-artifact-files COMMAND suitecut-screenshot-artifact-files-test)
 endif()
 
-# Native-ranked exact-node locator suggestions, controlled Inspector receipts.
-add_executable(suitecut-locator-suggestion-test locators/locator_suggestion_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-locator-suggestion-test)
-target_compile_features(suitecut-locator-suggestion-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-locator-suggestion-test PRIVATE -UNDEBUG -fexceptions)
-target_include_directories(suitecut-locator-suggestion-test SYSTEM PRIVATE "${CEF_ROOT}")
-suitecut_link_cef_test(suitecut-locator-suggestion-test)
-add_test(NAME native-locator-suggestion COMMAND suitecut-locator-suggestion-test)
-set_tests_properties(native-locator-suggestion PROPERTIES TIMEOUT 30)
-
-add_executable(suitecut-locator-pick-test locators/locator_pick_test.cc)
-SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-locator-pick-test)
-target_compile_features(suitecut-locator-pick-test PRIVATE cxx_std_20)
-target_compile_options(suitecut-locator-pick-test PRIVATE -UNDEBUG -fexceptions)
-target_include_directories(suitecut-locator-pick-test SYSTEM PRIVATE "${CEF_ROOT}")
-suitecut_link_cef_test(suitecut-locator-pick-test)
-add_test(NAME native-locator-pick COMMAND suitecut-locator-pick-test)
-set_tests_properties(native-locator-pick PROPERTIES TIMEOUT 30)
 # Actual page-target activation ACK; no synthetic window/focus observation.
 include(cmake/page_activation.cmake)
 suitecut_check(targeted-keyboard CEF CXX20 ASSERTS EXCEPTIONS STRICT SOURCES input/targeted_keyboard_test.cc)
