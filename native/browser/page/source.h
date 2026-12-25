@@ -333,7 +333,6 @@ class Source : public CefClient,
   bool StoreFrame(Dict info, const char* event, const std::string& session = "",
                   bool restored = false);
   void ImportFrameTree(Dict tree, const std::string& session = "");
-  bool http_user_agent_pending_ = false;
   void MaybeReady();
   bool PopupDocumentCommitted() const;
   // for_good: it was removed from its page. Otherwise its page is gone, which can come back.
@@ -474,7 +473,6 @@ class Source : public CefClient,
 #include "controllers/dom/dom_semantic_controller.inc"
 #include "controllers/dom/snapshot_reference_dispatch.inc"
 #include "controllers/dom/snapshot_reference_controller.inc"
-#include "controllers/observability/trace_source.inc"
 #include "controllers/debugger/native_debugger_controller.inc"
 #include "controllers/workers/worker_controller.inc"
 #include "controllers/workers/worker_session_retirement.inc"

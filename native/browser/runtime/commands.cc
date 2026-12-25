@@ -51,7 +51,7 @@ void Engine::Route(const std::string& line) {
     writer_.Reply(id, ok, error);
     return;
   }
-  if (command == "context" || command == "http") {
+  if (command == "context") {
     double timeout = 30000;
     if (message->HasKey("timeoutMs")) {
       if (message->GetType("timeoutMs") != VTYPE_INT || message->GetInt("timeoutMs") < 0 ||
@@ -62,11 +62,9 @@ void Engine::Route(const std::string& line) {
       timeout = message->GetInt("timeoutMs");
     }
     const auto context_action = message->GetString("action").ToString();
-    const bool cleanup =
-        (command == "http" && (context_action == "dispose" || context_action == "resolveLookup")) ||
-        (command == "context" &&
-         (context_action == "close" || context_action == "closePage" ||
-          context_action == "workerNetworkBody" || context_action == "screenshotInput"));
+    const bool cleanup = context_action == "close" || context_action == "closePage" ||
+                         context_action == "workerNetworkBody" ||
+                         context_action == "screenshotInput";
     auto operation = cleanup ? operations_.BeginControl(id, Now(), timeout)
                              : operations_.Begin(id, Now(), timeout);
     if (!operation) {
@@ -80,17 +78,6 @@ void Engine::Route(const std::string& line) {
                            if (*alive) Deadlines();
                          }),
                          10);
-    }
-    if (command == "http") {
-      http_->Handle(
-          id, message,
-          [this, alive = alive_, id, generation = operation->generation](bool ok, Dict result,
-                                                                         const std::string& error) {
-            if (*alive && operations_.IsCurrent(id, generation))
-              CompleteContext(id, ok, result, error);
-          },
-          operations_.Get(id)->deadline_ms);
-      return;
     }
     const auto action = message->GetString("action").ToString();
     auto params = message->GetDictionary("params");
@@ -365,15 +352,6 @@ void Engine::Route(const std::string& line) {
         CompleteContext(id, false, nullptr, "Invalid or duplicate native context network wait");
       return;
     }
-    if (action == "trace") {
-      traces_->Handle(id, params->GetInt("contextId"), params, operation->deadline_ms,
-                      [this, alive = alive_, id, generation = operation->generation](
-                          bool ok, Dict result, const std::string& error) {
-                        if (*alive && operations_.IsCurrent(id, generation))
-                          CompleteContext(id, ok, result, error);
-                      });
-      return;
-    }
     if (action == "worker") {
       workers_->Handle(id, params->GetInt("contextId"), params, operation->deadline_ms,
                        [this, alive = alive_, id, generation = operation->generation,
@@ -398,20 +376,6 @@ void Engine::Route(const std::string& line) {
                                   }))
         CompleteContext(id, false, nullptr, "Invalid or duplicate native context console wait");
       return;
-    }
-    if (action == "closePage" && params->GetType("pageId") == VTYPE_INT) {
-      const int page = params->GetInt("pageId"), context = contexts_->ContextId(page);
-      const auto lease = traces_->CaptureLease(context);
-      if (lease.context) {
-        const auto call = traces_->NextCall();
-        if (call) {
-          auto event = suitecut::TracePageCloseMetadata(params, page, Now());
-          event->SetString("callId", "call@" + std::to_string(call));
-          traces_->Before(context, call, event);
-          trace_context_api_.emplace(id, std::make_pair(lease, call));
-        } else
-          traces_->CaptureError(lease, "Native trace context action identity exhausted");
-      }
     }
     if ((action == "create" || action == "newOwnedPage") && params->HasKey("recordVideo")) {
       const auto generation = operation->generation;

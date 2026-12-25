@@ -53,32 +53,10 @@ int main() {
   std::vector<Dict> snapshots;
   std::vector<Capture::Bytes> resources;
   std::vector<Capture::BodyReply> replies;
-  int session = 1;
-  int stale = 0;
   Capture capture(
       [&](int, Dict event) { snapshots.push_back(event->Copy(false)); },
       [&](int, const std::string&, const Capture::Bytes& bytes) { resources.push_back(bytes); },
       [&] { return now; }, [&](const std::string& error) { failure = error; });
-  capture.SetReservation([&](int context) {
-    assert(context == 1);
-    const int original = session;
-    return Capture::Publication{
-        [&, original](Dict event) {
-          if (session != original) {
-            ++stale;
-            return;
-          }
-          snapshots.push_back(event->Copy(false));
-        },
-        [&, original](const std::string& path, const Capture::Bytes& bytes) {
-          assert(path.starts_with("resources/"));
-          if (session != original) {
-            ++stale;
-            return;
-          }
-          resources.push_back(bytes);
-        }};
-  });
   assert(capture.Start(1));
   assert(capture.Attach(1, "actual-page-owner",
                         [&](const std::string& physical, const std::string& id, double deadline,
@@ -134,13 +112,6 @@ int main() {
   assert(actual_response->GetDictionary("content")->GetString("encoding") == "base64");
   assert(actual_response->GetDictionary("content")->GetInt("size") == 256);
   assert(entry->GetDictionary("timings")->GetDouble("receive") == 5);
-  // Late bytes retain the original trace session even when its context survives.
-  auto delayed = Request("old-trace-request");
-  assert(capture.Observe(1, "actual-page-owner", Event("request", delayed), 1700000000000));
-  assert(capture.Observe(1, "actual-page-owner", Event("requestfinished", delayed), 1700000000000));
-  ++session;
-  replies.back()(true, {1, 2, 3}, "");
-  assert(stale == 2 && resources.size() == 2 && snapshots.size() == 1);
   // Stopping and starting recording also invalidates an exact old body callback.
   auto replaced = Request("replaced-request");
   capture.Observe(1, "actual-page-owner", Event("request", replaced), 1700000000000);
@@ -215,31 +186,6 @@ int main() {
     capture.Stop(1);
     assert(capture.Start(1));
   }
-  capture.SetReservation([&](int) {
-    return Capture::Publication{[&](Dict event) { snapshots.push_back(event->Copy(false)); },
-                                [](const std::string&, const Capture::Bytes&) { assert(false); },
-                                [](Dict, Dict response) {
-                                  return response->GetDictionary("headers")->GetString(
-                                             "Content-Type") != "application/javascript";
-                                }};
-  });
-  auto script = Request("actual-JS-metadata-only");
-  const auto original_reads = replies.size();
-  capture.Observe(1, "actual-page-owner", Event("request", script), 1700000000000);
-  auto completed = Event("requestfinished", script);
-  completed->GetDictionary("response")
-      ->GetDictionary("headers")
-      ->SetString("Content-Type", "application/javascript");
-  capture.Observe(1, "actual-page-owner", completed, 1700000000000);
-  assert(replies.size() == original_reads && capture.physical(1) == 0 && capture.pending(1) == 0);
-  auto content = capture.Export(1)
-                     ->GetDictionary("log")
-                     ->GetList("entries")
-                     ->GetDictionary(0)
-                     ->GetDictionary("response")
-                     ->GetDictionary("content")
-                     ->Copy(false);
-  assert(content->GetBool("_bodySkipped") && !content->HasKey("text") && !content->HasKey("_sha1"));
   assert(capture.Attach(
       1, "broker:actual-native-id",
       [](const std::string&, const std::string&, double, Capture::BodyReply) { assert(false); },
@@ -250,7 +196,7 @@ int main() {
   canceled->SetString("errorText", "net::ERR_ABORTED");
   capture.Observe(1, "broker:actual-native-id", canceled, 1700000000000);
   auto worker_entries = capture.Export(1)->GetDictionary("log")->GetList("entries")->Copy();
-  assert(worker_entries->GetSize() == 2 && !worker_entries->GetDictionary(1)->HasKey("_frameref"));
+  assert(worker_entries->GetSize() == 1 && !worker_entries->GetDictionary(0)->HasKey("_frameref"));
   capture.Clear();
   assert(capture.retained_bytes() == 0 && failure.empty());
 }

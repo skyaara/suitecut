@@ -327,7 +327,6 @@ void ConsoleEvent(const std::string& type, const std::string& text, Dict locatio
     Degraded("Native console payload could not be serialized");
     return;
   }
-  NativeTraceConsole(info, arguments);
   const auto sequence = ++event_sequence_;
   console_journal_.Push(sequence, retained_json);
   auto header = Header("console");

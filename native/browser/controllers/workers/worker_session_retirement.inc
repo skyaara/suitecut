@@ -11,7 +11,6 @@ void NativeTargetSessionDetached(const std::string& root) {
     const auto* returned = ownership_.SessionClosed(child);
     const auto returned_frame = returned ? returned->id : std::string();
     pending_child_bootstraps_.erase(child);
-    NativeTraceSessionDetached(child);
     NativePristineSessionDetached(child);
     NativeDebuggerDetached(child);
     if (snapshot_references_) snapshot_references_->ChannelDestroyed(child);

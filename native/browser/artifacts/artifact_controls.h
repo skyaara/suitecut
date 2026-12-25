@@ -221,7 +221,6 @@ class SuiteCutArtifactController {
     jobs_.clear();
     queue_.clear();
     active_ = 0;
-    external_owner_ = 0;
     if (!retain_capture) {
       physical_input_.reset();
       physical_owner_ = 0;
@@ -237,24 +236,6 @@ class SuiteCutArtifactController {
     physical_token_ = 0;
     restoration_owner_ = 0;
     restoration_token_ = 0;
-  }
-  // Native trace readbacks share the capture pipeline with public
-  // screenshot/PDF operations. Logical trace cancellation never releases this
-  // reservation: Source calls ReleaseExternalCapture on the real reply/close.
-  bool ExternalCaptureAvailable() const {
-    return !active_ && !physical_owner_ && !external_owner_ && !restoration_owner_ &&
-           queue_.empty();
-  }
-  bool AcquireExternalCapture(int owner) {
-    if (owner <= 0 || !ExternalCaptureAvailable()) return false;
-    external_owner_ = owner;
-    return true;
-  }
-  bool ReleaseExternalCapture(int owner) {
-    if (!owner || external_owner_ != owner) return false;
-    external_owner_ = 0;
-    Pump();
-    return true;
   }
   size_t Size() const { return jobs_.size(); }
   bool ViewportLocked() const {
@@ -273,9 +254,7 @@ class SuiteCutArtifactController {
                 : (active_ == owner ? "waiting for native artifact rendering"
                                     : "waiting for the native artifact pipeline"));
   }
-  int PhysicalCount() const {
-    return (physical_owner_ || external_owner_ ? 1 : 0) + (restoration_owner_ ? 1 : 0);
-  }
+  int PhysicalCount() const { return (physical_owner_ ? 1 : 0) + (restoration_owner_ ? 1 : 0); }
   bool PhysicalPending(int owner) const {
     const auto job = jobs_.find(owner);
     return physical_owner_ == owner && job != jobs_.end() && job->second.token == physical_token_;
@@ -387,8 +366,7 @@ class SuiteCutArtifactController {
     return true;
   }
   void Pump() {
-    if (active_ || physical_owner_ || external_owner_ || restoration_owner_ || queue_.empty())
-      return;
+    if (active_ || physical_owner_ || restoration_owner_ || queue_.empty()) return;
     const int owner = queue_.front();
     queue_.pop_front();
     active_ = owner;
@@ -966,6 +944,5 @@ class SuiteCutArtifactController {
   int active_ = 0;
   int physical_owner_ = 0;
   std::shared_ptr<void> physical_input_;
-  int external_owner_ = 0;
   uint64_t physical_token_ = 0, next_token_ = 0;
 };

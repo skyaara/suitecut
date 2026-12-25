@@ -168,7 +168,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
           [done = std::move(done)](bool ok, const std::string& reason) { done(ok, reason); },
           deadline);
     });
-    ConfigureWorkerRouteFetch();
     network_->SessionAttached("");
     network_policy_target_ = "broker:" + std::to_string(browser->GetIdentifier());
     if (auto owner = owner_.lock(); owner && owner->hooks_.network_owner) {
@@ -436,8 +435,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
                   });
     });
   }
-  CefRefPtr<Client> RetainWorkerRouteFetchOwner() { return this; }
-#include "controllers/workers/worker_route_fetch.inc"
   void PublicNetworkEvent(Dict event) {
     auto request =
         event
@@ -760,7 +757,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
           owner->hooks_.script_ended(context_, "Network.loadingFinished", finished);
         }
     WorkerConsoleRuntimeEvent(method, params, session);
-    WorkerRouteFetchRuntimeEvent(method, params, session);
     if (WorkerRuntimeEvent(method, params, session)) return true;
     if (method == "Runtime.consoleAPICalled") {
       ContextConsoleEvent(params, session);

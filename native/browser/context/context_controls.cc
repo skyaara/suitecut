@@ -394,43 +394,6 @@ bool SuiteCutContextControls::CredentialObserved(int page,
                                                  std::string& error) {
   return credentials_->Observed(ContextId(page), page, credential, error);
 }
-void SuiteCutContextControls::HTTPCommitCookies(int owner, int context, Dict params, Reply reply) {
-  const auto found = contexts_.find(context);
-  if (!cookies_ || found == contexts_.end() || found->second.closing) {
-    reply(false, nullptr, "Native HTTP cookie profile is closed");
-    return;
-  }
-  // This entry point accepts only internally parsed HTTP response
-  // cookies. Public cookie inputs continue through Handle's full validation.
-  params->SetBool("storageInternal", true);
-  cookies_->Handle(owner, context, "addCookies", params,
-                   hooks_.cookie_deadline ? hooks_.cookie_deadline(owner) : 0, std::move(reply));
-}
-void SuiteCutContextControls::CreateInternal(Reply reply) {
-  Handle("create", CefDictionaryValue::Create(),
-         [self = shared_from_this(), reply = std::move(reply)](bool ok, Dict result,
-                                                               const std::string& error) {
-           if (ok && result) {
-             const auto found = self->contexts_.find(result->GetInt("contextId"));
-             if (found == self->contexts_.end()) {
-               reply(false, nullptr, "Native internal context creation lost its owner");
-               return;
-             }
-             found->second.internal = true;
-           }
-           reply(ok, result, error);
-         });
-}
-void SuiteCutContextControls::MatchHTTPCookies(int owner, int context, Dict filter,
-                                               CefRefPtr<CefListValue> cookies, double deadline,
-                                               Reply reply) {
-  const auto found = contexts_.find(context);
-  if (!cookies_ || found == contexts_.end() || !found->second.internal || found->second.closing) {
-    reply(false, nullptr, "Native internal cookie matcher is closed");
-    return;
-  }
-  cookies_->MatchOwned(owner, context, filter, cookies, deadline, std::move(reply));
-}
 void SuiteCutContextControls::SetUtilities(std::shared_ptr<SuiteCutUtilityBrowsers> utilities) {
   if (storage_ || !utilities) return;
   utilities_ = utilities;
@@ -467,19 +430,6 @@ void SuiteCutContextControls::SetUtilities(std::shared_ptr<SuiteCutUtilityBrowse
     if (!self) return false;
     const auto found = self->contexts_.find(context);
     if (found == self->contexts_.end()) return false;
-    if (found->second.internal) {
-      if (self->hooks_.validate_internal_storage)
-        return self->hooks_.validate_internal_storage(
-            owner, context, state,
-            self->hooks_.cookie_deadline ? self->hooks_.cookie_deadline(owner) : 0, error);
-      if (!self->hooks_.validate_internal_cookies) {
-        error = "Native internal cookie validation unavailable";
-        return false;
-      }
-      return self->hooks_.validate_internal_cookies(
-          owner, context, state->GetList("cookies"),
-          self->hooks_.cookie_deadline ? self->hooks_.cookie_deadline(owner) : 0, error);
-    }
     const auto cookies = state->GetList("cookies");
     if (!cookies) {
       error = "Native storage cookies must be a list";
@@ -697,14 +647,13 @@ void SuiteCutContextControls::FinishContext(int context_id) {
   credentials_->ContextClosed(context_id);
   const auto close_error =
       hooks_.context_cleanup_error ? hooks_.context_cleanup_error(context_id) : std::string{};
-  const bool internal = context->second.internal;
   const auto close_reason = context->second.close_reason;
   auto replies = std::move(context->second.close_replies);
   init_snapshot_store_->Drop(context_id);
   if (hooks_.context_removed) hooks_.context_removed(context_id);
   contexts_.erase(context);
   if (hooks_.context_gone) hooks_.context_gone(context_id);
-  if (!internal) Emit("context-closed", context_id, 0, 0, close_reason);
+  Emit("context-closed", context_id, 0, 0, close_reason);
   for (auto& reply : replies) {
     auto result = Result(context_id);
     if (!close_reason.empty()) result->SetString("closedReason", close_reason);
@@ -927,7 +876,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     auto result = CefDictionaryValue::Create();
     auto contexts = CefListValue::Create();
     for (const auto& [id, context] : contexts_) {
-      if (context.internal) continue;
       auto item = Result(id);
       item->SetBool("closing", context.closing);
       contexts->SetDictionary(contexts->GetSize(), item);
@@ -1176,10 +1124,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     return true;
   }
   if (action == "newPage") {
-    if (context.internal) {
-      reply(false, nullptr, "Internal native HTTP profiles cannot create public pages");
-      return true;
-    }
     if (params->HasKey("owned") && params->GetType("owned") != VTYPE_BOOL) {
       reply(false, nullptr, "Invalid native page ownership option");
       return true;
@@ -1303,16 +1247,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     // the caller's next command can reach them.
     PermissionsChanged(id);
     reply(true, nullptr, "");
-    return true;
-  }
-  if (context.internal &&
-      (action == "cookies" || action == "addCookies" || action == "clearCookies")) {
-    const int owner = params->GetInt("internalOwner");
-    if (hooks_.internal_cookies &&
-        hooks_.internal_cookies(owner, id, action, params,
-                                hooks_.cookie_deadline ? hooks_.cookie_deadline(owner) : 0, reply))
-      return true;
-    reply(false, nullptr, "Native internal API cookie owner is unavailable");
     return true;
   }
   if (cookies_ && (action == "cookies" || action == "addCookies" || action == "clearCookies")) {

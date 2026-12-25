@@ -51,8 +51,7 @@ bool Source::NeedsLive(size_t own_operations) {
 #if defined(__APPLE__)
   if (surface_output_) return true;
 #endif
-  const auto trace = engine_.traces()->Configuration(network_context_id_);
-  return trace && trace->screenshots && engine_.traces()->CaptureLease(network_context_id_).context;
+  return false;
 }
 
 void Source::ScheduleLivenessCheck(double wait_ms) {

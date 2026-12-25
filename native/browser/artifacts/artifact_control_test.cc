@@ -602,29 +602,6 @@ int main(int argc, char** argv) {
     assert(test.calls.empty() && test.replies.empty());
     test.Empty();
   }
-  {
-    Fixture test;
-    assert(test.controller->AcquireExternalCapture(900));
-    assert(test.controller->PhysicalCount() == 1);
-    assert(!test.controller->AcquireExternalCapture(901));
-    test.Begin(1);
-    assert(test.calls.empty());
-    test.Cancel(1);
-    assert(test.calls.empty() && test.controller->PhysicalCount() == 1);
-    test.Begin(2);
-    assert(test.calls.empty());
-    assert(!test.controller->ReleaseExternalCapture(901));
-    assert(test.calls.empty());
-    assert(test.controller->ReleaseExternalCapture(900));
-    assert(!test.calls.empty());
-    assert(!test.controller->AcquireExternalCapture(902));
-    test.Drain();
-    assert(test.replies.size() == 1 && test.replies[0].owner == 2);
-    test.Empty();
-    assert(test.controller->AcquireExternalCapture(903));
-    test.controller->Clear();
-    assert(!test.controller->ReleaseExternalCapture(903) && test.controller->PhysicalCount() == 0);
-  }
   uint64_t iterations = 100000;
   if (argc == 2) iterations = std::strtoull(argv[1], nullptr, 10);
   uint32_t random = 0x14cef156;

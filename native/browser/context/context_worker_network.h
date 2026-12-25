@@ -184,9 +184,8 @@ class NativeContextWorkerNetwork {
         pending_.contains(operation) || operation_serial_ == UINT64_MAX)
       return false;
     const auto action = params->GetString("action").ToString();
-    if (action != "fetch" && action != "matchRoute" && action != "continue" &&
-        action != "fallback" && action != "abort" && action != "fulfill" && action != "resetBody" &&
-        action != "bodyChunk")
+    if (action != "matchRoute" && action != "continue" && action != "fallback" &&
+        action != "abort" && action != "fulfill" && action != "resetBody" && action != "bodyChunk")
       return false;
     if (params->GetType("callbackScope") != VTYPE_STRING ||
         params->GetString("callbackScope").empty() || params->GetType("routeId") != VTYPE_STRING ||
@@ -197,8 +196,7 @@ class NativeContextWorkerNetwork {
     auto command = source->second.command;
     const auto scope = params->GetString("callbackScope").ToString(),
                invocation = params->GetString("routeId").ToString();
-    const bool terminal = action != "fetch" && action != "bodyChunk" && action != "resetBody" &&
-                          action != "matchRoute";
+    const bool terminal = action != "bodyChunk" && action != "resetBody" && action != "matchRoute";
     auto forwarded = params->Copy(false);
     forwarded->SetString("suitecutRouteOperation", std::to_string(generation));
     command(operation, forwarded, deadline,

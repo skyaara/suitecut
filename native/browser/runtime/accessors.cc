@@ -61,8 +61,6 @@ auto Engine::network_headers() -> suitecut::NativeContextNetworkHeaders& {
   return network_headers_;
 }
 
-auto Engine::traces() const -> std::shared_ptr<suitecut::TraceControls> { return traces_; }
-
 auto Engine::screenshot_comparisons() const -> std::shared_ptr<suitecut::ScreenshotComparisons> {
   return screenshot_comparisons_;
 }
@@ -71,24 +69,7 @@ auto Engine::screenshot_inputs() const -> std::shared_ptr<suitecut::ScreenshotIn
   return screenshot_inputs_;
 }
 
-auto Engine::TraceClaim(bool dom) -> bool {
-  // Accounting only; there is no engine-wide cap on concurrent trace calls.
-  ++trace_physical_;
-  if (dom) ++trace_dom_physical_;
-  return true;
-}
-
-auto Engine::TraceRelease(bool dom) -> void {
-  if (trace_physical_ && (!dom || trace_dom_physical_)) {
-    --trace_physical_;
-    if (dom) --trace_dom_physical_;
-  } else
-    writer_.Error("Native trace physical ownership underflow");
-}
-
 auto Engine::contexts() const -> std::shared_ptr<SuiteCutContextControls> { return contexts_; }
-
-auto Engine::http() const -> std::shared_ptr<SuiteCutHTTPControls> { return http_; }
 
 auto Engine::downloads() const -> std::shared_ptr<suitecut::DownloadControls> { return downloads_; }
 
@@ -104,7 +85,7 @@ auto Engine::streaming() const -> std::shared_ptr<suitecut::StreamingControls> {
 
 auto Engine::selectors() const -> const SuiteCutSelectorRegistry& { return selectors_; }
 
-auto Engine::HTTPDiagnostics(Dict output) const -> void {
+auto Engine::EngineDiagnostics(Dict output) const -> void {
   const auto source_lifetimes = suitecut::NativeSourceLifetimes().Inspect();
   output->SetDouble("nativeSourcesConstructed", double(source_lifetimes.constructed));
   output->SetDouble("nativeSourcesDestroyed", double(source_lifetimes.destroyed));
@@ -150,18 +131,12 @@ auto Engine::HTTPDiagnostics(Dict output) const -> void {
   output->SetDouble("nativeHARPageMetadataBytes", double(network_archive_->page_metadata_bytes()));
   output->SetDouble("nativeHARReplayBytes",
                     double(suitecut::NativeHARReplayFiles::RetainedBytes()));
-  http_->Diagnostics(output);
   downloads_->Diagnostics(output);
   workers_->Diagnostics(output);
-  traces_->Diagnostics(output);
-  output->SetInt("nativeTraceDOMPhysical", int(trace_dom_physical_));
-  output->SetInt("nativeTraceProtocolPhysical", int(trace_physical_));
-  output->SetInt("nativeTracePreviewPhysical", int(trace_preview_->PhysicalCount()));
   auto degraded = CefDictionaryValue::Create();
   for (const auto& [message, count] : degraded_)
     degraded->SetDouble(message, static_cast<double>(count));
   output->SetDictionary("engineDegraded", degraded);
-  output->SetInt("nativeTraceSourcesPhysical", int(trace_sources_->PhysicalCount()));
   output->SetInt("nativeTraceBackgroundPhysical", int(trace_background_.PhysicalCount()));
   output->SetInt("nativeTraceBackgroundFailures", int(trace_background_.Failures()));
   output->SetInt("nativeTraceBackgroundWorkerLimit", int(trace_background_.WorkerLimit()));

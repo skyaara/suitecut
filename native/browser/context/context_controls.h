@@ -35,10 +35,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     suitecut::CookieChannel cookie_channel;
     std::function<double(int)> cookie_deadline;
     std::function<void(int)> cancel_cookie;
-    std::function<bool(int, int, const std::string&, Dict, double, Reply)> internal_cookies;
-    std::function<bool(int, int, CefRefPtr<CefListValue>, double, std::string&)>
-        validate_internal_cookies;
-    std::function<bool(int, int, Dict, double, std::string&)> validate_internal_storage;
     // The page, its context and CEF context, and whether the page is a
     // windowed one shown through a remote layer (macOS).
     std::function<bool(int, int, CefRefPtr<CefRequestContext>, bool)> create_page;
@@ -79,17 +75,9 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
   void SetUtilities(std::shared_ptr<SuiteCutUtilityBrowsers> utilities);
   bool InitializeDefault(CefRefPtr<CefRequestContext> context);
   bool Handle(const std::string& action, Dict params, Reply reply);
-  void CreateInternal(Reply reply);
-  void HTTPCommitCookies(int owner, int context, Dict params, Reply reply);
-  void MatchHTTPCookies(int owner, int context, Dict filter, CefRefPtr<CefListValue> cookies,
-                        double deadline, Reply reply);
   bool ContextClosePending(int context) const {
     const auto found = contexts_.find(context);
     return found != contexts_.end() && found->second.closing;
-  }
-  bool PhysicalOwner(int owner) const {
-    return (cookies_ && cookies_->PhysicalOwner(owner)) ||
-           (storage_ && storage_->PhysicalOwner(owner));
   }
   // `popup` goes with the page's page-created event.
   int ReservePopup(int opener_page, int popup_id, const std::string& initial_url, Dict popup);
@@ -144,7 +132,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     CefRefPtr<CefRequestContext> cef;
     CefRefPtr<SuiteCutContextRequestPolicy> request_policy;
     bool closing = false;
-    bool internal = false;
     bool accept_downloads = true;
     std::string close_reason;
     double close_deadline = 0;

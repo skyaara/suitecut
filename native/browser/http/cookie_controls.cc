@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "http/cookie_controls.h"
-#include "http/http_cookie_projection.h"
 #include "http/cookie_filter.h"
+#include <arpa/inet.h>
 #include <cmath>
+#include <string>
 #include <utility>
 #include <vector>
 #include "include/cef_parser.h"
@@ -20,14 +21,23 @@ bool Site(const std::string& value) {
          CefString(&parts.fragment).ToString().empty() &&
          (CefString(&parts.path).ToString().empty() || CefString(&parts.path).ToString() == "/");
 }
+// Whether Chromium sends a Secure cookie to this host over plain http.
+bool Loopback(const std::string& host) {
+  if (host == "localhost" || host.ends_with(".localhost")) return true;
+  in_addr ipv4{};
+  if (inet_pton(AF_INET, host.c_str(), &ipv4) == 1) return (ntohl(ipv4.s_addr) >> 24) == 127;
+  auto address = host;
+  if (address.size() > 1 && address.front() == '[' && address.back() == ']')
+    address = address.substr(1, address.size() - 2);
+  in6_addr ipv6{};
+  return inet_pton(AF_INET6, address.c_str(), &ipv6) == 1 && IN6_IS_ADDR_LOOPBACK(&ipv6);
+}
 bool Matches(Dict cookie, Dict params) {
   if (auto filter = params->GetDictionary("filter"))
     for (const auto* field : {"name", "domain", "path"})
       if (filter->GetType(field) == VTYPE_STRING &&
           filter->GetString(field) != cookie->GetString(field))
         return false;
-  // Set for an expired cookie that an API response sent over plain http.
-  if (params->GetBool("leaveSecure") && cookie->GetBool("secure")) return false;
   const auto urls = params->GetList("urls");
   if (!urls || !urls->GetSize()) return true;
   const auto domain = cookie->GetString("domain").ToString(),
@@ -46,7 +56,7 @@ bool Matches(Dict cookie, Dict params) {
         url_path.starts_with(path) &&
         (url_path.size() == path.size() || path.ends_with('/') || url_path[path.size()] == '/');
     if (domain_match && path_match &&
-        (!cookie->GetBool("secure") || scheme == "https" || HTTPLoopback(host)))
+        (!cookie->GetBool("secure") || scheme == "https" || Loopback(host)))
       return true;
   }
   return false;
@@ -202,41 +212,6 @@ void CookieControls::Handle(int owner, int context, const std::string& action, D
                 Job{context, action, params->Copy(false), deadline, std::move(reply), nullptr});
   Send(owner, method, payload);
 }
-void CookieControls::MatchOwned(int owner, int context, Dict filter,
-                                CefRefPtr<CefListValue> cookies, double deadline, Reply reply) {
-  if (!channel_ || owner < 1 || context < 1 || jobs_.contains(owner) || !cookies) {
-    reply(false, nullptr, "Native cookie matcher pending or channel unavailable");
-    return;
-  }
-  bool regex = false;
-  std::string error;
-  if (!ValidateCookieFilter(filter, regex, error)) {
-    reply(false, nullptr, error);
-    return;
-  }
-  auto params = CefDictionaryValue::Create();
-  if (filter) params->SetDictionary("filter", filter->Copy(false));
-  auto selected = CefListValue::Create();
-  for (size_t i = 0; i < cookies->GetSize(); ++i) {
-    const auto cookie = cookies->GetDictionary(i);
-    if (!cookie || cookie->GetType("nativeIdentity") != VTYPE_STRING) {
-      reply(false, nullptr, "Invalid native owned cookie identity");
-      return;
-    }
-    for (const auto* field : {"name", "domain", "path"})
-      if (cookie->GetType(field) != VTYPE_STRING) {
-        reply(false, nullptr, "Invalid native owned cookie field");
-        return;
-      }
-    if (!Matches(cookie, params)) continue;
-    auto item = CefDictionaryValue::Create();
-    for (const auto* field : {"name", "domain", "path", "nativeIdentity"})
-      item->SetString(field, cookie->GetString(field));
-    selected->SetDictionary(selected->GetSize(), item);
-  }
-  jobs_.emplace(owner, Job{context, "matchOwned", params, deadline, std::move(reply), selected});
-  FilterNext(owner);
-}
 void CookieControls::Send(int owner, CookieMethod method, Dict params) {
   const auto found = jobs_.find(owner);
   if (found == jobs_.end()) return;
@@ -306,7 +281,7 @@ void CookieControls::FilterNext(int owner) {
     return;
   }
   if (!regex || !job.remove->GetSize()) {
-    SelectionReady(owner);
+    DeleteNext(owner);
     return;
   }
   auto input = CefDictionaryValue::Create();
@@ -347,18 +322,7 @@ void CookieControls::Filtered(int owner, Dict result) {
     previous = index;
   }
   job.remove = selected;
-  SelectionReady(owner);
-}
-void CookieControls::SelectionReady(int owner) {
-  const auto found = jobs_.find(owner);
-  if (found == jobs_.end()) return;
-  if (found->second.action != "matchOwned") {
-    DeleteNext(owner);
-    return;
-  }
-  auto output = CefDictionaryValue::Create();
-  output->SetList("matches", found->second.remove->Copy());
-  Complete(owner, true, output, "");
+  DeleteNext(owner);
 }
 void CookieControls::DeleteNext(int owner) {
   const auto found = jobs_.find(owner);

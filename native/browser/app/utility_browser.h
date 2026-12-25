@@ -17,9 +17,7 @@ class SuiteCutUtilityBrowsers : public std::enable_shared_from_this<SuiteCutUtil
   using Ready = std::function<void(CefRefPtr<CefFrame>, const std::string&)>;
   using Result = std::function<void(bool, Dict, const std::string&)>;
   using Closed = std::function<void()>;
-  // Called on CEF's IO thread; the supplied observer must be thread-safe.
-  using HTTPObserver = std::function<CefRefPtr<CefResourceRequestHandler>(CefRefPtr<CefRequest>)>;
-  explicit SuiteCutUtilityBrowsers(HTTPObserver observer = {}, Closed idle = {});
+  explicit SuiteCutUtilityBrowsers(Closed idle = {});
   ~SuiteCutUtilityBrowsers();
   int Acquire(CefRefPtr<CefRequestContext> context, const std::string& origin, Ready ready,
               int timeout_ms = 30000);
@@ -39,7 +37,6 @@ class SuiteCutUtilityBrowsers : public std::enable_shared_from_this<SuiteCutUtil
   void Tick();
   static double Now();
   static bool OriginURL(const std::string& origin);
-  HTTPObserver observer_;
   Closed idle_;
   std::map<int, std::shared_ptr<Lease>> leases_;
   std::map<int, CefRefPtr<Client>> clients_;

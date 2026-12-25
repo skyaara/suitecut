@@ -162,37 +162,6 @@ auto Source::MaybeReady() -> void {
   const auto frame = frame_states_.find(main_frame_id_);
   if (frame == frame_states_.end()) return;
   if (!NativeWidgetMouseReady()) return;
-  if (engine_.http_user_agent_.empty()) {
-    if (http_user_agent_pending_) return;
-    http_user_agent_pending_ = true;
-    const int id = AllocateDevToolsId();
-    if (!id) {
-      NetworkFatal("Native HTTP user-agent discovery command unavailable");
-      return;
-    }
-    network_calls_.emplace(
-        id, NetworkCall{"",
-                        [this](bool ok, const std::string& json) {
-                          if (closing_page_) return;
-                          const auto value = ok ? CefParseJSON(json, JSON_PARSER_RFC) : nullptr;
-                          const auto result = value ? value->GetDictionary() : nullptr;
-                          const auto agent =
-                              result ? result->GetString("userAgent").ToString() : "";
-                          if (agent.empty()) {
-                            NetworkFatal("Native browser user-agent discovery failed");
-                            return;
-                          }
-                          engine_.http_user_agent_ = agent;
-                          MaybeReady();
-                        },
-                        Now() + 30000});
-    WakeDeadlines();
-    if (!SubmitDevTools(id, "Browser.getVersion", CefDictionaryValue::Create(), "")) {
-      network_calls_.erase(id);
-      NetworkFatal("Native browser user-agent discovery dispatch failed");
-    }
-    return;
-  }
   if (!PrepareInitialHistory()) return;
   if (!engine_.StartupReady(page_id_)) return;
   ready_ = true;

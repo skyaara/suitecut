@@ -559,15 +559,6 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
       std::fprintf(stderr, "native network page=%d %s session=%s: %s\n", page, what,
                    session.c_str(), data ? Json(data).c_str() : "{}");
     });
-  network_->SetRouteFetch(
-      [http = engine_.http(), page = page_id_](
-          int owner, const std::string&, const std::string&, Dict request, Dict options,
-          double deadline, std::shared_ptr<void> lease,
-          std::function<bool(bool, Dict, const std::string&)> done) {
-        http->RouteFetch(owner, page, request, options, std::move(done), deadline,
-                         std::move(lease));
-      },
-      [http = engine_.http()](int owner) { http->Cancel(owner); });
   network_->SetSessionHandoff(
       [this](const std::string& request, const std::string& previous, const std::string& session) {
         NativeFrameRequestSession(request, previous, session);
@@ -852,7 +843,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   observer_ = nullptr;
   LayerClosed();
   browser_ = nullptr;
-  NativeTraceClear();
   engine_.PageClosed(page_id_);
 }
 

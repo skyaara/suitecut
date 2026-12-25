@@ -15,12 +15,9 @@ class CookieControls : public std::enable_shared_from_this<CookieControls> {
   explicit CookieControls(CookieChannel channel) : channel_(std::move(channel)) {}
   void Handle(int owner, int context, const std::string& action, Dict params, double deadline,
               Reply reply);
-  void MatchOwned(int owner, int context, Dict filter, CefRefPtr<CefListValue> cookies,
-                  double deadline, Reply reply);
   void Cancel(int owner);
   void Closed(int context);
   size_t Physical() const { return jobs_.size(); }
-  bool PhysicalOwner(int owner) const { return jobs_.contains(owner); }
   size_t PhysicalContext(int context) const {
     size_t count = 0;
     for (const auto& [owner, job] : jobs_)
@@ -45,7 +42,6 @@ class CookieControls : public std::enable_shared_from_this<CookieControls> {
   void FilterNext(int owner);
   void Filtered(int owner, Dict result);
   void DeleteNext(int owner);
-  void SelectionReady(int owner);
   void Complete(int owner, bool ok, Dict result, const std::string& error);
   CookieChannel channel_;
   std::map<int, Job> jobs_;

@@ -72,11 +72,6 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
     std::function<void(int, const std::string&)> error;
     std::function<void(int)> idle;
     std::function<double()> now;
-    // Native broker ownership, never a page or an SDK-provided context.
-    std::function<void(int, int, CefRefPtr<CefRequestContext>, Dict, Dict, double,
-                       std::shared_ptr<void>, std::function<bool(bool, Dict, const std::string&)>)>
-        route_fetch;
-    std::function<void(int)> cancel_route_fetch;
   };
   explicit SuiteCutContextWorkers(Hooks hooks);
   ~SuiteCutContextWorkers();

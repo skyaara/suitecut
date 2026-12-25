@@ -173,7 +173,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   ScreenshotAssertionFinished(id);
   if (snapshot_references_) snapshot_references_->Cancel(id, reference_generation, Now());
   reference_frame_batches_.erase(id);
-  NativeTraceEnd(id, ok, error, json);
   engine_.recordings()->CancelCommand(id);
 #if defined(OS_LINUX) || defined(__APPLE__)
   engine_.streaming()->CancelCommand(id);
@@ -303,7 +302,6 @@ auto Source::Deadlines() -> void {
   if (handle_disposals_) handle_disposals_->Tick(Now());
   if (snapshot_references_) snapshot_references_->Tick(Now());
   ScreenshotAssertionTick();
-  NativeTraceTick();
   NativePristineTick();
   NativeDebuggerTick();
   NativeDropTick();
@@ -392,10 +390,10 @@ auto Source::Deadlines() -> void {
   deadlines_ticking_ = false;
   const bool non_network_deadlines_ready =
       operations_.Size() == 0 && (!handle_disposals_ || !handle_disposals_->Size()) &&
-      (!snapshot_references_ || !snapshot_references_->NeedsTick()) && !NativeTraceNeedsTick() &&
-      !NativePristineNeedsTick() && !NativeDebuggerNeedsTick() && !NativeDropNeedsTick() &&
-      !WorkerNeedsTick() && pending_uploads_.empty() && network_calls_.empty() &&
-      (!dialogs_ || !dialogs_->Size()) && (!private_response_ || !private_response_->NeedsTick()) &&
+      (!snapshot_references_ || !snapshot_references_->NeedsTick()) && !NativePristineNeedsTick() &&
+      !NativeDebuggerNeedsTick() && !NativeDropNeedsTick() && !WorkerNeedsTick() &&
+      pending_uploads_.empty() && network_calls_.empty() && (!dialogs_ || !dialogs_->Size()) &&
+      (!private_response_ || !private_response_->NeedsTick()) &&
       (!image_streams_ || !image_streams_->NeedsTick()) &&
       (!page_errors_ || !page_errors_->NeedsTick()) &&
       (!element_states_ || !element_states_->NeedsTick()) &&

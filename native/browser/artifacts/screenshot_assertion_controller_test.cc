@@ -111,8 +111,7 @@ int main() {
     h.Start(8);
     h.controller.Cancel(7);
     h.Ack();
-    assert(h.calls.empty() && h.controller.RestorationPhysicalOwned(7) &&
-           !h.controller.ExternalCaptureAvailable());
+    assert(h.calls.empty() && h.controller.RestorationPhysicalOwned(7));
     h.cleanups[0](true, "");
     assert(!h.calls.empty() && h.calls.front().owner == 8);
     ++groups;

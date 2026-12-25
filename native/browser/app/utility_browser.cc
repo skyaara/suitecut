@@ -69,12 +69,8 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
                                         public CefDevToolsMessageObserver {
  public:
   Client(std::weak_ptr<SuiteCutUtilityBrowsers> owner, int id, CefRefPtr<CefRequestContext> context,
-         std::string origin, HTTPObserver observer)
-      : owner_(std::move(owner)),
-        id_(id),
-        context_(context),
-        origin_(std::move(origin)),
-        observer_(std::move(observer)) {}
+         std::string origin)
+      : owner_(std::move(owner)), id_(id), context_(context), origin_(std::move(origin)) {}
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefRenderHandler> GetRenderHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
@@ -186,13 +182,10 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
   }
   CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(CefRefPtr<CefBrowser>,
                                                                  CefRefPtr<CefFrame>,
-                                                                 CefRefPtr<CefRequest> request,
-                                                                 bool, bool, const CefString&,
+                                                                 CefRefPtr<CefRequest>, bool, bool,
+                                                                 const CefString&,
                                                                  bool& disable_default) override {
-    // Correlated API requests use CEF transport and its raw header
-    // observer. Utility document requests are always intercepted locally.
-    if (observer_)
-      if (auto observer = observer_(request)) return observer;
+    // Utility document requests are always answered locally.
     disable_default = true;
     return this;
   }
@@ -298,7 +291,6 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
   int id_;
   CefRefPtr<CefRequestContext> context_;
   std::string origin_;
-  HTTPObserver observer_;
   CefRefPtr<CefBrowser> browser_;
   CefRefPtr<CefRegistration> registration_;
   bool ready_ = false, closing_ = false, bypass_ready_ = false, document_loaded_ = false;
@@ -307,8 +299,7 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
   std::vector<Closed> closed_;
   IMPLEMENT_REFCOUNTING(Client);
 };
-SuiteCutUtilityBrowsers::SuiteCutUtilityBrowsers(HTTPObserver observer, Closed idle)
-    : observer_(std::move(observer)), idle_(std::move(idle)) {}
+SuiteCutUtilityBrowsers::SuiteCutUtilityBrowsers(Closed idle) : idle_(std::move(idle)) {}
 SuiteCutUtilityBrowsers::~SuiteCutUtilityBrowsers() = default;
 double SuiteCutUtilityBrowsers::Now() {
   return std::chrono::duration<double, std::milli>(
@@ -344,7 +335,7 @@ int SuiteCutUtilityBrowsers::Acquire(CefRefPtr<CefRequestContext> context,
       ready(nullptr, "Native utility browser identities exhausted");
       return 0;
     }
-    client = new Client(weak_from_this(), ++next_client_, context, origin, observer_);
+    client = new Client(weak_from_this(), ++next_client_, context, origin);
     clients_[client->id_] = client;
   }
   const int id = ++next_lease_;

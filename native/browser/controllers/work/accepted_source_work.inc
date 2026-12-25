@@ -61,9 +61,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if (screenshot_assertion_retirement_.Size()) return "screenshot_assertion_retirement_.Size()";
   if (screenshot_assertion_retirement_.Physical())
     return "screenshot_assertion_retirement_.Physical()";
-  if (!native_trace_protocol_.empty()) return "!native_trace_protocol_.empty()";
-  if (native_trace_png_readbacks_) return "native_trace_png_readbacks_";
-  if (native_trace_aria_readbacks_) return "native_trace_aria_readbacks_";
   if (reference_dispatch_.Pending()) return "reference_dispatch_.Pending()";
   if (suitecut::SnapshotReferenceDispatch::ProcessPending())
     return "suitecut::SnapshotReferenceDispatch::ProcessPending()";
@@ -111,8 +108,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
     return "(native_pristine_factories_&&native_pristine_factories_->PhysicalCount())";
   if ((native_debugger_domains_ && native_debugger_domains_->PhysicalCount()))
     return "(native_debugger_domains_&&native_debugger_domains_->PhysicalCount())";
-  if ((native_trace_phases_ && native_trace_phases_->Size()))
-    return "(native_trace_phases_&&native_trace_phases_->Size())";
   if ((native_touch_ && (native_touch_->physical() || native_touch_->queued())))
     return "(native_touch_&&(native_touch_->physical()||native_touch_->queued()))";
   if ((settings_page_ && (settings_page_->physical() || settings_page_->pending())))

@@ -20,6 +20,7 @@
 #include "network/route_callback_leases.h"
 #include "network/network_body_controls.h"
 #include "har/har_files.h"
+#include "network/network_post_data.h"
 #include "network/network_post_preparation.h"
 #include "network/network_response_extras.h"
 #include "network/network_response_details.h"
@@ -28,7 +29,6 @@
 #include "har/har_route_registration.h"
 #include "har/har_fetch_work.h"
 #include "network/page_route_removals.h"
-#include "network/route_fetch_policy.h"
 
 namespace suitecut {
 // Per-page UI-thread network state. No browser-control work is delegated to a
@@ -42,13 +42,6 @@ class NetworkControls {
       std::function<void(const std::string&, const std::string&, Dict, Result, double)>;
   void SetBoundedSender(BoundedSend send) { bounded_send_ = std::move(send); }
   using Done = std::function<void(bool, const std::string&, const std::string&)>;
-  using RouteFetch = std::function<void(int, const std::string&, const std::string&, Dict, Dict,
-                                        double, std::shared_ptr<void>,
-                                        std::function<bool(bool, Dict, const std::string&)>)>;
-  void SetRouteFetch(RouteFetch fetch, std::function<void(int)> cancel) {
-    route_fetch_ = std::move(fetch);
-    cancel_route_fetch_ = std::move(cancel);
-  }
   using Emit = std::function<void(Dict)>;
   NetworkControls(Send send, Emit emit, std::function<void(const std::string&)> failure,
                   std::function<void()> wake, std::function<double()> now,
@@ -287,12 +280,8 @@ class NetworkControls {
                 } else
                   har->SetBool("postDataUnavailable", true);
               }
-              auto fetch_body = pause.fetch_body;
-              if (fields->HasKey("postDataBodyId") && available)
-                fetch_body = std::make_shared<const std::vector<uint8_t>>(bytes);
               pause.request = std::move(staged);
               pause.har_info = std::move(har);
-              pause.fetch_body = std::move(fetch_body);
               if (pause.replay_done) resume.push_back(key);
             }
           if (const auto current = FindLogical(id)) Publish(BaseEvent("requestupdated", *current));
@@ -307,7 +296,6 @@ class NetworkControls {
         });
   }
   ~NetworkControls() {
-    CancelAllRouteFetches();
     GlobalHARWorkLeases().ObserverUnavailable(callback_scope_);
     *alive_ = false;
     // Whoever would hear of what still waits, or take a body, is going too.
@@ -625,33 +613,11 @@ class NetworkControls {
     matchers_->CancelOwner(session);
     preflights_->SessionClosed(session);
   }
-  // Real request-context loss invalidates fetch IO without inventing a
-  // transport close for its still-live interception/pause channel.
-  void RequestSessionContextDestroyed(const std::string& session) {
-    std::vector<int> fetches;
-    for (const auto& [owner, pending] : route_fetch_pending_) {
-      const auto pause = paused_.find(pending.route);
-      if (pause != paused_.end() && pause->second.request.session == session)
-        fetches.push_back(owner);
-    }
-    for (const int owner : fetches) CancelRouteFetch(owner);
-  }
   void SessionDetached(const std::string& session) {
     Told("detached", session);
     const SettleHold hold(*this);
     CloseInterception(session);
     authentication_->SessionDetached(session);
-    // A worker request may be intercepted on its real parent target. Its
-    // request-session death cancels HTTP IO without pretending that parent
-    // interception/HAR channel has physically closed.
-    std::vector<int> worker_fetches;
-    for (const auto& [owner, pending] : route_fetch_pending_) {
-      const auto pause = paused_.find(pending.route);
-      if (pause != paused_.end() && pause->second.request.session == session &&
-          pause->second.session != session)
-        worker_fetches.push_back(owner);
-    }
-    for (const int owner : worker_fetches) CancelRouteFetch(owner);
     const bool frame = frame_sessions_.erase(session);
     network_only_sessions_.erase(session);
     const bool worker = worker_parents_.erase(session);
@@ -666,7 +632,6 @@ class NetworkControls {
         if (it->second.har_work) it->second.har_work->ActualChannelClosed();
         GlobalRouteCallbackLeases().Revoke(callback_scope_, it->first);
         upload_bytes_ -= it->second.body.size();
-        CancelRouteFetches(it->first);
         it = paused_.erase(it);
       } else
         ++it;
@@ -698,7 +663,6 @@ class NetworkControls {
   void HARWorkChannelClosed() { GlobalHARWorkLeases().ScopeClosed(callback_scope_); }
   void Clear() {
     disposed_ = true;
-    CancelAllRouteFetches();
     matchers_->Clear();
     matcher_operations_.clear();
     preflights_->Clear();
@@ -741,7 +705,6 @@ class NetworkControls {
   }
   void Cancel(int id) {
     if (disposed_) return;
-    CancelRouteFetch(id, false);
     CancelMatcherOperation(id);
     CancelReplayOperation(id);
     waiters_.erase(id);
@@ -766,8 +729,7 @@ class NetworkControls {
   // request. Its unchanged retention timer is resident during viewer handover;
   // route pauses, callbacks, reads and every command remain fenced.
   bool NeedsTick(bool viewer = false) const {
-    return (route_fetch_physical_ && *route_fetch_physical_) || matchers_->pending() ||
-           page_removals_->pending() || preflights_->NeedsTick() ||
+    return matchers_->pending() || page_removals_->pending() || preflights_->NeedsTick() ||
            (!viewer && (request_extras_->NeedsTick() || response_extras_->NeedsTick())) ||
            !unclaimed_.empty() || authentication_->NeedsTick(viewer) || !paused_.empty() ||
            !rejected_.empty() || !waiters_.empty() ||
@@ -850,10 +812,6 @@ class NetworkControls {
         failure_("Native oversized interception rejection deadline exceeded");
         return;
       }
-    std::vector<int> expired_fetches;
-    for (const auto& [owner, fetch] : route_fetch_pending_)
-      if (now >= fetch.deadline) expired_fetches.push_back(owner);
-    for (const int owner : expired_fetches) CancelRouteFetch(owner);
     std::vector<std::string> expired;
     for (const auto& [id, paused] : paused_)
       if (now >= paused.deadline || (paused.replay_policy && now >= paused.replay_deadline))
@@ -864,7 +822,6 @@ class NetworkControls {
       const auto pause = found->second;
       GlobalRouteCallbackLeases().Revoke(callback_scope_, id);
       upload_bytes_ -= pause.body.size();
-      CancelRouteFetches(id);
       paused_.erase(id);
       auto params = CefDictionaryValue::Create();
       params->SetString("requestId", pause.fetch_id);
@@ -1175,10 +1132,6 @@ class NetworkControls {
         return;
       }
     }
-    if (action == "fetch") {
-      FetchRoute(owner, config, std::move(done), original_deadline);
-      return;
-    }
     if (action == "matchRoute") {
       MatchResult(config, std::move(done));
       return;
@@ -1263,25 +1216,6 @@ class NetworkControls {
         done(false, "Route is already handled or no longer available", "");
         return;
       }
-      double fetch_deadline = 0;
-      if (config->HasKey("fetchOptions")) {
-        if (!config->HasKey("callbackScope") ||
-            config->GetType("fetchOptions") != VTYPE_DICTIONARY) {
-          done(false, "Native route fetch upload lacks its actual callback owner", "");
-          return;
-        }
-        std::string error;
-        auto cap = NativeRouteFetchDeadline(
-            config->GetDictionary("fetchOptions"), now_(),
-            original_deadline > 0 ? original_deadline : found->second.deadline,
-            found->second.deadline, error);
-        if (!cap) {
-          done(false, error, "");
-          return;
-        }
-        fetch_deadline = *cap;
-      }
-      found->second.fetch_upload_deadline = fetch_deadline;
       upload_bytes_ -= found->second.body.size();
       std::vector<uint8_t>().swap(found->second.body);
       done(true, "", "{}");
@@ -1292,10 +1226,6 @@ class NetworkControls {
       auto found = paused_.find(id);
       if (found == paused_.end()) {
         done(false, "Route is already handled or no longer available", "");
-        return;
-      }
-      if (found->second.fetch_upload_deadline && now_() >= found->second.fetch_upload_deadline) {
-        done(false, "Native route fetch upload original deadline expired", "");
         return;
       }
       const auto encoded = config->GetString("body").ToString();
@@ -1424,90 +1354,6 @@ class NetworkControls {
 
  private:
   friend struct NetworkControlsView;  // network_order_test reads the whole state.
-  struct RouteFetchPending {
-    std::string route;
-    Done done;
-    double deadline = 0;
-  };
-  void CancelRouteFetch(int owner, bool notify = true) {
-    const auto found = route_fetch_pending_.find(owner);
-    if (found == route_fetch_pending_.end()) return;
-    auto done = std::exchange(found->second.done, nullptr);
-    route_fetch_pending_.erase(found);
-    if (cancel_route_fetch_) cancel_route_fetch_(owner);
-    if (notify && done) done(false, "Native route fetch paused owner was retired", "");
-  }
-  void CancelRouteFetches(const std::string& route) {
-    std::vector<int> owners;
-    for (const auto& [id, entry] : route_fetch_pending_)
-      if (entry.route == route) owners.push_back(id);
-    for (int id : owners) CancelRouteFetch(id);
-  }
-  void CancelAllRouteFetches() {
-    while (!route_fetch_pending_.empty())
-      CancelRouteFetch(route_fetch_pending_.begin()->first, false);
-  }
-  void FetchRoute(int owner, Dict config, Done done, double original) {
-    const auto id = config->GetString("routeId").ToString();
-    const auto pause = paused_.find(id);
-    if (!route_fetch_ || !config->HasKey("callbackScope") || pause == paused_.end() ||
-        pause->second.matching || route_fetch_pending_.contains(owner) || owner < 1) {
-      done(false, "Native route fetch lacks its actual paused callback owner", "");
-      return;
-    }
-    for (const auto& [key, entry] : route_fetch_pending_)
-      if (entry.route == id) {
-        done(false, "Native route fetch is already active for this pause", "");
-        return;
-      }
-    auto deadline =
-        original > 0 ? std::min(original, pause->second.deadline) : pause->second.deadline;
-    if (config->GetBool("bodyUpload")) {
-      if (!pause->second.fetch_upload_deadline) {
-        done(false, "Native route fetch upload has no original preparation deadline", "");
-        return;
-      }
-      deadline = std::min(deadline, pause->second.fetch_upload_deadline);
-    }
-    std::string fetch_error;
-    auto cap = NativeRouteFetchDeadline(config, now_(), deadline, deadline, fetch_error);
-    if (!cap) {
-      done(false, fetch_error, "");
-      return;
-    }
-    deadline = *cap;
-    auto options = config->Copy(false);
-    if (config->GetBool("bodyUpload"))
-      options->SetString("postData",
-                         CefBase64Encode(pause->second.body.data(), pause->second.body.size()));
-    else if (!config->HasKey("postData") && pause->second.fetch_body)
-      options->SetString("postData", CefBase64Encode(pause->second.fetch_body->data(),
-                                                     pause->second.fetch_body->size()));
-    route_fetch_pending_.emplace(owner, RouteFetchPending{id, std::move(done), deadline});
-    if (!route_fetch_physical_) route_fetch_physical_ = std::make_shared<std::atomic_size_t>(0);
-    auto lease = std::make_shared<NativeRouteFetchLease>(route_fetch_physical_);
-    route_fetch_(owner, pause->second.session, pause->second.request.session,
-                 pause->second.request.info->Copy(false), options, deadline, std::move(lease),
-                 [this, alive = alive_, owner](bool ok, Dict result, const std::string& error) {
-                   if (!*alive) return false;
-                   const auto found = route_fetch_pending_.find(owner);
-                   if (found == route_fetch_pending_.end()) return false;
-                   auto entry = std::move(found->second);
-                   route_fetch_pending_.erase(found);
-                   if (now_() >= entry.deadline) {
-                     entry.done(false, "Native route fetch original operation deadline expired",
-                                "");
-                     return false;
-                   }
-                   entry.done(ok, error, ok && result ? Json(result) : std::string{});
-                   return ok;
-                 });
-    wake_();
-  }
-  RouteFetch route_fetch_;
-  std::function<void(int)> cancel_route_fetch_;
-  std::map<int, RouteFetchPending> route_fetch_pending_;
-  std::shared_ptr<std::atomic_size_t> route_fetch_physical_;
   struct Request;
   void MoveRequest(Request& request, const std::string& session) {
     const auto previous = std::exchange(request.session, session);
@@ -1784,8 +1630,6 @@ class NetworkControls {
     std::string original_url{};
     bool matching = false;
     std::shared_ptr<NativeHARFetchWork> har_work{};
-    std::shared_ptr<const std::vector<uint8_t>> fetch_body{};
-    double fetch_upload_deadline = 0;
   };
 #include "controllers/network/network_route_matchers.inc"
   struct Waiter {
@@ -1813,8 +1657,7 @@ class NetworkControls {
   size_t PausedMetadataBytes() const {
     size_t bytes = 0;
     for (const auto& [id, pause] : paused_)
-      bytes += (pause.fetch_body ? pause.fetch_body->capacity() : 0) + pause.plan.bytes() +
-               pause.original_url.capacity() +
+      bytes += pause.plan.bytes() + pause.original_url.capacity() +
                (pause.request.info ? Json(pause.request.info).size() : 0) +
                (pause.overrides ? Json(pause.overrides).size() : 0) +
                (pause.har_info ? Json(pause.har_info).size() : 0);
@@ -2366,15 +2209,6 @@ class NetworkControls {
         replay == har_replays_.end() ? NativeHARRouteRegistration::Policy{} : replay->second;
     const bool native_replay = bool(admitted_replay);
     auto har_info = har_replays_.empty() ? nullptr : info->Copy(false);
-    std::shared_ptr<const std::vector<uint8_t>> fetch_body;
-    auto raw_body = CaptureNativePostData(info);
-    if (raw_body.kind == NativePostData::Kind::Binary)
-      fetch_body = std::make_shared<const std::vector<uint8_t>>(std::move(raw_body.bytes));
-    else if (raw_body.kind == NativePostData::Kind::Text) {
-      const auto text = info->GetString("postData").ToString();
-      if (text.size() > 524288)
-        fetch_body = std::make_shared<const std::vector<uint8_t>>(text.begin(), text.end());
-    }
     const auto id = std::to_string(++route_serial_);
     Request request;
     request.logical_id = "fetch:" + id;
@@ -2421,7 +2255,6 @@ class NetworkControls {
                  std::move(plan),
                  std::move(request),
                  CefDictionaryValue::Create()};
-    pause.fetch_body = std::move(fetch_body);
     pause.original_url = url;
     pause.har_info = std::move(har_info);
     pause.public_prepared = !native_replay;
@@ -2568,13 +2401,6 @@ class NetworkControls {
           return;
         }
       }
-      auto staged_fetch_body = pause.fetch_body;
-      if (params->HasKey("postData")) {
-        auto exact = CefDictionaryValue::Create();
-        exact->SetString("postDataBase64", params->GetString("postData"));
-        auto captured = CaptureNativePostData(exact);
-        staged_fetch_body = std::make_shared<const std::vector<uint8_t>>(std::move(captured.bytes));
-      }
       auto staged_request = pause.request;
       staged_request.info = staged_request.info->Copy(false);
       UpdateRequest(staged_request, params);
@@ -2587,7 +2413,6 @@ class NetworkControls {
       }
       auto staged_overrides = params->Copy(false);
       staged_overrides->Remove("requestId");
-      pause.fetch_body = std::move(staged_fetch_body);
       pause.request = std::move(staged_request);
       pause.overrides = std::move(staged_overrides);
       pause.har_info = std::move(staged_har_info);

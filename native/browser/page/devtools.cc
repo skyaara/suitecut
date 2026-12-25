@@ -133,14 +133,11 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
         const auto native_session = envelope->GetString("sessionId").ToString();
         raw_replies_.erase(native_id);
         const auto pending = devtools_.find(native_id);
-        const auto trace = native_trace_protocol_.find(native_id);
-        const bool trace_scalars =
-            trace != native_trace_protocol_.end() && trace->second.session == native_session;
         const auto tree = session_trees_.find(native_id);
         const bool frame_scalars =
             (bootstrap_tree_ && native_id == bootstrap_tree_ && native_session.empty()) ||
             (tree != session_trees_.end() && tree->second == native_session);
-        if ((frame_scalars || trace_scalars ||
+        if ((frame_scalars ||
              (pending != devtools_.end() && pending->second.session == native_session &&
               pending->second.lossless_scalars) ||
              (page_errors_ && page_errors_->Accepts(native_id, native_session))) &&
@@ -217,9 +214,6 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
       else if (const auto call = network_calls_.find(id); call != network_calls_.end())
         expected = call->second.session;
       else if (const auto call = worker_calls_.find(id); call != worker_calls_.end())
-        expected = call->second.session;
-      else if (const auto call = native_trace_protocol_.find(id);
-               call != native_trace_protocol_.end())
         expected = call->second.session;
       if (!expected.empty() &&
           !SelectorWaitRejectedSession(id, success, json.data(), json.size(), session)) {
@@ -317,7 +311,6 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
       page_errors_->Complete(
           id, success, size ? std::string(static_cast<const char*>(result), size) : "{}", session))
     return;
-  if (NativeTraceProtocolResult(id, success, result, size, session)) return;
   if (WorkerToolResult(id, success, result, size, session)) return;
   const auto network_call = network_calls_.find(id);
   if (network_call != network_calls_.end()) {

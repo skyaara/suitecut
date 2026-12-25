@@ -11,8 +11,7 @@ function(suitecut_browser_module name)
   target_include_directories(suitecut-browser-${name} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}" "${CEF_ROOT}" "${LIBYUV_ROOT}/include")
   target_link_libraries(suitecut-browser-${name} PRIVATE
-    suitecut-api-cookie-policy suitecut-http-content-codec Threads::Threads
-    OpenSSL::SSL OpenSSL::Crypto yuv)
+    Threads::Threads OpenSSL::Crypto yuv)
   foreach(source IN LISTS ARGN)
     set_property(GLOBAL APPEND PROPERTY suitecut_browser_module_sources "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
   endforeach()

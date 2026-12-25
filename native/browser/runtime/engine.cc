@@ -112,19 +112,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     Idle();
   });
   SuiteCutContextControls::Hooks hooks;
-  hooks.internal_cookies = [this](int owner, int context, const std::string& action, Dict params,
-                                  double deadline, SuiteCutContextControls::Reply reply) {
-    return http_ &&
-           http_->InternalCookieCommand(owner, context, action, params, deadline, std::move(reply));
-  };
-  hooks.validate_internal_storage = [this](int owner, int context, Dict state, double deadline,
-                                           std::string& error) {
-    return http_ && http_->ValidateInternalStorage(owner, context, state, deadline, error);
-  };
-  hooks.validate_internal_cookies = [this](int owner, int context, CefRefPtr<CefListValue> cookies,
-                                           double deadline, std::string& error) {
-    return http_ && http_->ValidateInternalCookies(owner, context, cookies, deadline, error);
-  };
   hooks.cookie_channel = [this](int owner, int context, suitecut::CookieMethod method, Dict params,
                                 double deadline, suitecut::CookieReply reply) {
     workers_->CookieControl(owner, context, method, params, deadline, std::move(reply));
@@ -280,11 +267,8 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     return result;
   };
   hooks.context_closing = [this](int context, double deadline) {
-    if (http_) http_->ContextClosing(context);
     geolocation_.Closing(context);
     authentication_.Closing(context);
-    traces_->Closed(context);
-    trace_sources_->Closed(context);
 #if defined(OS_LINUX) || defined(__APPLE__)
     streaming_->FinalizeContext(context, Clock::now() + std::chrono::seconds(60));
 #endif
@@ -294,8 +278,7 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
                                 [this, context] { workers_->CloseContext(context); });
   };
   hooks.context_cleanup_ready = [this](int context) {
-    return authentication_.Ready(context) && (!http_ || http_->ContextReady(context)) &&
-           har_recording_->ContextReady(context) && traces_->ContextReady(context) &&
+    return authentication_.Ready(context) && har_recording_->ContextReady(context) &&
            screenshot_comparisons_->ContextReady(context) &&
            screenshot_inputs_->ContextReady(context) &&
 #if defined(OS_LINUX) || defined(__APPLE__)
@@ -310,7 +293,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     network_archive_->Closed(context);
     context_console_->Closed(context);
     context_network_->Closed(context);
-    if (http_) http_->ContextClosed(context);
     if (downloads_) downloads_->ContextGone(context);
 #if defined(OS_LINUX) || defined(__APPLE__)
     if (streaming_) streaming_->ContextGone(context);
@@ -326,7 +308,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     const auto found = sources_.find(page);
     if (found != sources_.end()) {
       found->second->closed_reason_ = reason;
-      found->second->native_trace_page_closing_ = true;
       found->second->context_auth_open_ = false;
       // A native menu over a layer page (its <select>'s is Chromium's own)
       // tracks in a loop the close would wait behind: close it first.
@@ -363,21 +344,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
   };
   contexts_ = std::make_shared<SuiteCutContextControls>(std::move(hooks));
   SuiteCutContextWorkers::Hooks worker_hooks;
-  worker_hooks.route_fetch = [this, alive = alive_](
-                                 int owner, int context, CefRefPtr<CefRequestContext> expected,
-                                 Dict request, Dict options, double deadline,
-                                 std::shared_ptr<void> lease,
-                                 std::function<bool(bool, Dict, const std::string&)> done) {
-    if (!*alive || !http_) {
-      done(false, nullptr, "Native worker HTTP context engine is unavailable");
-      return;
-    }
-    http_->RouteFetchContext(owner, {std::move(expected), context}, request, options,
-                             std::move(done), deadline, std::move(lease));
-  };
-  worker_hooks.cancel_route_fetch = [this, alive = alive_](int owner) {
-    if (*alive && http_) http_->Cancel(owner);
-  };
   worker_hooks.network_owner = [this, alive = alive_](
                                    int context, const std::string& owner,
                                    SuiteCutContextWorkers::PublicNetworkCommand command,
@@ -521,110 +487,8 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     Idle();
   };
   workers_ = std::make_shared<SuiteCutContextWorkers>(std::move(worker_hooks));
-  utilities_ = std::make_shared<SuiteCutUtilityBrowsers>(SuiteCutUtilityBrowsers::HTTPObserver{},
-                                                         [this] { Idle(); });
+  utilities_ = std::make_shared<SuiteCutUtilityBrowsers>([this] { Idle(); });
   contexts_->SetUtilities(utilities_);
-  SuiteCutHTTPControls::Hooks http_hooks;
-  http_hooks.page_context = [this](int page) {
-    return SuiteCutHTTPControls::BrowserContext{contexts_->RequestContext(page),
-                                                contexts_->ContextId(page)};
-  };
-  http_hooks.browser_context = [this](int context) {
-    return SuiteCutHTTPControls::BrowserContext{contexts_->RequestContextForContext(context),
-                                                context};
-  };
-  http_hooks.create_context =
-      [this](std::function<void(SuiteCutHTTPControls::BrowserContext, const std::string&)> done) {
-        contexts_->CreateInternal(
-            [this, done = std::move(done)](bool ok, Dict result, const std::string& error) {
-              const int id = ok && result ? result->GetInt("contextId") : 0;
-              done({id ? contexts_->RequestContextForContext(id) : nullptr, id}, error);
-            });
-      };
-  http_hooks.close_context = [this](int context, SuiteCutHTTPControls::Reply reply) {
-    auto params = CefDictionaryValue::Create();
-    params->SetInt("contextId", context);
-    contexts_->Handle("close", params, std::move(reply));
-  };
-  http_hooks.context_command = [this](int owner, int context, const std::string& action,
-                                      Dict params, SuiteCutHTTPControls::Reply reply) {
-    params->SetInt("contextId", context);
-    params->SetInt("internalOwner", owner);
-    if (action == "httpCookieCommit")
-      contexts_->HTTPCommitCookies(owner, context, params, std::move(reply));
-    else
-      contexts_->Handle(action, params, std::move(reply));
-  };
-  http_hooks.match_cookies = [this](int owner, int context, Dict filter,
-                                    CefRefPtr<CefListValue> cookies, double deadline,
-                                    SuiteCutHTTPControls::Reply reply) {
-    contexts_->MatchHTTPCookies(owner, context, filter, cookies, deadline, std::move(reply));
-  };
-  http_hooks.cancel_context_command = [this](int owner) { contexts_->CancelWait(owner); };
-  http_hooks.physical_owner = [this](int owner) { return contexts_->PhysicalOwner(owner); };
-  http_hooks.settled_context = [this](int context) {
-    contexts_->ContinueCloseContext(context);
-    Idle();
-  };
-  http_hooks.default_user_agent = [this] { return http_user_agent_; };
-  http_hooks.context_headers = [this](int context) { return network_headers_.Snapshot(context); };
-  http_hooks.context_policy = [this](int context) {
-    const auto config = settings_.Get(context);
-    if (!config) return Dict{};
-    auto params = CefDictionaryValue::Create();
-    if (config->user_agent) params->SetString("userAgent", *config->user_agent);
-    if (config->ignore_https_errors)
-      params->SetBool("ignoreHTTPSErrors", *config->ignore_https_errors);
-    auto current = *config;
-    const auto snapshot = authentication_.Get(context);
-    const auto credentials = snapshot ? snapshot->Get() : nullptr;
-    current.http_credentials_all =
-        credentials ? *credentials : suitecut::NativeContextCredentials{};
-    current.http_credentials.reset();
-    current.WriteHTTPCredentials(params);
-    if (config->proxy) {
-      const auto& proxy = *config->proxy;
-      auto value = CefDictionaryValue::Create();
-      value->SetString("server", proxy.server);
-      auto bypass = proxy.bypass;
-      const std::string loopback = "<-loopback>";
-      if (bypass.starts_with(loopback)) bypass.erase(0, loopback.size());
-      while (!bypass.empty() && bypass.front() == ';') bypass.erase(0, 1);
-      for (auto& item : bypass)
-        if (item == ';') item = ',';
-      value->SetString("bypass", bypass);
-      if (proxy.authentication) {
-        value->SetString("username", proxy.username);
-        value->SetString("password", proxy.password);
-      }
-      params->SetDictionary("proxy", value);
-    }
-    return params;
-  };
-  http_hooks.lookup_event = [this](const suitecut::HTTPLookupControls::Event& event) {
-    auto info = CefDictionaryValue::Create();
-    info->SetString("event", event.canceled ? "canceled" : "request");
-    info->SetInt("owner", event.owner);
-    info->SetInt("apiContextId", event.context);
-    info->SetDouble("generation", static_cast<double>(event.generation));
-    info->SetString("lookupKey", event.key);
-    info->SetString("hostname", event.hostname);
-    info->SetInt("port", event.port);
-    const auto json = Json(info);
-    writer_.Send(Header("httplookup"), std::vector<uint8_t>(json.begin(), json.end()));
-  };
-
-  http_hooks.now = [] { return Now(); };
-  http_hooks.wake = [this] {
-    if (!deadline_timer_active_) {
-      deadline_timer_active_ = true;
-      CefPostDelayedTask(TID_UI, new Task([this, alive = alive_] {
-                           if (*alive) Deadlines();
-                         }),
-                         10);
-    }
-  };
-  http_ = std::make_shared<SuiteCutHTTPControls>(std::move(http_hooks));
   suitecut::DownloadControls::Hooks download_hooks;
   download_hooks.policy = [this](int page) {
     int owner = page;
@@ -673,119 +537,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
                                : "suitecut-profile")
           .ToString();
   downloads_ = std::make_shared<suitecut::DownloadControls>(std::move(download_hooks));
-  suitecut::TraceControls::Hooks trace_hooks;
-  trace_hooks.action_png = true;
-  trace_hooks.aria = true;
-  trace_hooks.now = [] { return Now(); };
-  trace_hooks.wake = [this] { WakeTrace(); };
-  trace_hooks.settled_context = [this](int context) {
-    contexts_->ContinueCloseContext(context);
-    Idle();
-  };
-  trace_hooks.background = [this](std::function<void()> work) {
-    return trace_background_.Submit(std::move(work));
-  };
-  trace_hooks.post = [](std::function<void()> work) {
-    return CefPostTask(TID_UI, new Task(std::move(work)));
-  };
-  trace_hooks.raw_directory =
-      CefCommandLine::GetGlobalCommandLine()->GetSwitchValue("suitecut-traces-dir").ToString();
-  trace_hooks.context_options = [this](int context) -> Dict {
-    if (!contexts_->RequestContextForContext(context)) return nullptr;
-    auto info = CefDictionaryValue::Create();
-    info->SetInt("version", 1);
-    info->SetString("origin", "suitecut-native");
-    info->SetString("browserName", "chromium");
-    info->SetString("cefVersion", CEF_VERSION);
-    info->SetInt("contextId", context);
-    info->SetDouble("monotonicTime", Now());
-    info->SetDouble("wallTime", std::chrono::duration<double, std::milli>(
-                                    std::chrono::system_clock::now().time_since_epoch())
-                                    .count());
-    auto options = CefDictionaryValue::Create();
-    info->SetDictionary("options", options);
-    return info;
-  };
-  trace_hooks.pending_capture = [this](int context) { return TracePending(context); };
-  trace_hooks.begin_session = [this](suitecut::TraceJournal::Lease lease, bool initial,
-                                     std::string& error) {
-    const auto options = traces_->Configuration(lease.context);
-    if (!options || !options->dom) return true;
-    const bool begun = network_archive_->BeginTrace(lease.context, lease.session) ||
-                       (!initial && network_archive_->ResumeTrace(lease.context, lease.session));
-    if (!begun) error = "Native trace network consumer is unavailable";
-    return begun;
-  };
-  trace_hooks.seal_session = [this](suitecut::TraceJournal::Lease lease) {
-    network_archive_->SealTrace(lease.context, lease.session);
-  };
-  trace_hooks.end_session = [this](suitecut::TraceJournal::Lease lease) {
-    network_archive_->EndTrace(lease.context, lease.session);
-    if (trace_sources_) trace_sources_->Closed(lease.context);
-  };
-  trace_hooks.source = [this](suitecut::TraceJournal::Lease lease, const std::string& path) {
-    if (!trace_sources_->Capture(lease, path))
-      traces_->CaptureError(lease, "Native trace source capture could not start");
-  };
-  trace_hooks.request_capture = [this](int context) {
-    const auto lease = traces_->CaptureLease(context);
-    for (const auto& [page, source] : sources_)
-      if (contexts_->ContextId(page) == context && source->browser_ && !source->closing_page_) {
-        source->NativeTraceDOM(lease, 0, "initial", Now() + 5000);
-        source->Repaint();
-        source->WakeDeadlines();
-      }
-  };
-  traces_ = std::make_shared<suitecut::TraceControls>(std::move(trace_hooks));
-  network_archive_->SetReservation([this](int context) {
-    suitecut::NativeNetworkArchives::Publication publication;
-    const auto lease = traces_->SessionLease(context);
-    const auto options = traces_->Configuration(context);
-    if (!lease.context || !options || !options->dom) return publication;
-    publication.snapshot = [traces = traces_, lease](Dict event) {
-      auto produced = event->Copy(false);
-      auto snapshot = produced->GetDictionary("snapshot");
-      auto response = snapshot ? snapshot->GetDictionary("response") : nullptr;
-      auto content = response ? response->GetDictionary("content") : nullptr;
-      if (content) {
-        if (content->GetType("_sha1") == VTYPE_STRING)
-          content->SetString("_file", "resources/" + content->GetString("_sha1").ToString());
-        content->Remove("text");
-        content->Remove("encoding");
-      }
-      traces->Network(lease, produced);
-    };
-    publication.resource = [traces = traces_, lease](const std::string& path,
-                                                     const std::vector<uint8_t>& bytes) {
-      traces->Resource(lease, path, bytes);
-    };
-    publication.capture_body = [](Dict request, Dict response) {
-      auto type = request->GetString("resourceType").ToString();
-      std::transform(type.begin(), type.end(), type.begin(),
-                     [](unsigned char c) { return char(std::tolower(c)); });
-      if (type == "script") return false;
-      auto headers = response->GetDictionary("headers");
-      if (headers) {
-        CefDictionaryValue::KeyList keys;
-        headers->GetKeys(keys);
-        for (const auto& key : keys) {
-          auto name = key.ToString();
-          std::transform(name.begin(), name.end(), name.begin(),
-                         [](unsigned char c) { return char(std::tolower(c)); });
-          if (name == "content-type") {
-            auto value = headers->GetString(key).ToString();
-            std::transform(value.begin(), value.end(), value.begin(),
-                           [](unsigned char c) { return char(std::tolower(c)); });
-            if (value.find("javascript") != std::string::npos ||
-                value.find("ecmascript") != std::string::npos)
-              return false;
-          }
-        }
-      }
-      return true;
-    };
-    return publication;
-  });
   const auto background = [this](std::function<void()> work) {
     return trace_background_.Submit(std::move(work));
   };
@@ -835,36 +586,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
   };
   screenshot_inputs_ = std::make_shared<suitecut::ScreenshotInputs>(
       screenshot_comparisons_->Budget(), std::move(input_hooks));
-  suitecut::TracePreview::Hooks preview_hooks;
-  preview_hooks.background = background;
-  preview_hooks.owner = owner;
-  preview_hooks.wake = [this] {
-    WakeTrace();
-    Idle();
-  };
-  preview_hooks.error = [this](suitecut::TraceJournal::Lease lease, const std::string& error) {
-    traces_->CaptureError(lease, error);
-  };
-  preview_hooks.captured = [this](suitecut::TraceJournal::Lease lease, Dict event,
-                                  const std::string& file, std::vector<uint8_t> bytes) {
-    traces_->Captured(lease, event, file, std::move(bytes));
-  };
-  trace_preview_ = std::make_shared<suitecut::TracePreview>(std::move(preview_hooks));
-  suitecut::TraceSources::Hooks source_hooks;
-  source_hooks.background = background;
-  source_hooks.owner = owner;
-  source_hooks.wake = [this] {
-    WakeTrace();
-    Idle();
-  };
-  source_hooks.error = [this](suitecut::TraceJournal::Lease lease, const std::string& error) {
-    traces_->CaptureError(lease, error);
-  };
-  source_hooks.captured = [this](suitecut::TraceJournal::Lease lease, const std::string& file,
-                                 std::vector<uint8_t> bytes) {
-    traces_->SourceResource(lease, file, std::move(bytes));
-  };
-  trace_sources_ = std::make_shared<suitecut::TraceSources>(std::move(source_hooks));
   context_har_ = std::make_unique<suitecut::NativeContextHARRoutes>(
       [this](const std::string& owner, const std::string& error) {
         HARPolicyFailure(owner, error);
@@ -912,18 +633,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     Idle();
   };
   har_files_ = std::make_shared<suitecut::NativeHARReplayFiles>(std::move(replay_hooks));
-  suitecut::HTTPTraceControls::Hooks api_trace_hooks;
-  api_trace_hooks.raw_directory =
-      CefCommandLine::GetGlobalCommandLine()->GetSwitchValue("suitecut-traces-dir").ToString();
-  api_trace_hooks.now = [] { return Now(); };
-  api_trace_hooks.context_exists = [this](int context) { return http_->ContextExists(context); };
-  api_trace_hooks.background = background;
-  api_trace_hooks.owner = owner;
-  api_trace_hooks.wake = [this] {
-    WakeTrace();
-    Idle();
-  };
-  http_->SetTracing(std::make_shared<suitecut::HTTPTraceControls>(std::move(api_trace_hooks)));
 }
 void Engine::AuthenticationFatal(int context, const std::string& error) {
   if (!authentication_.Get(context)) return;
@@ -968,26 +677,6 @@ std::vector<CefRefPtr<Source>> Engine::OwnerFrameSources(int page) const {
       result.push_back(source);
   return result;
 }
-bool Engine::TracePending(int context) const {
-  const auto session = traces_->SessionLease(context);
-  if (session.context && network_archive_->pending(context, session.session)) return true;
-  if (trace_preview_->HasPendingForContext(context) || trace_sources_->Pending(context))
-    return true;
-  for (const auto& [page, source] : sources_)
-    if (contexts_->ContextId(page) == context &&
-        (!source->native_trace_protocol_.empty() ||
-         (source->native_trace_phases_ && source->native_trace_phases_->Pending(context))))
-      return true;
-  return false;
-}
-void Engine::TracePaint(int page, int width, int height, double now, const void* pixels,
-                        int pixel_width, int pixel_height) {
-  const int context = contexts_->ContextId(page);
-  const auto lease = traces_->CaptureLease(context);
-  const auto config = traces_->Configuration(context);
-  if (lease.context && config && config->screenshots)
-    trace_preview_->Paint(lease, page, width, height, now, pixels, pixel_width, pixel_height);
-}
 void Engine::WakeTrace() {
   if (!deadline_timer_active_) {
     deadline_timer_active_ = true;
@@ -1012,9 +701,6 @@ Engine::~Engine() {
   context_video_->Clear();
   video_preparations_.clear();
   screenshot_inputs_->Clear();
-  traces_->Clear();
-  trace_preview_->Clear();
-  trace_sources_->Clear();
   workers_->Clear();
   context_console_->Clear();
   context_network_->Clear();
@@ -1023,7 +709,6 @@ Engine::~Engine() {
   network_policy_.Clear();
   network_headers_.Clear();
   authentication_.Clear();
-  if (http_) http_->Clear();
   if (downloads_) downloads_->Clear();
   if (reader_source_) reader_source_->StopReader();
   sources_.clear();

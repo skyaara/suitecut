@@ -48,7 +48,6 @@ class Engine {
   // buffered for it.
   bool response_bodies() const { return ResponseBodiesEnabled(); }
   void ContextConsole(int page, Dict info);
-  std::string http_user_agent_;
   suitecut::ContextSettingsRegistry& settings();
   suitecut::NativeContextGeolocation& geolocation();
   suitecut::NativeContextAuthenticationControls& authentication();
@@ -62,20 +61,13 @@ class Engine {
   suitecut::NativeHARRecording& har_recording();
   suitecut::NativeHARReplayFiles& har_files();
   suitecut::NativeContextNetworkHeaders& network_headers();
-  std::shared_ptr<suitecut::TraceControls> traces() const;
   std::shared_ptr<suitecut::ScreenshotComparisons> screenshot_comparisons() const;
   void ScreenshotInputControl(int id, Dict params, uint64_t generation);
   std::shared_ptr<suitecut::ScreenshotInputs> screenshot_inputs() const;
   size_t ArtifactInputReceipts() const;
-  bool TraceClaim(bool dom = true);
-  void TraceRelease(bool dom = true);
   std::vector<CefRefPtr<Source>> OwnerFrameSources(int page) const;
-  bool TracePending(int context) const;
-  void TracePaint(int page, int css_width, int css_height, double now, const void* pixels,
-                  int width, int height);
   void WakeTrace();
   std::shared_ptr<SuiteCutContextControls> contexts() const;
-  std::shared_ptr<SuiteCutHTTPControls> http() const;
   std::shared_ptr<suitecut::DownloadControls> downloads() const;
   std::shared_ptr<suitecut::RecordingControls> recordings() const;
 #if defined(OS_LINUX) || defined(__APPLE__)
@@ -83,7 +75,7 @@ class Engine {
   bool SelectStreamingSource(const std::string&, int page, std::string& error);
 #endif
   const SuiteCutSelectorRegistry& selectors() const;
-  void HTTPDiagnostics(Dict output) const;
+  void EngineDiagnostics(Dict output) const;
 
  private:
   Writer& writer_;
@@ -101,16 +93,10 @@ class Engine {
   CefRefPtr<Source> reader_source_;
   std::shared_ptr<SuiteCutContextControls> contexts_;
   std::shared_ptr<SuiteCutContextWorkers> workers_;
-  std::shared_ptr<suitecut::TraceControls> traces_;
-  std::shared_ptr<suitecut::TracePreview> trace_preview_;
-  std::shared_ptr<suitecut::TraceSources> trace_sources_;
-  size_t trace_physical_ = 0, trace_dom_physical_ = 0;
-  std::map<int, std::pair<suitecut::TraceJournal::Lease, uint64_t>> trace_context_api_;
   suitecut::TraceBackground trace_background_;
   std::shared_ptr<suitecut::ScreenshotComparisons> screenshot_comparisons_;
   std::shared_ptr<suitecut::ScreenshotInputs> screenshot_inputs_;
   std::shared_ptr<SuiteCutUtilityBrowsers> utilities_;
-  std::shared_ptr<SuiteCutHTTPControls> http_;
   std::shared_ptr<suitecut::DownloadControls> downloads_;
   std::shared_ptr<suitecut::RecordingControls> recordings_;
   std::shared_ptr<suitecut::NativeContextVideo> context_video_;

@@ -31,7 +31,6 @@ namespace suitecut::browser {
     return;
   }
   if (type == PET_VIEW) {
-    engine_.TracePaint(page_id_, width_, height_, captured, buffer, width, height);
     if (buffer != view_.data() &&
         !SuiteCutUpdateCapture(view_, buffer, width, height, view_damage_valid_ ? frame_width_ : 0,
                                frame_height_, dirty)) {
@@ -94,17 +93,14 @@ auto Source::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser, PaintElementType 
         static_cast<unsigned long long>(info.extra.capture_counter), native, now, captured,
         clock.Offset(), engine_.recordings()->HasRecording(page_id_));
   ++native_paints_;
-  const auto trace_config = engine_.traces()->Configuration(network_context_id_);
-  const bool trace_pixels = trace_config && trace_config->screenshots &&
-                            engine_.traces()->CaptureLease(network_context_id_).context;
   if (surface_output_) SurfaceOutputPaint(type, info);
-  // With no subscriber, recording, stream or trace taking frames, nothing
+  // With no subscriber, recording or stream taking frames, nothing
   // reads this paint's pixels on the CPU: skip the readback, as zero-copy
   // recording does. That holds for a page with only the embedding viewer and
   // for a page nobody watches at all, whose every animated 2x frame was
   // otherwise copied off the GPU on the UI thread and dropped. EmitFrame asks
   // for a fresh paint once a consumer arrives.
-  if (!frame_transport_enabled_ && !trace_pixels && !engine_.streaming()->NeedsFrame(page_id_) &&
+  if (!frame_transport_enabled_ && !engine_.streaming()->NeedsFrame(page_id_) &&
       !engine_.recordings()->NeedsFrame(page_id_) &&
       !engine_.recordings()->NeedsFrame(page_id_, true) && (surface_output_ || type == PET_VIEW)) {
     if (type == PET_VIEW) {
@@ -117,9 +113,8 @@ auto Source::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser, PaintElementType 
     return;
   }
   if (type == PET_VIEW && native_zero_copy_recording_ && !show_popup_ &&
-      !frame_transport_enabled_ && !trace_pixels && width == capture_width_ &&
-      height == capture_height_ && !engine_.streaming()->NeedsFrame(page_id_) &&
-      engine_.recordings()->NeedsFrame(page_id_)) {
+      !frame_transport_enabled_ && width == capture_width_ && height == capture_height_ &&
+      !engine_.streaming()->NeedsFrame(page_id_) && engine_.recordings()->NeedsFrame(page_id_)) {
     if (!native_capture_pool_) native_capture_pool_ = std::make_unique<suitecut::MacCapturePool>();
     auto surface = native_capture_pool_->Copy(info.shared_texture_io_surface, visible.x, visible.y,
                                               width, height, true);
@@ -432,7 +427,6 @@ auto Source::ChromeScreencastFrame(Dict params) -> void {
 #endif
   view_.resize(bitmap->GetSize());
   bitmap->GetData(view_.data(), view_.size(), 0);
-  engine_.TracePaint(page_id_, width_, height_, captured, view_.data(), width, height);
   view_damage_valid_ = true;
   frame_width_ = width;
   frame_height_ = height;

@@ -221,7 +221,6 @@ void FallbackReady(const std::string& id, std::optional<NativeRouteRegistry::Inv
     const auto next_id = std::to_string(++route_serial_);
     auto next_pause = std::move(pause);
     GlobalRouteCallbackLeases().Revoke(callback_scope_, id);
-    CancelRouteFetches(id);
     paused_.erase(found);
     upload_bytes_ -= next_pause.body.size();
     next_pause.body.clear();
@@ -230,7 +229,6 @@ void FallbackReady(const std::string& id, std::optional<NativeRouteRegistry::Inv
     next_pause.replay_deadline = 0;
     next_pause.replay_operation = 0;
     next_pause.replay_generation = 0;
-    next_pause.fetch_upload_deadline = 0;
     if (har_replays_.contains(invocation->registration)) {
       paused_.emplace(next_id, std::move(next_pause));
       ReplayPaused(next_id, invocation->registration, std::move(done), deadline, operation,
@@ -277,7 +275,6 @@ void FinishPause(const std::string& id, const std::string& method, Dict params, 
   const double actual_deadline = deadline > 0 ? std::min(deadline, pause.deadline) : pause.deadline;
   GlobalRouteCallbackLeases().Revoke(callback_scope_, id);
   upload_bytes_ -= pause.body.size();
-  CancelRouteFetches(id);
   paused_.erase(found);
   SendControl(
       session, method, params,

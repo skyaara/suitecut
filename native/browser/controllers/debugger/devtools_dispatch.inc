@@ -10,7 +10,6 @@ struct QueuedDevToolsMessage {
   std::string json;
   bool operation_owned;
   bool final_release;
-  bool trace_owned = false;
   std::string session;
 };
 int devtools_observer_depth_ = 0;
@@ -19,10 +18,6 @@ size_t devtools_dispatch_bytes_ = 0;
 std::deque<QueuedDevToolsMessage> devtools_dispatch_;
 void DeferredDevToolsFailure(int id) {
   if (NativeDropDispatchRefused(id, "Native queued drag submission was refused")) return;
-  if (native_trace_protocol_.contains(id)) {
-    NativeTraceDispatchFailed(id);
-    return;
-  }
   const auto tool = devtools_.find(id);
   if (tool != devtools_.end()) {
     auto call = std::move(tool->second);
@@ -58,9 +53,6 @@ void WakeDeferredDevTools() {
           if (!self->browser_ || self->closing_page_) break;
           // A canceled logical command has not executed yet. Physical readback
           // callbacks retained by Source remain registered and settle normally.
-          if (message.trace_owned && !self->NativeTraceDispatchReady(message.id)) {
-            continue;
-          }
           if (message.operation_owned && !self->devtools_.contains(message.id)) {
             continue;
           }
@@ -99,8 +91,7 @@ bool QueueDeferredDevTools(int id, std::string json, bool final_release,
   // to return. Chromium takes a protocol message of any size, so this does too.
   if (closing_page_) return false;
   const auto charge = json.size() + session.size();
-  devtools_dispatch_.push_back({id, std::move(json), devtools_.contains(id), final_release,
-                                native_trace_protocol_.contains(id), session});
+  devtools_dispatch_.push_back({id, std::move(json), devtools_.contains(id), final_release, session});
   devtools_dispatch_bytes_ += charge;
   WakeDeferredDevTools();
   return true;

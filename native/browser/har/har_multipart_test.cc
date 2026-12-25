@@ -3,7 +3,7 @@
 #undef NDEBUG
 #endif
 #include "har/har_multipart.h"
-#include "http/http_multipart.h"
+#include "har/har_multipart_fixture.h"
 #include <cassert>
 #include <iostream>
 #include <string>

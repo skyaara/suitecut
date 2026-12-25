@@ -255,7 +255,6 @@ auto Source::Command(const std::string& line) -> void {
   }
   if (!PrepareSnapshotReferenceScope(id, message)) return;
   auto run = [this, id, message, command, timeout] {
-    if (NativeTraceBegin(id, message, command, timeout)) return;
     DispatchCommand(id, message, command, timeout);
   };
   if (!DeferForDomWorlds(id, run)) run();
@@ -922,7 +921,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     auto response = CefDictionaryValue::Create();
     WorkerDiagnostics(response);
     if (network_) network_->Diagnostics(response);
-    engine_.HTTPDiagnostics(response);
+    engine_.EngineDiagnostics(response);
     response->SetInt("contextAuthenticationUpdates",
                      static_cast<int>(engine_.authentication().pending()));
     response->SetInt("contextAuthenticationPhysicalFences",
@@ -1064,10 +1063,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     if (native_debugger_domains_) native_debugger_domains_->Diagnostics(response);
     response->SetInt("artifactPhysicalCapture",
                      artifacts_ ? static_cast<int>(artifacts_->PhysicalCount()) : 0);
-    response->SetInt("nativeTracePhaseJobs",
-                     native_trace_phases_ ? int(native_trace_phases_->Size()) : 0);
-    response->SetDouble("nativeTracePNGReadbacks", double(native_trace_png_readbacks_));
-    response->SetDouble("nativeTraceARIAReadbacks", double(native_trace_aria_readbacks_));
     response->SetInt("artifactDocumentJobs", static_cast<int>(artifact_document_work_.size()));
     response->SetInt("artifactDocumentContexts", static_cast<int>(ArtifactDocumentContextCount()));
     response->SetInt("formClicks", static_cast<int>(form_clicks_.size()));
