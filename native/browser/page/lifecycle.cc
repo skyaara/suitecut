@@ -69,6 +69,10 @@ auto Source::Error(const char* message) -> void {
     NetworkFatal(message);
     return;
   }
+  ErrorPacket(message);
+}
+
+auto Source::ErrorPacket(const char* message) -> void {
   auto header = Header("error");
   header->SetString("error", message);
   SendPacket(header);
@@ -858,7 +862,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   if (settings_page_) {
     settings_page_->Clear();
   }
-  settings_initial_request_ = nullptr;
   engine_.recordings()->ClosePage(page_id_);
 #if defined(OS_LINUX) || defined(__APPLE__)
   engine_.streaming()->ClosePage(page_id_);
@@ -959,7 +962,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   body_waiters_.clear();
   active_requests_.clear();
   documents_.clear();
-  document_order_.clear();
   ClearConsoleRawArguments(true);
   handles_.clear();
   console_journal_.Clear();

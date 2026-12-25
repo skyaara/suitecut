@@ -397,6 +397,26 @@ int main() {
     h->Close();
     ++groups;
   }
+  // The parent's session can end while a child waits for its document. The
+  // parent's references are then gone, and the snapshot fails with an error.
+  {
+    CefRefPtr<Harness> h = new Harness();
+    h->frame_states_["child"].document.utility = 0;
+    auto root = h->Start();
+    h->String(h->Forest(root, "iframe"));
+    h->Node();
+    assert(tasks.size() == 1 && h->captures.empty());
+    h->refs.ChannelDestroyed("");
+    assert(!h->refs.GroupFor(root->ticket));
+    h->frame_states_["child"].document.utility = 5;
+    drain();
+    assert(h->captures.empty() && h->responses.empty() && h->errors.size() == 1 &&
+           h->errors[0] == "Native aggregate snapshot group unavailable" &&
+           h->reference_frame_batches_.empty());
+    h->AckReleases();
+    h->Close();
+    ++groups;
+  }
   {
     CefRefPtr<Harness> h = new Harness();
     const auto old = h->Old();

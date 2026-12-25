@@ -472,23 +472,14 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
         header->SetInt("contextId", context);
         header->SetString("owner", owner);
         header->SetString("bodyId", std::to_string(body));
-        header->SetInt("offset", int(offset));
-        header->SetInt("totalBytes", int(total));
+        SetByteCount(header, "offset", offset);
+        SetByteCount(header, "totalBytes", total);
         if (canceled) header->SetBool("canceled", true);
         return writer_.TryEvent(header, std::vector<uint8_t>(bytes.begin(), bytes.end()));
       };
   worker_hooks.authentication = [this](int context) {
     return suitecut::NativeContextAuthentication(settings_.Get(context),
                                                  authentication_.Get(context));
-  };
-  worker_hooks.attach_authentication =
-      [this](int context, const std::string& target,
-             suitecut::NativeContextAuthenticationControls::Apply apply,
-             SuiteCutContextWorkers::NetworkResult ready) {
-        return authentication_.Attach(context, target, std::move(apply), std::move(ready));
-      };
-  worker_hooks.detach_authentication = [this](const std::string& target) {
-    authentication_.Detach(target);
   };
   worker_hooks.attach_network = [this, alive = alive_](
                                     int context, const std::string& target,

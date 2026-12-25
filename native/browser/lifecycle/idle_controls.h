@@ -31,7 +31,8 @@ class NativeIdleControls : public std::enable_shared_from_this<NativeIdleControl
     explicit Receipt(Result done) : done_(std::move(done)) {}
     ~Receipt() { Settle(false, "Actual native idle callback retired with its target"); }
     void Settle(bool ok, const std::string& error) {
-      auto done = std::move(done_);
+      // Emptied for certain: the destructor settles again and must find nothing.
+      auto done = std::exchange(done_, nullptr);
       if (done) done(ok, error);
     }
 

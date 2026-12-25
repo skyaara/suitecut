@@ -250,7 +250,11 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
     DeferChildBootstrap(child, frame_id, false);
     return;
   } else if (method == "Target.detachedFromTarget") {
-    NativeTargetSessionDetached(data->GetString("sessionId").ToString());
+    const auto detached = data->GetString("sessionId").ToString();
+    // Chromium drops the commands a session still had when it goes, so their
+    // replies never come to retire these.
+    std::erase_if(raw_replies_, [&](const auto& reply) { return reply.second == detached; });
+    NativeTargetSessionDetached(detached);
     return;
   } else if (method == "Page.frameAttached") {
     auto info = CefDictionaryValue::Create();

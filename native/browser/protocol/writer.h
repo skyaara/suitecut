@@ -23,7 +23,7 @@ struct Packet {
   uint64_t native_watermark = 0;
 };
 
-// Never block a CEF callback on Node or an encoder. Pending frames are replaced
+// Never block a CEF callback on the client or an encoder. Pending frames are replaced
 // per page and served in arrival order. No packet, reply or queue has a size
 // cap; TryEvent only delays producers while unread events are backed up.
 class Writer {

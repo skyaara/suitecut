@@ -73,10 +73,6 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
     std::function<bool(int, const std::string&, HeaderApply, NetworkResult)> attach_headers;
     std::function<void(const std::string&)> detach_headers;
     std::function<suitecut::NativeNetworkAuthentication::Provider(int)> authentication;
-    std::function<bool(int, const std::string&,
-                       suitecut::NativeContextAuthenticationControls::Apply, NetworkResult)>
-        attach_authentication;
-    std::function<void(const std::string&)> detach_authentication;
     std::function<bool(int, const std::string&, NetworkApply, NetworkResult)> attach_network;
     std::function<void(const std::string&)> detach_network;
     std::function<CefRefPtr<CefRequestContext>(int)> context;

@@ -44,6 +44,9 @@ class Source : public CefClient,
   void StopReader();
   void SendPacket(Dict header, std::vector<uint8_t> data = {});
   void Error(const char* message);
+  // Queues the error packet alone. It reads no page state, so a thread that
+  // cannot reach the UI thread may call it.
+  void ErrorPacket(const char* message);
   // Counts a bookkeeping anomaly that Chromium itself survives (a reply that
   // never came, an event out of order, a full table) without closing the page.
   void Degraded(const std::string& message) { ++degraded_[message]; }
@@ -144,6 +147,8 @@ class Source : public CefClient,
                            int64_t pts) override;
   void OnAudioStreamStopped(CefRefPtr<CefBrowser>) override;
   void OnAudioStreamError(CefRefPtr<CefBrowser>, const CefString&) override;
+  // Reports an audio failure from whichever thread CEF raised it on.
+  void AudioFailed(std::string message);
   void OnLoadEnd(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, int status) override;
   void OnLoadError(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, ErrorCode code,
                    const CefString&, const CefString&) override;
@@ -740,8 +745,9 @@ class Source : public CefClient,
   std::map<std::string, std::string> query_plans_;
   // Isolated-world documents that already hold a shared script (devtools.cc).
   std::set<std::string> shared_scripts_;
-  // Commands whose replies skip the value tree (devtools.cc).
-  std::set<int> raw_replies_;
+  // Commands whose replies skip the value tree, and the session each went to
+  // (devtools.cc).
+  std::map<int, std::string> raw_replies_;
   bool sharing_scripts_ = false;
   Dict ShareScripts(const std::string& method, Dict params, const std::string& session);
   std::map<int, std::string> expect_results_;
@@ -761,7 +767,6 @@ class Source : public CefClient,
   std::map<int, std::string> har_pending_;
   std::map<std::string, ActiveRequest> active_requests_;
   std::map<std::string, Document> documents_;
-  std::deque<std::string> document_order_;
 
   std::map<int, ObjectHandle> handles_;
   std::unique_ptr<SuiteCutArtifactController> artifacts_;

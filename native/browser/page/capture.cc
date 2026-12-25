@@ -240,7 +240,8 @@ auto Source::OnAudioStreamStarted(CefRefPtr<CefBrowser> browser, const CefAudioP
   native_audio_clock_offset_.store(offset, std::memory_order_relaxed);
 #endif
   audio_valid_ = params.sample_rate == 48000 && channels == 2;
-  if (!audio_valid_) Error("Unsupported native audio format");
+  // This runs on the capture thread, and closing the page is UI work.
+  if (!audio_valid_) AudioFailed("Unsupported native audio format");
 #if defined(__APPLE__)
   // A session launched with --mute-audio plays no sound, captured or not
   // (Chromium then counts no page as audible, so none is captured anyway).

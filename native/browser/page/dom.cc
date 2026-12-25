@@ -147,9 +147,9 @@ auto Source::QueryNodesInWorld(int id, Dict message, bool to_utility,
             const auto expression = params->GetString("expression").ToString();
             params->SetString(
                 "expression",
-                "(()=>{const plan=" + expression + ";plan.push({engine:'selector-wait',state:'" +
-                    state +
-                    "',strict:" + std::string(message->GetBool("strict") ? "true" : "false") +
+                "(()=>{const plan=" + expression +
+                    ";plan.push({engine:'selector-wait',state:" + Literal(state) +
+                    ",strict:" + std::string(message->GetBool("strict") ? "true" : "false") +
                     "});return plan;})()");
           }
           // A plan depends only on the query and the registered selector
