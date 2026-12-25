@@ -39,13 +39,6 @@ void DeferredDevToolsFailure(int id) {
     callback(false, "Native deferred network dispatch failed");
     return;
   }
-  const auto binding = binding_calls_.find(id);
-  if (binding != binding_calls_.end()) {
-    auto callback = std::exchange(binding->second.callback, nullptr);
-    binding_calls_.erase(binding);
-    callback(false, "Native deferred binding dispatch failed");
-    return;
-  }
   // A refused command with no owner (an object release, a world or frame
   // tree request) is dropped; whatever needs it asks again.
   if (utility_worlds_.erase(id)) DomWorldsSettled(false);

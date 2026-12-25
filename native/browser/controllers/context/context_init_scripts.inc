@@ -15,6 +15,20 @@ double SuiteCutInitNow() {
   return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 }  // namespace
+// What the context's init scheme answers a new document's bootstrap with.
+bool SuiteCutContextControls::CommitInitSnapshot(int context, std::string text) {
+  const auto found = contexts_.find(context);
+  return found != contexts_.end() && !found->second.closing && !text.empty() &&
+         init_snapshot_store_->Set(context, found->second.cef, std::move(text));
+}
+bool SuiteCutContextControls::RefreshInitSnapshot(int context) {
+  const auto found = contexts_.find(context);
+  if (found == contexts_.end() || found->second.closing) return false;
+  auto value = CefValue::Create();
+  value->SetDictionary(InitScriptSnapshot(context));
+  return found->second.init_scheme_registered &&
+         CommitInitSnapshot(context, CefWriteJSON(value, JSON_WRITER_DEFAULT));
+}
 bool SuiteCutContextControls::RegisterInitContext(int context_id) {
   const auto found = contexts_.find(context_id);
   if (found == contexts_.end()) return false;
@@ -44,15 +58,6 @@ SuiteCutContextControls::Dict SuiteCutContextControls::InitScriptSnapshot(int co
     scripts->SetDictionary(scripts->GetSize(), script);
   }
   value->SetList("scripts", scripts);
-  value->SetInt("bindingVersion", context->second.bindings.Version());
-  auto bindings = CefListValue::Create();
-  for (const auto& [name, entry] : context->second.bindings.All()) {
-    auto binding = CefDictionaryValue::Create();
-    binding->SetInt("id", entry.id);
-    binding->SetString("source", entry.bootstrap);
-    bindings->SetDictionary(bindings->GetSize(), binding);
-  }
-  value->SetList("bindings", bindings);
   const auto credential = credentials_->Config(context_id);
   value->SetInt("credentialVersion", credential ? static_cast<int>(credential->version) : 0);
   value->SetBool("credentialsInstalled", credential && credential->installed);
@@ -71,7 +76,7 @@ SuiteCutContextControls::Dict SuiteCutContextControls::BrowserExtraInfo(int page
 bool SuiteCutContextControls::InitScriptFrameCreated(int page_id, CefRefPtr<CefFrame> frame) {
   if (stopping_ || !frame) return true;
   const auto snapshot = InitScriptSnapshot(ContextId(page_id));
-  if (!snapshot || (!snapshot->GetInt("version") && !snapshot->GetInt("bindingVersion")))
+  if (!snapshot || !snapshot->GetInt("version"))
     return true;
   auto value = CefValue::Create();
   value->SetDictionary(snapshot);

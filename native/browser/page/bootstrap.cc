@@ -75,7 +75,7 @@ auto Source::WakeChildBootstraps() -> void {
       TID_UI, new Task([self = CefRefPtr<Source>(this), runnable = std::move(runnable)] {
         // Fetch.enable changes Chromium's observer lists. Bootstrap after the
         // Target.attachedToTarget notification returns, then wait for real native
-        // route/binding acknowledgments before resuming child author execution.
+        // route acknowledgments before resuming child author execution.
         for (const auto& session : runnable) {
           if (self->closing_page_ || !self->browser_ || self->child_bootstrap_failed_) break;
           const auto found = self->pending_child_bootstraps_.find(session);
@@ -124,9 +124,6 @@ auto Source::WakeChildBootstraps() -> void {
           std::vector<std::function<void(Ready)>> setups;
           if (self->network_)
             setups.push_back([&](Ready ready) { self->network_->SessionAttached(session, ready); });
-          if (self->bindings_)
-            setups.push_back(
-                [&](Ready ready) { self->bindings_->SessionAttached(session, ready); });
           setups.push_back([&](Ready ready) { self->NativeMediaChild(session, ready); });
           if (self->native_idle_)
             setups.push_back([&](Ready ready) { self->NativeIdleChild(session, deadline, ready); });

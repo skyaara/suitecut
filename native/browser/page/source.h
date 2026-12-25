@@ -264,12 +264,6 @@ class Source : public CefClient,
     double deadline;
     bool expired = false;
   };
-  struct BindingCall {
-    std::string session;
-    suitecut::BindingControls::Result callback;
-    double deadline;
-    bool expired = false;
-  };
   struct UtilityWorld {
     std::string frame, session, loader;
   };
@@ -421,7 +415,6 @@ class Source : public CefClient,
   // Posts the one deadline timer: 10 ms while work is pending, or a long
   // passive interval while only network retention records wait to expire.
   void ScheduleDeadlines(bool passive);
-  bool BindingCommandsNeedTick() const;
   void Deadlines();
   int AllocateDevToolsId();
   bool SubmitDevTools(int id, const std::string& method, Dict params, const std::string& session);
@@ -477,7 +470,6 @@ class Source : public CefClient,
   void LocatorAction(int id, std::uint64_t generation, const std::string& selector,
                      const std::string& action, const std::string& text, Dict config,
                      std::shared_ptr<InputWork> pointer_work = nullptr);
-#include "controllers/context/binding_argument_handle.inc"
 #include "controllers/dom/ax_controller.inc"
 #include "controllers/dom/dom_semantic_controller.inc"
 #include "controllers/dom/snapshot_reference_dispatch.inc"
@@ -513,7 +505,6 @@ class Source : public CefClient,
 #include "controllers/artifacts/artifact_masks.inc"
 #include "controllers/artifacts/screenshot_assertion_cleanup.inc"
 #include "controllers/artifacts/screenshot_assertion_finalization.inc"
-#include "controllers/lifecycle/virtual_time_source.inc"
 #include "controllers/lifecycle/crash_controller.inc"
 #include "controllers/lifecycle/recovery_controller.inc"
 #include "controllers/debugger/devtools_dispatch.inc"
@@ -761,8 +752,6 @@ class Source : public CefClient,
 #include "controllers/context/context_settings_source.inc"
 #include "controllers/lifecycle/idle_emulation.inc"
 #include "controllers/lifecycle/initial_navigation.inc"
-  std::map<int, BindingCall> binding_calls_;
-  std::unique_ptr<suitecut::BindingControls> bindings_;
   bool file_chooser_subscribed_ = false;
   Dict manual_drag_;
   std::map<int, std::shared_ptr<NativeDragWork>> drag_work_;

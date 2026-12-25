@@ -156,8 +156,6 @@ target_link_libraries(suitecut-curl-idle-pool-test CURL::libcurl Threads::Thread
 add_test(NAME native-curl-idle-pool COMMAND suitecut-curl-idle-pool-test)
 target_link_libraries(suitecut-control-test Threads::Threads)
 add_test(NAME native-control COMMAND suitecut-control-test)
-add_executable(suitecut-binding-control-capacity-test context/binding_control_capacity_test.cc)
-add_test(NAME native-binding-control-capacity COMMAND suitecut-binding-control-capacity-test)
 suitecut_check(network-publication-results ASSERTS SOURCES network/network_publication_results_test.cc)
 suitecut_check(context-authentication-controls SOURCES context/context_authentication_controls_test.cc LIBS Threads::Threads)
 add_executable(suitecut-network-fatal-teardown-test network/network_fatal_teardown_test.cc)
@@ -213,7 +211,7 @@ if(APPLE)
   target_include_directories(libcef_lib SYSTEM INTERFACE "${CEF_ROOT}")
   target_compile_definitions(libcef_lib INTERFACE
     SUITECUT_TEST_CEF_LIBRARY="${CEF_ROOT}/Release/Chromium Embedded Framework.framework/Chromium Embedded Framework")
-  add_executable(suitecut-browser MACOSX_BUNDLE artifacts/screenshot_compare.cc artifacts/screenshot_artifact_files.cc artifacts/screenshot_inputs.cc artifacts/screenshot_pixels.cc artifacts/screenshot_png_codec.cc har/har_files.cc har/har_recording.cc har/har_replay_files.cc lifecycle/virtual_time.cc trace/trace_archive.cc trace/trace_journal.cc trace/trace_controls.cc trace/trace_preview.cc trace/trace_sources.cc trace/trace_dom_tree.cc context/context_workers.cc credentials/credential_controls.cc credentials/credential_crypto.cc context/context_controls.cc context/context_geolocation_fallback.cc http/cookie_controls.cc app/utility_browser.cc storage/storage_controls.cc http/http_controls.cc http/api_cookie_jar.cc artifacts/download_controls.cc media/media_pipeline.cc media/recording_controls.cc media/context_video.cc media/stream_pipeline.cc media/streaming_controls.cc http/curl_transport.cc app/main_mac.mm)
+  add_executable(suitecut-browser MACOSX_BUNDLE artifacts/screenshot_compare.cc artifacts/screenshot_artifact_files.cc artifacts/screenshot_inputs.cc artifacts/screenshot_pixels.cc artifacts/screenshot_png_codec.cc har/har_files.cc har/har_recording.cc har/har_replay_files.cc trace/trace_archive.cc trace/trace_journal.cc trace/trace_controls.cc trace/trace_preview.cc trace/trace_sources.cc trace/trace_dom_tree.cc context/context_workers.cc credentials/credential_controls.cc credentials/credential_crypto.cc context/context_controls.cc context/context_geolocation_fallback.cc http/cookie_controls.cc app/utility_browser.cc storage/storage_controls.cc http/http_controls.cc http/api_cookie_jar.cc artifacts/download_controls.cc media/media_pipeline.cc media/recording_controls.cc media/context_video.cc media/stream_pipeline.cc media/streaming_controls.cc http/curl_transport.cc app/main_mac.mm)
   add_library(suitecut-mac-capture STATIC media/mac_capture.mm media/mac_encoder.mm media/surface_output.mm)
   target_link_libraries(suitecut-mac-capture PUBLIC "-framework Foundation" "-framework IOSurface" "-framework Metal" "-framework CoreGraphics" "-framework CoreVideo" "-framework CoreMedia" "-framework VideoToolbox")
   target_link_libraries(suitecut-browser suitecut-mac-capture)
@@ -293,7 +291,7 @@ else()
   find_library(SUITECUT_X11_LIBRARY NAMES X11 libX11.so.6 REQUIRED)
   list(REMOVE_ITEM CEF_STANDARD_LIBS X11)
   list(APPEND CEF_STANDARD_LIBS "${SUITECUT_X11_LIBRARY}")
-  add_executable(suitecut-browser artifacts/screenshot_compare.cc artifacts/screenshot_artifact_files.cc artifacts/screenshot_inputs.cc artifacts/screenshot_pixels.cc artifacts/screenshot_png_codec.cc har/har_files.cc har/har_recording.cc har/har_replay_files.cc lifecycle/virtual_time.cc trace/trace_archive.cc trace/trace_journal.cc trace/trace_controls.cc trace/trace_preview.cc trace/trace_sources.cc trace/trace_dom_tree.cc context/context_workers.cc credentials/credential_controls.cc credentials/credential_crypto.cc context/context_controls.cc context/context_geolocation_fallback.cc http/cookie_controls.cc app/utility_browser.cc storage/storage_controls.cc http/http_controls.cc http/api_cookie_jar.cc artifacts/download_controls.cc media/media_pipeline.cc media/recording_controls.cc media/context_video.cc media/stream_pipeline.cc media/streaming_controls.cc http/curl_transport.cc app/main_linux.cc)
+  add_executable(suitecut-browser artifacts/screenshot_compare.cc artifacts/screenshot_artifact_files.cc artifacts/screenshot_inputs.cc artifacts/screenshot_pixels.cc artifacts/screenshot_png_codec.cc har/har_files.cc har/har_recording.cc har/har_replay_files.cc trace/trace_archive.cc trace/trace_journal.cc trace/trace_controls.cc trace/trace_preview.cc trace/trace_sources.cc trace/trace_dom_tree.cc context/context_workers.cc credentials/credential_controls.cc credentials/credential_crypto.cc context/context_controls.cc context/context_geolocation_fallback.cc http/cookie_controls.cc app/utility_browser.cc storage/storage_controls.cc http/http_controls.cc http/api_cookie_jar.cc artifacts/download_controls.cc media/media_pipeline.cc media/recording_controls.cc media/context_video.cc media/stream_pipeline.cc media/streaming_controls.cc http/curl_transport.cc app/main_linux.cc)
   SET_EXECUTABLE_TARGET_PROPERTIES(suitecut-browser)
   ADD_LOGICAL_TARGET("libcef_lib" "${CEF_LIB_DEBUG}" "${CEF_LIB_RELEASE}")
   foreach(credential_check IN ITEMS page controls snapshot_owner)
@@ -515,7 +513,6 @@ add_test(NAME native-download-navigation COMMAND suitecut-download-navigation-te
 
 suitecut_check(storage-utf16 CXX20 SOURCES storage/storage_utf16_test.cc)
 
-suitecut_check(context-bindings CXX20 STRICT SOURCES context/context_bindings_test.cc)
 
 suitecut_check(route-callback-leases CXX20 SOURCES network/route_callback_leases_test.cc)
 suitecut_check(page-route-callback-selection CXX20 SOURCES network/page_route_callback_selection_test.cc)
@@ -709,21 +706,6 @@ target_link_libraries(suitecut-http-trace-controls-test libcef_lib libcef_dll_wr
 target_link_libraries(suitecut-http-trace-controls-test suitecut-har-cookie-expiry-policy)
 set_target_properties(suitecut-http-trace-controls-test PROPERTIES BUILD_RPATH "$ORIGIN")
 add_test(NAME native-http-trace-controls COMMAND suitecut-http-trace-controls-test)
-
-# Exact native default-document identity guards clock ownership across ID reuse.
-suitecut_check(virtual-time-document CXX20 ASSERTS STRICT SOURCES lifecycle/virtual_time_document_test.cc)
-
-# Native virtual-time policy, real ticks, original deadlines and physical ACKs.
-suitecut_check(virtual-time CXX20 ASSERTS STRICT SOURCES lifecycle/virtual_time_test.cc lifecycle/virtual_time.cc)
-
-# Document and renderer invalidation retain native clock physical ownership.
-suitecut_check(virtual-time-lifetime CXX20 ASSERTS STRICT SOURCES lifecycle/virtual_time_lifetime_test.cc lifecycle/virtual_time.cc)
-
-# Real crash observers retain their original clocks before clock-owned close.
-suitecut_check(virtual-time-close-fence CXX20 ASSERTS STRICT SOURCES lifecycle/virtual_time_close_fence_test.cc lifecycle/virtual_time.cc)
-
-# Observed current-document exception receipts settle after actual pause ACK.
-suitecut_check(virtual-time-exception CXX20 ASSERTS STRICT SOURCES lifecycle/virtual_time_exception_test.cc lifecycle/virtual_time.cc)
 
 # Registered native permission settings and alias union retain deny/grant policy.
 add_executable(suitecut-context-permissions-test context/context_permissions_test.cc)

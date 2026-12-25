@@ -37,7 +37,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if (!pending_handle_groups_.empty()) return "!pending_handle_groups_.empty()";
   if (!network_calls_.empty()) return "!network_calls_.empty()";
   if (!har_pending_.empty()) return "!har_pending_.empty()";
-  if (!binding_calls_.empty()) return "!binding_calls_.empty()";
   if (!event_waiters_.empty()) return "!event_waiters_.empty()";
   if (!pending_child_bootstraps_.empty()) return "!pending_child_bootstraps_.empty()";
   if (!init_snapshot_requests_.empty()) return "!init_snapshot_requests_.empty()";
@@ -75,8 +74,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
     return "(network_fatal_&&(network_fatal_->pending()||network_fatal_->requested()))";
   if ((artifacts_ && (artifacts_->Size() || artifacts_->PhysicalCount())))
     return "(artifacts_&&(artifacts_->Size()||artifacts_->PhysicalCount()))";
-  if ((bindings_ && !bindings_->AcceptedWorkReady()))
-    return "(bindings_&&!bindings_->AcceptedWorkReady())";
   if ((credentials_ && credentials_->Busy())) return "(credentials_&&credentials_->Busy())";
   if ((dialogs_ && !dialogs_->AcceptedWorkReady()))
     return "(dialogs_&&!dialogs_->AcceptedWorkReady())";
@@ -120,12 +117,5 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
     return "(native_touch_&&(native_touch_->physical()||native_touch_->queued()))";
   if ((settings_page_ && (settings_page_->physical() || settings_page_->pending())))
     return "(settings_page_&&(settings_page_->physical()||settings_page_->pending()))";
-  if (native_virtual_time_) {
-    const auto state = native_virtual_time_->State();
-    if (state.physical || state.active || state.queued || state.closing)
-      return "native_virtual_time_";
-  }
-  if (native_virtual_time_close_fence_.NeedsTick())
-    return "native_virtual_time_close_fence_.NeedsTick()";
   return nullptr;
 }

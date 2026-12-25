@@ -73,7 +73,6 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
                                        id, info->GetString("parentId").ToString(), session);
   if (reported && navigated) {
     CompleteCountsInFrame(id);
-    if (bindings_ && !restored) bindings_->FrameRemoved(id);
   }
   // The document the session had there takes its frames with it. Chromium can discard them
   // without a frameDetached event for each.
@@ -106,8 +105,6 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
   if (dom_worlds_) EnsureUtilityWorld(id);
   if (*event) FrameEvent(event, frame);
   if (restored) {
-    if (bindings_ && frame.context)
-      bindings_->ContextAvailable(FrameJson(frame), session, frame.context);
     ObserveRestoredDocument(id);
   }
   CheckNavigations();
@@ -307,7 +304,6 @@ auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
   }
   DomWorldsSettled(false);
   for (const auto& id : detached) {
-    if (bindings_) bindings_->FrameRemoved(id);
     InvalidateFrameHandles(id);
     upload_store_.DropFrame(id);
     const auto found = frame_states_.find(id);

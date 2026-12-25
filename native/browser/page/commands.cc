@@ -54,48 +54,16 @@ throw new Error('Element is not a checkbox or radio button');})JS";
 // not know is not counted, so a host cannot grow that table with names of its own.
 bool KnownCommand(const std::string& command) {
   static const std::set<std::string_view> commands{
-      "artifact",
-      "bindings",
-      "bringToFront",
-      "cancel",
-      "clock",
-      "console",
-      "devtools",
-      "diagnostics",
-      "dialog",
-      "download",
-      "emulation",
-      "evaluate",
-      "form",
-      "frameSubscription",
-      "frames",
-      "handle",
-      "har",
-      "historyBack",
-      "historyForward",
-      "host",
-      "input",
-      "layerView",
-      "locator",
-      "navigate",
-      "navigateFrame",
-      "network",
-      "networkBody",
-      "queryEvaluate",
-      "recording",
-      "recoverPage",
-      "reload",
-      "requests",
-      "screen",
-      "snapshotReferences",
-      "streaming",
-      "surfaceOutput",
-      "viewport",
-      "waitEvent",
-      "waitFor",
-      "waitForURL",
-      "waitLoadState",
-      "worker",
+      "artifact",       "bringToFront",  "cancel",        "console",
+      "devtools",       "diagnostics",   "dialog",        "download",
+      "emulation",      "evaluate",      "form",          "frameSubscription",
+      "frames",         "handle",        "har",           "historyBack",
+      "historyForward", "host",          "input",         "layerView",
+      "locator",        "navigate",      "navigateFrame", "network",
+      "networkBody",    "queryEvaluate", "recording",     "recoverPage",
+      "reload",         "requests",      "screen",        "snapshotReferences",
+      "streaming",      "surfaceOutput", "viewport",      "waitEvent",
+      "waitFor",        "waitForURL",    "waitLoadState", "worker",
   };
   return commands.contains(command);
 }
@@ -255,15 +223,12 @@ auto Source::Command(const std::string& line) -> void {
     }
     timeout = message->GetInt("timeoutMs");
   }
-  const auto binding_action = message->GetString("action").ToString();
-  const bool binding_control =
-      command == "bindings" &&
-      (binding_action == "resolve" || binding_action == "argument" || binding_action == "stage");
+  const auto action_name = message->GetString("action").ToString();
   const bool recording_control = (command == "recording" || command == "streaming") &&
-                                 (binding_action == "stop" || binding_action == "cancel");
+                                 (action_name == "stop" || action_name == "cancel");
   const bool handle_disposal_control =
-      command == "handle" && (binding_action == "dispose" || binding_action == "disposeMany");
-  const auto operation = (handle_disposal_control || binding_control || command == "recoverPage" ||
+      command == "handle" && (action_name == "dispose" || action_name == "disposeMany");
+  const auto operation = (handle_disposal_control || command == "recoverPage" ||
                           command == "networkBody" || recording_control)
                              ? operations_.BeginControl(id, Now(), timeout)
                              : operations_.Begin(id, Now(), timeout);
@@ -308,24 +273,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     return;
   }
   if (command == "recoverPage") {
-    if (NativeVirtualTimeOwned()) {
-      Complete(id, false,
-               "Renderer recovery is unsupported while native current-document virtual time owns "
-               "this target");
-      return;
-    }
     BeginRendererRecovery(id, message, static_cast<int>(timeout));
-    return;
-  }
-  if (NativeVirtualTimeOwned() &&
-      (command == "navigate" || command == "navigateFrame" || command == "reload" ||
-       command == "historyBack" || command == "historyForward")) {
-    Complete(id, false,
-             "Navigation is unsupported while native current-document virtual time is installed");
-    return;
-  }
-  if (command == "clock") {
-    NativeVirtualTimeCommand(id, operation->generation, message);
     return;
   }
   if (command == "bringToFront") {
@@ -569,25 +517,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     const bool ok = dialogs_->Answer(message->GetString("dialogId"), message->GetBool("accept"),
                                      message->GetString("promptText"), error);
     Complete(id, ok, error);
-  } else if (command == "bindings") {
-    if (!bindings_) {
-      Complete(id, false, "Native binding page unavailable");
-      return;
-    }
-    if (message->GetString("action") == "argument") {
-      Dict config;
-      std::string error;
-      if (!bindings_->PrepareArgument(id, message, config, error)) {
-        Complete(id, false, error);
-        return;
-      }
-      Handle(id, config);
-      return;
-    }
-    bindings_->Command(id, message,
-                       [this, id](bool ok, const std::string& error, const std::string& json) {
-                         Complete(id, ok, error, json);
-                       });
   } else if (command == "networkBody") {
     const bool accepted = network_ && network_->BodyAcknowledged(message->GetString("bodyId"),
                                                                  message->GetString("stage"));
@@ -778,21 +707,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       Complete(id, false,
                "Page.captureScreenshot fromSurface:false requires a platform window; SuiteCut CEF "
                "offscreen pages support surface capture only");
-      return;
-    }
-    if (method == "Emulation.setVirtualTimePolicy") {
-      if (NativeVirtualTimeOwned()) {
-        Complete(id, false, "Native virtual-time controller owns this target's policy");
-        return;
-      }
-      native_virtual_time_raw_used_ = true;
-    }
-    if (NativeVirtualTimeOwned() &&
-        (method == "Performance.disable" || method == "Page.disable" ||
-         method == "Runtime.disable" || method == "Page.navigate" || method == "Page.reload" ||
-         method == "Page.navigateToHistoryEntry")) {
-      Complete(id, false,
-               "This raw command conflicts with native current-document virtual-time ownership");
       return;
     }
     if (message->HasKey("frame") &&
@@ -1079,7 +993,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("pendingMediaPhysicalCommands", static_cast<int>(native_media_physical_));
     response->SetInt("queuedMediaCommands", static_cast<int>(native_media_queue_.size()));
     response->SetDouble("pendingAXCaptureBytes", static_cast<double>(ax_capture_bytes_));
-    response->SetInt("pendingBindingCommands", static_cast<int>(binding_calls_.size()));
     response->SetInt("pendingPageErrorCaptures",
                      page_errors_ ? static_cast<int>(page_errors_->Captures()) : 0);
     response->SetInt("pendingPageErrorPhysical",
@@ -1114,7 +1027,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("nativeElementStateReleases",
                      element_states_ ? static_cast<int>(element_states_->Pending()) : 0);
     response->SetInt("bindingControlOperations", static_cast<int>(operations_.Controls()));
-    if (bindings_) bindings_->Diagnostics(response);
     response->SetInt("pendingUploadGroups", static_cast<int>(pending_uploads_.size()));
     response->SetInt("pendingUploadBytes", static_cast<int>(pending_upload_bytes_));
     response->SetInt("activeHandles", static_cast<int>(handles_.size()));
@@ -1190,7 +1102,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
                      static_cast<int>(suitecut::SnapshotReferences::GlobalReleasePhysical()));
     response->SetInt("nativeSnapshotReferenceProcessResidents",
                      static_cast<int>(suitecut::SnapshotReferences::GlobalResident()));
-    response->SetDictionary("nativeVirtualTime", NativeVirtualTimeInfo());
     response->SetInt("pendingDevTools", static_cast<int>(devtools_.size()));
     response->SetInt("queuedDevTools", static_cast<int>(devtools_dispatch_.size()));
     response->SetInt("queuedDevToolsBytes", static_cast<int>(devtools_dispatch_bytes_));

@@ -653,76 +653,6 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
         return suitecut::NativeNetworkPostPreparation::Reservation{std::move(reserved.data),
                                                                    std::move(reserved.receipt)};
       });
-  bindings_ = std::make_unique<suitecut::BindingControls>(
-      std::to_string(page_id_) + "_" + handle_namespace_,
-      [this](const std::string& session, const std::string& method, Dict params,
-             suitecut::BindingControls::Result callback) {
-        const int id = AllocateDevToolsId();
-        if (!id || closing_page_) {
-          // binding_controls.h matches this exact text; reword both together.
-          callback(false, "Could not allocate native binding command or page closed");
-          return;
-        }
-        binding_calls_.emplace(id, BindingCall{session, std::move(callback), Now() + 30000});
-        if (!SubmitDevTools(id, method, params, session)) {
-          const auto found = binding_calls_.find(id);
-          if (found != binding_calls_.end()) {
-            auto callback = std::exchange(found->second.callback, nullptr);
-            binding_calls_.erase(found);
-            callback(false, "Native binding command dispatch failed");
-          }
-        }
-        WakeDeadlines();
-      },
-      [this](int owner, const suitecut::BindingControls::Target& target, Dict message, Dict params,
-             suitecut::BindingControls::Result callback) {
-        const auto frame = frame_states_.find(target.frame);
-        if (frame == frame_states_.end() || frame->second.context != target.context ||
-            frame->second.session != target.session) {
-          callback(false, "Native binding context was destroyed");
-          return;
-        }
-        operation_frames_[owner] = target.frame;
-        operation_sessions_[owner] = target.session;
-        auto config = message->Copy(false);
-        config->SetString("frame", target.frame);
-        params->SetString("objectGroup", "suitecut-automation-" + std::to_string(owner));
-        evaluation_groups_[owner].insert(target.session);
-        HandleArguments(
-            owner, config, params, true,
-            [this, owner, target, params, callback = std::move(callback)]() mutable {
-              const auto frame = frame_states_.find(target.frame);
-              if (frame == frame_states_.end() || frame->second.context != target.context ||
-                  frame->second.session != target.session) {
-                callback(false, "Native binding context was destroyed");
-                return;
-              }
-              DevTools(owner, "Runtime.callFunctionOn", params,
-                       [callback = std::move(callback)](bool ok, const std::string& json) {
-                         auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
-                         auto result = parsed ? parsed->GetDictionary() : nullptr;
-                         callback(ok && result && !result->HasKey("exceptionDetails"), json);
-                       });
-            });
-      },
-      [this](Dict info) {
-        if (info->GetString("event") == "call") {
-          const auto metadata = info->GetDictionary("frame");
-          const auto frame =
-              metadata ? frame_states_.find(metadata->GetString("id")) : frame_states_.end();
-          if (frame != frame_states_.end()) info->SetDictionary("frame", FrameJson(frame->second));
-        }
-        auto header = Header("binding");
-        const auto json = Json(info);
-        SendPacket(header, std::vector<uint8_t>(json.begin(), json.end()));
-      },
-      [this] { WakeDeadlines(); }, [] { return Now(); });
-  std::string inherited_error;
-  if (!engine_.contexts()->SeedPageBindings(page_id_, inherited_error)) {
-    Error(inherited_error.c_str());
-    suitecut::browser::CloseBrowser(browser, true);
-    return;
-  }
   if (!engine_.PageCreated(page_id_, browser)) return;
   if (blank_tab_) browser->GetMainFrame()->LoadURL("about:blank");
   browser->GetHost()->SetFocus(true);
@@ -786,8 +716,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   CancelSettingsWatchdogs();
   ScreenshotAssertionChannelClosed();
   NativePristineClosed();
-  native_virtual_time_close_fence_.Closed();
-  if (native_virtual_time_) native_virtual_time_->Closed();
   if (element_states_) element_states_->Close();
   if (selector_waits_) selector_waits_->Close();
   OwnerFrameDocumentsClosed();
@@ -831,7 +759,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
     network_->HARWorkChannelClosed();
     network_->Clear();
   }
-  if (bindings_) bindings_->Clear();
   const auto close_error =
       closed_reason_.empty() ? std::string("Native page is closed") : closed_reason_;
   for (const int id : operations_.Ids()) {
@@ -851,9 +778,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   }
   if (!screenshot_assertion_retirement_.Size()) operations_.Clear();
   bookkeeping_operations_.clear();
-  auto binding_calls = std::move(binding_calls_);
-  binding_calls_.clear();
-  for (auto& [id, call] : binding_calls) call.callback(false, close_error);
   auto network_calls = std::move(network_calls_);
   network_calls_.clear();
   for (auto& [id, call] : network_calls)

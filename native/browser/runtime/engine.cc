@@ -333,37 +333,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       found->second->LayerCloseMenus();
     }
   };
-  hooks.seed_binding = [this](int page, Dict config, std::string& error) {
-    const auto source = sources_.find(page);
-    if (source == sources_.end() || !source->second->bindings_ || source->second->closing_page_) {
-      error = "Native page closed before binding seed";
-      return false;
-    }
-    return source->second->bindings_->SeedInherited(
-        suitecut::InboundString(config, "name"), config->GetString("bridge"),
-        config->GetString("installer"), config->GetString("codec"), config->GetBool("handle"),
-        error);
-  };
-  hooks.register_binding = [this](int page, int owner, Dict config,
-                                  std::function<void(bool, const std::string&)> done) {
-    const auto source = sources_.find(page);
-    if (source == sources_.end() || !source->second->bindings_ || source->second->closing_page_) {
-      done(false, "Native page closed during context binding registration");
-      return;
-    }
-    source->second->bindings_->RegisterInherited(
-        owner, config,
-        [done = std::move(done)](bool ok, const std::string& error, const std::string&) {
-          done(ok, error);
-        });
-  };
-  hooks.remove_binding = [this](int page, int owner, const std::string& name,
-                                const std::string& bridge) {
-    const auto source = sources_.find(page);
-    if (source == sources_.end() || !source->second->bindings_) return;
-    if (owner) source->second->bindings_->Cancel(owner);
-    source->second->bindings_->RemoveInherited(name, bridge);
-  };
   hooks.apply_credentials = [this](int page, int owner,
                                    std::shared_ptr<const suitecut::CredentialPage::Config> config,
                                    suitecut::CredentialPage::Result done) {

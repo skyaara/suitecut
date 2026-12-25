@@ -17,7 +17,6 @@
 #include "context/context_request_policy.h"
 #include "context/context_permissions.h"
 #include "context/context_permission_scopes.h"
-#include "context/context_bindings.h"
 #include "init/init_snapshot_scheme.h"
 #include "storage/storage_controls.h"
 #include "http/cookie_controls.h"
@@ -59,10 +58,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     std::function<std::string(int)> context_cleanup_error;
     std::function<bool(int)> context_cleanup_ready;
     std::function<void(int, const std::string&)> page_closing;
-    std::function<bool(int, Dict, std::string&)> seed_binding;
-    std::function<void(int, int, Dict, std::function<void(bool, const std::string&)>)>
-        register_binding;
-    std::function<void(int, int, const std::string&, const std::string&)> remove_binding;
     std::function<void(int, int, std::shared_ptr<const suitecut::CredentialPage::Config>,
                        suitecut::CredentialPage::Result)>
         apply_credentials;
@@ -125,7 +120,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
   bool IsPopup(int page) const;
   void CancelWait(int owner);
   Dict BrowserExtraInfo(int page_id) const;
-  bool SeedPageBindings(int page, std::string& error);
   bool InitScriptFrameCreated(int page_id, CefRefPtr<CefFrame> frame);
   void InitScriptFrameDestroyed(int page_id, const std::string& frame_id);
   bool InitScriptMessage(int page_id, CefRefPtr<CefFrame> frame, CefProcessId sender,
@@ -155,7 +149,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     std::string close_reason;
     double close_deadline = 0;
     SuiteCutInitScripts init_scripts;
-    SuiteCutContextBindings bindings;
     bool init_scheme_registered = false;
     // A saved profile's folder, empty for any other context.
     std::string saved_profile;
@@ -179,20 +172,8 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     return false;
   }
   Dict InitScriptSnapshot(int context_id) const;
-  Dict BindingConfig(const SuiteCutContextBindings::Entry& entry) const;
   bool RefreshInitSnapshot(int context);
   bool CommitInitSnapshot(int context, std::string text);
-  void RegisterContextBinding(int context, int owner, Dict params, Reply reply);
-  void CancelContextBinding(int owner, const std::string& error = "", bool respond = false);
-  void ContextBindingPageClosed(int page);
-  struct BindingBatch {
-    int context = 0, entry = 0;
-    std::string name, bridge;
-    std::set<int> pages;
-    Reply reply;
-  };
-  std::map<int, BindingBatch> binding_batches_;
-  std::string binding_namespace_;
   bool RegisterInitContext(int context_id);
   std::shared_ptr<SuiteCutInitSnapshotStore> init_snapshot_store_ =
       std::make_shared<SuiteCutInitSnapshotStore>();

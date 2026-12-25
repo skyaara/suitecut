@@ -216,8 +216,6 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
         expected = call->second.session;
       else if (const auto call = network_calls_.find(id); call != network_calls_.end())
         expected = call->second.session;
-      else if (const auto call = binding_calls_.find(id); call != binding_calls_.end())
-        expected = call->second.session;
       else if (const auto call = worker_calls_.find(id); call != worker_calls_.end())
         expected = call->second.session;
       else if (const auto call = native_trace_protocol_.find(id);
@@ -321,17 +319,6 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
     return;
   if (NativeTraceProtocolResult(id, success, result, size, session)) return;
   if (WorkerToolResult(id, success, result, size, session)) return;
-  const auto binding_call = binding_calls_.find(id);
-  if (binding_call != binding_calls_.end()) {
-    if (binding_call->second.session != session) {
-      Degraded("Native binding protocol session mismatch");
-      return;
-    }
-    auto callback = std::exchange(binding_call->second.callback, nullptr);
-    binding_calls_.erase(binding_call);
-    callback(success, size ? std::string(static_cast<const char*>(result), size) : "{}");
-    return;
-  }
   const auto network_call = network_calls_.find(id);
   if (network_call != network_calls_.end()) {
     if (network_call->second.session != session) {
@@ -676,7 +663,6 @@ auto Source::EnableSession(const std::string& session) -> void {
   else
     SendDevTools("Network.enable", network, session);
   if (network_ && session.empty()) network_->SessionAttached(session);
-  if (bindings_ && session.empty()) bindings_->SessionAttached(session);
   SendDevTools("Runtime.enable", nullptr, session);
   SendDevTools("Log.enable", nullptr, session);
   if (session.empty() && !page_hidden_) SetFocusEmulation(true);

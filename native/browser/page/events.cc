@@ -4,23 +4,22 @@ namespace suitecut::browser {
 auto Source::ToolEventWanted(const std::string& method) -> bool {
   // Chrome hands DevTools whole console messages, exceptions and paused
   // requests; every one is passed on whole, whatever its size.
-  return method == "Emulation.virtualTimeBudgetExpired" || method == "Page.frameAttached" ||
-         method == "Page.frameNavigated" || method == "Page.frameDetached" ||
-         method == "Page.navigatedWithinDocument" || method == "Page.frameRequestedNavigation" ||
-         method == "Page.frameStartedNavigating" || method == "Page.frameStoppedLoading" ||
-         method == "Runtime.executionContextCreated" ||
+  return method == "Page.frameAttached" || method == "Page.frameNavigated" ||
+         method == "Page.frameDetached" || method == "Page.navigatedWithinDocument" ||
+         method == "Page.frameRequestedNavigation" || method == "Page.frameStartedNavigating" ||
+         method == "Page.frameStoppedLoading" || method == "Runtime.executionContextCreated" ||
          method == "Runtime.executionContextDestroyed" ||
          method == "Runtime.executionContextsCleared" || method == "Target.attachedToTarget" ||
          method == "Target.detachedFromTarget" || method == "Target.targetDestroyed" ||
          method == "Target.targetInfoChanged" || method == "Inspector.workerScriptLoaded" ||
          method == "Inspector.targetCrashed" || method == "Runtime.consoleAPICalled" ||
-         method == "Runtime.bindingCalled" || method == "Runtime.exceptionThrown" ||
-         method == "Log.entryAdded" || method == "Page.lifecycleEvent" ||
-         method == "Input.dragIntercepted" || method == "Page.fileChooserOpened" ||
-         method == "WebAuthn.credentialAdded" || method == "WebAuthn.credentialAsserted" ||
-         method == "Network.requestWillBeSent" || method == "Network.responseReceived" ||
-         method == "Network.dataReceived" || method == "Network.loadingFinished" ||
-         method == "Network.loadingFailed" || method == "Network.requestWillBeSentExtraInfo" ||
+         method == "Runtime.exceptionThrown" || method == "Log.entryAdded" ||
+         method == "Page.lifecycleEvent" || method == "Input.dragIntercepted" ||
+         method == "Page.fileChooserOpened" || method == "WebAuthn.credentialAdded" ||
+         method == "WebAuthn.credentialAsserted" || method == "Network.requestWillBeSent" ||
+         method == "Network.responseReceived" || method == "Network.dataReceived" ||
+         method == "Network.loadingFinished" || method == "Network.loadingFailed" ||
+         method == "Network.requestWillBeSentExtraInfo" ||
          method == "Network.responseReceivedExtraInfo" || method == "Fetch.requestPaused";
 }
 
@@ -56,10 +55,6 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
       if (changed) source.LogFrameOwners();
     }
   } owners{*this, FrameReport(reported)};
-  if (reported == "Emulation.virtualTimeBudgetExpired") {
-    if (session.empty() && native_virtual_time_) native_virtual_time_->BudgetExpired(Now());
-    return;
-  }
   if (!data || !ToolEventWanted(reported)) return;
   if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS")) {
     const auto json = Json(data);
@@ -75,7 +70,6 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
   // Passive diagnostics only: never route chunk observations through request
   // migration, archive publication, native cursors or SDK event consumers.
   if (method == "Network.dataReceived") return;
-  if (NativeVirtualTimeTargetEvent(method, data, session)) return;
   if (data && method == "Page.frameStartedNavigating")
     NativePristineNavigationStarted(session, data->GetString("frameId").ToString());
   if (data && InitSnapshotTraffic(method, data, session)) return;
@@ -109,12 +103,7 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
   InitialNavigationEvent(method, data, session);
   if (ActionNavigationEvent(method, data)) return;
   if (method == "Runtime.exceptionThrown") {
-    NativeVirtualTimeException(data, session);
     ConsoleException(data, session);
-    return;
-  }
-  if (method == "Runtime.bindingCalled") {
-    if (bindings_) bindings_->Event(data, session);
     return;
   }
   if (network_ && (method.starts_with("Network.") || method == "Fetch.requestPaused"))
@@ -289,14 +278,12 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
     const int context = data->GetInt("executionContextId");
     const auto destroyed_identity = data->GetString("executionContextUniqueId").ToString();
     NativePristineContextDestroyed(session, context, destroyed_identity);
-    if (bindings_ && context > 0) bindings_->ContextRemoved(session, context);
     if (context > 0) CompleteCountsInContext(session, context, destroyed_identity);
     ownership_.ContextDestroyed(session, context, destroyed_identity,
                                 [&](FrameState& frame, bool) { FrameContextChanged(frame); });
   } else {
     NativePristineContextsCleared(session);
     CompleteCountsInContext(session);
-    if (bindings_) bindings_->ContextRemoved(session);
     ownership_.ContextsCleared(session, [this](FrameState& frame) { FrameContextChanged(frame); });
     if (crashed) {
       ownership_.Crashed(session);
@@ -332,8 +319,6 @@ auto Source::MainContextInUse(FrameState& frame) -> void {
   NativePristineContextCreated(frame.id);
   if (frame.id == main_frame_id_ && settings_bootstrap_) SettingsCommit();
   if (dom_worlds_) EnsureUtilityWorld(frame.id);
-  if (bindings_ && !bindings_->HasContext(frame.session, frame.context))
-    bindings_->ContextAvailable(FrameJson(frame), frame.session, frame.context);
 }
 
 }  // namespace suitecut::browser

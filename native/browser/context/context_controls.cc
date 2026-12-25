@@ -356,8 +356,6 @@ uint32_t Permission(const std::string& name) {
 SuiteCutContextControls::SuiteCutContextControls(Hooks hooks) : hooks_(std::move(hooks)) {
   if (hooks_.cookie_channel)
     cookies_ = std::make_shared<suitecut::CookieControls>(hooks_.cookie_channel);
-  static uint64_t managers = 0;
-  binding_namespace_ = std::to_string(++managers);
   suitecut::CredentialControls::Hooks credential_hooks;
   credential_hooks.open = [this](int context) {
     return static_cast<bool>(RequestContextForContext(context));
@@ -652,7 +650,6 @@ void SuiteCutContextControls::PageCreationFailed(int page_id, const std::string&
 }
 void SuiteCutContextControls::PageClosed(int page_id, const std::string& actual_reason) {
   InitScriptFrameDestroyed(page_id, "");
-  ContextBindingPageClosed(page_id);
   const auto page = pages_.find(page_id);
   if (page == pages_.end()) return;
   const int context = page->second.context, opener = page->second.opener;
@@ -722,7 +719,6 @@ void SuiteCutContextControls::BeginPageClose(int page_id, const std::string& rea
     page->second.closing = true;
     page->second.close_reason = reason;
   }
-  ContextBindingPageClosed(page_id);
   if (hooks_.page_closing) hooks_.page_closing(page_id, page->second.close_reason);
   const auto context = contexts_.find(page->second.context);
   if (context != contexts_.end() && context->second.closing && !page->second.close_deadline)
@@ -768,9 +764,6 @@ bool SuiteCutContextControls::BeforeUnloadCloseApproved(int page_id,
 }
 void SuiteCutContextControls::CloseAll(const std::string& reason) {
   if (storage_) storage_->Clear();
-  std::vector<int> binding_owners;
-  for (const auto& [owner, batch] : binding_batches_) binding_owners.push_back(owner);
-  for (const int owner : binding_owners) CancelContextBinding(owner, "Native browser closed", true);
   stopping_ = true;
   std::vector<int> contexts;
   for (auto& [id, context] : contexts_) {
@@ -955,14 +948,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
     result->SetInt("initSnapshotLeases", static_cast<int>(snapshot_leases));
     result->SetDouble("initSnapshotLeaseBytes", static_cast<double>(snapshot_lease_bytes));
     result->SetDouble("initScriptLateAcks", static_cast<double>(late_script_acks_));
-    size_t binding_bytes = 0, binding_count = 0;
-    for (const auto& [id, context] : contexts_) {
-      binding_bytes += context.bindings.Bytes();
-      binding_count += context.bindings.Size();
-    }
-    result->SetInt("contextBindings", static_cast<int>(binding_count));
-    result->SetDouble("contextBindingBytes", static_cast<double>(binding_bytes));
-    result->SetInt("pendingContextBindings", static_cast<int>(binding_batches_.size()));
     result->SetInt("pendingInitScriptRegistrations", static_cast<int>(script_batches_.size()));
     result->SetInt("pendingInitScriptAcks", static_cast<int>(script_acks_.size()));
     result->SetDouble("pendingInitScriptBytes", static_cast<double>(pending_script_bytes_));
@@ -1123,11 +1108,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
   }
   auto& context = found->second;
   if (action == "close") {
-    std::vector<int> binding_owners;
-    for (const auto& [owner, batch] : binding_batches_)
-      if (batch.context == id) binding_owners.push_back(owner);
-    for (const int owner : binding_owners)
-      CancelContextBinding(owner, "Native browser context closed", true);
     if (!context.closing) {
       context.closing = true;
       context.close_reason = params->GetString("reason").ToString();
@@ -1165,39 +1145,6 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
       return true;
     }
     storage_->Handle(params->GetInt("internalOwner"), action, params, std::move(reply));
-    return true;
-  }
-  if (action == "exposeBinding") {
-    RegisterContextBinding(id, params->GetInt("internalOwner"), params, std::move(reply));
-    return true;
-  }
-  if (action == "removeBinding") {
-    std::string name;
-    if (!suitecut::InboundString(params, "name", name) || params->GetType("entryId") != VTYPE_INT) {
-      reply(false, nullptr, "Invalid native context binding disposal");
-      return true;
-    }
-    const auto entry = context.bindings.Find(name);
-    if (!entry || entry->id != params->GetInt("entryId")) {
-      reply(true, Result(id), "");
-      return true;
-    }
-    const int entry_id = entry->id;
-    const auto bridge = entry->bridge;
-    std::vector<int> pending;
-    for (const auto& [owner, batch] : binding_batches_)
-      if (batch.context == id && batch.entry == entry_id) pending.push_back(owner);
-    for (const int owner : pending)
-      CancelContextBinding(owner, "Native context binding was disposed", true);
-    context.bindings.Remove(name, entry_id);
-    if (!RefreshInitSnapshot(id)) {
-      reply(false, nullptr, "Native binding removal snapshot publication failed");
-      return true;
-    }
-    for (const auto& [page_id, page] : pages_)
-      if (page.context == id && hooks_.remove_binding)
-        hooks_.remove_binding(page_id, 0, name, bridge);
-    reply(true, Result(id), "");
     return true;
   }
   if (action == "addInitScript") {
@@ -1483,7 +1430,6 @@ void SuiteCutContextControls::CancelWait(int owner) {
   if (hooks_.cancel_cookie) hooks_.cancel_cookie(owner);
   waits_.erase(owner);
   CancelInitScript(owner);
-  CancelContextBinding(owner);
   if (storage_) storage_->Cancel(owner);
   const auto cancel = cookie_cancellations_.find(owner);
   if (cancel != cookie_cancellations_.end()) {
@@ -1546,8 +1492,6 @@ void SuiteCutContextControls::ApplySettings(Context& context, const std::string&
 }
 
 #include "controllers/context/context_init_scripts.inc"
-
-#include "controllers/context/context_bindings.inc"
 
 std::string SuiteCutContextControls::RequestPolicyError(int context) const {
   const auto found = contexts_.find(context);

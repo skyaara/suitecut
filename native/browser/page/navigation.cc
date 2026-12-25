@@ -125,9 +125,6 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
   if (auto tab = AdoptedTab(browser))
     return tab->OnRenderProcessTerminated(browser, routed_arg1, routed_arg2, routed_arg3);
   NativeHARPrimaryReset();
-  // A clock owns the current document, not a recoverable renderer epoch.
-  // Keep private Inspector receipts until OnBeforeClose settles them.
-  NativeVirtualTimeRendererTerminated();
   engine_.screenshot_inputs()->PageClosed(page_id_);
   recovery_requested_ = false;
   failed_renderer_views_ = renderer_views_;

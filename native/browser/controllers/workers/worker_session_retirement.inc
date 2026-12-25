@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Session closure also retires flattened worker descendant channels.
-// Reuse the same complete Source teardown for network/body/binding/AX owners;
+// Reuse the same complete Source teardown for network/body/AX owners;
 // no timer, URL match or logical worker failure invokes this boundary.
 void NativeTargetSessionDetached(const std::string& root) {
   for (const auto& child : WorkerSessionClosures(root, native_target_parents_)) {
@@ -16,17 +16,7 @@ void NativeTargetSessionDetached(const std::string& root) {
     NativeDebuggerDetached(child);
     if (snapshot_references_) snapshot_references_->ChannelDestroyed(child);
     OwnerFrameDocumentsDetached(child);
-    if (bindings_) bindings_->SessionDetached(child);
     if (page_errors_) page_errors_->Detached(child);
-    std::vector<suitecut::BindingControls::Result> binding_detached;
-    for (auto it = binding_calls_.begin(); it != binding_calls_.end();) {
-      if (it->second.session == child) {
-        binding_detached.push_back(std::exchange(it->second.callback, nullptr));
-        it = binding_calls_.erase(it);
-      } else
-        ++it;
-    }
-    for (auto& callback : binding_detached) callback(false, "Native binding target detached");
     std::vector<suitecut::NetworkControls::Result> detached_callbacks;
     for (auto it = network_calls_.begin(); it != network_calls_.end();) {
       if (it->second.session == child) {
