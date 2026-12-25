@@ -114,8 +114,7 @@ class NativeNetworkBodyPublication {
     CompleteWaiters(id, true, true, "");
     return true;
   }
-  // Command replies and host-predicate packets use their original native owner
-  // and deadline. A canceled command cannot be resurrected by a later receipt.
+  // Command replies use their original native owner and deadline. A canceled command cannot be resurrected by a later receipt.
   bool Wait(uint64_t body, int owner, double deadline, bool consumed, Completion done) {
     if (owner <= 0 || !done || !std::isfinite(deadline) || deadline < 0 || waiters_.contains(owner))
       return false;
