@@ -98,22 +98,11 @@ shutdown. Repeat native chooser cancellation and all unchanged upload/chooser
 originals. The pinned chooser reset case is
 `tests/page/page-filechooser.spec.ts:293`.
 
-The SuiteCut empty-upload controller now sends the genuine empty native file
-command against the retained original input, after installing an isolated native
-event observer. It requires trusted ordered input/change, a replaced FileList
-and zero resulting files. Clearing an already empty input may complete through
-the existing trusted native cancel event only when both the original and final
-selection are empty. It does not synthesize File objects or events and does not
-fall back to an authored DataTransfer. The stock backend's acknowledged no-op
-returns an explicit unsupported error without changing the input or waiting
-until timeout. Original action deadlines remain in use. A page-local mutation lane serializes
-all file-input mutations through their actual DevTools ACKs. The native observer
-uses a dedicated object group and survives logical cancellation until a real
-native terminal event and group-release ACK arrive. An unknown observer failure
-rejects further file mutations and requests actual page closure; only the real
-OnBeforeClose event retires that lane. Cleanup refusal likewise closes the page
-instead of manufacturing a release ACK. Successful replies recheck the original
-action deadline after native completion and object-group release.
-The adapter is compiled independently of vendor activation; the public native
-reset capability remains false until both pieces are verified against the same
-rebuilt runtime. Directory upload remains an independent deferred vendor repair.
+The engine does not depend on this patch. `DOM.setFileInputFiles(files: [])`
+changes nothing in the stock backend, so an empty list goes through the input's
+own value (`kSuiteCutClearFiles` in `input/form_controls.h`), followed by `input`
+and `change` events that Chromium does not mark as trusted. With the patch the
+empty native command could take its place and send trusted ones. A page-local
+lane still runs one file-input change at a time, until its DevTools reply. The
+public native reset capability stays false. Directory upload remains an
+independent deferred vendor repair.

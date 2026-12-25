@@ -800,11 +800,6 @@ class Source : public CefClient,
   std::map<int, std::shared_ptr<NativeDragWork>> drag_work_;
   std::map<int, std::function<void()>> form_clicks_;
   std::map<int, std::shared_ptr<SuiteCutUploadFiles>> form_uploads_;
-  std::map<int, FormFolderObserver> folder_observers_;
-  int folder_operation_ = 0;
-  uint64_t folder_generation_ = 0;
-  std::string folder_path_;
-  bool folder_continued_ = false;
   SuiteCutUploadStore upload_store_;
   std::map<std::string, SuiteCutPendingUpload> pending_uploads_;
   size_t pending_upload_bytes_ = 0;

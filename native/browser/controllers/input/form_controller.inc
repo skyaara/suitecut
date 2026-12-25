@@ -618,10 +618,7 @@ void FormReleaseNode(int id, Dict config) {
 struct FormNativeSelectionWork {
   int owner = 0;
   uint64_t generation = 0;
-  bool directory = false, submitted = false, canceled = false, completion_ready = false,
-       completion_ok = false, retirement_failed = false;
-  std::string object, session, key, group, completion_error;
-  Dict config;
+  std::string session;
 };
 std::shared_ptr<FormNativeSelectionWork> native_file_selection_;
 bool FormFileCurrent(int id, uint64_t generation) {
@@ -1009,51 +1006,8 @@ void FormPayloadNext(std::shared_ptr<FormPayloadWork> work) {
   });
 }
 
-struct FormFolderObserver {
-  std::string object, session;
-};
-void FormCancelFolder(int id) {
-  if (native_file_selection_ && native_file_selection_->owner == id) {
-    // The dedicated object group and retained native ACK survive logical
-    // cancellation. A late native enumeration must not unlock a newer action.
-    native_file_selection_->canceled = true;
-    return;
-  }
-  const auto observer = folder_observers_.find(id);
-  if (observer != folder_observers_.end()) {
-    auto params = CefDictionaryValue::Create();
-    params->SetString("objectId", observer->second.object);
-    params->SetString("functionDeclaration", "function(){this.cancel();}");
-    params->SetBool("returnByValue", true);
-    SendDevTools("Runtime.callFunctionOn", params, observer->second.session);
-    folder_observers_.erase(observer);
-  }
-  // If Chromium has not delivered the native dialog callback yet, retain only
-  // this small request marker so that the late callback is canceled safely.
-  if (folder_operation_ == id && folder_continued_) {
-    folder_operation_ = 0;
-    folder_path_.clear();
-    folder_continued_ = false;
-  }
-}
-bool FormFileDialog(cef_file_dialog_mode_t mode, CefRefPtr<CefFileDialogCallback> callback) {
-  if (!folder_operation_) return false;
-  const int id = folder_operation_;
-  if (mode != FILE_DIALOG_OPEN_FOLDER || !operations_.IsCurrent(id, folder_generation_)) {
-    callback->Cancel();
-    folder_operation_ = 0;
-    folder_path_.clear();
-    folder_continued_ = false;
-    if (operations_.Contains(id)) Complete(id, false, "Native directory picker was canceled");
-    return true;
-  }
-  folder_continued_ = true;
-  callback->Continue({folder_path_});
-  return true;
-}
-// These callbacks own CEF DevTools ACKs independently of the logical
-// command. No timeout, observer cancellation or object-group release stands in
-// for accepted native enumeration completion.
+// The reply belongs to the file change, not to the command that asked for it:
+// it is still waited for after that command has timed out or was cancelled.
 void FormNativeControl(std::shared_ptr<FormNativeSelectionWork> work, const std::string& method,
                        Dict params, DevToolsCallback callback) {
   const int wire = AllocateDevToolsId();
@@ -1073,17 +1027,12 @@ void FormNativeControl(std::shared_ptr<FormNativeSelectionWork> work, const std:
     }
   }
 }
-// All file mutations, including already-staged ordinary uploads, enter the
-// same page-local lane at the mutation boundary. This prevents another action's
-// event from satisfying a retained native selection observer.
+// A page changes one file input at a time. The next change waits for the reply
+// to this one, whatever became of its command.
 void FormFileMutation(int id, uint64_t generation, const std::string& method, Dict params,
                       DevToolsCallback callback) {
   if (!FormFileCurrent(id, generation)) return;
   if (native_file_selection_) {
-    if (native_file_selection_->retirement_failed) {
-      Complete(id, false, "Native file selection retirement failed; page closure is in progress");
-      return;
-    }
     locator_waits_[id] = "previous native file selection to physically finish";
     CefPostDelayedTask(TID_UI,
                        new Task([self = CefRefPtr<Source>(this), id, generation, method, params,
@@ -1098,239 +1047,12 @@ void FormFileMutation(int id, uint64_t generation, const std::string& method, Di
   work->owner = id;
   work->generation = generation;
   work->session = operation_sessions_[id];
-  work->submitted = true;
   native_file_selection_ = work;
   FormNativeControl(
       work, method, params,
       [this, work, callback = std::move(callback)](bool ok, const std::string& json) mutable {
         if (FormFileCurrent(work->owner, work->generation)) callback(ok, json);
         if (native_file_selection_ == work) native_file_selection_.reset();
-      });
-}
-void FormNativeRetirementFailed(std::shared_ptr<FormNativeSelectionWork> work,
-                                const std::string& error) {
-  const bool already = work->retirement_failed;
-  work->retirement_failed = true;
-  if (FormFileCurrent(work->owner, work->generation)) Complete(work->owner, false, error);
-  // Only OnBeforeClose retires an unknown accepted backend operation.
-  // Request that real retirement, rather than leaving idle waits permanently
-  // blocked behind a failed lane or inventing a cleanup ACK.
-  if (!already && browser_) {
-    if (closed_reason_.empty()) closed_reason_ = error;
-    suitecut::browser::CloseBrowser(browser_, true);
-  }
-}
-void FormNativeRelease(std::shared_ptr<FormNativeSelectionWork> work) {
-  auto params = CefDictionaryValue::Create();
-  params->SetString("objectGroup", work->group);
-  FormNativeControl(
-      work, "Runtime.releaseObjectGroup", params, [this, work](bool ok, const std::string&) {
-        if (!ok) {
-          FormNativeRetirementFailed(
-              work,
-              "Native file selection object-group release was not acknowledged; closing the page");
-          return;  // The retained group/lane remains owned until page death.
-        }
-        folder_observers_.erase(work->owner);
-        if (native_file_selection_ == work) native_file_selection_.reset();
-        if (work->completion_ready && FormFileCurrent(work->owner, work->generation))
-          Complete(work->owner, work->completion_ok, work->completion_error);
-      });
-}
-void FormNativeAbortBeforeCompletion(std::shared_ptr<FormNativeSelectionWork> work) {
-  if (work->object.empty()) {
-    FormNativeRelease(work);
-    return;
-  }
-  auto params = CefDictionaryValue::Create();
-  params->SetString("objectId", work->object);
-  params->SetString("functionDeclaration", "function(){this.cancel();}");
-  params->SetBool("returnByValue", true);
-  FormNativeControl(
-      work, "Runtime.callFunctionOn", params, [this, work](bool ok, const std::string&) {
-        if (!ok) {
-          FormNativeRetirementFailed(
-              work,
-              "Native file selection observer cleanup was not acknowledged; closing the page");
-          return;
-        }
-        FormNativeRelease(work);
-      });
-}
-void FormNativeFail(std::shared_ptr<FormNativeSelectionWork> work, const std::string& error) {
-  if (FormFileCurrent(work->owner, work->generation)) Complete(work->owner, false, error);
-  FormNativeAbortBeforeCompletion(work);
-}
-void FormNativeObserve(std::shared_ptr<FormNativeSelectionWork> work) {
-  auto params = CefDictionaryValue::Create();
-  params->SetString("objectId", work->object);
-  params->SetBool("returnByValue", true);
-  params->SetBool("awaitPromise", work->directory);
-  params->SetString("functionDeclaration", work->directory ? "function(){return this.promise;}"
-                                                           : "function(){return this.inspect();}");
-  FormNativeControl(
-      work, "Runtime.callFunctionOn", params, [this, work](bool ok, const std::string& json) {
-        auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
-        auto result = parsed ? parsed->GetDictionary() : nullptr;
-        auto remote = result ? result->GetDictionary("result") : nullptr;
-        auto state = remote ? remote->GetDictionary("value") : nullptr;
-        if (!ok || !state || result->HasKey("exceptionDetails")) {
-          // A failed observer command is not proof that accepted enumeration ended.
-          // Keep this lane closed until real page retirement; do not fabricate an
-          // ACK by canceling the observer or starting another mutation.
-          FormNativeRetirementFailed(work,
-                                     "Native file selection observation failed; closing the page "
-                                     "to retire the accepted operation");
-          return;
-        }
-        if (!FormFileCurrent(work->owner, work->generation)) {
-          if (state->GetString("kind") == "pending")
-            FormNativeAbortBeforeCompletion(work);
-          else
-            FormNativeRelease(work);
-          return;
-        }
-        const auto kind = state->GetString("kind").ToString();
-        const auto events = state->GetList("events");
-        const bool changed = kind == "changed" && events && events->GetSize() == 2 &&
-                             events->GetString(0) == "input" && events->GetString(1) == "change" &&
-                             state->GetBool("replaced");
-        const bool empty_unchanged = !work->directory && kind == "canceled" && events &&
-                                     events->GetSize() == 1 && events->GetString(0) == "cancel" &&
-                                     state->GetInt("originalCount") == 0 &&
-                                     state->GetInt("count") == 0;
-        std::string error;
-        if (!state->GetBool("sameDocument"))
-          error = "Original native file input document changed";
-        else if (work->directory && kind == "canceled")
-          error = "Native directory selection was canceled before completion";
-        else if (!changed && !empty_unchanged)
-          error = kind == "pending" && !work->directory
-                      ? "Pinned CEF backend does not implement genuine native empty file selection"
-                      : "Native file selection did not produce the original input's trusted "
-                        "completion events";
-        else if (work->directory && !state->GetBool("relativePathsValid"))
-          error = "Native directory selection did not preserve browser relative paths";
-        else if (!work->directory && state->GetInt("count") != 0)
-          error = "Native file selection did not clear the original input";
-        if (error.empty()) upload_store_.Replace(work->key, FrameId(work->config), 0, nullptr);
-        work->completion_ready = true;
-        work->completion_ok = error.empty();
-        work->completion_error = error;
-        if (kind == "pending")
-          FormNativeAbortBeforeCompletion(work);
-        else
-          FormNativeRelease(work);
-      });
-}
-void FormNativeSelection(int id, uint64_t generation, Dict config, bool directory) {
-  if (!FormFileCurrent(id, generation)) return;
-  if (native_file_selection_) {
-    if (native_file_selection_->retirement_failed) {
-      Complete(id, false, "Native file selection retirement failed; page closure is in progress");
-      return;
-    }
-    locator_waits_[id] = "previous native file selection to physically finish";
-    CefPostDelayedTask(
-        TID_UI, new Task([self = CefRefPtr<Source>(this), id, generation, config, directory] {
-          self->FormNativeSelection(id, generation, config, directory);
-        }),
-        20);
-    return;
-  }
-  context_retries_.erase(id);
-  auto work = std::make_shared<FormNativeSelectionWork>();
-  work->owner = id;
-  work->generation = generation;
-  work->config = config;
-  work->directory = directory;
-  work->session = operation_sessions_[id];
-  work->group = "suitecut-native-files-" + std::to_string(id) + "-" + std::to_string(generation);
-  native_file_selection_ = work;
-  auto params = CefDictionaryValue::Create();
-  params->SetString("objectId", config->GetString("formNode"));
-  params->SetBool("returnByValue", false);
-  params->SetString("objectGroup", work->group);
-  auto arguments = CefListValue::Create();
-  auto root = CefDictionaryValue::Create();
-  std::string directory_root;
-  if (directory) {
-    auto path = std::filesystem::path(
-                    config->GetList("files")->GetDictionary(0)->GetString("path").ToString())
-                    .lexically_normal();
-    while (path.filename().empty() && path.has_relative_path()) path = path.parent_path();
-    directory_root = path.filename().string();
-  }
-  root->SetString("value", directory_root);
-  arguments->SetDictionary(0, root);
-  params->SetList("arguments", arguments);
-  params->SetString("functionDeclaration", R"JS(function(root){
-    const input=this,original=input.files,owner=input.ownerDocument;
-    const state={input,original,owner,events:[],settled:false,outcome:null};
-    const cleanup=()=>{input.removeEventListener('input',onInput,true);input.removeEventListener('change',onChange,true);input.removeEventListener('cancel',onCancel,true);};
-    let resolve;state.promise=new Promise(done=>{resolve=done;});
-    const finish=kind=>{if(state.settled)return;state.settled=true;cleanup();state.outcome={kind,events:state.events.slice(),count:input.files.length,replaced:input.files!==original,originalCount:original.length,sameDocument:input.ownerDocument===owner,relativePathsValid:kind!=='changed'||(()=>{for(const file of input.files){const path=file.webkitRelativePath;if(!path||path.startsWith('/')||path.split('/').includes('..')||(root&&!path.startsWith(root+'/')))return false;}return true;})()};resolve(state.outcome);};
-    const record=kind=>{if(state.events.length<3)state.events.push(kind);};
-    const onInput=event=>{if(event.target===input&&event.isTrusted)record('input');};
-    const onChange=event=>{if(event.target===input&&event.isTrusted){record('change');finish('changed');}};
-    const onCancel=event=>{if(event.target===input&&event.isTrusted){record('cancel');finish('canceled');}};
-    state.cancel=()=>finish('aborted');
-    state.inspect=()=>state.outcome||{kind:'pending',events:state.events.slice(),count:input.files.length,replaced:input.files!==original,originalCount:original.length,sameDocument:input.ownerDocument===owner};
-    input.addEventListener('input',onInput,true);input.addEventListener('change',onChange,true);input.addEventListener('cancel',onCancel,true);
-    return state;
-  })JS");
-  FormNativeControl(
-      work, "Runtime.callFunctionOn", params, [this, work](bool ok, const std::string& json) {
-        auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
-        auto result = parsed ? parsed->GetDictionary() : nullptr;
-        auto remote = result ? result->GetDictionary("result") : nullptr;
-        if (!ok || !remote || remote->GetType("objectId") != VTYPE_STRING ||
-            result->HasKey("exceptionDetails")) {
-          FormNativeFail(work, "Native original file-selection observer installation failed");
-          return;
-        }
-        work->object = remote->GetString("objectId").ToString();
-        folder_observers_[work->owner] = {work->object, work->session};
-        if (work->canceled || !FormFileCurrent(work->owner, work->generation)) {
-          FormNativeAbortBeforeCompletion(work);
-          return;
-        }
-        auto describe = CefDictionaryValue::Create();
-        describe->SetString("objectId", work->config->GetString("formNode"));
-        FormNativeControl(
-            work, "DOM.describeNode", describe, [this, work](bool ok, const std::string& json) {
-              auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
-              auto result = parsed ? parsed->GetDictionary() : nullptr;
-              auto node = result ? result->GetDictionary("node") : nullptr;
-              if (!ok || !node || node->GetType("backendNodeId") != VTYPE_INT) {
-                FormNativeFail(work, "Native original file input is unavailable");
-                return;
-              }
-              if (work->canceled || !FormFileCurrent(work->owner, work->generation)) {
-                FormNativeAbortBeforeCompletion(work);
-                return;
-              }
-              work->key = work->session + ":" + std::to_string(node->GetInt("backendNodeId"));
-              auto params = CefDictionaryValue::Create();
-              params->SetInt("backendNodeId", node->GetInt("backendNodeId"));
-              auto paths = CefListValue::Create();
-              if (work->directory)
-                paths->SetString(
-                    0, work->config->GetList("files")->GetDictionary(0)->GetString("path"));
-              params->SetList("files", paths);
-              work->submitted = true;
-              FormNativeControl(work, "DOM.setFileInputFiles", params,
-                                [this, work](bool ok, const std::string& json) {
-                                  if (!ok) {
-                                    FormNativeFail(work,
-                                                   "Native file selection command failed: " + json);
-                                    return;
-                                  }
-                                  // Continue to the real native terminal event even after logical
-                                  // cancel.
-                                  FormNativeObserve(work);
-                                });
-            });
       });
 }
 void FormUploadFolder(int id, uint64_t generation, Dict config) {

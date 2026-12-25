@@ -146,10 +146,8 @@ auto Source::OnFileDialog(CefRefPtr<CefBrowser> browser, FileDialogMode mode,
   if (auto tab = AdoptedTab(browser))
     return tab->OnFileDialog(browser, mode, routed_arg2, routed_arg3, routed_arg4, routed_arg5,
                              routed_arg6, callback);
-  // The agent's own folder pick goes first; a page's own chooser can go to a person.
-  if (!folder_operation_ && FilePrompt(mode, routed_arg2, routed_arg3, routed_arg4, callback))
-    return true;
-  if (FormFileDialog(mode, callback)) return true;
+  // A page's own chooser can go to a person.
+  if (FilePrompt(mode, routed_arg2, routed_arg3, routed_arg4, callback)) return true;
   // With nobody to ask, a windowless page's chooser is cancelled, as the
   // page would see a person cancel it: CEF's own dialog would open from a
   // process that shows no windows, and the page would wait on it.
@@ -983,11 +981,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   event_history_.clear();
   event_history_bytes_ = 0;
   native_file_selection_.reset();  // OnBeforeClose retires any blocked native lane.
-  folder_observers_.clear();
-  folder_operation_ = 0;
-  folder_generation_ = 0;
-  folder_path_.clear();
-  folder_continued_ = false;
   std::vector<uint8_t>().swap(view_);
   std::vector<uint8_t>().swap(popup_);
   frame_width_ = frame_height_ = popup_width_ = popup_height_ = 0;
