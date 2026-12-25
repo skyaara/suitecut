@@ -11,7 +11,7 @@ node benchmarks/run.mjs --rounds 3
 ```
 
 It writes `benchmarks/results/results.json` (every run, every call), `results.md` (the
-tables) and `summary.json` (the medians the website shows).
+tables) and `summary.json` (the medians). The folder is not kept in the repository.
 
 ## What is measured
 
@@ -190,8 +190,7 @@ On Linux the engine is the executable itself: `SUITECUT_BROWSER=.suitecut/native
 The suitecut defaults are relative to the repository root. `--tools suitecut,agent-browser`
 runs a subset of tools, `--sites news.ycombinator.com,github.com` a subset of pages (by host)
 and `--tasks hn-open-comments,github-hops` a subset of tasks (by name; an empty value runs
-none), and `--out` writes somewhere else. Point `--out` at a scratch directory for a trial
-run so `results/` keeps the published numbers. The run stops if less than 2 GB of disk is
+none), and `--out` writes somewhere else. The run stops if less than 2 GB of disk is
 free.
 
 ## Files

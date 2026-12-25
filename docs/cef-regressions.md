@@ -31,17 +31,7 @@ rebuilding Chromium, then run the suite:
 ```sh
 cmake -S native/client -B .suitecut/cef-regression-client \
   -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build .suitecut/cef-regression-client --parallel 2 --target \
-  native-client-real-browser \
-  suitecut-native-cross_browser_features \
-  suitecut-native-cef_artifact_workflows \
-  suitecut-native-cef_restricted_bootstrap \
-  suitecut-native-cef_media_workflows \
-  suitecut-native-cef_saved_profiles \
-  suitecut-native-code_mode_workflows \
-  suitecut-native-cef_hidden_pages \
-  suitecut-native-cef_hidden_media \
-  suitecut-native-cef_tracking_contract
+cmake --build .suitecut/cef-regression-client --parallel 2 --target client-cef-binaries
 python3 tests/cef --list
 python3 tests/cef \
   --engine /absolute/path/to/suitecut-browser \
@@ -87,10 +77,10 @@ inventory in the manifest; see [the evidence contract](../tests/cef/CONTRIBUTING
 
 ## Selection, repetition and future CI usage
 
-`--profile full` (the default) selects every case. `--profile smoke` and
-`--profile races` select cases tagged `smoke` or `race`; run `--list` with a
-profile to see what it selects, since an empty selection is an error. Explicit
-`--case` selects from the whole catalogue, overriding the profile:
+`--profile full` (the default) selects every case. No case carries the `smoke`
+or `race` tag yet, so `--profile smoke` and `--profile races` select nothing, and
+an empty selection is an error. Explicit `--case` selects from the whole
+catalogue, overriding the profile:
 
 ```sh
 python3 tests/cef \

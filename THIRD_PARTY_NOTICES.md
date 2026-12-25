@@ -13,15 +13,14 @@ configuration and the FFmpeg, libvpx and opus licences in
 `share/doc/SuiteCutRuntime/media/`.
 
 The Linux full runtime's FFmpeg is pinned separately in
-`native/client/tools/full-runtime-media.json`. Those third-party builds (9.0.1)
+`native/client/tools/full-runtime-media.json`. Those third-party builds (9.0.2)
 enable GPL components, including libx264. Preserve the applicable upstream
 licenses and fulfill their corresponding-source obligations if you
 redistribute them in your own application or container image.
 
 - FFmpeg license information: https://ffmpeg.org/legal.html
-- FFmpeg 9.0.1 source: https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz
+- FFmpeg 9.0.2 source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
 - Linux build recipes and source information: https://github.com/BtbN/FFmpeg-Builds
-- Windows build provider and source information: https://www.gyan.dev/ffmpeg/builds/
 - Pinned archive URLs and SHA-256 hashes: native/client/tools/full-runtime-media.json
 
 Third-party libraries in those builds may carry additional notices; consult the
@@ -50,11 +49,14 @@ archive SHA-256 are pinned in native/browser/libyuv-build.json. The native build
 copies its LICENSE into the bundle as libyuv-LICENSE.txt; retain it in releases.
 Upstream: https://chromium.googlesource.com/libyuv/libyuv/
 
-Native HTTP links libcurl, under the curl license. It uses the platform TLS,
-compression and networking dependencies supplied by the host's libcurl build.
-Retain the license and notices for libcurl and any dependencies when distributing
-those libraries with a native binary.
-Upstream: https://curl.se/docs/copyright.html
+Native HTTP links libcurl, under the curl license. On Linux it uses the platform TLS,
+compression and networking dependencies supplied by the host's libcurl build. The macOS
+releases link curl, OpenSSL (Apache-2.0), libpsl (MIT) and Brotli (MIT) statically, built
+from the sources pinned in `native/browser/macos-kit-deps.json`. The engine and the
+client also link OpenSSL and libpsl directly. Retain the license and notices for libcurl
+and any dependencies when distributing those libraries with a native binary.
+Upstream: https://curl.se/docs/copyright.html, https://www.openssl.org/source/license.html
+and https://github.com/rockdaboot/libpsl
 
 Native HTTP content validation directly links zlib (zlib license) and the Brotli
 decoder (MIT). Native component tests additionally link Brotli's encoder; it is

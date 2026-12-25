@@ -8,7 +8,6 @@ protocol, engine, page and process modules, controller domains and ownership.
 | ------------------ | --------------------------------------------------------------------- |
 | `browser/`         | Embedded CEF runtime, native control and capture implementation       |
 | `client/`          | Standalone C/C++ SDK and command-line examples; builds without CEF    |
-| `resource-policy/` | Shared resource policy component                                      |
 | `shared/`          | CEF-free DOM/ARIA helpers shared by the runtime and external backends |
 
 The C++ SDK uses `include/suitecut/` for installed headers, `src/` for private
@@ -25,8 +24,8 @@ cmake --build .suitecut/build/client-release --parallel 2
 ctest --test-dir .suitecut/build/client-release --output-on-failure -L unit
 ```
 
-Presets also provide `sanitizers` for Debug ASan/UBSan checks. CI runs both on
-Linux and macOS ([CI and releases](../docs/ci.md)). Unit checks are labeled `client;unit` and
+Presets also provide `sanitizers` for Debug ASan/UBSan checks. CI runs the Release
+build on Linux and macOS and the sanitizers on Linux ([CI and releases](../docs/ci.md)). Unit checks are labeled `client;unit` and
 have hard timeouts. Browser integrations run through the isolated
 [CEF regression package](../tests/cef/README.md), with an explicitly supplied
-runtime. Build its ten C++ dependencies using target `client-cef-binaries`.
+runtime. Build its sixteen C++ dependencies using target `client-cef-binaries`.

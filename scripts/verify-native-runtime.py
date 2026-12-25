@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import tarfile
 import urllib.parse
@@ -80,8 +81,11 @@ def main():
         return result
 
     try:
-        initial=cli('session-open','open',url)['observation']
-        name=next(c['ref'] for c in initial['controls'] if c.get('name')=='Name')
+        # The observation is an outline: one line per control, such as `- textbox "Name" [ref=e3]`.
+        outline=cli('session-open','open',url)['observation']['outline']
+        line=re.search(r'^\s*- textbox "Name".*\[ref=(\w+)\]',outline,re.MULTILINE)
+        assert line,outline
+        name=line.group(1)
         cli('session-fill','--response','none','fill',name,'Bundled native control')
         assert cli('session-value','get','value',name)=='Bundled native control'
         cli('session-close','close')

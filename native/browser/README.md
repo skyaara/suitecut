@@ -80,7 +80,6 @@ cmake -S native/browser -B .suitecut/native-build -G Ninja \
   -DLIBYUV_ROOT="$PWD/.suitecut/libyuv" \
   -DPROJECT_ARCH=x86_64 -DCMAKE_BUILD_TYPE=Release
 cmake --build .suitecut/native-build --target suitecut-browser --parallel 2
-export SUITECUT_NATIVE_EXECUTABLE="$PWD/.suitecut/native-build/suitecut-browser"
 ```
 
 On macOS ARM64, use the corresponding macOS SDK of the same CEF version:
@@ -91,7 +90,6 @@ cmake -S native/browser -B .suitecut/native-build -G Ninja \
   -DLIBYUV_ROOT="$PWD/.suitecut/libyuv" \
   -DPROJECT_ARCH=arm64 -DCMAKE_BUILD_TYPE=Release
 cmake --build .suitecut/native-build --target suitecut-browser --parallel 1
-export SUITECUT_NATIVE_EXECUTABLE="$PWD/.suitecut/native-build/suitecut-browser.app/Contents/MacOS/suitecut-browser"
 ```
 
 The CMake bundle includes the CEF framework, sandbox helper apps, CEF license, and
@@ -276,8 +274,6 @@ Diagnostics expose `nativeTraceBackgroundWorkerLimit` and
 `nativeTraceBackgroundWorkerStartFailures`. The independent-read window example
 is optional application-level concurrency and does not control these threads.
 
-The standalone `native/resource-policy` CMake project checks this component
-without CEF and can be run locally on Linux, Windows, and macOS.
-Resource-policy portability does not implement missing browser backend support: Windows CEF
-packaging/sandbox and the native client's Windows transport remain unimplemented.
+`native-worker-budget` and `native-trace-background` check this component without CEF.
+Windows CEF packaging/sandbox and the native client's Windows transport remain unimplemented.
 Linux runtime checks do not establish complete macOS application support.

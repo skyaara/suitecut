@@ -1321,5 +1321,5 @@ names and root build-directory executable paths remain stable.
 
 Local presets `release` and `sanitizers` configure bounded builds and labeled CTest
 checks. Build `client-unit-binaries` for unit checks or `client-cef-binaries` for the
-ten C++ CEF workflows. Run browser qualification through `python3 tests/cef` from
+sixteen C++ CEF workflows. Run browser qualification through `python3 tests/cef` from
 the repository root. See [the regression guide](../../docs/cef-regressions.md).

@@ -19,7 +19,7 @@ for apps. Component READMEs live next to their code:
 | [Shared-browser prototype](shared-browser.md)              | The engine's own-tab-strip window mode and its stdin/stdout control protocol      |
 | [CEF real-browser regression suite](cef-regressions.md)    | The local suite that runs the C++ workflows against the real CEF executable       |
 | [Model checking](../model-checking/README.md)              | The checkers that try every order of Chromium's reports, and the specs they write |
-| [Benchmarks](benchmarks.md)                                | Latest capture measurements and the commands that reproduce them                  |
+| [Benchmarks](benchmarks.md)                                | Capture measurements from October 2026, on the earlier CEF pin                    |
 | [Continuous integration and releases](ci.md)               | The GitHub Actions workflows: what each checks, builds and publishes              |
 | [0.1.0 alpha release record](releases/0.1.0-alpha.md)      | The archives, their hashes and sources, and what was checked                      |
 | [0.1.1 alpha release record](releases/0.1.1-alpha.md)      | The macOS arm64 fix release: archives, hashes, sources and checks                 |
