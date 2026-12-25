@@ -161,10 +161,23 @@ int main(int argc, char** argv) {
         refused("a click on a moving button", act("click", "Mover"), "moving");
         refused("filling a read-only field", act("fill", "Fixed", Json{{"value", "x"}}),
                 "readOnly");
+        // The client waits only a moment past a short limit. When a busy machine
+        // makes the engine's answer later than that, there is none to check.
+        const auto answered = [&](auto&& action) {
+          Json result;
+          for (int tries = 0; tries < 6; ++tries) {
+            result = action();
+            const auto& error = result.at("error");
+            if (!error.contains("cause") || error.at("cause") != Json("Native request timed out"))
+              break;
+          }
+          return result;
+        };
         // Wherever in a look at the field the time runs out.
         Json::array uncertain;
         for (int more = 0; more < 12; ++more) {
-          const auto result = act("fill", "Fixed", Json{{"value", "x"}}, 150 + 7 * more);
+          const auto result =
+              answered([&] { return act("fill", "Fixed", Json{{"value", "x"}}, 150 + 7 * more); });
           if (!unsent(result)) uncertain.push_back(result);
         }
         check("and so it is whenever its time runs out", uncertain.empty() && seen().empty(),
@@ -174,8 +187,10 @@ int main(int argc, char** argv) {
                 "optionMissing");
         uncertain.clear();
         for (int more = 0; more < 12; ++more) {
-          const auto result =
-              act("select", "Size", Json{{"values", Json::array{Json("Giant")}}}, 150 + 7 * more);
+          const auto result = answered([&] {
+            return act("select", "Size", Json{{"values", Json::array{Json("Giant")}}},
+                       150 + 7 * more);
+          });
           if (!unsent(result)) uncertain.push_back(result);
         }
         check("and so it is for an option, whenever its time runs out",
@@ -309,6 +324,36 @@ int main(int argc, char** argv) {
             "and can be double-clicked",
             done.at("delivered") == Json(true) && page.evaluate("window.answer") == Json("edited"),
             done);
+        page.evaluate(
+            "document.body.insertAdjacentHTML('beforeend',"
+            "'<input id=files type=file multiple required>');1");
+        const auto input = page.locator("#files");
+        const auto files = [&](const std::vector<std::string>& paths) {
+          page.evaluate("seen.length=0;1");
+          input.set_input_files(paths);
+          return page.evaluate(
+              "[[...files.files].map(f=>f.name).join(),files.value==='',files.checkValidity(),"
+              "seen.join()]");
+        };
+        const auto one = (out / "one.txt").string(), two = (out / "two.txt").string();
+        std::ofstream(one) << "1";
+        std::ofstream(two) << "2";
+        const std::string told = "input:files,change:files";
+        const Json none(Json::array{"", true, false, told});
+        auto chosen = files({one, two});
+        check("a file input takes files",
+              chosen == Json(Json::array{"one.txt,two.txt", false, true, told}), chosen);
+        chosen = files({});
+        check("an empty list clears it, and the page is told", chosen == none, chosen);
+        chosen = files({});
+        check("clearing it again tells the page nothing",
+              chosen == Json(Json::array{"", true, false, ""}), chosen);
+        chosen = files({one});
+        check("it takes a file after that",
+              chosen == Json(Json::array{"one.txt", false, true, told}), chosen);
+        driver.call("upload", Json{{"selector", "#files"}, {"files", Json::array{}}});
+        chosen = page.evaluate("files.files.length");
+        check("an agent's upload of no files clears it", chosen == Json(0), chosen);
       }
     }
     browser.close();

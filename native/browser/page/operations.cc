@@ -204,7 +204,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   artifact_configs_.erase(id);
   artifact_attempts_.erase(id);
   artifact_input_configs_.erase(id);
-  FormCancelFolder(id);
   if (element_states_) element_states_->Cancel(id);
   if (selector_waits_) selector_waits_->Cancel(id);
   CancelConsoleMaterialization(id);

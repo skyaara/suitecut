@@ -38,8 +38,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if (native_file_selection_) return "native_file_selection_";
   if (!form_clicks_.empty()) return "!form_clicks_.empty()";
   if (!form_uploads_.empty()) return "!form_uploads_.empty()";
-  if (!folder_observers_.empty()) return "!folder_observers_.empty()";
-  if (folder_operation_) return "folder_operation_";
   if (!pending_uploads_.empty()) return "!pending_uploads_.empty()";
   if (!pending_handle_groups_.empty()) return "!pending_handle_groups_.empty()";
   if (!network_calls_.empty()) return "!network_calls_.empty()";
