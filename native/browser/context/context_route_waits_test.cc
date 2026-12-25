@@ -44,7 +44,7 @@ int main() {
     const auto source = *leases.Scope(), child = *leases.Scope(),
                running = *leases.Issue(source, "actual-running", policy),
                queued = *leases.Issue(child, "actual-queued", policy);
-    assert(leases.Start(running, source, "actual-running"));
+    assert(running);
     std::vector<bool> receipts;
     int delivered = 0;
     assert(routes.RemoveAllObserved(
@@ -69,15 +69,15 @@ int main() {
     page.Ack();
     broker.Ack();
     const auto later = *leases.Issue(source, "not-in-snapshot", future);
-    assert(leases.Start(later, source, "not-in-snapshot"));
+    assert(later);
     leases.Close(child);
-    assert(!leases.Start(queued, child, "actual-queued"));
+    assert(queued);
     routes.Tick(now);
     assert(delivered == 0);
-    assert(leases.Finish(running, source, "actual-running"));
+    leases.Revoke(source, "actual-running");
     routes.Tick(now);
-    assert(delivered == 1 && routes.pending() == 0 && leases.running() == 1);
-    assert(leases.Finish(later, source, "not-in-snapshot"));
+    assert(delivered == 1 && routes.pending() == 0 && leases.size() == 1);
+    leases.Revoke(source, "not-in-snapshot");
   }
   {
     Routes routes([](const auto&, const auto&) { assert(false); }, [&] { return now; });
@@ -88,7 +88,7 @@ int main() {
     assert(exhausted->Consume(last) && last);
     const auto scope = *leases.Scope(),
                token = *leases.Issue(scope, "exhausted-callback", exhausted);
-    assert(leases.Start(token, scope, "exhausted-callback"));
+    assert(token);
     assert(
         routes.Install(2, 1, Policy::Create("current", "**/*", 0), 100, [](bool ok, const auto&) {
           assert(ok);
@@ -106,7 +106,7 @@ int main() {
     assert(done == 0 && routes.pending() == 1);
     assert(!routes.Install(3, 1, Policy::Create("id-collision", "**/*", 0), 100,
                            [](bool, const auto&) { assert(false); }));
-    assert(leases.Finish(token, scope, "exhausted-callback"));
+    leases.Revoke(scope, "exhausted-callback");
     routes.Tick(now);
     assert(done == 1 && routes.pending() == 0);
   }
@@ -119,7 +119,7 @@ int main() {
     assert(routes.Install(1, 1, policy, 100, [](bool ok, const auto&) { assert(ok); }));
     page.Ack();
     const auto scope = *leases.Scope(), token = *leases.Issue(scope, "running", policy);
-    assert(leases.Start(token, scope, "running"));
+    assert(token);
     int done = 0, applied = 0;
     assert(routes.RemoveAllObserved(
         2, 1, 1, true, 10, [&](bool ack, const auto&) { applied += ack; },
@@ -129,8 +129,8 @@ int main() {
         }));
     now = 10;
     page.Ack();
-    assert(done == 1 && applied == 0 && routes.pending() == 0 && leases.running() == 1);
-    assert(leases.Finish(token, scope, "running"));
+    assert(done == 1 && applied == 0 && routes.pending() == 0 && leases.size() == 1);
+    leases.Revoke(scope, "running");
     now = 1;
   }
   {
@@ -142,7 +142,7 @@ int main() {
     assert(routes.Install(1, 1, policy, 100, [](bool ok, const auto&) { assert(ok); }));
     page.Ack();
     const auto scope = *leases.Scope(), token = *leases.Issue(scope, "running", policy);
-    assert(leases.Start(token, scope, "running"));
+    assert(token);
     int done = 0;
     assert(routes.RemoveAllObserved(
         2, 1, 1, true, 100, [](bool, const auto&) {},
@@ -152,10 +152,9 @@ int main() {
         }));
     page.Ack();
     routes.Closed(1);
-    assert(done == 1 && routes.pending() == 0 && leases.running() == 1);
+    assert(done == 1 && routes.pending() == 0 && leases.size() == 1);
     leases.Close(scope);
-    assert(leases.running() == 1);
-    assert(leases.Finish(token, scope, "running"));
+    assert(!leases.size());
   }
   {
     Routes routes([](const auto&, const auto&) { assert(false); }, [&] { return now; });
@@ -166,7 +165,7 @@ int main() {
     assert(routes.Install(1, 1, policy, 100, [](bool ok, const auto&) { assert(ok); }));
     page.Ack();
     const auto scope = *leases.Scope(), token = *leases.Issue(scope, "running", policy);
-    assert(leases.Start(token, scope, "running"));
+    assert(token);
     assert(routes.RemoveAllObserved(
         2, 1, 1, true, 100, [](bool, const auto&) {}, [](bool, const auto&) { assert(false); }));
     routes.Cancel(2);
@@ -181,7 +180,7 @@ int main() {
     page.Ack();
     routes.Tick(now);
     assert(done == 0 && routes.physical() == 0);
-    assert(leases.Finish(token, scope, "running"));
+    leases.Revoke(scope, "running");
     routes.Tick(now);
     assert(done == 1);
   }
@@ -192,7 +191,7 @@ int main() {
     auto policy = Policy::Create("reentrant", "**/*", 0);
     assert(routes->Install(1, 1, policy, 100, [](bool ok, const auto&) { assert(ok); }));
     const auto scope = *leases.Scope(), token = *leases.Issue(scope, "running", policy);
-    assert(leases.Start(token, scope, "running"));
+    assert(token);
     int done = 0;
     assert(routes->RemoveAllObserved(
         2, 1, 1, true, 100,
@@ -204,8 +203,8 @@ int main() {
           assert(!ok);
           ++done;
         }));
-    assert(!routes && done == 1 && leases.running() == 1);
-    assert(leases.Finish(token, scope, "running"));
+    assert(!routes && done == 1 && leases.size() == 1);
+    leases.Revoke(scope, "running");
   }
   {
     Routes routes([](const auto&, const auto&) { assert(false); }, [&] { return now; });

@@ -67,9 +67,7 @@ auto Source::NativeStartContextHAR() -> void {
 }
 
 auto Source::ContextWorkerNetworkEvent(Dict event) -> bool {
-  auto request =
-      event ? (event->GetString("event") == "routematch" ? event : event->GetDictionary("request"))
-            : nullptr;
+  auto request = event ? event->GetDictionary("request") : nullptr;
   if (!request) return false;
   const auto worker = request->GetDictionary("workerInfo");
   if (!worker || !request->GetBool("contextWorker")) return false;

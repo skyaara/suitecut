@@ -436,10 +436,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
     });
   }
   void PublicNetworkEvent(Dict event) {
-    auto request =
-        event
-            ? (event->GetString("event") == "routematch" ? event : event->GetDictionary("request"))
-            : nullptr;
+    auto request = event ? event->GetDictionary("request") : nullptr;
     if (!request) return;
     const auto worker = request->GetDictionary("workerInfo");
     if (!worker || !request->GetBool("contextWorker")) return;

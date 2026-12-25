@@ -135,8 +135,7 @@ int main() {
     assert(bound);
     const auto page = Issued(f.Pause("/wait", "page-fetch")),
                context = Issued(f.Pause("/context", "context-fetch"));
-    assert(book.Start(page.token, page.scope, page.invocation) &&
-           book.Start(context.token, context.scope, context.invocation));
+    assert(page.token);
     int done = 0;
     f.controls->Command(
         2, f.Removal(),
@@ -156,11 +155,11 @@ int main() {
     for (const auto& call : f.calls) assert(call.deadline == 100);
     f.Ack();
     assert(done == 0 && f.Last("routemutation")->GetString("phase") == "applied");
-    assert(book.Finish(page.token, page.scope, page.invocation));
+    book.Revoke(page.scope, page.invocation);
     f.controls->Tick(f.now);
-    assert(done == 1 && book.running() == 1 && policy->available());
+    assert(done == 1 && book.size() == 1 && policy->available());
     assert(f.Pause("/context", "future-context-fetch"));
-    assert(book.Finish(context.token, context.scope, context.invocation));
+    book.Revoke(context.scope, context.invocation);
     assert(f.errors.empty());
     f.controls->Clear();
   }
@@ -205,8 +204,8 @@ int main() {
     auto route = f.Last("route");
     assert(route);
     const auto lease = Issued(route);
-    assert(book.Start(lease.token, lease.scope, lease.invocation));
-    assert(book.Finish(lease.token, lease.scope, lease.invocation));
+    assert(lease.token);
+    book.Revoke(lease.scope, lease.invocation);
     f.controls->Tick(f.now);
     assert(done == 1);
     assert(f.controls->BodyAcknowledged(std::to_string(f.body), "taken"));
@@ -222,7 +221,7 @@ int main() {
     });
     assert(rejected == 1 && f.calls.empty());
     const auto lease = Issued(f.Pause("/wait", "must-still-match"));
-    assert(book.Start(lease.token, lease.scope, lease.invocation));
+    assert(lease.token);
     int failed = 0;
     f.controls->Command(
         3, f.Removal(),
@@ -236,11 +235,11 @@ int main() {
     auto diagnostics = CefDictionaryValue::Create();
     f.controls->Diagnostics(diagnostics);
     assert(failed == 1 && diagnostics->GetInt("networkRouteRemovalObservers") == 0 &&
-           diagnostics->GetInt("networkRouteRemovalApplyCallbacks") == 1 && book.running() == 1);
+           diagnostics->GetInt("networkRouteRemovalApplyCallbacks") == 1 && !book.size());
     f.Ack();
     f.controls->Diagnostics(diagnostics);
     assert(failed == 1 && diagnostics->GetInt("networkRouteRemovalApplyCallbacks") == 0);
-    assert(book.Finish(lease.token, lease.scope, lease.invocation));
+    book.Revoke(lease.scope, lease.invocation);
     assert(f.errors.empty());
   }
   assert(book.size() == 0 && suitecut::NativePageRouteRemovals::retained_tasks() == 0 &&

@@ -28,7 +28,7 @@ int main() {
     auto scope = handlers.Scope();
     assert(scope);
     auto token = handlers.Issue(*scope, "actual-invocation", handler);
-    assert(token && handlers.Start(*token, *scope, "actual-invocation"));
+    assert(token);
     auto policy = ActualPolicy();
     auto fetch = work.Issue(*scope, "", policy, Work::Kind::ReplayFetch),
          read = work.Issue(*scope, "", policy, Work::Kind::PostRead);
@@ -44,7 +44,7 @@ int main() {
                          }));
     assert(waits.Applied(1, 1, Family::Handler, true, "") &&
            waits.Applied(1, 1, Family::HAR, true, "") && !delivered);
-    assert(handlers.Finish(*token, *scope, "actual-invocation"));
+    handlers.Revoke(*scope, "actual-invocation");
     read->acknowledge(true, "");
     waits.Tick();
     assert(!delivered && work.physical() == 1);

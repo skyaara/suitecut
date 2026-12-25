@@ -52,18 +52,6 @@ class NativeContextWorkerNetwork {
         (kind != "worker" && kind != "shared_worker" && kind != "service_worker"))
       return false;
     const auto event = network->GetString("event").ToString();
-    if (event == "routematch") {
-      auto matcher = network->GetDictionary("matcher");
-      if (!route_emit_ || !matcher || matcher->GetString("id").empty() ||
-          matcher->GetString("registrationId").empty() || matcher->GetString("url").empty() ||
-          matcher->GetString("callbackScope").empty() ||
-          matcher->GetString("callbackToken").empty() || sequence_ >= 9007199254740991ULL)
-        return false;
-      auto projected = network->Copy(false);
-      projected->SetDouble("sequence", double(++sequence_));
-      route_emit_(context, owner, worker->Copy(false), projected);
-      return true;
-    }
     const unsigned bit = Bit(event);
     if (!bit && event != "requestupdated" && event != "route") return true;
     auto request = network->GetDictionary("request");
@@ -184,8 +172,8 @@ class NativeContextWorkerNetwork {
         pending_.contains(operation) || operation_serial_ == UINT64_MAX)
       return false;
     const auto action = params->GetString("action").ToString();
-    if (action != "matchRoute" && action != "continue" && action != "fallback" &&
-        action != "abort" && action != "fulfill" && action != "resetBody" && action != "bodyChunk")
+    if (action != "continue" && action != "fallback" && action != "abort" && action != "fulfill" &&
+        action != "resetBody" && action != "bodyChunk")
       return false;
     if (params->GetType("callbackScope") != VTYPE_STRING ||
         params->GetString("callbackScope").empty() || params->GetType("routeId") != VTYPE_STRING ||
@@ -196,7 +184,7 @@ class NativeContextWorkerNetwork {
     auto command = source->second.command;
     const auto scope = params->GetString("callbackScope").ToString(),
                invocation = params->GetString("routeId").ToString();
-    const bool terminal = action != "bodyChunk" && action != "resetBody" && action != "matchRoute";
+    const bool terminal = action != "bodyChunk" && action != "resetBody";
     auto forwarded = params->Copy(false);
     forwarded->SetString("suitecutRouteOperation", std::to_string(generation));
     command(operation, forwarded, deadline,

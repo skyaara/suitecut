@@ -514,7 +514,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
       },
       [this](Dict info) {
         const auto event = info->GetString("event").ToString();
-        if (event == "route" || event == "routematch") {
+        if (event == "route") {
           if (ContextWorkerNetworkEvent(info)) return;
           engine_.ContextRoute(engine_.contexts()->ContextId(page_id_),
                                "page:" + std::to_string(page_id_), page_id_, nullptr, info);

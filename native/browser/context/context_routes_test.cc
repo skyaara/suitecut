@@ -295,12 +295,13 @@ int main() {
     assert(routes.Install(60, 1, policy, 0, [](bool ok, const auto&) { assert(ok); }));
     auto& leases = suitecut::GlobalRouteCallbackLeases();
     const auto scope = *leases.Scope(), token = *leases.Issue(scope, "actual-callback", policy);
-    assert(leases.Start(token, scope, "actual-callback"));
+    assert(token);
     auto snapshot = routes.CaptureCallbacks(1);
     assert(snapshot.size() == 1 && unrelated.CaptureCallbacks(1).empty());
     routes.Closed(1);
     assert(routes.CaptureCallbacks(1).empty() && !snapshot.front()->settled());
-    assert(leases.Finish(token, scope, "actual-callback") && snapshot.front()->settled());
+    leases.Revoke(scope, "actual-callback");
+    assert(snapshot.front()->settled());
   }
   // Aggregate metadata remains charged until the last physical observer drops
   // its exact shared policy, including after manager cancellation/destruction.

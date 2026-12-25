@@ -14,7 +14,6 @@
 #include "include/cef_parser.h"
 #include "network/network_glob.h"
 #include "network/route_registry.h"
-#include "network/route_matcher_selections.h"
 #include "network/network_preflights.h"
 #include <charconv>
 #include "network/route_callback_leases.h"
@@ -78,9 +77,6 @@ class NetworkControls {
           event->SetDouble("sequence", static_cast<double>(++sequence_));
           emit_(event);
         });
-    matchers_ = std::make_unique<NativeRouteMatcherSelections>(
-        routes_, GlobalRouteCallbackLeases(), callback_scope_,
-        [this](const auto&) { failure_("Native URL matcher has no actual pause projection"); });
     authentication_ = std::make_unique<NativeNetworkAuthentication>(
         [this](const std::string& session, const std::string& method, Dict params, Result done) {
           send_(session, method, params, std::move(done));
@@ -341,8 +337,7 @@ class NetworkControls {
   bool BindReplayPolicy(const std::string& id, const std::string& pattern,
                         NativeHARRouteRegistration::Policy policy, Result done, double deadline = 0,
                         bool context = false) {
-    if (disposed_ || !policy ||
-        !routes_.Register(id, pattern, 0, context, false, policy->order())) {
+    if (disposed_ || !policy || !routes_.Register(id, pattern, 0, context, policy->order())) {
       done(false, "Invalid or duplicate native HAR route");
       return false;
     }
@@ -610,7 +605,6 @@ class NetworkControls {
   void CloseInterception(const std::string& session) {
     // Its unanswered commands fail next. That is not a failure to configure what is left.
     sessions_.erase(session);
-    matchers_->CancelOwner(session);
     preflights_->SessionClosed(session);
   }
   void SessionDetached(const std::string& session) {
@@ -663,8 +657,6 @@ class NetworkControls {
   void HARWorkChannelClosed() { GlobalHARWorkLeases().ScopeClosed(callback_scope_); }
   void Clear() {
     disposed_ = true;
-    matchers_->Clear();
-    matcher_operations_.clear();
     preflights_->Clear();
     request_extras_->Clear();
     response_extras_->Clear();
@@ -705,7 +697,6 @@ class NetworkControls {
   }
   void Cancel(int id) {
     if (disposed_) return;
-    CancelMatcherOperation(id);
     CancelReplayOperation(id);
     waiters_.erase(id);
     page_removals_->Cancel(id);
@@ -721,7 +712,7 @@ class NetworkControls {
   }
   bool AcceptedWorkReady(bool viewer = false) const {
     return !disposed_ && !NeedsTick(viewer) && registration_pending_.empty() &&
-           matcher_operations_.empty() && (!post_reads_ || !post_reads_->pending()) &&
+           (!post_reads_ || !post_reads_->pending()) &&
            (!page_removals_ || !page_removals_->retained_applies()) &&
            !GlobalRouteCallbackLeases().SizeForScope(callback_scope_);
   }
@@ -729,7 +720,7 @@ class NetworkControls {
   // request. Its unchanged retention timer is resident during viewer handover;
   // route pauses, callbacks, reads and every command remain fenced.
   bool NeedsTick(bool viewer = false) const {
-    return matchers_->pending() || page_removals_->pending() || preflights_->NeedsTick() ||
+    return page_removals_->pending() || preflights_->NeedsTick() ||
            (!viewer && (request_extras_->NeedsTick() || response_extras_->NeedsTick())) ||
            !unclaimed_.empty() || authentication_->NeedsTick(viewer) || !paused_.empty() ||
            !rejected_.empty() || !waiters_.empty() ||
@@ -773,7 +764,7 @@ class NetworkControls {
             if (found == rejected_.end()) return;
             // Refused because the request is gone, which is what was asked for.
             rejected_.erase(found);
-            if (routes_.empty() && !matchers_->pending() && paused_.empty() && rejected_.empty())
+            if (routes_.empty() && paused_.empty() && rejected_.empty())
               ConfigureAll([this](bool success, const std::string& reason, const std::string&) {
                 if (!success && !disposed_)
                   failure_("Could not disable native rejected routes: " + reason);
@@ -782,8 +773,6 @@ class NetworkControls {
   }
   void Tick(double now) {
     auto alive = alive_;
-    matchers_->Tick(now);
-    if (!*alive || disposed_) return;
     preflights_->Tick(now);
     if (!*alive || disposed_) return;
     const auto waiting = deferred_.size();
@@ -855,9 +844,6 @@ class NetworkControls {
     page_removals_->Tick();
   }
   void Diagnostics(Dict output) const {
-    output->SetInt("networkMatcherSelections", int(matchers_->pending()));
-    output->SetInt("nativeMatcherSelections", int(NativeRouteMatcherSelections::retained_count()));
-    output->SetDouble("nativeMatcherBytes", double(NativeRouteMatcherSelections::retained_bytes()));
     output->SetInt("networkRouteRemovalObservers", static_cast<int>(page_removals_->pending()));
     output->SetInt("networkRouteRemovalApplyCallbacks",
                    static_cast<int>(page_removals_->retained_applies()));
@@ -878,8 +864,6 @@ class NetworkControls {
     output->SetInt("networkBodyBytes",
                    bodies_ ? static_cast<int>(bodies_->publication().bytes()) : 0);
     output->SetInt("networkRouteCallbacks", static_cast<int>(GlobalRouteCallbackLeases().size()));
-    output->SetInt("networkRunningRouteCallbacks",
-                   static_cast<int>(GlobalRouteCallbackLeases().running()));
     output->SetInt("networkScopeRouteCallbacks",
                    static_cast<int>(GlobalRouteCallbackLeases().SizeForScope(callback_scope_)));
     output->SetInt("networkRequests", static_cast<int>(requests_.size()));
@@ -1126,22 +1110,17 @@ class NetworkControls {
     if (config->HasKey("callbackScope")) {
       if (config->GetType("callbackScope") != VTYPE_STRING ||
           config->GetString("callbackScope").ToString() != std::to_string(callback_scope_) ||
-          (action != "matchRoute" && !paused_.contains(config->GetString("routeId").ToString()))) {
+          !paused_.contains(config->GetString("routeId").ToString())) {
         done(false, "Native route belongs to another actual callback owner or is no longer paused",
              "");
         return;
       }
     }
-    if (action == "matchRoute") {
-      MatchResult(config, std::move(done));
-      return;
-    }
     if (action == "registerRoute") {
       const auto id = config->GetString("registrationId").ToString();
       const auto pattern = config->GetString("url").ToString();
       const int times = config->GetInt("times");
-      if ((config->HasKey("hostMatcher") && config->GetType("hostMatcher") != VTYPE_BOOL) ||
-          !routes_.Register(id, pattern, times, false, config->GetBool("hostMatcher"))) {
+      if (!routes_.Register(id, pattern, times)) {
         done(false, "Invalid or duplicate native route registration", "");
         return;
       }
@@ -1628,10 +1607,9 @@ class NetworkControls {
     uint64_t replay_generation = 0;
     Done replay_done{};
     std::string original_url{};
-    bool matching = false;
     std::shared_ptr<NativeHARFetchWork> har_work{};
   };
-#include "controllers/network/network_route_matchers.inc"
+#include "controllers/network/network_route_pauses.inc"
   struct Waiter {
     std::string event, pattern, request_id, action;
     Done done;
@@ -1960,9 +1938,8 @@ class NetworkControls {
     return headers;
   }
   void ConfigureFetch(const std::string& session, Result done, double deadline = 0) {
-    const bool intercepted = !routes_.empty() || matchers_->pending() || !paused_.empty() ||
-                             !rejected_.empty() || preflights_->pending() ||
-                             HasAdmittedParentPolicy();
+    const bool intercepted = !routes_.empty() || !paused_.empty() || !rejected_.empty() ||
+                             preflights_->pending() || HasAdmittedParentPolicy();
     const bool active = intercepted || authentication_->enabled();
     // What still needs it lets go of it when it ends.
     if (intercepted && routes_.empty()) retained_admission_ = true;
@@ -2098,9 +2075,8 @@ class NetworkControls {
       actual->intercepted_policy = true;
   }
   void MaybeReleaseAdmittedPolicy() {
-    if (disposed_ || !retained_admission_ || !routes_.empty() || matchers_->pending() ||
-        !paused_.empty() || !rejected_.empty() || preflights_->pending() ||
-        HasAdmittedParentPolicy())
+    if (disposed_ || !retained_admission_ || !routes_.empty() || !paused_.empty() ||
+        !rejected_.empty() || preflights_->pending() || HasAdmittedParentPolicy())
       return;
     retained_admission_ = false;
     ConfigureAll([this](bool ok, const std::string& error, const std::string&) {
@@ -2137,9 +2113,6 @@ class NetworkControls {
             {},
             answer != released_.end() && answer->second.route_selection_failed};
       }
-      if (parent && !parent->finished && !parent->intercepted_policy && routes_.HostPending(plan) &&
-          !parent->route_selection_complete)
-        return NativeNetworkPreflights::Classification{};
       const bool authorized = parent && !parent->finished && !parent->preflight &&
                               (parent->intercepted_policy || routes_.Allows(plan, parent->url));
       return NativeNetworkPreflights::Classification{true, true, authorized,
@@ -2197,7 +2170,7 @@ class NetworkControls {
       auto params = CefDictionaryValue::Create();
       params->SetString("requestId", fetch);
       send_(session, "Fetch.continueRequest", params, [this](bool, const std::string&) {
-        if (!disposed_ && routes_.empty() && !matchers_->pending() && paused_.empty())
+        if (!disposed_ && routes_.empty() && paused_.empty())
           ConfigureAll([this](bool ok, const std::string& error, const std::string&) {
             if (!ok && !disposed_) failure_(error);
           });
@@ -2324,10 +2297,6 @@ class NetworkControls {
       return;
     }
     auto& pause = found->second;
-    if (pause.matching) {
-      done(false, "Native route URL matching is already pending", "");
-      return;
-    }
     auto params = (action == "continue" || action == "fallback") ? pause.overrides->Copy(false)
                                                                  : CefDictionaryValue::Create();
     params->SetString("requestId", pause.fetch_id);
@@ -2433,7 +2402,7 @@ class NetworkControls {
         Publish(BaseEvent("requestupdated", *native));
       }
       if (action == "fallback") {
-        SelectFallback(id, std::move(done), operation, original_deadline, generation);
+        Fallback(id, std::move(done), operation, original_deadline, generation);
         return;
       }
       method = "Fetch.continueRequest";
@@ -2467,7 +2436,6 @@ class NetworkControls {
   }
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
   uint64_t callback_scope_ = GlobalRouteCallbackLeases().Scope().value_or(0);
-  std::unique_ptr<NativeRouteMatcherSelections> matchers_;
   std::unique_ptr<NativeNetworkPreflights> preflights_;
   std::unique_ptr<NativeNetworkResponseExtras> request_extras_, response_extras_;
   std::unique_ptr<NativeNetworkAuthentication> authentication_;

@@ -29,8 +29,7 @@ int main() {
     assert(policy);
     const auto original = *book.Issue(scope, "page-original"),
                unrelated = *book.Issue(scope, "context-original", policy);
-    assert(book.Start(original, scope, "page-original") &&
-           book.Start(unrelated, scope, "context-original"));
+    assert(original && unrelated);
     std::vector<bool> events;
     Sender sender;
     bool deactivated = false;
@@ -53,20 +52,18 @@ int main() {
     assert(events == std::vector<bool>{false} && controls.retained_applies() == 1 &&
            controls.pending() == 1);
     const auto future = *book.Issue(scope, "future-page");
-    assert(book.Start(future, scope, "future-page"));
+    assert(future);
     sender.Ack();
     assert(events == std::vector<bool>({false, true}) && replies == 0 &&
            controls.retained_applies() == 0);
-    assert(book.Finish(original, scope, "page-original"));
+    book.Revoke(scope, "page-original");
     controls.Tick();
-    assert(replies == 1 && controls.pending() == 0 && book.running() == 2);
-    assert(book.Finish(unrelated, scope, "context-original") &&
-           book.Finish(future, scope, "future-page"));
+    assert(replies == 1 && controls.pending() == 0 && book.size() == 2);
   }
   {
     suitecut::NativeRouteCallbackLeases book;
     const auto scope = *book.Scope(), token = *book.Issue(scope, "held");
-    assert(book.Start(token, scope, "held"));
+    assert(token);
     Sender sender;
     int reply = 0;
     Control controls(
@@ -86,14 +83,14 @@ int main() {
     assert(reply == 0 && controls.pending() == 1 && controls.retained_applies() == 1);
     sender.Ack();
     assert(reply == 0);
-    assert(book.Finish(token, scope, "held"));
+    book.Revoke(scope, "held");
     controls.Tick();
     assert(reply == 1 && controls.pending() == 0);
   }
   {
     suitecut::NativeRouteCallbackLeases book;
     const auto scope = *book.Scope(), token = *book.Issue(scope, "deadline-held");
-    assert(book.Start(token, scope, "deadline-held"));
+    assert(token);
     Sender sender;
     int reply = 0, ack = 0;
     Control controls(
@@ -108,10 +105,10 @@ int main() {
     now = 10;
     controls.Tick();
     assert(reply == 1 && controls.pending() == 0 && controls.retained_applies() == 1 &&
-           book.running() == 1);
+           book.size() == 1);
     sender.Ack();
     assert(ack == 0 && controls.retained_applies() == 0);
-    assert(book.Finish(token, scope, "deadline-held"));
+    book.Revoke(scope, "deadline-held");
     now = 1;
   }
   {

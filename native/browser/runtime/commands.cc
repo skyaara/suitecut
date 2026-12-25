@@ -403,7 +403,6 @@ void Engine::Route(const std::string& line) {
       ContextCommand(id, operation->generation, action, params);
     return;
   }
-#include "controllers/network/route_callback_engine.inc"
   int page = 1;
   if (message->HasKey("pageId")) {
     if (message->GetType("pageId") != VTYPE_INT || message->GetInt("pageId") < 1) {
