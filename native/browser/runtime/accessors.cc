@@ -83,8 +83,6 @@ auto Engine::streaming() const -> std::shared_ptr<suitecut::StreamingControls> {
 }
 #endif
 
-auto Engine::selectors() const -> const SuiteCutSelectorRegistry& { return selectors_; }
-
 auto Engine::EngineDiagnostics(Dict output) const -> void {
   const auto source_lifetimes = suitecut::NativeSourceLifetimes().Inspect();
   output->SetDouble("nativeSourcesConstructed", double(source_lifetimes.constructed));

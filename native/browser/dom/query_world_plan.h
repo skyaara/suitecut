@@ -6,10 +6,9 @@
 #include <utility>
 #include "dom/query_node_transfer.h"
 
-// Native scheduler for selector plans whose custom engines require different
-// execution worlds. The renderer receives one atomic authored query step at a
-// time; C++ retains scopes, combines nodes, transfers backend identities, and
-// owns every asynchronous continuation through the original operation.
+// Runs a selector plan one step at a time. The renderer receives one atomic
+// authored query step; C++ retains scopes, combines nodes, transfers backend
+// identities, and owns every asynchronous continuation through the original operation.
 class SuiteCutQueryWorldPlan : public std::enable_shared_from_this<SuiteCutQueryWorldPlan> {
  public:
   using Dict = CefRefPtr<CefDictionaryValue>;
@@ -25,9 +24,8 @@ class SuiteCutQueryWorldPlan : public std::enable_shared_from_this<SuiteCutQuery
   using Done = std::function<void(Nodes)>;
   using Reference =
       std::function<void(const std::string&, Nodes, std::function<void(std::string)>)>;
-  using Isolated = std::function<bool(const std::string&)>;
-  static void Run(Send send, Current current, Fail fail, int main, int utility, std::string group,
-                  std::string helper, std::string options, List plan, Isolated isolated, Done done,
+  static void Run(Send send, Current current, Fail fail, int utility, std::string group,
+                  std::string helper, std::string options, List plan, Done done,
                   bool grouped = false, std::string root = {}, Reference reference = {}) {
     // CEF child list views are owned by their response dictionary. Retain an
     // independent native plan before the first asynchronous continuation.
@@ -37,12 +35,10 @@ class SuiteCutQueryWorldPlan : public std::enable_shared_from_this<SuiteCutQuery
     work->current_ = std::move(current);
     work->fail_ = std::move(fail);
     work->grouped_ = grouped;
-    work->main_ = main;
     work->utility_ = utility;
     work->group_ = std::move(group);
     work->helper_ = std::move(helper);
     work->options_ = std::move(options);
-    work->isolated_ = std::move(isolated);
     work->reference_ = std::move(reference);
     auto params = CefDictionaryValue::Create();
     const auto method = root.empty() ? "Runtime.evaluate" : "Runtime.callFunctionOn";
@@ -310,9 +306,7 @@ class SuiteCutQueryWorldPlan : public std::enable_shared_from_this<SuiteCutQuery
             nullptr, std::move(done));
       return;
     }
-    const int realm =
-        engine == "custom" && !isolated_(step->GetString("name").ToString()) ? main_ : utility_;
-    World(input, realm, [self, step, done = std::move(done)](Nodes nodes) mutable {
+    World(input, utility_, [self, step, done = std::move(done)](Nodes nodes) mutable {
       auto list = CefListValue::Create();
       list->SetDictionary(0, step);
       self->Array(nodes,
@@ -424,8 +418,7 @@ class SuiteCutQueryWorldPlan : public std::enable_shared_from_this<SuiteCutQuery
   Send send_;
   Current current_;
   Fail fail_;
-  Isolated isolated_;
-  int main_ = 0, utility_ = 0;
+  int utility_ = 0;
   bool failed_ = false, grouped_ = false;
   std::string group_, helper_, options_;
 };

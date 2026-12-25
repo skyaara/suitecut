@@ -434,11 +434,6 @@ class Source : public CefClient,
   void MapFramePoint(int id, const std::string& frame, double x, double y, double width,
                      double height, std::function<void(double, double)> done);
   Dict QueryOptions(bool metadata = false);
-  bool QueryNeedsSelectorWorld(Dict message, bool isolated);
-  bool QueryNeedsMainWorld(Dict message);
-  bool QueryNeedsIsolatedWorld(Dict message);
-  bool QueryUsesMultipleWorlds(Dict message);
-  void QueryNodesInMainWorld(int id, Dict message, std::function<void(const std::string&)> done);
   void QueryNodesInWorld(int id, Dict message, bool to_utility,
                          std::function<void(const std::string&)> done);
   void QueryInspect(int id, Dict message, const std::string& body, bool utility, bool by_value,
@@ -448,7 +443,7 @@ class Source : public CefClient,
   // nodes. Candidate aliases use only authored builtin engines and a single
   // aggregate work budget; registered selector factories are never reentered.
   std::string QueryDiagnosticExpression(Dict message, const std::string& nodes);
-  std::string QueryExpression(Dict message, const std::string& native_query_intrinsics = "");
+  std::string QueryExpression(Dict message);
   void EvaluateFixedNode(int id, Dict config, const std::string& expression,
                          DevToolsCallback callback);
 #include "controllers/input/send_keys.inc"

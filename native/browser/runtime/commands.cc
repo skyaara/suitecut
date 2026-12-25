@@ -29,28 +29,6 @@ void Engine::Route(const std::string& line) {
     writer_.Reply(id, true);
     return;
   }
-  if (command == "selectors") {
-    const auto action = message->GetString("action").ToString();
-    if (action == "diagnostics") {
-      auto result = CefDictionaryValue::Create();
-      result->SetInt("engines", static_cast<int>(selectors_.entries().size()));
-      result->SetInt("sourceBytes", static_cast<int>(selectors_.bytes()));
-      const auto json = Json(result);
-      writer_.Reply(id, true, "", std::vector<uint8_t>(json.begin(), json.end()));
-      return;
-    }
-    if (action != "register" || message->GetType("name") != VTYPE_STRING ||
-        message->GetType("source") != VTYPE_STRING ||
-        (message->HasKey("contentScript") && message->GetType("contentScript") != VTYPE_BOOL)) {
-      writer_.Reply(id, false, "Invalid native selector registration");
-      return;
-    }
-    std::string error;
-    const bool ok = selectors_.Register(message->GetString("name"), message->GetString("source"),
-                                        message->GetBool("contentScript"), error);
-    writer_.Reply(id, ok, error);
-    return;
-  }
   if (command == "context") {
     double timeout = 30000;
     if (message->HasKey("timeoutMs")) {

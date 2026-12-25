@@ -168,7 +168,7 @@ auto Source::Handle(int id, Dict message, bool frame_ready) -> void {
     if (!message->HasKey("nativeQueryNodes")) {
       if (message->GetType("queryFunction") == VTYPE_STRING)
         context_retries_[id] = [this, id, message] { Handle(id, message); };
-      QueryNodesInMainWorld(id, message, [this, id, message](const std::string& array) {
+      QueryNodesInWorld(id, message, false, [this, id, message](const std::string& array) {
         auto config = message->Copy(false);
         config->SetString("nativeQueryNodes", array);
         Handle(id, config);

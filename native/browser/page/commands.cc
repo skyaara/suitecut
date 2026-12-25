@@ -431,8 +431,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
         ((assertion_path && assertion_path->GetSize()) || FrameId(config) != main_frame_id_ ||
          config->HasKey("nativeHandle") || config->HasKey("nativeRootHandle") ||
          config->HasKey("handles") || config->GetBool("accessibility") ||
-         config->GetBool("accessibilitySnapshot") || QueryNeedsMainWorld(config) ||
-         QueryNeedsIsolatedWorld(config) || QueryUsesMultipleWorlds(config)))
+         config->GetBool("accessibilitySnapshot") || QueryHasSnapshotReferences(config)))
       config->Remove("nativeAssertionKind");
     if (config->GetBool("expectation") && !config->HasKey("nativeAssertionKind"))
       first_observations_[id] = Now() + 1000;

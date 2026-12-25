@@ -74,7 +74,6 @@ class Engine {
   std::shared_ptr<suitecut::StreamingControls> streaming() const;
   bool SelectStreamingSource(const std::string&, int page, std::string& error);
 #endif
-  const SuiteCutSelectorRegistry& selectors() const;
   void EngineDiagnostics(Dict output) const;
 
  private:
@@ -125,7 +124,6 @@ class Engine {
   std::map<int, std::shared_ptr<suitecut::NativeNetworkFatalTeardown>> authentication_failures_;
   SuiteCutOperationRegistry operations_;
   SuiteCutOperationRegistry startup_operations_;
-  SuiteCutSelectorRegistry selectors_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

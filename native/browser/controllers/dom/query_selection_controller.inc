@@ -4,8 +4,7 @@
 // backend nodes in their original main world; no selector is rerun there.
 bool QueryBuiltinNodesInWorld(int id, Dict message, bool to_utility,
                               const std::function<void(const std::string&)>& done) {
-  if (QueryHasSnapshotReferences(message) || QueryNeedsMainWorld(message) ||
-      QueryNeedsIsolatedWorld(message) || message->HasKey("nativeRootHandle") ||
+  if (QueryHasSnapshotReferences(message) || message->HasKey("nativeRootHandle") ||
       message->HasKey("nativeSelectorWaitState"))
     return false;
   const auto entry = operations_.Get(id);

@@ -109,8 +109,6 @@ add_executable(suitecut-network-fatal-teardown-test network/network_fatal_teardo
 add_test(NAME native-network-fatal-teardown COMMAND suitecut-network-fatal-teardown-test)
 add_executable(suitecut-broker-dispatch-queue-test work/broker_dispatch_queue_test.cc)
 add_test(NAME native-broker-dispatch-queue COMMAND suitecut-broker-dispatch-queue-test)
-add_executable(suitecut-query-realms-test dom/query_realms_test.cc)
-add_test(NAME native-query-realms COMMAND suitecut-query-realms-test)
 add_executable(suitecut-console-journal-test observability/console_journal_test.cc)
 add_test(NAME native-console-journal COMMAND suitecut-console-journal-test)
 add_executable(suitecut-console-array-preview-test observability/console_array_preview_test.cc)

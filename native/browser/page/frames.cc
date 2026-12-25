@@ -484,7 +484,6 @@ auto Source::ResolveFramePath(int id, uint64_t generation, Dict message, size_t 
   }
   auto stage = CefDictionaryValue::Create();
   stage->SetList("query", message->GetList("framePath")->GetList(index)->Copy());
-  const bool utility = !QueryNeedsMainWorld(stage);
   WithFrame(
       id, frame,
       [this, id, generation, message, index, frame, stage, done = std::move(done),
@@ -569,7 +568,7 @@ auto Source::ResolveFramePath(int id, uint64_t generation, Dict message, size_t 
                      ResolveFramePath(id, generation, message, index + 1, child, done, unavailable);
                    });
         };
-        if (QueryUsesMultipleWorlds(stage)) {
+        if (QueryHasSnapshotReferences(stage)) {
           auto config = stage->Copy(false);
           config->SetString("frame", frame);
           QueryInspect(id, config,
@@ -582,7 +581,7 @@ auto Source::ResolveFramePath(int id, uint64_t generation, Dict message, size_t 
         } else
           DevTools(id, "Runtime.evaluate", params, std::move(callback), std::nullopt, false, true);
       },
-      utility);
+      true);
 }
 
 auto Source::MapFramePoint(int id, const std::string& frame, double x, double y, double width,
