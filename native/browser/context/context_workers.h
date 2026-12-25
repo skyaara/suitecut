@@ -2,7 +2,6 @@
 #pragma once
 #include "context/context_har_routes.h"
 #include "context/context_routes.h"
-#include "network/websocket_routes.h"
 #include "context/context_worker_cursor.h"
 #include "context/context_worker_close_waits.h"
 #include <functional>
@@ -37,13 +36,6 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
     std::function<void()> receipt;
   };
   struct Hooks {
-    std::function<bool(int)> websocket_required;
-    std::function<void(int, const std::string&)> websocket_failure;
-    std::function<bool(int, const std::string&, suitecut::NativeWebSocketRoutes::Send,
-                       suitecut::NativeWebSocketRoutes::Fatal, NetworkResult)>
-        attach_websocket;
-    std::function<void(const std::string&)> detach_websocket;
-    std::function<bool(const std::string&, Dict)> websocket_event;
     std::function<bool(int, const std::string&, suitecut::NativeContextRoutes::Apply,
                        NetworkResult)>
         attach_routes;
@@ -89,7 +81,6 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
   explicit SuiteCutContextWorkers(Hooks hooks);
   ~SuiteCutContextWorkers();
   void Ensure(int context);
-  void WebSocketPolicyReady(int context, NetworkResult ready);
   void Handle(int owner, int context, Dict params, double deadline, Reply reply);
   void CookieControl(int owner, int context, suitecut::CookieMethod method, Dict params,
                      double deadline, Reply reply);

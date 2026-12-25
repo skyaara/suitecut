@@ -51,8 +51,6 @@ auto Engine::network_policy() -> suitecut::NativeContextNetworkPolicy& { return 
 
 auto Engine::network_archive() -> suitecut::NativeNetworkArchives& { return *network_archive_; }
 
-auto Engine::websocket_routes() -> suitecut::NativeWebSocketRoutes& { return *websocket_routes_; }
-
 auto Engine::har_routes() -> suitecut::NativeContextHARRoutes& { return *context_har_; }
 
 auto Engine::har_recording() -> suitecut::NativeHARRecording& { return *har_recording_; }

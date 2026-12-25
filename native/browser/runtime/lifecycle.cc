@@ -191,7 +191,6 @@ bool Engine::PageCreated(int page, CefRefPtr<CefBrowser> browser) {
   return true;
 }
 void Engine::PageClosed(int page) {
-  websocket_routes_->PageClosed(contexts_->ContextId(page), page);
   worker_network_->Detach("page:" + std::to_string(page));
   network_archive_->Detach("page:" + std::to_string(page));
   trace_preview_->PageClosed(page);
@@ -251,7 +250,6 @@ void Engine::CompleteContext(int id, bool ok, Dict result, const std::string& er
   workers_->Cancel(id);
   har_files_->Cancel(id);
   context_har_->Cancel(id);
-  websocket_routes_->Cancel(id);
   context_unroute_all_->Cancel(id);
   context_routes_->Cancel(id);
   context_console_->Cancel(id);
@@ -307,7 +305,6 @@ void Engine::Deadlines() {
     (void)context;
     failure->Tick();
   }
-  websocket_routes_->Tick();
   context_video_->Tick();
   screenshot_inputs_->Tick();
   screenshot_comparisons_->Tick();
@@ -339,8 +336,7 @@ void Engine::Deadlines() {
         authentication_failures_.empty() && !http_->NeedsTick() && !traces_->NeedsTick() &&
         !trace_preview_->PhysicalCount() && !trace_sources_->PhysicalCount() &&
         !trace_background_.PhysicalCount() && !screenshot_comparisons_->NeedsTick() &&
-        !screenshot_inputs_->NeedsTick() && !websocket_routes_->Physical() &&
-        !websocket_routes_->NeedsTick() && !context_routes_->physical() &&
+        !screenshot_inputs_->NeedsTick() && !context_routes_->physical() &&
         !context_routes_->pending() && !context_unroute_all_->pending() &&
         !context_har_->physical() && !context_har_->pending() && !har_files_->Physical() &&
         !har_recording_->NeedsTick() && !network_archive_->NeedsTick()) ||
@@ -348,8 +344,7 @@ void Engine::Deadlines() {
         authentication_failures_.empty() && !traces_->NeedsTick() &&
         !trace_preview_->PhysicalCount() && !trace_sources_->PhysicalCount() &&
         !trace_background_.PhysicalCount() && !screenshot_comparisons_->NeedsTick() &&
-        !screenshot_inputs_->NeedsTick() && !websocket_routes_->Physical() &&
-        !websocket_routes_->NeedsTick() && !context_routes_->physical() &&
+        !screenshot_inputs_->NeedsTick() && !context_routes_->physical() &&
         !context_routes_->pending() && !context_unroute_all_->pending() &&
         !context_har_->physical() && !context_har_->pending() && !har_files_->Physical() &&
         !har_recording_->NeedsTick() && !network_archive_->NeedsTick() && !http_->NeedsTick() &&
@@ -392,8 +387,7 @@ bool Engine::CanShutdown() const {
 #endif
   return closing_ && sources_.empty() && !context_video_->Physical() &&
          authentication_failures_.empty() && !authentication_.pending() &&
-         !authentication_.physical() && !websocket_routes_->Physical() &&
-         !websocket_routes_->NeedsTick() && !context_routes_->physical() &&
+         !authentication_.physical() && !context_routes_->physical() &&
          !context_routes_->pending() && !context_unroute_all_->pending() &&
          !context_har_->physical() && !context_har_->pending() && !har_files_->Physical() &&
          !har_recording_->NeedsTick() && !contexts_->PageCount() && !utilities_->BrowserCount() &&

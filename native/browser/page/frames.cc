@@ -156,8 +156,7 @@ auto Source::PopupDocumentCommitted() const -> bool {
 }
 
 auto Source::MaybeReady() -> void {
-  if (ready_ || !native_websocket_policy_root_ready_ || !native_worker_discovery_ready_ ||
-      !private_response_ready_ ||
+  if (ready_ || !native_worker_discovery_ready_ || !private_response_ready_ ||
       (private_response_ && private_response_->parent_close_requested()) || !geolocation_ready_ ||
       !initial_empty_ready_ || settings_bootstrap_ || (settings_page_ && !settings_applied_) ||
       !authentication_ready_ || !network_policy_ready_ ||

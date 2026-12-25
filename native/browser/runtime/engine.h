@@ -57,7 +57,6 @@ class Engine {
   suitecut::NativeContextNetworkPolicy& network_policy();
   suitecut::NativeNetworkArchives& network_archive();
 #include "controllers/network/context_route_engine.inc"
-  suitecut::NativeWebSocketRoutes& websocket_routes();
   suitecut::NativeContextHARRoutes& har_routes();
   void HARPolicyFailure(const std::string& owner, const std::string& error);
   suitecut::NativeHARRecording& har_recording();
@@ -128,7 +127,6 @@ class Engine {
   std::unique_ptr<suitecut::NativeContextWorkerNetwork> worker_network_;
   suitecut::NativeContextNetworkPolicy network_policy_;
   std::unique_ptr<suitecut::NativeNetworkArchives> network_archive_;
-  std::unique_ptr<suitecut::NativeWebSocketRoutes> websocket_routes_;
   std::unique_ptr<suitecut::NativeContextRoutes> context_routes_;
   std::unique_ptr<suitecut::NativeContextHARRoutes> context_har_;
   std::unique_ptr<suitecut::NativeContextUnrouteAll> context_unroute_all_;

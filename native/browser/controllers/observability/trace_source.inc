@@ -74,25 +74,6 @@ void NativeTraceConsole(Dict info, CefRefPtr<CefListValue> arguments) {
   }
   traces->ConsoleCaptured(lease, json);
 }
-// Observe accepted socket records before deferred public FIFO delivery.
-// The immutable native session lease is selected here, never at a late write.
-void NativeTraceWebSocket(Dict info, const std::vector<uint8_t>& bytes, double observed) {
-  const int context = engine_.contexts()->ContextId(page_id_);
-  const auto traces = engine_.traces();
-  const auto lease = traces->CaptureLease(context);
-  const auto options = traces->Configuration(context);
-  if (!lease.context || !options || !options->dom) return;
-  auto event = info->Copy(false);
-  event->SetString("type", "websocket");
-  event->SetString("pageId", "page@" + std::to_string(page_id_));
-  event->SetDouble("timestamp", observed);
-  if (info->HasKey("opcode")) {
-    event->SetString("payload", CefBase64Encode(bytes.data(), bytes.size()));
-    event->SetString("encoding", "base64");
-  }
-  const auto encoded = Json(event);
-  traces->WebSocketCaptured(lease, encoded);
-}
 static std::vector<std::string> NativeTraceStyles() {
   return {"display",
           "visibility",

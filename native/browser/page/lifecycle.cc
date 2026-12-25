@@ -507,22 +507,6 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
       },
       held == "hold" || held == "hold-end", held == "hold-end");
   PersonPromptsCreate();
-  sockets_ = std::make_unique<suitecut::NativeWebSocketControls>(
-      [this](Dict info, const std::vector<uint8_t>& bytes) {
-        auto header = Header("websocket");
-        header->SetInt("pageId", page_id_);
-        header->SetDictionary("socket", info->Copy(false));
-        return writer_.TryEvent(header, bytes);
-      },
-      [this] { WakeDeadlines(); },
-      [this](const std::string& error) {
-        Error(error.c_str());
-        if (browser_) suitecut::browser::CloseBrowser(browser_, true);
-      });
-  sockets_->degraded = [this](const std::string& error) { Degraded(error); };
-  sockets_->SetObserver([this](Dict event, const std::vector<uint8_t>& bytes, double observed) {
-    NativeTraceWebSocket(event, bytes, observed);
-  });
   network_ = std::make_unique<suitecut::NetworkControls>(
       [this](const std::string& session, const std::string& method, Dict params,
              suitecut::NetworkControls::Result callback) {
@@ -750,23 +734,6 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
   NativePristineStart();
   SettingsPrepare();
   EnableSession("");
-  worker_websocket_attach_ = [this](const std::string& session, const std::string&,
-                                    const std::string&, double,
-                                    suitecut::NativeWebSocketRoutes::Result done) {
-    NativeWebSocketPolicyAttach(session, std::move(done));
-  };
-  worker_websocket_detach_ = [this](const std::string& session) {
-    NativeWebSocketPolicyDetach(session);
-  };
-  worker_websocket_required_ = [this] {
-    return engine_.websocket_routes().HasPolicy(engine_.contexts()->ContextId(page_id_), page_id_);
-  };
-  worker_websocket_failure_ = [this](const std::string& error) {
-    NetworkFatal("Inherited native WebSocket worker policy failed: " + error);
-  };
-  NativeWebSocketPolicyAttach("", [this](bool ok, const std::string& error) {
-    if (!ok) NetworkFatal(error);
-  });
   if (!engine_.network_policy().Attach(
           engine_.contexts()->ContextId(page_id_), "page:" + std::to_string(page_id_),
           [self = CefRefPtr<Source>(this)](bool offline,
@@ -816,9 +783,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   closing_page_ = true;
   SDKBrowserControlClosed();
   if (native_widget_mouse_) native_widget_mouse_->ChannelClosed();
-  engine_.websocket_routes().DetachPrefix("page:" + std::to_string(page_id_) + "/ws:");
-  NativeWebSocketPolicyClearScopes("Actual native WebSocket source channel closed");
-  native_websocket_explicit_payloads_.Closed(engine_.contexts()->ContextId(page_id_), page_id_);
   CancelSettingsWatchdogs();
   ScreenshotAssertionChannelClosed();
   NativePristineClosed();
@@ -863,7 +827,6 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   if (artifacts_) artifacts_->Clear();
   NativeMediaClear();
   if (native_idle_) native_idle_->Close();
-  if (sockets_) sockets_->Clear();
   if (network_) {
     network_->HARWorkChannelClosed();
     network_->Clear();

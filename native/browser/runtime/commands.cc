@@ -114,35 +114,6 @@ void Engine::Route(const std::string& line) {
         action != "screenshotInput" && action != "workerNetworkBody" && action != "video" &&
         action != "download" && contexts_->RequestContextForContext(params->GetInt("contextId")))
       workers_->Ensure(params->GetInt("contextId"));
-    if (action == "websocket") {
-      const int context = params->GetInt("contextId");
-      if (!contexts_->RequestContextForContext(context)) {
-        CompleteContext(id, false, nullptr, "Actual native WebSocket context is closed");
-        return;
-      }
-      const auto original_deadline = operation->deadline_ms;
-      auto handle = [this, alive = alive_, id, generation = operation->generation, context, params,
-                     original_deadline](bool ok, const std::string& error) {
-        if (!*alive || !operations_.IsCurrent(id, generation)) return;
-        if (!ok) {
-          CompleteContext(id, false, nullptr, error);
-          return;
-        }
-        websocket_routes_->Command(
-            id, context, 0, params, original_deadline,
-            [this, alive, id, generation](bool accepted, Dict result, const std::string& reason) {
-              if (*alive && operations_.IsCurrent(id, generation)) {
-                if (accepted && operations_.IsExpired(id, generation, Now()))
-                  CompleteContext(id, false, nullptr,
-                                  "Native WebSocket policy original command deadline exceeded");
-                else
-                  CompleteContext(id, accepted, result, reason);
-              }
-            });
-      };
-      workers_->WebSocketPolicyReady(context, std::move(handle));
-      return;
-    }
     if (action == "video") {
       context_video_->Handle(id, operation->generation, params->GetInt("contextId"), params,
                              operation->deadline_ms,

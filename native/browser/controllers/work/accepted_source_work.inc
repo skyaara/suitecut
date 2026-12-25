@@ -39,8 +39,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if (!har_pending_.empty()) return "!har_pending_.empty()";
   if (!binding_calls_.empty()) return "!binding_calls_.empty()";
   if (!event_waiters_.empty()) return "!event_waiters_.empty()";
-  if (native_websocket_explicit_payloads_.Pending())
-    return "native_websocket_explicit_payloads_.Pending()";
   if (!pending_child_bootstraps_.empty()) return "!pending_child_bootstraps_.empty()";
   if (!init_snapshot_requests_.empty()) return "!init_snapshot_requests_.empty()";
   if (!init_snapshot_continuations_.empty()) return "!init_snapshot_continuations_.empty()";
@@ -82,7 +80,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if ((credentials_ && credentials_->Busy())) return "(credentials_&&credentials_->Busy())";
   if ((dialogs_ && !dialogs_->AcceptedWorkReady()))
     return "(dialogs_&&!dialogs_->AcceptedWorkReady())";
-  if ((sockets_ && sockets_->pending())) return "(sockets_&&sockets_->pending())";
   if ((network_ && !network_->AcceptedWorkReady(viewer)))
     return "(network_&&!network_->AcceptedWorkReady(viewer))";
   if ((request_reads_ && request_reads_->physical()))

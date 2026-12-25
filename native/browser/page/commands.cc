@@ -95,7 +95,6 @@ bool KnownCommand(const std::string& command) {
       "waitFor",
       "waitForURL",
       "waitLoadState",
-      "websocket",
       "worker",
   };
   return commands.contains(command);
@@ -143,12 +142,6 @@ auto Source::Command(const std::string& line) -> void {
       command == "download" || command == "networkBody" ||
       ((command == "streaming" || command == "recording") &&
        (failed_action == "status" || failed_action == "stop" || failed_action == "cancel"));
-  if (command == "recoverPage" && native_websocket_policy_recovery_blocked_) {
-    writer_.Reply(
-        id, false,
-        "Native WebSocket renderer ownership retired; recreate the page before routing again");
-    return;
-  }
   if (renderer_failed_ && !failed_owner_control) {
     writer_.Reply(id, false, "Browser renderer terminated");
     return;
@@ -599,40 +592,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     const bool accepted = network_ && network_->BodyAcknowledged(message->GetString("bodyId"),
                                                                  message->GetString("stage"));
     Complete(id, accepted, accepted ? "" : "Invalid native network body acknowledgement", "{}");
-  } else if (command == "websocket") {
-    const auto websocket_action = message->GetString("action").ToString();
-    if (websocket_action.starts_with("routePayload") &&
-        message->GetString("payloadScope") == "explicit") {
-      NativeWebSocketExplicitPayloadCommand(id, operation->generation, message);
-      return;
-    }
-    if (websocket_action == "routeRegister" || websocket_action == "routeUnregister" ||
-        websocket_action == "routeUnregisterAll" || websocket_action == "routePolicyCommand" ||
-        websocket_action.starts_with("routePayload")) {
-      NativeWebSocketPolicyCommand(id, operation->generation, message);
-      return;
-    }
-    if (message->GetString("action").ToString().starts_with("route")) {
-      NativeWebSocketRouteCommand(id, operation->generation, message);
-      return;
-    }
-    if (!sockets_ || message->GetString("action") != "waitEvent" ||
-        !sockets_->Wait(
-            id, message->GetString("socketId"), message->GetString("event"),
-            suitecut::DictionaryNumber(message, "afterSequence"), operation->deadline_ms,
-            [this, id, generation = operation->generation](
-                bool ok, Dict info, const std::vector<uint8_t>& bytes, const std::string& error) {
-              if (!operations_.IsCurrent(id, generation)) return;
-              if (!ok) {
-                Complete(id, false, error);
-                return;
-              }
-              auto result = CefDictionaryValue::Create();
-              result->SetDictionary("info", info->Copy(false));
-              result->SetString("payloadBase64", CefBase64Encode(bytes.data(), bytes.size()));
-              Complete(id, true, "", Json(result));
-            }))
-      Complete(id, false, "Invalid or duplicate native WebSocket event wait");
   } else if (command == "har") {
     const auto action = message->GetString("action").ToString();
     if (action == "record") {

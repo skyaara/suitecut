@@ -244,8 +244,7 @@ auto Source::NativeNetworkSend(const std::string& session, const std::string& me
     -> void {
   const int id = AllocateDevToolsId();
   if (!id) {
-    // Only a missing browser or exhausted DevTools id reaches this; the text is
-    // matched by websocket_routes.h and websocket_routing.inc.
+    // Only a missing browser or an exhausted DevTools id reaches this.
     callback(false, "Native network command unavailable (page closed or DevTools id exhausted)");
     return;
   }

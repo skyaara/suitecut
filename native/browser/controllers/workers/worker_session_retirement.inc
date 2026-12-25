@@ -5,7 +5,6 @@
 void NativeTargetSessionDetached(const std::string& root) {
   for (const auto& child : WorkerSessionClosures(root, native_target_parents_)) {
     if (element_states_) element_states_->Detached(child);
-    NativeWebSocketPolicyDetach(child);
     WorkerConsoleSessionRemoved(child);
     WorkerDetached(child);
     native_target_parents_.erase(child);
@@ -38,7 +37,6 @@ void NativeTargetSessionDetached(const std::string& root) {
     }
     if (network_) network_->InterceptionSessionClosed(child);
     for (auto& callback : detached_callbacks) callback(false, "Target closed");
-    if (sockets_) sockets_->SessionDetached(child, Now());
     SettingsSessionDetached(child);
     GeolocationDetach(child);
     if (network_) network_->SessionDetached(child);

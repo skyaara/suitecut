@@ -504,20 +504,6 @@ void NativePausedSnapshot(const NativePristineKey& key, const std::string& call_
 }
 void NativePristinePaused(const std::string& session, Dict pause, double deadline,
                           suitecut::DebuggerDomains::Resume resume) {
-  auto original_resume = std::move(resume);
-  resume = [self = CefRefPtr<Source>(this), session, original_resume = std::move(original_resume)](
-               suitecut::DebuggerDomains::Ready done) mutable {
-    self->NativeWebSocketPolicyAttach(
-        session, [self, original_resume = std::move(original_resume), done = std::move(done)](
-                     bool ok, const std::string& error) mutable {
-          if (!ok) {
-            self->NetworkFatal(error);
-            done(false, error);
-            return;
-          }
-          original_resume(std::move(done));
-        });
-  };
   const auto selected = NativePristinePauseOwner(session, pause);
   if (!selected) {
     resume([](bool, const std::string&) {});

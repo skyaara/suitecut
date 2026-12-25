@@ -124,12 +124,6 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
                                        int routed_arg2, const CefString& routed_arg3) -> void {
   if (auto tab = AdoptedTab(browser))
     return tab->OnRenderProcessTerminated(browser, routed_arg1, routed_arg2, routed_arg3);
-  if (engine_.websocket_routes().HasPolicy(engine_.contexts()->ContextId(page_id_), page_id_) ||
-      engine_.websocket_routes().Owns(NativeWebSocketPolicyOwner("")) || native_routed_active_ ||
-      native_routed_configuring_)
-    NativeWebSocketPolicyLoseRoot(
-        "Native WebSocket renderer terminated; recreate the page because backend V1 has no "
-        "authenticated agent handoff");
   NativeHARPrimaryReset();
   // A clock owns the current document, not a recoverable renderer epoch.
   // Keep private Inspector receipts until OnBeforeClose settles them.

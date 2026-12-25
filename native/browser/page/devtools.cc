@@ -289,14 +289,6 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
       if (network_) network_->Event("Fetch.authRequired", params, session);
       return true;
     }
-    if (data->GetString("method") == "Network.suiteCutWebSocketRoutedV1") {
-      if (!NativeWebSocketPolicyEvent(params, session)) NativeWebSocketRouteEvent(params, session);
-      return true;
-    }
-    if (data->GetString("method").ToString().starts_with("Network.webSocket")) {
-      if (sockets_) sockets_->Event(data->GetString("method"), params, session, Now());
-      return true;
-    }
     if (NativeDebuggerEvent(data->GetString("method").ToString(), params, session)) return true;
     // params belongs to this message; ToolEvent's handlers may keep what they
     // are given, so they get their own copy, made only for events they handle.

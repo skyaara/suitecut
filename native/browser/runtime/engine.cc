@@ -9,13 +9,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
       scale_(scale),
       i420_(i420),
       authentication_([] { return Now(); }) {
-  websocket_routes_ = std::make_unique<suitecut::NativeWebSocketRoutes>(
-      [] { return Now(); }, [this] { WakeTrace(); },
-      [this](Dict event, std::vector<uint8_t> payload) {
-        event->SetInt("version", 1);
-        event->SetString("type", "websocketroute");
-        return writer_.TryEvent(event, std::move(payload));
-      });
   network_archive_ = std::make_unique<suitecut::NativeNetworkArchives>(
       [] { return Now(); }, [this](const std::string& error) { writer_.Error(error.c_str()); });
   context_routes_ = std::make_unique<suitecut::NativeContextRoutes>(
@@ -212,7 +205,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
   };
   hooks.context_removed = [this](int context) {
     worker_setting_contexts_.erase(context);
-    websocket_routes_->Closed(context);
     if (context_video_) context_video_->Removed(context);
     const auto failure = authentication_failures_.find(context);
     if (failure != authentication_failures_.end()) {
@@ -402,31 +394,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
   };
   contexts_ = std::make_shared<SuiteCutContextControls>(std::move(hooks));
   SuiteCutContextWorkers::Hooks worker_hooks;
-  worker_hooks.websocket_required = [this, alive = alive_](int context) {
-    return *alive && websocket_routes_->HasPolicy(context, 0);
-  };
-  worker_hooks.websocket_failure = [this, alive = alive_](int context, const std::string& error) {
-    if (*alive)
-      AuthenticationFatal(context, "Inherited native WebSocket worker policy failed: " + error);
-  };
-  worker_hooks.attach_websocket = [this, alive = alive_](
-                                      int context, const std::string& owner,
-                                      suitecut::NativeWebSocketRoutes::Send send,
-                                      suitecut::NativeWebSocketRoutes::Fatal fatal,
-                                      SuiteCutContextWorkers::NetworkResult ready) {
-    if (!*alive) {
-      ready(false, "Native Engine is closed");
-      return true;
-    }
-    return websocket_routes_->Attach(context, 0, owner, std::move(send), std::move(fatal),
-                                     std::move(ready));
-  };
-  worker_hooks.detach_websocket = [this, alive = alive_](const std::string& owner) {
-    if (*alive) websocket_routes_->DetachPrefix(owner);
-  };
-  worker_hooks.websocket_event = [this, alive = alive_](const std::string& owner, Dict event) {
-    return *alive && websocket_routes_->Event(owner, event);
-  };
   worker_hooks.route_fetch = [this, alive = alive_](
                                  int owner, int context, CefRefPtr<CefRequestContext> expected,
                                  Dict request, Dict options, double deadline,

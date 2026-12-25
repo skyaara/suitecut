@@ -93,28 +93,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
         event_sequence_(cursor.initial) {
     worker_context_channel_ = true;
     worker_service_fetch_ = true;
-    worker_websocket_attach_ = [this](const std::string& session, const std::string&,
-                                      const std::string&, double, NetworkResult done) {
-      AttachWebSocketTarget(session, std::move(done));
-    };
-    worker_websocket_required_ = [this] {
-      auto owner = owner_.lock();
-      return owner && owner->hooks_.websocket_required &&
-             owner->hooks_.websocket_required(context_);
-    };
-    worker_websocket_failure_ = [this](const std::string& error) {
-      // A broker detach alone could release a paused shared/service worker.
-      // Retire the owning request context through Engine's acknowledged
-      // context-close path before dropping its control channel.
-      if (auto owner = owner_.lock(); owner && owner->hooks_.websocket_failure)
-        owner->hooks_.websocket_failure(context_, error);
-      network_fatal_->Fail("Inherited native WebSocket worker policy failed: " + error);
-      WakeDeadlines();
-    };
-    worker_websocket_detach_ = [this](const std::string& session) {
-      if (auto owner = owner_.lock(); owner && owner->hooks_.detach_websocket)
-        owner->hooks_.detach_websocket(network_policy_target_ + "/ws:" + session);
-    };
     worker_event_available_ = [this](bool actual_retirement) {
       return suitecut::NativeContextWorkerCursors::CanNext(event_sequence_, actual_retirement);
     };
@@ -375,7 +353,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
         self->WakeDeadlines();
         return;
       }
-      self->InstallContextWebSockets();
+      self->InstallContextNetwork();
     };
     if (auto owner = owner_.lock(); owner && owner->hooks_.attach_routes) {
       if (!owner->hooks_.attach_routes(
@@ -399,45 +377,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
     } else
       ready(true, "");
   }
-  bool websocket_root_ready_ = false;
-  std::vector<NetworkResult> websocket_readiness_;
-  void WebSocketPolicyReady(NetworkResult done) {
-    if (closing_page_) {
-      done(false, "Actual native WebSocket broker is closed");
-      return;
-    }
-    if (websocket_root_ready_) {
-      done(true, "");
-      return;
-    }
-    websocket_readiness_.push_back(std::move(done));
-  }
-  void AttachWebSocketTarget(const std::string& session, NetworkResult done) {
-    auto owner = owner_.lock();
-    if (!owner || !owner->hooks_.attach_websocket) {
-      done(false, "Native WebSocket broker hooks unavailable");
-      return;
-    }
-    if (!owner->hooks_.attach_websocket(
-            context_, network_policy_target_ + "/ws:" + session,
-            [self = CefRefPtr<Client>(this), session](const std::string& method, Dict params,
-                                                      double deadline, NetworkResult reply) {
-              if (self->closing_page_ || !self->browser_) {
-                reply(false, "Actual WebSocket broker target is closed");
-                return;
-              }
-              self->ControlSend(method, params, session, std::move(reply), deadline);
-            },
-            [self = CefRefPtr<Client>(this)](const std::string& error) {
-              self->network_fatal_->Fail(error);
-              self->WakeDeadlines();
-            },
-            std::move(done))) {
-      network_fatal_->Fail("Native WebSocket broker target registration failed");
-      WakeDeadlines();
-    }
-  }
-  void InstallContextWebSockets() {
+  void InstallContextNetwork() {
     ControlSend("Network.enable", nullptr, "",
                 [self = CefRefPtr<Client>(this)](bool ok, const std::string& error) {
                   if (self->closing_page_) return;
@@ -446,18 +386,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
                     self->WakeDeadlines();
                     return;
                   }
-                  self->AttachWebSocketTarget("", [self](bool attached, const std::string& reason) {
-                    if (self->closing_page_) return;
-                    auto waiting = std::move(self->websocket_readiness_);
-                    self->websocket_root_ready_ = attached;
-                    for (auto& done : waiting) done(attached, reason);
-                    if (!attached) {
-                      self->network_fatal_->Fail(reason);
-                      self->WakeDeadlines();
-                      return;
-                    }
-                    self->DiscoverContext();
-                  });
+                  self->DiscoverContext();
                 });
   }
   bool NetworkPolicyFailure(const std::string& owner, const std::string& error) {
@@ -637,11 +566,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
   }
   void OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) override {
     closing_page_ = true;
-    if (auto owner = owner_.lock(); owner && owner->hooks_.detach_websocket)
-      owner->hooks_.detach_websocket(network_policy_target_ + "/ws:");
-    auto websocket_waiting = std::move(websocket_readiness_);
-    for (auto& done : websocket_waiting)
-      done(false, "Actual native WebSocket broker channel closed");
     FailQueuedCookies("Actual native context cookie channel closed");
     if (request_reads_) {
       request_reads_->CancelAll();
@@ -760,11 +684,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
     const auto method = data->GetString("method").ToString();
     auto params = data->GetDictionary("params");
     if (!params) return true;
-    if (method == "Network.suiteCutWebSocketRoutedV1") {
-      if (auto owner = owner_.lock(); owner && owner->hooks_.websocket_event)
-        owner->hooks_.websocket_event(network_policy_target_ + "/ws:" + session, params);
-      return true;
-    }
     if (method == "Target.targetCreated" || method == "Target.targetInfoChanged") {
       Discover(params->GetDictionary("targetInfo"));
       WorkerUpdated(params);
@@ -1520,15 +1439,6 @@ void SuiteCutContextWorkers::Handle(int owner, int context, Dict params, double 
     return;
   }
   found->second->Handle(owner, params, deadline, std::move(reply));
-}
-void SuiteCutContextWorkers::WebSocketPolicyReady(int context, NetworkResult ready) {
-  Ensure(context);
-  const auto found = clients_.find(context);
-  if (found == clients_.end()) {
-    ready(false, "Native WebSocket broker context is unavailable");
-    return;
-  }
-  found->second->WebSocketPolicyReady(std::move(ready));
 }
 void SuiteCutContextWorkers::CookieControl(int owner, int context, suitecut::CookieMethod method,
                                            Dict params, double deadline, Reply reply) {

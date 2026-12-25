@@ -280,7 +280,7 @@ void SettingsCommit() {
     MaybeReady();
     return;
   }
-  if (!native_websocket_policy_root_ready_ || !settings_bootstrap_ || settings_committed_ ||
+  if (!settings_bootstrap_ || settings_committed_ ||
       !settings_empty_seen_ || !settings_applied_ || !geolocation_ready_ ||
       !authentication_ready_ || !network_policy_ready_ || !browser_ || closing_page_)
     return;

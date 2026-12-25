@@ -131,7 +131,6 @@ auto Source::WakeChildBootstraps() -> void {
           if (self->native_idle_)
             setups.push_back([&](Ready ready) { self->NativeIdleChild(session, deadline, ready); });
           setups.push_back([&](Ready ready) { self->SettingsChild(session, ready); });
-          setups.push_back([&](Ready ready) { self->NativeWebSocketPolicyAttach(session, ready); });
           setups.push_back([&](Ready ready) {
             self->NativePristineChildStart(session, frame, paused, deadline, ready);
           });

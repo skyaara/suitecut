@@ -513,8 +513,6 @@ class Source : public CefClient,
 #include "controllers/artifacts/artifact_masks.inc"
 #include "controllers/artifacts/screenshot_assertion_cleanup.inc"
 #include "controllers/artifacts/screenshot_assertion_finalization.inc"
-#include "controllers/network/websocket_routing.inc"
-#include "controllers/network/websocket_policy_source.inc"
 #include "controllers/lifecycle/virtual_time_source.inc"
 #include "controllers/lifecycle/crash_controller.inc"
 #include "controllers/lifecycle/recovery_controller.inc"
@@ -744,7 +742,6 @@ class Source : public CefClient,
   std::unique_ptr<SuiteCutArtifactController> artifacts_;
   bool network_policy_ready_ = false;
   bool popup_initial_navigation_observed_ = false;
-  std::unique_ptr<suitecut::NativeWebSocketControls> sockets_;
   suitecut::NativeNetworkPublicationResults network_publication_results_;
   std::set<int> network_publication_operations_;
   int network_context_id_ = 0;

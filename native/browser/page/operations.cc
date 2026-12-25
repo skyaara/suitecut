@@ -88,9 +88,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   }
   // A child iframe failing mid-snapshot leaves that iframe empty.
   if (!ok && ReferenceFramesChildFailed(id)) return;
-  // Every page and context shares the routes, keyed by command id. A cancel
-  // that names another page's command must not end that page's registration.
-  if (operations_.Contains(id)) engine_.websocket_routes().Cancel(id);
   if (NativeWidgetMouseComplete(id, ok, error, json)) return;
   if (ScreenshotAssertionCompleteRequested(id, ok, error, json)) return;
   if (ok && !AssertionDeadlinePublicationCurrent(id)) return;
@@ -204,7 +201,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   if (native_idle_) native_idle_->Cancel(id, reference_generation);
   engine_.downloads()->Cancel(id);
   if (artifacts_) artifacts_->Cancel(id);
-  if (sockets_) sockets_->Cancel(id);
   if (network_) network_->Cancel(id);
   engine_.har_files().Cancel(id);
   if (const auto pending = har_pending_.find(id); pending != har_pending_.end()) {
@@ -338,9 +334,6 @@ auto Source::Deadlines() -> void {
   CheckActionRequests();
   PumpInput();
   PumpFormUploads();
-  if (sockets_) sockets_->Tick(Now());
-  native_websocket_explicit_payloads_.Tick();
-  NativeWebSocketRoutePump();
   if (request_reads_) request_reads_->Tick(Now());
   if (private_response_) private_response_->Tick(Now());
   if (image_streams_) image_streams_->Tick(Now());
@@ -424,8 +417,6 @@ auto Source::Deadlines() -> void {
       !NativeVirtualTimeNeedsTick() && !NativeTraceNeedsTick() && !NativePristineNeedsTick() &&
       !NativeDebuggerNeedsTick() && !NativeDropNeedsTick() && !WorkerNeedsTick() &&
       pending_uploads_.empty() && network_calls_.empty() && (!dialogs_ || !dialogs_->Size()) &&
-      (!sockets_ || !sockets_->pending()) && native_routed_events_.empty() &&
-      !native_routed_waiter_ && !native_websocket_explicit_payloads_.Pending() &&
       (!private_response_ || !private_response_->NeedsTick()) &&
       (!image_streams_ || !image_streams_->NeedsTick()) && !BindingCommandsNeedTick() &&
       (!page_errors_ || !page_errors_->NeedsTick()) &&
