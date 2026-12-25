@@ -45,6 +45,7 @@ void NativeTargetSessionDetached(const std::string& root) {
     if (network_) network_->InterceptionSessionClosed(child);
     for (auto& callback : detached_callbacks) callback(false, "Target closed");
     if (sockets_) sockets_->SessionDetached(child, Now());
+    SettingsSessionDetached(child);
     GeolocationDetach(child);
     if (network_) network_->SessionDetached(child);
     for (auto it = session_trees_.begin(); it != session_trees_.end();) {

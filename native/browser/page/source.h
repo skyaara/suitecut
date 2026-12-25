@@ -225,6 +225,7 @@ class Source : public CefClient,
     bool ignored = false;
     int phase = 0, remaining = 2;
     double deadline = 0;
+    bool late = false;
   };
   std::map<std::string, ChildBootstrap> pending_child_bootstraps_;
   bool child_bootstrap_task_ = false, child_bootstrap_timer_ = false,

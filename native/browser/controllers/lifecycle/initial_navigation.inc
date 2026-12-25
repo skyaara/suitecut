@@ -10,7 +10,7 @@ bool PrepareInitialHistory() {
   if (initial_history_check_pending_) return false;
   initial_history_check_pending_ = true;
   SettingsReadCommand(
-      "Page.getNavigationHistory", nullptr, [this](bool ok, const std::string& json) {
+      "Page.getNavigationHistory", nullptr, "", [this](bool ok, const std::string& json) {
         initial_history_check_pending_ = false;
         initial_history_checked_ = true;
         const auto value = CefParseJSON(json, JSON_PARSER_RFC);
@@ -172,25 +172,9 @@ void ObserveRestoredDocument(const std::string& frame_id) {
     return !closing_page_ && frame != frame_states_.end() && frame->second.session == session &&
            frame->second.loader == loader && frame->second.navigation == navigation;
   };
-  // SettingsReadCommand is root-scoped; restored OOPIFs require their exact
-  // existing native session rather than silently retargeting to the root.
   const auto send = [this, session](const std::string& method, Dict params,
                                     suitecut::ContextSettingsPage::Result done) {
-    const int id = AllocateDevToolsId();
-    if (!id || closing_page_) {
-      done(false, "Native restored document observation could not be allocated");
-      return;
-    }
-    network_calls_.emplace(id, NetworkCall{session, std::move(done), Now() + 30000});
-    WakeDeadlines();
-    if (!SubmitDevTools(id, method, params, session)) {
-      const auto entry = network_calls_.find(id);
-      if (entry != network_calls_.end()) {
-        auto done = std::exchange(entry->second.callback, nullptr);
-        network_calls_.erase(entry);
-        done(false, "Native restored document observation dispatch failed");
-      }
-    }
+    SettingsReadCommand(method, params, session, std::move(done));
   };
   send("Page.createIsolatedWorld", params,
        [this, frame_id, current, send](bool ok, const std::string& json) {
