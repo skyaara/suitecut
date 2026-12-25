@@ -259,6 +259,29 @@
     }
   },
   {
+    "id": "cpp.open-tabs",
+    "binary": "suitecut-native-cef_open_tabs",
+    "timeout": 180,
+    "tags": ["lifecycle", "frames", "cpp"],
+    "evidence": {
+      "file": "artifacts/results.json",
+      "rules": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "checks",
+          "minItems": 15
+        },
+        {
+          "path": "checks",
+          "allTrue": "ok"
+        }
+      ]
+    }
+  },
+  {
     "id": "cpp.popup-and-screen",
     "binary": "suitecut-native-popup_and_screen",
     "timeout": 60,
