@@ -29,8 +29,7 @@ EBA, the benchmark for browsers an agent controls, is specified in
 [`benchmarks/eba/README.md`](../benchmarks/eba/README.md), with the results of
 its published run beside it.
 
-The older benchmark, which compares suitecut with other tools on public pages,
-has its own [README](../benchmarks/README.md).
+The leak soak is described in [`benchmarks/README.md`](../benchmarks/README.md).
 
 ## Embedding
 

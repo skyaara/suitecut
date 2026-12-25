@@ -25,7 +25,7 @@ runner) is kept on the `archive/node` branch. It is not developed further.
 | `tests/cef/`              | Real-browser regression suite for the C++ workflows ([README](tests/cef/README.md))                      |
 | `scripts/`                | Packaging, signing and runtime verification scripts in Python ([index](scripts/README.md))               |
 | `docs/`                   | Build, embedding and engineering notes ([index](docs/README.md))                                         |
-| `benchmarks/`             | EBA, a benchmark for browsers an agent controls ([README](benchmarks/eba/README.md)); an older harness   |
+| `benchmarks/`             | EBA, a benchmark for browsers an agent controls ([README](benchmarks/eba/README.md)), and a leak soak    |
 
 ## Build
 
