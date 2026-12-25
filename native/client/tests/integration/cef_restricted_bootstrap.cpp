@@ -48,9 +48,20 @@ class Fixture {
       int one = 1;
       setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
 #endif
+      // Chromium opens spare connections, and may send a request on one just as
+      // the wait for it ends. Only a request that was read is answered; the
+      // others are closed, and Chromium asks again.
+      std::string path;
       char request[8192];
-      const auto n = recv(client, request, sizeof(request), 0);
-      std::string path = n > 0 ? std::string(request, static_cast<size_t>(n)) : "";
+      while (path.find("\r\n\r\n") == std::string::npos) {
+        const auto n = recv(client, request, sizeof(request), 0);
+        if (n <= 0) break;
+        path.append(request, static_cast<size_t>(n));
+      }
+      if (path.find("\r\n\r\n") == std::string::npos) {
+        ::close(client);
+        continue;
+      }
       const bool parent = path.find("GET /parent-") != std::string::npos;
       const bool cross = path.find("GET /parent-cross") != std::string::npos;
       const bool nested = path.find("GET /restricted-nested") != std::string::npos;
