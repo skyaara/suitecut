@@ -27,6 +27,8 @@ bool Matches(Dict cookie, Dict params) {
       if (filter->GetType(field) == VTYPE_STRING &&
           filter->GetString(field) != cookie->GetString(field))
         return false;
+  // Set for an expired cookie that an API response sent over plain http.
+  if (params->GetBool("leaveSecure") && cookie->GetBool("secure")) return false;
   const auto urls = params->GetList("urls");
   if (!urls || !urls->GetSize()) return true;
   const auto domain = cookie->GetString("domain").ToString(),

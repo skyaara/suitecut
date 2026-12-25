@@ -241,9 +241,10 @@ void SecureLoopbackPrefixesAndPartitions() {
     Receive(jar, "http://" + host + "/", {"secure=v; Secure", "plain=v"});
     CHECK(Header(jar, "http://" + host + "/") == "secure=v; plain=v");
   }
-  Receive(jar, "http://nonlocal.example/",
-          {"__Secure-bad=v; Secure", "__Host-bad=v; Secure; Path=/", "ordinary=v; Secure"});
-  CHECK(Header(jar, "https://nonlocal.example/") == "ordinary=v");
+  Receive(
+      jar, "http://nonlocal.example/",
+      {"__Secure-bad=v; Secure", "__Host-bad=v; Secure; Path=/", "ordinary=v; Secure", "plain=v"});
+  CHECK(Header(jar, "https://nonlocal.example/") == "plain=v");
   Receive(jar, "https://prefix.example/",
           {"__Secure-ok=v; Secure", "__Host-ok=v; Secure; Path=/",
            "__Host-domain=v; Secure; Path=/; Domain=prefix.example",
@@ -269,6 +270,31 @@ void SecureLoopbackPrefixesAndPartitions() {
   // like a DNS suffix; real PSL validation alone is not an IP policy.
   Receive(jar, "http://127.0.0.1/", {"own=v; Domain=127.0.0.1", "tail=v; Domain=0.0.1"});
   CHECK(Header(jar, "http://127.0.0.1/") == "own=v");
+}
+void InsecureResponsesLeaveSecureCookiesAlone() {
+  Jar jar(std::make_shared<Jar::Budget>());
+  Receive(jar, "https://www.bank.example/",
+          {"sid=real; Secure; Path=/", "wide=real; Secure; Domain=bank.example; Path=/",
+           "deep=real; Secure; Path=/account", "open=real; Path=/"});
+  // Same name, a domain that matches either way and a path the Secure cookie
+  // covers: no overwrite, no delete and no second cookie of that name.
+  Receive(jar, "http://www.bank.example/account/login",
+          {"sid=evil; Path=/", "sid=evil; Domain=bank.example; Path=/", "sid=; Max-Age=0; Path=/",
+           "sid=evil; Path=/account", "wide=evil; Path=/", "wide=; Max-Age=0; Domain=bank.example",
+           "deep=evil; Path=/account/login", "deep=; Max-Age=0; Path=/account", "open=changed"});
+  CHECK(Header(jar, "https://www.bank.example/account/login") ==
+        "sid=real; wide=real; deep=real; open=real; open=changed");
+  CHECK(jar.Size() == 5);
+  // A path the Secure cookie does not cover is a different cookie.
+  Receive(jar, "http://www.bank.example/", {"deep=other; Path=/"});
+  CHECK(Header(jar, "http://www.bank.example/") == "open=real; deep=other");
+  // The Secure origin itself, and loopback, still replace and delete.
+  Receive(jar, "https://www.bank.example/",
+          {"sid=next; Secure; Path=/", "wide=; Max-Age=0; Domain=bank.example; Path=/"});
+  CHECK(Header(jar, "https://www.bank.example/x") == "sid=next; open=real; deep=other");
+  Receive(jar, "http://localhost/", {"sid=local; Secure"});
+  Receive(jar, "http://localhost/", {"sid=plain"});
+  CHECK(Header(jar, "http://localhost/") == "sid=plain");
 }
 void OriginalClockAndCancellation() {
   Jar jar(std::make_shared<Jar::Budget>());
@@ -422,10 +448,11 @@ int main() {
   ExportImportWireProvenance();
   ReplacementAndExactSnapshot();
   SecureLoopbackPrefixesAndPartitions();
+  InsecureResponsesLeaveSecureCookiesAlone();
   OriginalClockAndCancellation();
   ActualAllocationAccounting();
   NoEntryOrWireCaps();
   curl_global_cleanup();
-  std::cout << "native API cookie jar: 8 groups passed; actual allocator balanced after 20000 "
+  std::cout << "native API cookie jar: 9 groups passed; actual allocator balanced after 20000 "
                "replacement cycles\n";
 }

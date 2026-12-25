@@ -67,6 +67,7 @@ struct NativeCurlTransport::Transfer {
   }
   NativeHTTP1SurplusPrefix surplus;
   bool http1 = false, framing_prepared = false, folded_headers = false, header_field = false;
+  bool in_header_block = false;
   size_t committed_headers = 0;
   void CommitHeaderMetadata() {
     // Commit only complete, unfolded field values. Preserve real cookies from
@@ -310,10 +311,10 @@ bool NativeCurlTransport::Start(int owner, Request request, Data data, Done done
   curl_easy_setopt(handle, CURLOPT_HEADERDATA, transfer.get());
   curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, Body);
   curl_easy_setopt(handle, CURLOPT_WRITEDATA, transfer.get());
-  if (transfer->request.authoritative_cookies)
-    curl_easy_setopt(handle, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L);
-  else
-    curl_easy_setopt(handle, CURLOPT_COOKIEFILE, "");
+  // A proxy's reply to CONNECT is not the origin's response. Keep its headers
+  // out of this callback so its Set-Cookie can never reach either cookie store.
+  curl_easy_setopt(handle, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L);
+  if (!transfer->request.authoritative_cookies) curl_easy_setopt(handle, CURLOPT_COOKIEFILE, "");
   for (const auto& cookie : transfer->request.cookies)
     curl_easy_setopt(handle, CURLOPT_COOKIELIST, cookie.c_str());
   if (transfer->request.credentials &&
@@ -405,7 +406,11 @@ size_t NativeCurlTransport::Header(char* bytes, size_t size, size_t count, void*
     return 0;
   }
   if (line.empty() && transfer.header_status >= 200) transfer.PrepareFraming();
-  if (line.starts_with("HTTP/")) {
+  // Only the first line of a header block is a status line. A later field
+  // whose name merely starts with "HTTP/" is an ordinary field.
+  const bool status_line = !transfer.in_header_block && line.starts_with("HTTP/");
+  transfer.in_header_block = !line.empty();
+  if (status_line) {
     transfer.surplus.Reset();
     transfer.framing_prepared = false;
     transfer.folded_headers = false;

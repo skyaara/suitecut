@@ -188,7 +188,13 @@ bool NativeDebuggerCoverageAcquire(const std::string& session, double deadline,
                 const auto found = native_coverage_debugger_leases_.find(session);
                 if (found != native_coverage_debugger_leases_.end() && found->second == lease)
                   native_coverage_debugger_leases_.erase(found);
-                if (!retired && !closing_page_) NetworkFatal(failure);
+                // A lease that no longer exists has nothing left to restore:
+                // its session detached, or it was never admitted. Only the
+                // coverage command fails. A lease that exists and would not
+                // retire leaves Debugger policy unknown, and that is fatal.
+                if (!retired && !closing_page_ && native_debugger_domains_ &&
+                    native_debugger_domains_->HasLease(lease))
+                  NetworkFatal(failure);
                 reply(false, nullptr, error);
               });
           return;

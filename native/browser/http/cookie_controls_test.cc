@@ -65,6 +65,35 @@ int main() {
          !call.params->GetDictionary("partitionKey")->GetBool("hasCrossSiteAncestor"));
   call.reply(true, Parse("{}"), "");
   assert(controls->Physical() == 0 && complete == 3);
+  // An expired cookie from a plain-http API response leaves Secure cookies
+  // alone: "chip" is Secure and stays, "other" is not and is deleted.
+  int cleared = 0;
+  auto left = [&](bool ok, Dict, const std::string& error) {
+    assert(ok && error.empty());
+    ++cleared;
+  };
+  controls->Handle(
+      5, 7, "clearCookies",
+      Parse(R"({"filter":{"name":"chip","domain":"localhost","path":"/"},"leaveSecure":true})"),
+      3600, left);
+  call = std::move(calls.front());
+  calls.pop_front();
+  call.reply(true, raw, "");
+  assert(calls.empty() && cleared == 1 && controls->Physical() == 0);
+  controls->Handle(
+      5, 7, "clearCookies",
+      Parse(R"({"filter":{"name":"other","domain":"localhost","path":"/"},"leaveSecure":true})"),
+      3600, left);
+  call = std::move(calls.front());
+  calls.pop_front();
+  call.reply(true, raw, "");
+  assert(calls.size() == 1 && cleared == 1);
+  call = std::move(calls.front());
+  calls.pop_front();
+  assert(call.method == suitecut::CookieMethod::Delete &&
+         call.params->GetString("name") == "other");
+  call.reply(true, Parse("{}"), "");
+  assert(cleared == 2 && controls->Physical() == 0 && complete == 3);
   // A canceled get must retain its physical admission and never fan out deletes.
   controls->Handle(4, 7, "clearCookies", Parse(R"({"filter":{"domain":"localhost"}})"), 4567, done);
   controls->Cancel(4);

@@ -94,21 +94,17 @@ void SuiteCutHTTPControls::ScopeCommandStart(int owner, int context_id, const st
           self->FinishDispose(context);
         };
         if (ok && result && (action == "cookies" || action == "storageState")) {
-          auto value = CefValue::Create();
-          value->SetDictionary(result->Copy(false));
-          const auto retained = CefWriteJSON(value, JSON_WRITER_DEFAULT).ToString().size();
-          self->OrderCookies(
-              context, result->GetList("cookies"),
-              [finish = std::move(finish), result](CefRefPtr<CefListValue> ordered,
-                                                   const std::string& error) {
-                if (!error.empty()) {
-                  finish(false, nullptr, error);
-                  return;
-                }
-                result->SetList("cookies", suitecut::HTTPPublicationCookies(ordered));
-                finish(true, result, "");
-              },
-              retained);
+          self->OrderCookies(context, result->GetList("cookies"),
+                             [finish = std::move(finish), result](CefRefPtr<CefListValue> ordered,
+                                                                  const std::string& error) {
+                               if (!error.empty()) {
+                                 finish(false, nullptr, error);
+                                 return;
+                               }
+                               result->SetList("cookies",
+                                               suitecut::HTTPPublicationCookies(ordered));
+                               finish(true, result, "");
+                             });
         } else
           finish(ok, result, error);
       });
@@ -199,8 +195,8 @@ void SuiteCutHTTPControls::FinishDispose(int context_id) {
       it = context.physical_owners.erase(it);
     else
       ++it;
-  if ((tracing_ && !tracing_->ContextReady(context_id)) || context.physical_visits ||
-      !context.physical_owners.empty() || (context.owned && !context.actually_closed))
+  if ((tracing_ && !tracing_->ContextReady(context_id)) || !context.physical_owners.empty() ||
+      (context.owned && !context.actually_closed))
     return;
   const auto profile = context.browser_context;
   const auto error = context.close_error;
@@ -222,7 +218,7 @@ void SuiteCutHTTPControls::ContextClosing(int context) {
 bool SuiteCutHTTPControls::ContextReady(int context) const {
   for (const auto& [id, profile] : contexts_)
     if (profile.browser_context == context) {
-      if (profile.physical_visits || (tracing_ && !tracing_->ContextReady(id))) return false;
+      if (tracing_ && !tracing_->ContextReady(id)) return false;
       for (const int owner : profile.physical_owners)
         if (hooks_.physical_owner && hooks_.physical_owner(owner)) return false;
     }
@@ -231,16 +227,14 @@ bool SuiteCutHTTPControls::ContextReady(int context) const {
 size_t SuiteCutHTTPControls::PhysicalProfiles() const {
   size_t count = 0;
   for (const auto& [id, profile] : contexts_)
-    if (profile.owned || profile.physical_visits || !profile.physical_owners.empty() ||
+    if (profile.owned || !profile.physical_owners.empty() ||
         (profile.closing && tracing_ && !tracing_->ContextReady(id)))
       ++count;
   return count;
 }
 bool SuiteCutHTTPControls::HasProfileWork() const {
   for (const auto& [id, profile] : contexts_)
-    if (profile.closing || profile.initializing || profile.physical_visits ||
-        !profile.physical_owners.empty())
-      return true;
+    if (profile.closing || profile.initializing || !profile.physical_owners.empty()) return true;
   return false;
 }
 void SuiteCutHTTPControls::ProfileTick(double now) {
@@ -265,51 +259,15 @@ void SuiteCutHTTPControls::ProfileTick(double now) {
   }
 }
 
+// Cookies are published in the order their store returned them. This only
+// refuses a context that closed while they were being read.
 void SuiteCutHTTPControls::OrderCookies(
     int context_id, CefRefPtr<CefListValue> cookies,
-    std::function<void(CefRefPtr<CefListValue>, const std::string&)> done, size_t retained_bytes) {
+    std::function<void(CefRefPtr<CefListValue>, const std::string&)> done) {
   const auto found = contexts_.find(context_id);
   if (found == contexts_.end() || found->second.closing || !cookies) {
     done(nullptr, "Native HTTP cookie context is closed");
     return;
   }
-  if (!found->second.owned || found->second.jar) {
-    done(cookies, "");
-    return;
-  }
-  auto reservation = std::make_shared<suitecut::HTTPCookieResultReservation>(metadata_bytes_);
-  auto value = CefValue::Create();
-  value->SetList(cookies->Copy());
-  const size_t cookie_bytes = CefWriteJSON(value, JSON_WRITER_DEFAULT).ToString().size();
-  // The caller's result and the visitor's detached cookie list can both remain
-  // alive after logical cancellation. Charge both until the callback.
-  reservation->Reserve(retained_bytes + cookie_bytes);
-  cookies = cookies->Copy();
-  ++pending_cookie_visits_;
-  ++found->second.physical_visits;
-  hooks_.wake();
-  const auto weak = weak_from_this();
-  CefRefPtr<suitecut::HTTPCookieCreationVisitor> visitor = new suitecut::HTTPCookieCreationVisitor(
-      [](std::function<void()> task) { CefPostTask(TID_UI, new HTTPTask(std::move(task))); },
-      [weak, context_id, cookies, reservation, done = std::move(done)](
-          suitecut::HTTPCookieCreationVisitor::Times times, const std::string& error) mutable {
-        const auto self = weak.lock();
-        if (!self) return;
-        --self->pending_cookie_visits_;
-        const auto found = self->contexts_.find(context_id);
-        const int profile = found == self->contexts_.end() ? 0 : found->second.browser_context;
-        if (found != self->contexts_.end()) --found->second.physical_visits;
-        if (!error.empty()) {
-          done(nullptr, error);
-          self->FinishDispose(context_id);
-          if (self->hooks_.settled_context && profile) self->hooks_.settled_context(profile);
-          return;
-        }
-        auto ordered = suitecut::HTTPOrderCreationCookies(cookies, times);
-        done(ordered, "");
-        self->FinishDispose(context_id);
-        if (self->hooks_.settled_context && profile) self->hooks_.settled_context(profile);
-      });
-  const auto manager = found->second.cef->GetCookieManager(nullptr);
-  if (!manager || !manager->VisitAllCookies(visitor)) visitor->Reject();
+  done(cookies, "");
 }

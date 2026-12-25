@@ -53,7 +53,7 @@ class NativeContextGeolocation {
       return false;
     targets_.emplace(key, Target{context, ++serial_, std::move(apply), std::move(ready)});
     if (!state->second.value.configured) {
-      auto callback = std::move(targets_.at(key).ready);
+      auto callback = std::exchange(targets_.at(key).ready, nullptr);
       callback(true, "");
       return true;
     }

@@ -20,9 +20,9 @@ and monotonic task identity prevent old tickets resolving a replacement owner.
 
 The 20 native controls prove C++ ownership/stack/captured-destructor policy under
 optimized and executed ASan/UBSan/LSan builds; they do not execute CEF or prove
-Source hooks. Nine concrete production task classes are identified for following
+Source hooks. Eight concrete production task classes are identified for following
 Source integration: Task, WorkerBrokerTask, UtilityTask, ContextPolicyCloseTask,
-SuiteCutInitDeadlineTask, HTTPTask, DownloadTask, TraceTask and StorageTask.
+SuiteCutInitDeadlineTask, DownloadTask, TraceTask and StorageTask.
 The screenshot browser-probe's separate process must be joined through its actual
 parent-owned physical child receipts, not this process-local counter.
 

@@ -125,9 +125,19 @@ void SuiteCutContextControls::CancelContextBinding(int owner, const std::string&
                 error.empty() ? "Native context binding registration canceled" : error);
 }
 void SuiteCutContextControls::ContextBindingPageClosed(int page) {
-  std::vector<int> owners;
-  for (const auto& [owner, batch] : binding_batches_)
-    if (batch.pages.contains(page)) owners.push_back(owner);
-  for (const int owner : owners)
-    CancelContextBinding(owner, "Native page closed during context binding registration", true);
+  // A closed page has nothing left to install. The binding is registered for
+  // the context, so the command finishes on the pages that remain instead of
+  // being rolled back.
+  std::vector<int> finished;
+  for (auto& [owner, batch] : binding_batches_)
+    if (batch.pages.erase(page) && batch.pages.empty()) finished.push_back(owner);
+  for (const int owner : finished) {
+    const auto found = binding_batches_.find(owner);
+    if (found == binding_batches_.end()) continue;
+    auto result = Result(found->second.context);
+    result->SetInt("entryId", found->second.entry);
+    auto reply = std::exchange(found->second.reply, nullptr);
+    binding_batches_.erase(found);
+    reply(true, result, "");
+  }
 }

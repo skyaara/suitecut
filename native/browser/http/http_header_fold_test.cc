@@ -53,7 +53,7 @@ int main() {
   std::condition_variable received;
   bool first_body = false;
   std::thread origin([&] {
-    for (int round = 0; round < 4; ++round) {
+    for (int round = 0; round < 5; ++round) {
       const int peer = accept(listener, nullptr, nullptr);
       assert(peer >= 0);
       std::string request;
@@ -78,6 +78,8 @@ int main() {
         header += "X-Long: start\r\n";
         for (int line = 0; line < 1024; ++line) header += " a\r\n";
       }
+      if (round == 4)
+        header += "Set-Cookie: kept=yes\r\nX-Before: 1\r\nHTTP/2: field\r\nContent-Length: 5\r\n";
       header += "Connection: close\r\n\r\n";
       Write(peer, header.data(), header.size());
       if (round == 0) {
@@ -88,13 +90,13 @@ int main() {
         Write(peer, "ello", 4);
       } else if (round == 1)
         Write(peer, gzip.data(), gzip.size());
-      else if (round == 2)
+      else if (round == 2 || round == 4)
         Write(peer, "hello", 5);
       close(peer);
     }
   });
   suitecut::NativeCurlTransport transport;
-  for (int round = 0; round < 4; ++round) {
+  for (int round = 0; round < 5; ++round) {
     suitecut::NativeCurlTransport::Request request;
     request.url = "http://127.0.0.1:" + std::to_string(ntohs(address.sin_port)) + "/";
     request.method = "GET";
@@ -157,10 +159,18 @@ int main() {
       assert(response.set_cookies.size() == 1 &&
              response.set_cookies[0] == "real=yes; Path=/; HttpOnly");
     }
+    if (round == 4) {
+      // A field named "HTTP/2" is not a second status line: the status, the
+      // fields before it and the cookie all stand.
+      assert(response.status == 200 && response.status_text == "OK" &&
+             response.set_cookies.size() == 1 && response.set_cookies[0] == "kept=yes");
+      assert(response.headers.size() == 5 && response.headers[1].first == "X-Before" &&
+             response.headers[2].first == "HTTP/2" && response.headers[2].second == "field");
+    }
   }
   origin.join();
   assert(close(listener) == 0);
-  std::cout << "PASS4 actual folded fields: no invented cookie/coding/length, real first-body "
+  std::cout << "PASS5 actual folded fields: no invented cookie/coding/length, real first-body "
                "receipt barrier, folded genuine gzip and Set-Cookie complete values, unbounded "
-               "continuation lines\n";
+               "continuation lines, a field named like a status line\n";
 }

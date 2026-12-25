@@ -42,79 +42,30 @@ SuiteCutHTTPControls::Dict HTTPTraceHeaders(const CefRequest::HeaderMap& pairs) 
   }
   return headers;
 }
-class HTTPTask : public CefTask {
- public:
-  explicit HTTPTask(std::function<void()> callback) : callback_(std::move(callback)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    callback_();
-  }
-
- private:
-  suitecut::AcceptedTaskReceipt native_work_;
-  std::function<void()> callback_;
-  IMPLEMENT_REFCOUNTING(HTTPTask);
-};
-class HTTPVisitor : public CefCookieVisitor {
- public:
-  using Done = std::function<void(std::vector<std::string>, std::string)>;
-  explicit HTTPVisitor(Done done)
-      : done_(suitecut::BindNativeLocatorHandlerAsync(std::move(done))) {}
-  ~HTTPVisitor() override {
-    const auto done = std::move(done_);
-    CefPostTask(TID_UI, new HTTPTask([done, cookies = std::move(cookies_),
-                                      error = std::move(error_)]() mutable {
-                  done(std::move(cookies), std::move(error));
-                }));
-  }
-  bool Visit(const CefCookie& cookie, int, int, bool&) override {
-    const auto domain = CefString(&cookie.domain).ToString(),
-               path = CefString(&cookie.path).ToString(), name = CefString(&cookie.name).ToString(),
-               value = CefString(&cookie.value).ToString();
-    double expires = 0;
-    if (cookie.has_expires) {
-      cef_time_t time{};
-      cef_time_from_basetime(cookie.expires, &time);
-      cef_time_to_doublet(&time, &expires);
-    }
-    auto record = std::string(cookie.httponly ? "#HttpOnly_" : "") + domain + "\t" +
-                  (!domain.empty() && domain.front() == '.' ? "TRUE" : "FALSE") + "\t" + path +
-                  "\t" + (cookie.secure ? "TRUE" : "FALSE") + "\t" +
-                  std::to_string(static_cast<int64_t>(expires)) + "\t" + name + "\t" + value;
-    cookies_.push_back(std::move(record));
-    return true;
-  }
-  void Reject() { error_ = "CEF cookie storage is unavailable"; }
-
- private:
-  Done done_;
-  std::vector<std::string> cookies_;
-  std::string error_;
-  IMPLEMENT_REFCOUNTING(HTTPVisitor);
-};
-class HTTPSaveCallback : public CefSetCookieCallback {
- public:
-  explicit HTTPSaveCallback(std::function<void()> callback)
-      : callback_(suitecut::BindNativeLocatorHandlerAsync(std::move(callback))) {}
-  void OnComplete(bool) override {
-    if (!complete_.exchange(true)) callback_();
-  }
-
- private:
-  std::function<void()> callback_;
-  std::atomic<bool> complete_{false};
-  IMPLEMENT_REFCOUNTING(HTTPSaveCallback);
-};
+// Network.setCookies answers "invalid parameters" when Chromium refuses the
+// cookie itself, for example a Secure cookie from an http URL. Every other
+// failure is the command's own and arrives as plain text.
+bool RefusedCookie(const std::string& error) {
+  const auto parsed = CefParseJSON(error, JSON_PARSER_RFC);
+  const auto details = parsed ? parsed->GetDictionary() : nullptr;
+  return details && details->GetType("code") == VTYPE_INT && details->GetInt("code") == -32602;
+}
 }  // namespace
 std::string SuiteCutHTTPControls::Lower(std::string value) {
   for (auto& c : value) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   return value;
 }
-bool SuiteCutHTTPControls::URL(const std::string& url) {
+// Chromium and curl do not read every URL alike: to Chromium the host of
+// "https://a.test\@b.test/" is a.test, to curl it is b.test. Policy is decided
+// from Chromium's reading, so its canonical text is the only one curl is given.
+// Empty when the URL is not http(s) or has no host.
+std::string SuiteCutHTTPControls::CanonicalURL(const std::string& url) {
   CefURLParts parts;
-  return CefParseURL(url, parts) &&
-         (CefString(&parts.scheme) == "http" || CefString(&parts.scheme) == "https") &&
-         parts.host.length;
+  if (!CefParseURL(url, parts) ||
+      (CefString(&parts.scheme) != "http" && CefString(&parts.scheme) != "https") ||
+      !parts.host.length)
+    return {};
+  return CefString(&parts.spec).ToString();
 }
 std::string SuiteCutHTTPControls::Origin(const std::string& url) {
   CefURLParts parts;
@@ -505,7 +456,7 @@ void SuiteCutHTTPControls::Handle(int owner, Dict params, Reply reply, double or
   state->generation = ++generation_;
   state->reply = std::move(reply);
   state->physical_lease = std::move(physical_lease);
-  state->url = params->GetString("url").ToString();
+  state->url = CanonicalURL(params->GetString("url").ToString());
   state->method = params->GetString("method").ToString();
   state->remaining_redirects = params->GetInt("maxRedirects");
   state->fail_status = params->GetBool("failOnStatusCode");
@@ -559,7 +510,7 @@ void SuiteCutHTTPControls::Handle(int owner, Dict params, Reply reply, double or
     }
     state->ignore_https_errors = params->GetBool("ignoreHTTPSErrors");
   }
-  if (!URL(state->url) || state->method.empty() || state->remaining_redirects < 0) {
+  if (state->url.empty() || state->method.empty() || state->remaining_redirects < 0) {
     state->reply(false, nullptr, "Invalid native API request URL, method or redirect count");
     return;
   }
@@ -1104,6 +1055,8 @@ void SuiteCutHTTPControls::Complete(int owner, uint64_t generation,
   }
   CefURLParts parts;
   CefParseURL(state->url, parts);
+  const bool secure_origin = CefString(&parts.scheme) == "https" ||
+                             suitecut::HTTPLoopback(CefString(&parts.host).ToString());
   const double now = static_cast<double>(std::time(nullptr));
   state->cookie_actions.clear();
   state->cookie_index = 0;
@@ -1145,6 +1098,9 @@ void SuiteCutHTTPControls::Complete(int owner, uint64_t generation,
       filter->SetString("path", parsed->path);
       filter->SetString("domain", parsed->domain.empty() ? host : "." + parsed->domain);
       params->SetDictionary("filter", filter);
+      // An expired cookie from a response that did not arrive securely must
+      // not delete a Secure cookie of the same name.
+      if (!secure_origin) params->SetBool("leaveSecure", true);
       state->cookie_actions.emplace_back("clearCookies", params);
     } else {
       if (parsed->expires) cookie->SetDouble("expires", *parsed->expires);
@@ -1178,15 +1134,18 @@ void SuiteCutHTTPControls::CommitCookies(const std::shared_ptr<State>& state) {
     return;
   }
   const auto [action, params] = state->cookie_actions[state->cookie_index++];
+  const bool storing = action == "httpCookieCommit";
   context->second.physical_owners.insert(state->owner);
   const auto weak = weak_from_this();
   hooks_.context_command(state->owner, context->second.browser_context, action, params,
-                         [weak, state](bool ok, Dict, const std::string& error) {
+                         [weak, state, storing](bool ok, Dict, const std::string& error) {
                            const auto self = weak.lock();
                            if (!self) return;
                            const auto current = self->active_.find(state->owner);
                            if (current == self->active_.end() || current->second != state) return;
-                           if (!ok) {
+                           // A cookie Chromium will not store is dropped, as a
+                           // browser does; the response itself still arrived.
+                           if (!ok && !(storing && RefusedCookie(error))) {
                              self->Stop(state->owner, error);
                              return;
                            }
@@ -1212,12 +1171,14 @@ void SuiteCutHTTPControls::Finish(const std::shared_ptr<State>& state,
       (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) &&
       !location.empty();
   if (redirect && state->remaining_redirects > 0) {
-    CefString target;
-    if (!CefResolveURL(state->url, location, target) || !URL(target.ToString())) {
+    CefString resolved;
+    const auto target =
+        CefResolveURL(state->url, location, resolved) ? CanonicalURL(resolved.ToString()) : "";
+    if (target.empty()) {
       Stop(owner, "Invalid API redirect target");
       return;
     }
-    if (Origin(state->url) != Origin(target.ToString())) {
+    if (Origin(state->url) != Origin(target)) {
       Remove(state->headers, "authorization");
       Remove(state->headers, "cookie");
       Remove(state->headers, "host");
@@ -1230,7 +1191,7 @@ void SuiteCutHTTPControls::Finish(const std::shared_ptr<State>& state,
       Remove(state->headers, "content-type");
       Remove(state->headers, "content-length");
     }
-    state->url = target.ToString();
+    state->url = target;
     --state->remaining_redirects;
     active_body_bytes_ -= state->body.size();
     std::vector<uint8_t>().swap(state->body);
@@ -1424,14 +1385,11 @@ void SuiteCutHTTPControls::Diagnostics(Dict result) const {
   result->SetDouble("httpAPICookieEntries", static_cast<double>(api_cookie_entries));
   result->SetInt("httpUploadPreparations", static_cast<int>(preparations_.Size()));
   result->SetInt("httpLookupRequests", static_cast<int>(lookups_.Size()));
-  result->SetDouble("httpCookieMetadataBytes", static_cast<double>(metadata_bytes_->load()));
   result->SetInt("httpProfilePhysical", static_cast<int>(PhysicalProfiles()));
   result->SetInt("httpScopeCommands", static_cast<int>(scope_commands_.size()));
   if (tracing_) tracing_->Diagnostics(result);
   result->SetInt("httpStorageQueries", static_cast<int>(storage_queries_.size()));
   result->SetDouble("httpStorageCookieBytes", static_cast<double>(storage_cookie_bytes_->load()));
-  result->SetInt("httpCookieVisits", static_cast<int>(pending_cookie_visits_));
-  result->SetInt("httpCookieCallbacks", static_cast<int>(pending_cookie_saves_));
   result->SetInt("httpTransfers", static_cast<int>(transport_.size()));
   result->SetInt("httpContexts", static_cast<int>(contexts_.size()));
   result->SetInt("httpActive", static_cast<int>(active_.size()));
@@ -1457,12 +1415,12 @@ std::string SuiteCutHTTPControls::TimeoutError(int owner) const {
 bool SuiteCutHTTPControls::AcceptedWorkReady() const {
   if (!active_.empty() || !storage_queries_.empty() || !scope_commands_.empty() ||
       !uploads_.empty() || transport_.size() || preparations_.Size() || lookups_.Size() ||
-      pending_cookie_saves_ || pending_cookie_visits_ || (tracing_ && tracing_->Physical()))
+      (tracing_ && tracing_->Physical()))
     return false;
   for (const auto& [id, context] : contexts_) {
     (void)id;
-    if (context.initializing || context.closing || context.physical_visits ||
-        !context.physical_owners.empty() || !context.dispose_replies.empty())
+    if (context.initializing || context.closing || !context.physical_owners.empty() ||
+        !context.dispose_replies.empty())
       return false;
   }
   // Idle response buffers, origin snapshots and real cookie jars are resident

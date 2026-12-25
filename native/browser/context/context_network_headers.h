@@ -49,7 +49,7 @@ class NativeContextNetworkHeaders {
     targets_.emplace(page, Target{context, ++serial_, 0, std::move(apply), std::move(ready)});
     const auto& state = states_.at(context);
     if (!state.headers->GetSize() && !state.owner) {
-      auto callback = std::move(targets_.at(page).ready);
+      auto callback = std::exchange(targets_.at(page).ready, nullptr);
       callback(true, "");
       return true;
     }

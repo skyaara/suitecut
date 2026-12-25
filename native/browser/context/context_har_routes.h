@@ -114,27 +114,26 @@ class NativeContextHARRoutes {
     if (target == targets_.end()) return;
     auto ready = std::exchange(target->second.ready, nullptr);
     targets_.erase(target);
+    // A target that is gone has nothing left to acknowledge. Installing and
+    // removing a replay are the context's: each finishes on the targets that
+    // remain and is not failed because one page closed.
     std::vector<std::pair<int, uint64_t>> finished;
     for (auto& [id, batch] : batches_)
-      if (batch.pending.erase(owner)) {
-        batch.success = false;
-        batch.error = "Actual HAR replay target closed during installation";
-        if (batch.pending.empty()) finished.emplace_back(id, batch.generation);
-      }
+      if (batch.pending.erase(owner) && batch.pending.empty())
+        finished.emplace_back(id, batch.generation);
     auto alive = alive_;
     for (const auto& [id, generation] : finished) {
       if (!*alive) break;
       Finish(id, generation);
     }
     std::vector<std::pair<int, uint64_t>> removed;
-    for (const auto& [id, batch] : removals_)
-      if (std::any_of(batch.pending.begin(), batch.pending.end(),
-                      [&](const auto& key) { return key.first == owner; }))
+    for (auto& [id, batch] : removals_)
+      if (std::erase_if(batch.pending, [&](const auto& key) { return key.first == owner; }) &&
+          batch.pending.empty())
         removed.emplace_back(id, batch.generation);
     for (const auto& [id, generation] : removed) {
       if (!*alive) break;
-      FinishRemoval(id, generation, false,
-                    "Actual HAR replay target closed before removal acknowledgement");
+      FinishRemoval(id, generation, true, "");
     }
     if (ready) ready(false, "Actual HAR replay target closed during installation");
   }

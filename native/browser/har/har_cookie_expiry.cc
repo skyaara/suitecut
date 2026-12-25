@@ -66,8 +66,11 @@ std::optional<double> NativeHARCookieExpiry::ParseUTC(std::string_view value) {
   const std::chrono::sys_days days{date};
   if (!ASCIIEqual(value.substr(0, 3), weekdays[std::chrono::weekday{days}.c_encoding()]))
     return std::nullopt;
-  return double((days.time_since_epoch().count() * 86400 + *hour * 3600 + *minute * 60 + *second) *
-                1000);
+  // Day counts are int on libc++ and the clock fields are unsigned, so widen
+  // before multiplying: in 32 bits any date past 1970 wraps.
+  const int64_t seconds = int64_t{days.time_since_epoch().count()} * 86400 + int64_t{*hour} * 3600 +
+                          int64_t{*minute} * 60 + int64_t{*second};
+  return double(seconds * 1000);
 }
 
 std::optional<std::string> NativeHARCookieExpiry::Format(double milliseconds) {

@@ -154,6 +154,34 @@ int main() {
     actual(true, "");
     assert(ready == 1 && weak.expired());
   }
+  // A target that closes while a replay is being installed does not fail the
+  // context-wide command: it finishes on the target that remains.
+  {
+    Policy shared([](const auto&, const auto&) { assert(false); });
+    assert(shared.Seed(1));
+    std::vector<Policy::Result> staying, leaving;
+    assert(shared.Attach(
+        1, "staying",
+        [&](auto, const auto&, double, auto done) { staying.push_back(std::move(done)); },
+        [](bool ok, const auto&) { assert(ok); }));
+    assert(shared.Attach(
+        1, "leaving",
+        [&](auto, const auto&, double, auto done) { leaving.push_back(std::move(done)); },
+        [](bool ok, const auto&) { assert(ok); }));
+    int done = 0;
+    assert(
+        shared.Install(30, 1, {"shared-route", "**", replay, false}, 0, [&](bool ok, const auto&) {
+          assert(ok);
+          ++done;
+        }));
+    assert(staying.size() == 1 && leaving.size() == 1);
+    shared.Detach("leaving");
+    assert(done == 0 && shared.pending() == 1);
+    staying[0](true, "");
+    assert(done == 1 && shared.pending() == 0 && shared.physical() == 1);
+    leaving[0](true, "");
+    assert(shared.physical() == 0);
+  }
   // A canceled operation ID may be reused. Its old real install ACK cannot
   // complete the replacement batch, including an identical registration ID.
   {
