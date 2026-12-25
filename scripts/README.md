@@ -9,7 +9,6 @@ CEF executable or local toolchains, and none publish anything.
 | `package-native-runtime*.py`, `verify-native-runtime*.py`     | Build and check relocatable native runtimes (Linux x64, macOS arm64) |
 | `package-embed-kit-macos.py`, `build-embed-kit-deps-macos.py` | Build the signed macOS embed kit and its dependencies                |
 | `verify-embed-kit-macos.py`, `verify-embed-sample-macos.py`   | Check the embed kit and the sample app that uses it                  |
-| `package-napdock-browser-macos.py`                            | Package the engine for Napdock's Browser extension                   |
 | `sign-native-macos.py`, `native_macos_signing.py`             | Sign macOS bundles with the shared signing policy                    |
 | `verify-native-macos-recording.py`                            | Measure encoded frames and audio from a native runtime's recording   |
 | `run-cef-regressions.py`                                      | Compatibility entry point for `tests/cef`                            |
