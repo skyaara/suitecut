@@ -154,18 +154,30 @@ int main() {
     assert(routes->Seed(1));
     Target old, replacement;
     assert(routes->Attach(1, "exact-owner", old.apply(), [](bool ok, const auto&) { assert(ok); }));
-    int failed = 0;
-    assert(routes->Install(20, 1, Route::Create("held", "**/*", 0), 200, [&](bool ok, const auto&) {
-      assert(!ok);
-      ++failed;
+    int installed = 0, failed = 0;
+    auto held = Route::Create("held", "**/*", 0);
+    assert(routes->Install(20, 1, held, 200, [&](bool ok, const auto&) {
+      assert(ok);
+      ++installed;
     }));
+    // The only target closes before it answers. It has nothing left to
+    // acknowledge, and the route still stands for the context.
     routes->Detach("exact-owner");
-    assert(failed == 1 && routes->physical() == 1);
+    assert(installed == 1 && held->available() && routes->pending() == 0 &&
+           routes->physical() == 1);
+    // A target that attaches later installs it, and the closed target's late
+    // answer is not taken for the new one's.
     assert(routes->Attach(1, "exact-owner", replacement.apply(),
                           [](bool ok, const auto&) { assert(ok); }));
-    assert(replacement.sent.empty());
-    old.Ack();
-    assert(routes->physical() == 0 && replacement.sent.empty());
+    assert(replacement.sent.size() == 1 && routes->physical() == 2);
+    old.Ack(false);
+    assert(routes->physical() == 1 && replacement.sent.size() == 1 && held->available());
+    replacement.Ack();
+    assert(routes->physical() == 0);
+    assert(routes->Remove(22, 1, {"held"}, 0, [](bool ok, const auto&) { assert(ok); }));
+    replacement.Ack();
+    assert(routes->physical() == 0 && !held->available());
+    held.reset();
     assert(routes->Install(21, 1, Route::Create("clear-held", "**/*", 0), 0,
                            [&](bool ok, const auto&) {
                              assert(!ok);
@@ -173,12 +185,48 @@ int main() {
                            }));
     assert(routes->physical() == 1);
     routes->Clear();
-    assert(failed == 2 && routes->physical() == 1);
+    assert(failed == 1 && routes->physical() == 1);
     routes.reset();
     assert(Route::retained_count() > 0);
     replacement.Ack();
     assert(Route::retained_count() == 0);
   }
+  assert(Route::retained_count() == 0);
+  {
+    // One of two targets closes during an install, and again during a removal.
+    // Each finishes on the target that remains; nothing is rolled back.
+    now = 100;
+    Routes routes([&](const auto&, const auto&) { ++failures; }, [&] { return now; });
+    assert(routes.Seed(1));
+    Target staying, leaving, later;
+    assert(routes.Attach(1, "staying", staying.apply(), [](bool ok, const auto&) { assert(ok); }));
+    assert(routes.Attach(1, "leaving", leaving.apply(), [](bool ok, const auto&) { assert(ok); }));
+    int done = 0;
+    auto shared = Route::Create("shared", "**/*", 0);
+    assert(routes.Install(60, 1, shared, 200, [&](bool ok, const auto&) {
+      assert(ok);
+      ++done;
+    }));
+    routes.Detach("leaving");
+    assert(done == 0 && routes.pending() == 1);
+    staying.Ack();
+    assert(done == 1 && shared->available() && routes.pending() == 0);
+    assert(routes.Attach(1, "later", later.apply(), [](bool ok, const auto&) { assert(ok); }));
+    assert(later.sent.size() == 1);
+    later.Ack();
+    assert(routes.Remove(61, 1, {"shared"}, 200, [&](bool ok, const auto&) {
+      assert(ok);
+      ++done;
+    }));
+    routes.Detach("later");
+    assert(done == 1 && routes.pending() == 1);
+    staying.Ack();
+    assert(done == 2 && !shared->available() && routes.pending() == 0 && routes.physical() == 2);
+    leaving.Ack();
+    later.Ack();
+    assert(routes.physical() == 0);
+  }
+  assert(Route::retained_count() == 0);
   {
     now = 100;
     auto routes = std::make_unique<Routes>([&](const auto&, const auto&) { ++failures; },
@@ -283,5 +331,5 @@ int main() {
     routes.Clear();
   }
   assert(Route::retained_count() == 0 && Route::retained_bytes() == 0);
-  std::cout << "Native context routes: 9 shared-policy/physical-lifecycle groups passed\n";
+  std::cout << "Native context routes: 10 shared-policy/physical-lifecycle groups passed\n";
 }

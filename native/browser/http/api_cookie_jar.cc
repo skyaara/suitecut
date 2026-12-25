@@ -254,10 +254,12 @@ struct NativeAPICookieJar::Impl {
     std::erase_if(entries,
                   [now](const Entry& item) { return item.has_expiry && item.expires <= now; });
   }
+  static bool SecureOrigin(const Address& url) {
+    return url.scheme == "https" || Loopback(url.host);
+  }
   bool Match(const Entry& entry, const Address& url, bool selection = false) const {
     return DomainMatches(url.host, entry.scope, selection ? false : entry.host_only) &&
-           PathMatches(url.path, entry.path) &&
-           (!entry.secure || url.scheme == "https" || Loopback(url.host));
+           PathMatches(url.path, entry.path) && (!entry.secure || SecureOrigin(url));
   }
   bool Apply(std::pmr::list<Entry>& target, Entry& entry, double now, uint64_t& identity,
              std::string& error) {
@@ -283,6 +285,16 @@ struct NativeAPICookieJar::Impl {
     target.emplace_back(&resource);
     target.back().Swap(entry);
     return true;
+  }
+  // RFC 6265bis "leave secure cookies alone": a cookie that did not arrive
+  // securely may not replace, delete or sit in front of a Secure one.
+  bool ShadowsSecure(const std::pmr::list<Entry>& stored, const Entry& entry) const {
+    return std::any_of(stored.begin(), stored.end(), [&](const Entry& old) {
+      return old.secure && !old.has_partition && old.name == entry.name &&
+             (DomainMatches(old.scope, entry.scope, false) ||
+              DomainMatches(entry.scope, old.scope, false)) &&
+             PathMatches(entry.path, old.path);
+    });
   }
   std::pmr::list<Entry> Clone() {
     std::pmr::list<Entry> result(&resource);
@@ -378,10 +390,10 @@ struct NativeAPICookieJar::Impl {
     if (IP(url.host) && scope != url.host) return false;
     if (!psl_is_cookie_domain_acceptable(psl_builtin(), url.host.c_str(), scope.c_str()))
       return false;
-    if (parsed->name.starts_with("__Secure-") && (url.scheme != "https" && !Loopback(url.host)))
-      return false;
-    if (parsed->name.starts_with("__Host-") && (url.scheme != "https" && !Loopback(url.host)))
-      return false;
+    // Only a response that arrived securely may set a Secure cookie. That
+    // covers the __Secure- and __Host- prefixes, which the parser accepts only
+    // with Secure.
+    if (parsed->secure && !SecureOrigin(url)) return false;
     item.name = parsed->name;
     item.value = parsed->value;
     item.domain = host_only ? scope : "." + scope;
@@ -482,6 +494,9 @@ bool NativeAPICookieJar::Receive(const std::string& url, std::span<const std::st
     for (const auto& raw : headers) {
       Impl::Entry entry(&impl_->resource);
       if (!impl_->ResponseEntry(raw, address, clock.wall, entry)) continue;
+      if (!Impl::SecureOrigin(address) &&
+          impl_->ShadowsSecure(next ? *next : impl_->entries, entry))
+        continue;
       if (!next) next.emplace(impl_->Clone());
       if (!impl_->Apply(*next, entry, clock.wall, identity, error)) return false;
     }

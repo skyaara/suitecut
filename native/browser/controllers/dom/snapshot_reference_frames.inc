@@ -351,6 +351,13 @@ void ReferenceFramesCapture(const std::shared_ptr<SnapshotReferenceFrameBatch>& 
     Complete(batch->owner, false, "Native aggregate snapshot frame cycle");
     return;
   }
+  // This step can run again after a wait, and the parent's references may have
+  // been retired in between.
+  const auto group = SnapshotReferences().GroupFor(parent->ticket);
+  if (!group || node_index >= group->references.size()) {
+    Complete(batch->owner, false, "Native aggregate snapshot parent group unavailable");
+    return;
+  }
   auto work = std::make_shared<SnapshotReferenceCapture>();
   work->owner = batch->owner;
   work->generation = batch->generation;
@@ -361,9 +368,7 @@ void ReferenceFramesCapture(const std::shared_ptr<SnapshotReferenceFrameBatch>& 
   work->depth = root->depth;
   const size_t index = batch->frames.size();
   ReferenceFramesAttach(batch, work, index);
-  batch->frames.push_back(
-      {work, "", parent_index,
-       SnapshotReferences().GroupFor(parent->ticket)->references.at(node_index)});
+  batch->frames.push_back({work, "", parent_index, group->references[node_index]});
   batch->active = index;
   const std::weak_ptr<SnapshotReferenceFrameBatch> weak = batch;
   work->installed_done = [this, weak, index] {

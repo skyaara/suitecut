@@ -623,8 +623,13 @@ bool LayerWindow::SendWheel(const Wheel& wheel) {
   if (wheel.phase == "mayBegin" || wheel.phase == "began" || wheel.phase == "ended" ||
       wheel.phase == "cancelled" || wheel.momentum == "began" || wheel.momentum == "ended")
     rest_x = rest_y = 0;
+  // The event carries 32-bit deltas, and converting a larger or non-finite
+  // double to one is undefined.
+  const auto bounded = [](double value) {
+    return std::isfinite(value) ? std::clamp(value, -2147483648.0, 2147483647.0) : 0.0;
+  };
   // CG's deltas are positive up and left; the DOM's down and right.
-  const double x = -wheel.delta_x + rest_x, y = -wheel.delta_y + rest_y;
+  const double x = bounded(-wheel.delta_x + rest_x), y = bounded(-wheel.delta_y + rest_y);
   const double whole_x = std::trunc(x), whole_y = std::trunc(y);
   rest_x = x - whole_x;
   rest_y = y - whole_y;

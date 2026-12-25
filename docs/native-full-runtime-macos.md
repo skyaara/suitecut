@@ -167,7 +167,7 @@ app layout with the real C++ browser workflow.
 
 ```sh
 python3 scripts/verify-native-runtime-macos.py \
-  --archive build/macos-runtime-artifact/SuiteCutRuntime-0.1.0-macos-arm64.tar.gz \
+  --archive build/macos-runtime-artifact/SuiteCutRuntime-VERSION-macos-arm64.tar.gz \
   --client-build build/macos-client-static --output build/macos-runtime-proof
 
 python3 scripts/verify-native-macos-recording.py \

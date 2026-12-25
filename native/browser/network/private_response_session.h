@@ -99,7 +99,7 @@ class NativePrivateResponseSession {
                                  return;
                                }
                                enabled_ = true;
-                               auto ready = std::move(ready_);
+                               auto ready = std::exchange(ready_, nullptr);
                                if (ready) ready(true, "");
                              }))
                     Detach("Private body Network enable could not be sent");
@@ -224,7 +224,7 @@ class NativePrivateResponseSession {
     global_waiting_ -= waiting_.size();
     auto calls = std::move(pending_);
     auto waits = std::move(waiting_);
-    auto ready = std::move(ready_);
+    auto ready = std::exchange(ready_, nullptr);
     if (ready) ready(false, error);
     for (auto& [id, call] : calls)
       if (call.reply)
@@ -438,7 +438,7 @@ class NativePrivateResponseSession {
       detaching_ = true;
       detach_error_ = error;
     }
-    auto ready = std::move(ready_);
+    auto ready = std::exchange(ready_, nullptr);
     const auto alive = alive_;
     const auto reason = detach_error_;
     if (session_.empty()) {

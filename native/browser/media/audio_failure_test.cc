@@ -58,7 +58,8 @@ struct Engine {
   }
 };
 struct Observation {
-  std::vector<std::string> errors;
+  // errors reads and closes the page, so it is UI work; packets is safe anywhere.
+  std::vector<std::string> errors, packets;
   int destroyed = 0;
 };
 class Source : public CefBaseRefCounted {
@@ -67,7 +68,12 @@ class Source : public CefBaseRefCounted {
       : observation_(std::move(observation)) {}
   ~Source() override { ++observation_->destroyed; }
   void OnAudioStreamError(CefRefPtr<CefBrowser>, const CefString&);
-  void Error(const char* message) { observation_->errors.emplace_back(message); }
+  void AudioFailed(std::string message);
+  void Error(const char* message) {
+    assert(on_ui);
+    observation_->errors.emplace_back(message);
+  }
+  void ErrorPacket(const char* message) { observation_->packets.emplace_back(message); }
   CefRefPtr<Source> AdoptedTab(const CefRefPtr<CefBrowser>&) { return nullptr; }
   std::atomic<bool> audio_valid_{true};
   std::atomic<bool> stopped_{false};
@@ -144,13 +150,14 @@ int main() {
   Drain();
   assert(retired->errors.empty());
 
-  // Rejected dispatch is a visible failure, not a lost asynchronous error.
+  // Rejected dispatch is a visible failure, not a lost asynchronous error. It
+  // is reported as a packet alone: the capture thread may not close the page.
   accept_post = false;
   auto rejected = std::make_shared<Observation>();
   source = new Source(rejected);
   source->OnAudioStreamError(nullptr, "capture failed");
-  assert(rejected->errors.size() == 1 && scheduled.empty());
-  assert(rejected->errors[0] ==
+  assert(rejected->errors.empty() && rejected->packets.size() == 1 && scheduled.empty());
+  assert(rejected->packets[0] ==
          "Native audio capture failed: capture failed (UI dispatch rejected)");
 
   // A stopping source's rejected dispatch is teardown, not a capture failure.
@@ -158,7 +165,8 @@ int main() {
   source = new Source(stopping);
   source->stopped_ = true;
   source->OnAudioStreamError(nullptr, "stream ended during shutdown");
-  assert(stopping->errors.empty() && !source->audio_valid_ && scheduled.empty());
+  assert(stopping->errors.empty() && stopping->packets.empty() && !source->audio_valid_ &&
+         scheduled.empty());
 
   // The same teardown error on the UI thread, or dispatched there, is also ignored.
   accept_post = true;
@@ -171,4 +179,13 @@ int main() {
   source->OnAudioStreamError(nullptr, "stream ended off UI during shutdown");
   Drain();
   assert(stopping_ui->errors.empty());
+
+  // A stream that starts in a format capture cannot take fails the same way,
+  // from the capture thread that reports it.
+  auto format = std::make_shared<Observation>();
+  source = new Source(format);
+  source->AudioFailed("Unsupported native audio format");
+  assert(format->errors.empty() && format->packets.empty());
+  Drain();
+  assert(format->errors.size() == 1 && format->errors[0] == "Unsupported native audio format");
 }

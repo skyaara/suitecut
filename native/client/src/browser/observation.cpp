@@ -1080,10 +1080,14 @@ constexpr const char* kNameForm =
 struct Term {
   std::string role, name, ref;
 };
-// A reading of a control's name: the control, and the places it is in.
-struct Reading {
-  Term control;
-  std::vector<Term> places;
+// A control's name as it was written. Words without quotes can be read two ways, and so can each
+// place after them, so the readings of a name with places are every choice of one way per place:
+// twice as many with each place. They are tried against the page as it is matched and never
+// written out.
+struct Named {
+  std::vector<Term> whole;                // All of it as one control with no place, tried first.
+  std::vector<Term> controls;             // The control before the first place.
+  std::vector<std::vector<Term>> places;  // The ways to read each place, in the order written.
 };
 bool short_ref(std::string_view word) {
   return word.size() > 1 && word[0] == 'e' &&
@@ -1125,7 +1129,7 @@ std::vector<Term> bare(std::string_view words, bool place) {
                    {}});
   return out;
 }
-std::vector<Reading> readings(std::string_view given) {
+Named readings(std::string_view given) {
   auto rest = trimmed(given);
   // A role is a word before the opening quote; anything else before it is part of a bare name.
   const auto quoted = [](std::string_view words) {
@@ -1147,41 +1151,29 @@ std::vector<Reading> readings(std::string_view given) {
     if (trimmed(term.name).empty()) throw std::invalid_argument(kNameForm);
     return term;
   };
-  // `all` ends up holding every reading; those in `out` take the places that follow.
-  std::vector<Reading> all, out;
+  Named out;
   if (quoted(rest)) {
-    out.push_back({take(), {}});
+    out.controls.push_back(take());
   } else {
     // "Open in EX-2": a name can hold the word itself, so the reading without a place goes first.
-    for (auto& term : bare(rest, false)) all.push_back({std::move(term), {}});
+    out.whole = bare(rest, false);
     const auto in = rest.find(" in ");
-    if (in == std::string_view::npos) return all;
-    for (auto& term : bare(rest.substr(0, in), false)) out.push_back({std::move(term), {}});
+    if (in == std::string_view::npos) return out;
+    out.controls = bare(rest.substr(0, in), false);
     rest = rest.substr(in + 1);
   }
-  std::vector<std::vector<Term>> places;
   while (!rest.empty()) {
     if (!rest.starts_with("in ")) throw std::invalid_argument(kNameForm);
     rest = trimmed(rest.substr(3));
     if (quoted(rest)) {
-      places.push_back({take()});
+      out.places.push_back({take()});
     } else {
       const auto next = rest.find(" in ");
-      places.push_back(bare(rest.substr(0, next), true));
+      out.places.push_back(bare(rest.substr(0, next), true));
       rest = next == std::string_view::npos ? std::string_view{} : rest.substr(next + 1);
     }
   }
-  for (const auto& ways : places) {
-    std::vector<Reading> grown;
-    for (const auto& reading : out)
-      for (const auto& way : ways) {
-        grown.push_back(reading);
-        grown.back().places.push_back(way);
-      }
-    out = std::move(grown);
-  }
-  all.insert(all.end(), out.begin(), out.end());
-  return all;
+  return out;
 }
 // How well a text answers a wanted one: 0 the same, 1 as whole words of it, 2 as a part, 3 not.
 int likeness(std::string_view said, std::string_view wanted) {
@@ -1429,7 +1421,7 @@ void check_control_name(std::string_view name) { (void)readings(name); }
 NamedControls controls_named(const Json& forest, std::string_view given,
                              const std::function<bool(const Json&)>& fits) {
   if (!forest.is_array()) throw std::invalid_argument("Observation must be an array forest");
-  const auto ways = readings(given);
+  const auto name = readings(given);
   const auto parts = parts_of(forest);
   NamedControls out;
   // `plain`: elements that are no controls, as a card that can be dragged or a cell to read.
@@ -1442,28 +1434,52 @@ NamedControls controls_named(const Json& forest, std::string_view given,
     const auto close = likeness(part.said, wanted);
     return plain && close && says(parts, at, wanted) ? 0 : close;
   };
-  // The elements a reading leaves once its places are taken into account.
-  const auto left = [&](const Reading& way, bool plain) {
+  // The elements a control's term can mean, before any place.
+  const auto named = [&](const Term& control, bool plain) {
     std::vector<std::size_t> candidates;
     for (std::size_t at = 0; at < parts.size(); ++at)
-      if (closeness(way.control, at, plain) < 3 && (!fits || fits(*parts[at].node)))
+      if (closeness(control, at, plain) < 3 && (!fits || fits(*parts[at].node)))
         candidates.push_back(at);
-    for (const auto& place : way.places) {
-      if (candidates.empty()) break;
-      std::set<std::size_t> inside;
-      for (const auto& spans : spans_of(parts, place))
-        for (const auto& [begin, end] : spans) {
-          bool any = false;
-          for (const auto at : candidates)
-            if (at >= begin && at < end) {
-              inside.insert(at);
-              any = true;
-            }
-          if (any) break;
-        }
-      candidates.assign(inside.begin(), inside.end());
-    }
     return candidates;
+  };
+  // What each way of reading each place spans on the page, found once.
+  std::vector<std::vector<std::vector<std::vector<Span>>>> spans;
+  for (const auto& ways : name.places) {
+    spans.emplace_back();
+    for (const auto& way : ways) spans.back().push_back(spans_of(parts, way));
+  }
+  const auto within = [](const std::vector<std::size_t>& candidates,
+                         const std::vector<std::vector<Span>>& place) {
+    std::set<std::size_t> inside;
+    for (const auto& tried : place)
+      for (const auto& [begin, end] : tried) {
+        bool any = false;
+        for (const auto at : candidates)
+          if (at >= begin && at < end) {
+            inside.insert(at);
+            any = true;
+          }
+        if (any) break;
+      }
+    return std::vector<std::size_t>(inside.begin(), inside.end());
+  };
+  // The elements each reading of a control and the places leaves, in the order of the readings
+  // (the first place's ways vary slowest). What a reading leaves depends only on what the places
+  // before left it, so readings that have come to the same elements go on as one, and one that
+  // has none left is dropped: the work follows what is on the page, not the count of readings.
+  const auto left = [&](const Term& control, bool plain) {
+    std::vector<std::vector<std::size_t>> level{named(control, plain)};
+    for (const auto& place : spans) {
+      std::vector<std::vector<std::size_t>> next;
+      std::set<std::vector<std::size_t>> seen;
+      for (const auto& candidates : level)
+        for (const auto& way : place) {
+          auto inside = within(candidates, way);
+          if (!inside.empty() && seen.insert(inside).second) next.push_back(std::move(inside));
+        }
+      level = std::move(next);
+    }
+    return level;
   };
   // Of a wrapper and what it wraps (a label and its checkbox), the inner one: it is one thing.
   const auto inner = [&](std::vector<std::size_t> matches) {
@@ -1473,38 +1489,48 @@ NamedControls controls_named(const Json& forest, std::string_view given,
         out.push_back(matches[i]);
     return out;
   };
-  const auto matching = [&](const Reading& way, const std::vector<std::size_t>& candidates,
+  const auto matching = [&](const Term& control, const std::vector<std::size_t>& candidates,
                             int close, bool plain) {
     std::vector<std::size_t> out;
     for (const auto at : candidates)
-      if (closeness(way.control, at, plain) == close) out.push_back(at);
+      if (closeness(control, at, plain) == close) out.push_back(at);
     return inner(std::move(out));
   };
-  std::vector<std::vector<std::size_t>> chosen;
-  for (const auto& way : ways) chosen.push_back(left(way, false));
+  // Each reading's control and the elements it leaves, in the order the readings are tried.
+  const auto chosen = [&](bool plain) {
+    std::vector<std::pair<const Term*, std::vector<std::size_t>>> out;
+    for (const auto& control : name.whole) out.emplace_back(&control, named(control, plain));
+    for (const auto& control : name.controls)
+      for (auto& candidates : left(control, plain))
+        out.emplace_back(&control, std::move(candidates));
+    return out;
+  };
+  const auto ways = chosen(false);
   // The whole name before whole words of it, and those before a part of a word.
   for (int close = 0; close < 3; ++close)
-    for (std::size_t way = 0; way < ways.size(); ++way) {
-      for (const auto at : matching(ways[way], chosen[way], close, false))
+    for (const auto& [control, candidates] : ways) {
+      for (const auto at : matching(*control, candidates, close, false))
         out.found.push_back(describe(parts, at));
       if (!out.found.empty()) {
         out.exact = close == 0;
         return out;
       }
     }
+  const auto called = [&](std::size_t at, int close) {
+    for (const auto* controls : {&name.whole, &name.controls})
+      for (const auto& control : *controls)
+        if (!control.name.empty() && closeness({{}, control.name, {}}, at, false) == close)
+          return true;
+    return false;
+  };
   for (int close = 0; close < 3 && out.elsewhere.empty(); ++close)
     for (std::size_t at = 0; at < parts.size(); ++at)
-      for (const auto& way : ways)
-        if (!way.control.name.empty() &&
-            closeness({{}, way.control.name, {}}, at, false) == close) {
-          out.elsewhere.push_back(describe(parts, at));
-          break;
-        }
+      if (called(at, close)) out.elsewhere.push_back(describe(parts, at));
   if (!out.elsewhere.empty()) return out;
   // No control is called that: what only says it, by the whole of its text.
-  for (const auto& way : ways) {
-    if (way.control.name.empty()) continue;
-    for (const auto at : matching(way, left(way, true), 0, true))
+  for (const auto& [control, candidates] : chosen(true)) {
+    if (control->name.empty()) continue;
+    for (const auto at : matching(*control, candidates, 0, true))
       out.found.push_back(describe(parts, at));
     if (out.found.empty()) continue;
     out.exact = out.plain = true;

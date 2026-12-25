@@ -88,7 +88,9 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   }
   // A child iframe failing mid-snapshot leaves that iframe empty.
   if (!ok && ReferenceFramesChildFailed(id)) return;
-  engine_.websocket_routes().Cancel(id);
+  // Every page and context shares the routes, keyed by command id. A cancel
+  // that names another page's command must not end that page's registration.
+  if (operations_.Contains(id)) engine_.websocket_routes().Cancel(id);
   const auto handler_owner = operations_.Get(id);
   const suitecut::NativeWorkOriginFrame handler_origin(engine_.LocatorHandlerCommandOrigin(
       id, page_id_, handler_owner ? handler_owner->generation : 0));

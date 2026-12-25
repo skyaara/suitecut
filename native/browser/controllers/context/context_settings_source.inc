@@ -13,7 +13,6 @@ bool settings_bootstrap_ = false, settings_empty_seen_ = false, settings_started
 std::atomic_bool context_auth_open_{true};
 std::unique_ptr<suitecut::NativeNetworkFatalTeardown> network_fatal_;
 bool authentication_ready_ = false;
-CefRefPtr<CefRequest> settings_initial_request_;
 std::weak_ptr<suitecut::NativeCreationWatchdog> initial_empty_watchdog_, settings_watchdog_;
 void CancelSettingsWatchdog(std::weak_ptr<suitecut::NativeCreationWatchdog>& handle) {
   if (!CefCurrentlyOn(TID_UI))

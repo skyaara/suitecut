@@ -29,6 +29,7 @@ no second version of the engine's logic to keep in step with the first.
 | Its environment | Written in TLA+                  | A small Chromium in C++                                      |
 | The rules       | Invariants and temporal formulas | Checks after every step, and at the end when nothing is left |
 | The search      | TLC, breadth first               | Breadth first, then random walks where that is too large     |
+| Large sizes     | Simulation mode, chosen evenly   | Walks that each lean their own way, and remember new ground  |
 | Is it real?     | Up to the author                 | Compared with recordings of real pages                       |
 
 The price is that nothing here is a proof for any size, which TLA+ has a prover for.
@@ -60,8 +61,32 @@ nothing. Four things stand against that, and the first three run in CTest:
    runs the checker. A bug that is missed is a hole in the rules or the model, and has
    twice hidden a real one. CTest only checks that each bug can still be planted.
 
-When a rule breaks, the checker prints the steps that lead there. For requests it
-first takes out the steps that do not matter:
+## How the random walks choose
+
+Where a size is too large to try every order, the checkers walk through it at random.
+A walk that picks evenly among what can happen next is much like every other walk:
+each queue is drained at about the same rate, so a report that has to wait behind
+forty others almost never does. Most walks here are made to differ instead:
+
+- **Each walk leans its own way.** Before it starts, every source of reports draws a
+  weight, and so do the moves that can come at any moment. One process is heard
+  readily, another late, and one with weight nought only when nothing else can happen.
+  Some walks draw their weights again part of the way through.
+- **For requests, each walk leaves things out.** Any part of a scene that is optional,
+  such as a route, a login, a crash or a second hop, is left out of a walk one time in
+  three. What two features do to each other shows more often when a third is not in
+  the way.
+- **For requests, walks go on from new ground.** A walk that reaches a state no walk
+  has been in is kept, and one walk in three starts from where a kept one stopped.
+- **One walk in four still chooses evenly**, so nothing the old walks found is lost.
+
+A failure names its walk and seed, and running with the same seed walks the same way.
+The iframe checker was given walks with this change. The first run found that the
+class forgot the contexts of a frame that sits inside another process's frame when
+that process's session closed, which none of the sizes searched in full reaches.
+
+When a rule breaks, the checker prints the steps that lead there. Both take out the
+steps that do not matter first:
 
 ```text
 1 x request 1.0 is over and the host is never told
@@ -97,8 +122,13 @@ show, so do it **before** a fix is committed, with several seeds:
 suitecut-frame-ownership-test explore 2 6 any
 suitecut-frame-ownership-test explore 2 1 behind progress
 
+# Iframes: walk where every order is too many. Each seed is a thread.
+suitecut-frame-ownership-test explore 2 3 behind any walk 20000 seeds 8
+suitecut-frame-ownership-test explore 3 2 behind any walk seconds 300 seeds 8
+
 # Requests: more states a scene, more random walks, or one scene alone.
 suitecut-network-order-test explore --limit 25000 --walks 40000 --seed 7
+suitecut-network-order-test explore --walks 40000 --seeds 8 --seconds 60
 suitecut-network-order-test explore --only "a routed post"
 
 # Requests: are the rules still sharp?
@@ -108,7 +138,10 @@ python3 model-checking/network/plant_bugs.py --build ENGINE_BUILD
 For iframes, `any` allows orders Chromium was not seen to send, `beside` puts two
 frames side by side, `check` makes sure that situations taken to be the same are, and
 `progress` shows how far it is. A run that never ends means that the class remembers
-more and more.
+more and more. `walk` takes a number of walks, `seed N` or `seeds N`, `seconds N` to
+stop by the clock, and `even` to choose evenly as a comparison. For requests,
+`--seeds` walks again with further seeds, `--seconds` gives each scene's walks that
+long, and `--even` and `--walker` turn the ways of choosing off to measure them.
 
 ## Record real pages again
 
@@ -146,7 +179,8 @@ checkers here have, in the order that worked:
 ## What it does not show
 
 - **Sizes.** Small scenes are searched completely, and the specs say which. The larger
-  ones are searched up to a limit and then walked at random.
+  ones are searched up to a limit and then walked at random. A walk finds what it
+  happens upon: no failure in a million walks is not every order.
 - **What the model leaves out.** It knows what the recordings and Chromium's source
   showed us. Something Chromium has never done there is not in it.
 - **The rest of the engine.** The requests that shared and service workers make

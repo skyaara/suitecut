@@ -115,6 +115,8 @@ void StreamingCommand(int id, uint64_t generation, Dict message) {
           message->GetType("audioCodec") != VTYPE_STRING ||
           message->GetType("container") != VTYPE_STRING ||
           message->GetType("bitrateKbps") != VTYPE_INT ||
+          (message->HasKey("captureLatencyMs") &&
+           message->GetType("captureLatencyMs") != VTYPE_INT) ||
           (message->HasKey("maxWriteLagMs") && message->GetType("maxWriteLagMs") != VTYPE_INT) ||
           (message->HasKey("tcpSendBufferBytes") &&
            message->GetType("tcpSendBufferBytes") != VTYPE_INT)) {

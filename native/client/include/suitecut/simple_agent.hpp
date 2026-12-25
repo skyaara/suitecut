@@ -2,6 +2,7 @@
 #pragma once
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -103,6 +104,12 @@ class SimpleAgent {
   // was given its outline. A page only ever shown after an action may have been read by nobody: a
   // host's own open, or a session another agent began.
   bool looked() const { return reader_.looked; }
+  // Who answers a sequence's tabs step. Unset, it is the driver's pages tool. A host that keeps
+  // that tool from its agents sets this, so a step can do no more with tabs than the host lets a
+  // call do. It is given the step as the pages tool would get it, once to check it before
+  // anything is sent (check_only, the answer is dropped) and once to carry it out.
+  using Tabs = std::function<Json(const Json& request, bool check_only)>;
+  void set_tabs(Tabs tabs) { tabs_ = std::move(tabs); }
 
  private:
   using Deadline = std::chrono::steady_clock::time_point;
@@ -143,7 +150,6 @@ class SimpleAgent {
   void arm(Deadline deadline);
   void settle(bool link, Deadline deadline, Json& result);
   void quiet(bool link, Deadline deadline, bool again = false);
-  // The arguments that observe the same part of the page as the last observation did.
   // How many elements a scope's selector matches now.
   int matches(const Json& scope, Deadline deadline);
   // The part of the page last looked at, or all of it once that part is gone: a dialog that
@@ -152,6 +158,7 @@ class SimpleAgent {
   Json observed_scope(Deadline deadline);
   Json present(Json result, const Json& arguments);
   AgentDriver& driver_;
+  Tabs tabs_;
   std::uint64_t next_alias_ = 1;
   // What is known of one page's elements.
   struct Refs {

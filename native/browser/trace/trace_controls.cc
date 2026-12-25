@@ -42,6 +42,32 @@ std::string TraceFileError(const std::error_code& code) {
   return (name ? std::string(name) : std::string(code.category().name())) + " (" + code.message() +
          ", code " + std::to_string(code.value()) + ")";
 }
+// Resolves a requested artifact path. Its directory must exist and take a new
+// file; a stop checks this before it gives up the recording to be saved there.
+bool TraceArtifactPath(const std::string& requested, std::string& path, std::string& error) {
+  std::error_code code;
+  const auto absolute = std::filesystem::absolute(requested, code);
+  const auto parent =
+      code ? std::filesystem::path{} : std::filesystem::canonical(absolute.parent_path(), code);
+  if (code) {
+    error = "Native trace artifact directory resolution failed: " + TraceFileError(code);
+    return false;
+  }
+  if (absolute.filename().empty()) {
+    error = "Invalid native trace artifact filename";
+    return false;
+  }
+  if (!std::filesystem::is_directory(parent, code) && !code)
+    code = std::make_error_code(std::errc::not_a_directory);
+  if (!code && access(parent.c_str(), W_OK | X_OK) != 0)
+    code = std::error_code(errno, std::generic_category());
+  if (code) {
+    error = "Could not create native trace artifact: " + TraceFileError(code);
+    return false;
+  }
+  path = (parent / absolute.filename()).string();
+  return true;
+}
 class TraceTask : public CefTask {
  public:
   explicit TraceTask(std::function<void()> fn) : fn_(std::move(fn)) {}
@@ -490,6 +516,20 @@ void TraceControls::Handle(int owner, int context, Dict config, double deadline,
     reply(false, nullptr, "Native trace stop is already pending for this owner");
     return;
   }
+  // A destination that cannot take the file fails the stop while the trace
+  // still exists, so the caller can stop again and keep it. A stop that waits
+  // for capture checks when it resumes: a live writer may yet make the directory.
+  if (!capture_pending && !path.empty() && action != "discard" && action != "discardChunk") {
+    std::string resolved;
+    if (!TraceArtifactPath(path, resolved, error)) {
+      reply(false, nullptr, error);
+      return;
+    }
+    if (pending_.contains(owner) || paths_.contains(resolved)) {
+      reply(false, nullptr, "Native trace artifact writer identity collision or exhaustion");
+      return;
+    }
+  }
   const auto ending = journal_.SessionLease(context);
   if (ending.context && hooks_.seal_session) hooks_.seal_session(ending);
   if (capture_pending) {
@@ -545,19 +585,11 @@ void TraceControls::Save(int owner, int context, double deadline, TraceArchive a
   std::string path, raw_directory;
   std::vector<std::string> paths;
   if (!requested.empty()) {
-    const auto absolute = std::filesystem::absolute(requested, code);
-    const auto parent =
-        code ? std::filesystem::path{} : std::filesystem::canonical(absolute.parent_path(), code);
-    if (code) {
-      reply(false, nullptr,
-            "Native trace artifact directory resolution failed: " + TraceFileError(code));
+    std::string error;
+    if (!TraceArtifactPath(requested, path, error)) {
+      reply(false, nullptr, error);
       return;
     }
-    if (absolute.filename().empty()) {
-      reply(false, nullptr, "Invalid native trace artifact filename");
-      return;
-    }
-    path = (parent / absolute.filename()).string();
     paths.push_back(path);
   }
   if (!raw_name.empty()) {

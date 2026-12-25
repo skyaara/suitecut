@@ -288,7 +288,8 @@ void NativeTraceSessionDetached(const std::string& session) {
 void NativeTracePhysicalRelease(NativeTraceProtocolCall& work) {
   engine_.TraceRelease(work.dom);
   if (work.release) {
-    auto release = std::move(work.release);
+    // Emptied for certain: a second release of the same call must find nothing.
+    auto release = std::exchange(work.release, nullptr);
     release();
   }
 }

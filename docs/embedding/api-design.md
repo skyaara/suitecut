@@ -654,8 +654,10 @@ protocol reports neither.
   `{view, engine:{pid}, scale, fps, format}`. `view.resize` returns
   `{width, height, scale}`.
 - **Input.** Modifiers are the keys the host holds down with `input.key`,
-  as the engine already tracks them. No `modifiers` field. A pointer press
-  or wheel with `x` and `y` moves there first.
+  as the engine already tracks them, unless an `input.pointer` or
+  `input.wheel` names them in `modifiers` (capability `input.modifiers`).
+  `input.key` has no `modifiers` field. A pointer press or wheel with `x` and
+  `y` moves there first.
 - **Events.** A `tab.changed` carries the tab as it is when read, with its
   title read then. Several changes to one tab in one reply arrive as one.
   Cursors start at 1, and 0 always means a first read.
@@ -749,8 +751,8 @@ and `embed_apple.cpp` holds the frame receiver and the signature check.
   `RESYNC` 3 and `ENGINE_EXITED` 4, then the host events, prompts,
   `VIEW_MENU` 11 and `VIEW_FIND` 12. Types the library does not know come as
   `OTHER`, with their JSON.
-- **Not in `embed.h`:** `sc_view_set_focus`, `view.visible`, `view.scale`,
-  `input.batch` and the C++ classes.
+- **Not in `embed.h`:** `sc_view_set_focus`, `view.visible`, `view.scale`
+  and `input.batch`.
 - **Connections.**
   - Requests use a pool: a call takes an idle connection or opens one, so
     calls from several threads do not wait for each other.
@@ -840,8 +842,9 @@ still 1, and `embed.h` only gained names.
   - An agent connection may also list `prompts`, to answer dialogs on the
     tabs it drives.
 - **3. Popups.** A popup's `Tab` now carries `opener`, on protocol 1 only,
-  and its `tab.changed` is the new-window event. The window's disposition
-  and features are not reported (see "Open items").
+  and its `tab.changed` is the new-window event. With the capability
+  `tab.popup` the `Tab` also carries `popup`: the window's `disposition`,
+  `userGesture`, and the `x`, `y`, `width` and `height` the page gave.
 - **4. Cursor.** `OnCursorChange` becomes `view.cursor {view, cursor}` with
   a CSS cursor name. `custom` adds the hotspot and size but not the image
   yet. Under the switch the engine returns true, so CEF does not set a
@@ -1057,10 +1060,10 @@ history do not change.
 {"v":1,"id":1,"ok":true,"result":{
   "protocol":1,
   "service":{"name":"suitecut-session","version":"0.2.0"},
-  "runtime":{"version":"0.2.0","cef":"156.0.30+g6028375+chromium-156.0.8078.96","chromium":"156.0.8078.96"},
-  "session":"example", "owner":"chat-42", "role":"host", "tools":["core","debug"],
-  "engine":{"pid":5123,"pidVersion":88812},
-  "capabilities":["tabs","views","view.sink.mach-bootstrap","view.sink.library","input.pointer","input.key","input.text","events","agent.call","grants","tabs.share"]}}
+  "runtime":{"cef":"156.0.30+g6028375+chromium-156.0.8078.96"},
+  "session":"example", "owner":"chat-42", "profile":"default", "role":"host", "tools":["core","debug"],
+  "engine":{"pid":5123},
+  "capabilities":["tabs","views","view.sink.mach-bootstrap","input.pointer","input.key","input.text","events","agent.call","grants","tabs.share"]}}
 ```
 
 - The owner and role are bound to the connection; requests do not repeat
@@ -1189,7 +1192,6 @@ it trusts with them. Page data that looks like a path (an IndexedDB
 | `view.resize` | host | `view`, `width`, `height` (CSS px), `scale?`; a remote-layer view: `screenRect` | `{pixelWidth, pixelHeight}`; remote layer: `{width, height, scale}` |
 | `view.place` | host | `view`, `screenRect` (remote layer) | `{width, height, scale}` |
 | `view.visible` | host | `view`, `visible` (remote layer) | `{visible}` |
-| `view.focus` | host | `view`, `focused` | `{}` |
 | `view.detach` | host | `view` | `{detached:true}` |
 | `view.screenshot` | any | `page`, `format:"png"`, `to:"inline"`\|`{"file":ABS}`; an agent's file is a new one in the files root, relative paths taken there | `{base64,…}` or `{path,width,height}` |
 | `input.pointer` | host | `view`, `action:move\|down\|up`, `x`, `y` (CSS px), `button`, `clickCount`, `modifiers` | `{}`; none when sent without `id` |
@@ -1199,7 +1201,7 @@ it trusts with them. Page data that looks like a path (an IndexedDB
 | `view.zoom` | host | `view`, `command?:in\|out\|reset` or `factor?` | `{factor}` |
 | `find.start`, `find.next`, `find.previous`, `find.stop` | host | `view`; start: `text`, `matchCase?`, `forward?`; stop: `clear?` | `{}`; results as `view.find` |
 | `menu.answer` | host | `view`, `menu`, `item?` | `{}` |
-| `input.key` | host | `view`, `action:down\|up`, `key`, `code?`, `modifiers`, `repeat?` | `{}`; none when sent without `id` |
+| `input.key` | host | `view`, `action:down\|up`, `key` | `{}`; none when sent without `id` |
 | `input.text` | host | `view`, `text` | `{}`; none when sent without `id` |
 | `input.ime.set` | host | `view`, `text`, `selection:[start,end]`, `replacement?:[start,end]` | `{}` |
 | `input.ime.commit` | host | `view`, `text`, `replacement?` | `{}` |
@@ -1210,9 +1212,9 @@ it trusts with them. Page data that looks like a path (an IndexedDB
 | `events.next` | any | `cursor`, `timeoutMs` (0 to 25000) | `{events:[Event], cursor}` |
 | `prompt.answer` | host; agent per policy | `prompt`, the answer fields | `{answered:true}` |
 
-`Tab` is `{page, url, title, control, profile, generation}`. With the
-capabilities `tab.loading` and `tab.history` it adds
-`loading, canGoBack, canGoForward`, and with `tab.favicon`, `favicon`.
+`Tab` is `{page, url, title, control, profile, generation}`. With host events
+(capability `tab.loading`) it adds `loading, canGoBack, canGoForward`. It has
+no `favicon`: the engine reports none.
 
 **Crashed tabs and failed loads** (2026-12-08). With host events, `hello`
 lists `crash`, and `loadError` when the engine reports failed loads. A `Tab`
@@ -1305,7 +1307,7 @@ been added. Imports run one at a time.
 
 - It takes the tab: a pointer press, a key down, text, IME set or commit,
   any edit except `copy`, a navigation, a `take`.
-- It does not: a pointer move, a wheel, `view.focus`, `copy`.
+- It does not: a pointer move, a wheel, `copy`.
 
 **Events.**
 
@@ -1321,14 +1323,15 @@ been added. Imports run one at a time.
 | `tab.changed` | `tab` | no |
 | `tab.closed` | `page` | no |
 | `tab.loading` | `page`, `loading`, `canGoBack`, `canGoForward` | yes: `OnLoadingStateChange` |
-| `tab.title`, `tab.favicon` | `page`, `title` / `url` | yes: `OnTitleChange` is not reported; no favicon handler |
+| `tab.title` | `page`, `title` | yes: `OnTitleChange` |
+| `tab.favicon` | `page`, `url` | not emitted: the engine has no favicon handler |
 | `view.cursor` | `view`, `cursor` (CSS cursor name or `custom` with a PNG) | yes: `OnCursorChange` |
 | `view.ime` | `view`, `range`, `caretBounds` (to place the candidate window) | yes |
 | `view.find` | `view`, `text`, `matches`, `active`, `final`, `rect` | yes: `OnFindResult` |
 | `view.menu` | `view`, `menu`, `state:opened\|closed`, `kind:context\|select`, `items`, `x`, `y`, … | yes: `RunContextMenu`, the select popup |
 | `input.failed` | `view`, `op`, `code?`, `message` | no |
 | `prompt.opened`, `prompt.closed` | `prompt` / `prompt`, `outcome` | yes, except dialogs |
-| `download.updated` | `page`, `id`, `url`, `state`, `receivedBytes`, `totalBytes`, `path?` | yes: reported from the download controller |
+| `download.updated` | `page`, `id`, `url`, `state`, `receivedBytes`, `totalBytes`, `path?` | not emitted: a download comes as a `download` prompt (`prompt.opened`, `prompt.closed`), with no progress events |
 | `resync` | – | no |
 | `engine.exited` | – | no |
 
@@ -1452,8 +1455,8 @@ the functions; "The embed header" above lists what it does and does not carry.
   connection.
 - A library sink owns one receiving thread per view. It queues frames and
   never calls the host.
-- The C++ API gets matching `suitecut::Session` and `suitecut::View` classes
-  over the same implementation.
+- There are no `suitecut::Session` or `suitecut::View` C++ classes; `embed.h`
+  is the only API over this implementation.
 
 **The plain-control path.** `sc_client_*` is unchanged. A program that wants
 plain control of a session's tab uses `sc_agent_call` with the driver's
@@ -1552,7 +1555,7 @@ suitecut-native-control --mcp --join example --session-dir /abs/run --owner chat
 
 `native/client/examples/embed-macos/` is part of the
 client project's examples on macOS and is not installed. It builds
-`suitecut-embed-sample`, an AppKit app in about 490 lines of Objective-C++,
+`suitecut-embed-sample`, an AppKit app in about 1,050 lines of Objective-C++,
 using only `embed.h`:
 
 - One window: a bar with back, forward, reload, an address field, a
@@ -1614,6 +1617,7 @@ Edit menu whose commands go to `sc_view_edit`.
 - A platform field for `tests/cef` cases, so macOS-only workflows such as
   `cef_embed_frames` can join `manifests/cpp.json`.
 - Whether `view.focus` is needed separately from input for caret and IME.
+  It is not built: the service refuses the op as unknown.
 - **A navigation's commit without host events.** Protocol 0's `tabs.navigate`
   still waits for the load's end, and a page that never finishes loading fails it
   with `navigation_failed` after 30 s.
@@ -1624,8 +1628,6 @@ Edit menu whose commands go to `sc_view_edit`.
   there. A headless macOS engine asks.
 - **Agent tools for an embedded session**: `embed.h` cannot give agents the
   `network` tools, so they cannot set `network.credentials` there.
-- **Popup disposition.** A popup's `tab.changed` carries `opener` but not whether
-  it asked for a tab, a window or a popup, nor its size.
 - **Custom cursors.** `view.cursor` says `custom` with the hotspot and size, but
   not the image.
 - **A popup's first dialog** can come before the session subscribes the popup's

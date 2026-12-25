@@ -11,7 +11,7 @@ are not source dependencies committed to Git.
 | Embedded CEF runtime      | CMake 3.21 or newer; C++20 toolchain; Ninja for the commands below; exact platform CEF SDK matching `native/browser/cef-build.json`; libyuv source pinned in the browser build guide; curl 7.88 or newer, OpenSSL 3 or newer, libpsl, ZLIB and Brotli development libraries |
 | macOS runtime             | Apple Silicon build uses the matching ARM64 CEF SDK, Apple Clang with Objective-C++, and Apple frameworks including Metal, IOSurface and VideoToolbox; Python 3 for signing                                                                                                 |
 | macOS embed kit           | The macOS runtime requirements, plus static curl, OpenSSL, libpsl and brotli built for macOS 14 by `scripts/build-embed-kit-deps-macos.py`; see [the embed kit](embedding/embed-kit-macos.md)                                                                    |
-| CEF regression suite      | Python 3.11 or newer, OpenSSL CLI, an actual CEF app, the ten built C++ workflows, FFmpeg and FFprobe                                                                                                                                                                      |
+| CEF regression suite      | Python 3.11 or newer, OpenSSL CLI, an actual CEF app, the sixteen built C++ workflows, FFmpeg and FFprobe                                                                                                                                                                      |
 
 The standalone SDK requires no CEF headers. Browser control requires
 a separately installed supported browser. Recording requires media tools; the
@@ -47,6 +47,18 @@ Mac. Keep compiler jobs and regression workers bounded; avoid concurrent heavy
 builds while measuring capture throughput. The optional
 `SUITECUT_BROWSER_PRECOMPILED_HEADERS=OFF` switch removes the build optimization.
 
+On Linux, build the engine with Clang (`-DCMAKE_C_COMPILER=clang
+-DCMAKE_CXX_COMPILER=clang++`; CI uses Clang 18). CEF's flags are written for
+Clang, and GCC 13 at `-O3` reports a false `-Wstringop-overread` that CEF's
+`-Werror` makes fatal. On Ubuntu 24.04 the `chrome-sandbox` file in the build
+directory must be owned by root and setuid before the engine runs, because
+the system's AppArmor policy leaves Chromium no other sandbox:
+
+```sh
+sudo chown root:root BUILD_DIR/chrome-sandbox
+sudo chmod 4755 BUILD_DIR/chrome-sandbox
+```
+
 ```sh
 python3 -m unittest discover -s tests/cef/unit -p 'test_*.py'
 python3 tests/cef --list
@@ -58,7 +70,7 @@ The [full execution guide](cef-regressions.md) lists the required C++ workflows,
 media tools, case selection, repetition and evidence contracts. Full runs retain
 JSON, HTML, JUnit and per-case logs under `.suitecut/cef-regressions/`. A missing
 dependency, timeout, nonzero shutdown, evidence mismatch or cleanup failure
-fails the run. The CEF suite remains local; CI builds the engine and runs its native checks
+fails the run. The CEF suite remains local, but for one case; CI builds the engine and runs its native checks
 (see [CI and releases](ci.md)).
 
 ## Platform and signing requirements

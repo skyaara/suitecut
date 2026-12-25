@@ -22,7 +22,8 @@ build directory for engine changes. Run the [full CEF suite](docs/cef-regression
 for runtime qualification. Report missing runtime evidence as blocked, not
 passing. Keep compiler jobs and browser workers bounded; on a 16 GB Mac use
 `--parallel 2` to `4` and one browser worker. CI builds and tests the client
-and engine on Linux and macOS for every pull request; see [CI and releases](docs/ci.md).
+and engine on Linux for every pull request, and on macOS as well after a merge; see
+[CI and releases](docs/ci.md).
 
 After a change to `page/frame_ownership.h` or `network/network_controls.h` and the
 headers it uses, search further than CTest does before you commit; see

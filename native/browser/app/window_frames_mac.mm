@@ -245,10 +245,12 @@ void ProbeWindowFrames(void* handle, int duration_ms, const std::string& png_pat
         raw->height = height;
         raw->format = IOSurfaceGetPixelFormat(surface);
         const double start = WindowFramesNow();
-        IOSurfaceLock(surface, kIOSurfaceLockReadOnly, nullptr);
+        // A surface that cannot be read leaves no picture rather than a stale one.
+        raw->pixels.clear();
+        if (IOSurfaceLock(surface, kIOSurfaceLockReadOnly, nullptr) != kIOReturnSuccess) return;
         raw->row = IOSurfaceGetBytesPerRow(surface);
-        const auto* base = static_cast<const uint8_t*>(IOSurfaceGetBaseAddress(surface));
-        raw->pixels.assign(base, base + raw->row * height);
+        if (const auto* base = static_cast<const uint8_t*>(IOSurfaceGetBaseAddress(surface)))
+          raw->pixels.assign(base, base + raw->row * height);
         IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, nullptr);
         raw->copy_ms.push_back(WindowFramesNow() - start);
       });

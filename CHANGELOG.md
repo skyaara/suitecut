@@ -298,6 +298,76 @@ Security and packaging:
   writes it. The raw tools (the `devtools` group, `command`, `bidi`) are not
   held to the root.
 
+A review of the whole code:
+
+- An iframe in the page's own process that sits inside another process's iframe
+  keeps its script contexts when that outer iframe's session closes. The engine
+  dropped them, and the frame came back without a context when the frame tree
+  listed it again. The iframe checker found it once it walked at random through
+  sizes too large to try in every order
+  ([model checking](model-checking/README.md)); the request checker's walks
+  choose the same way now.
+- API requests (`fetch` on a page or context, and `route.fetch`) are sent to the
+  URL as Chromium reads it. curl read some URLs differently, so a URL such as
+  `https://a.test\@b.test/` took the cookies and credentials of one host to the
+  other. A proxy's answer to `CONNECT` can no longer set cookies. A response
+  that did not arrive over https or from this machine leaves `Secure` cookies
+  alone: it sets none, replaces none and deletes none. A cookie Chromium
+  refuses is dropped and the response still arrives. A header field whose name
+  begins with `HTTP/` no longer hides the headers before it.
+- A HAR's cookie `expires` was a date in 1970 for every `Expires=` on macOS.
+- `addInitScript`, a context's `route`, `unroute`, `routeFromHAR` and
+  `exposeBinding` succeed when a frame or page of the context goes away while
+  they are being registered. They reported a failure, and the init script
+  stayed registered all the same.
+- A command stream that ends badly, and an audio capture that fails, are
+  reported from the browser's main thread. They were handled on the thread
+  that noticed, which read and closed the page from there.
+- When the output pipe breaks, the engine stops reading commands instead of
+  waiting for ever on replies that cannot be written.
+- A snapshot of a page with iframes fails the command, not the engine, when the
+  parent's references are retired while a child frame is read. A `dialog`
+  command to a page that was refused at creation fails too.
+- A cancel that names another page's command no longer ends that page's
+  WebSocket route. A shared or service worker's body past 2 GiB reports its
+  offset and size whole.
+- A failed lease of the debugger for coverage fails the coverage command and
+  no longer closes the page. Coverage forgets a source it could not read when
+  the page navigates, and reports the first failure instead of "not enabled".
+- Recording: a finished recording on macOS is copied to its place without
+  holding the lock that every paint takes, so other pages no longer stall for
+  the length of the copy, and a cancel or the stop deadline ends it. A
+  recorder no longer spins a core after its page closes. **Linux change:** a
+  recording to a path that exists is refused when it starts, as on macOS and
+  as the files root already says, instead of replacing the file.
+- Streaming: a stop at a low frame rate with sound ends at once instead of at
+  the stop deadline.
+- Tracing: a `stop` with a path that cannot be written fails while the trace
+  is still there to stop again.
+- In a shared session, a `tabs` step inside `act` lists the owner's tabs and
+  switches among them, and no more. It reached the `pages` tool the session
+  keeps from agents, so one step could adopt and close another owner's tab or
+  the person's.
+- A control named with many places (`a in b in c …`) is found without trying
+  every combination of readings first; thirty places took all memory.
+- Chrome: an evaluation that meets a navigation is tried again as intended;
+  the check looked for an error text the client never produces. On Chrome and
+  Firefox one request that cannot be continued, such as one from a closed tab,
+  no longer ends the whole connection.
+- A lone UTF-16 surrogate in a page's string reads as U+FFFD instead of ending
+  the connection. A page title longer than 512 bytes no longer breaks
+  `tabs.list`.
+- Firefox: console messages are recorded, and a click with `clickCount` 2 is a
+  double click.
+- Smaller: `add_default_cookies` writes to the default context on Chrome and
+  Firefox, the C ABI answers a malformed command with `SC_INVALID_ARGUMENT`,
+  a failed screenshot or PDF write leaves no partial file, and the command
+  line's help names its MCP form as such.
+- Removed: the startup cache preparation that nothing consumed
+  (`init_startup_*`), the cookie visitor path the API client could not reach,
+  `native/resource-policy`, which built three of the engine's checks a second
+  time, and benchmark results from the Node package.
+
 ## 0.1.2 alpha (native) — 2026-12-12
 
 Published as the GitHub pre-release

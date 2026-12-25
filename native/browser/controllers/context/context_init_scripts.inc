@@ -250,25 +250,29 @@ void SuiteCutContextControls::CancelInitScript(int owner) {
   script_batches_.erase(batch);
 }
 void SuiteCutContextControls::InitScriptFrameDestroyed(int page_id, const std::string& frame_id) {
-  std::set<int> failed;
+  // A frame that is gone has nothing left to confirm. The script is already
+  // registered for the context, so the command finishes on the frames that
+  // remain instead of reporting a failure it cannot undo.
+  std::set<int> owners;
   for (auto it = script_acks_.begin(); it != script_acks_.end();) {
     if (it->second.page == page_id && (frame_id.empty() || it->second.frame == frame_id)) {
-      if (it->second.owner) {
-        failed.insert(it->second.owner);
-        ++it;
-      } else {
-        pending_script_bytes_ -= it->second.bytes;
-        it = script_acks_.erase(it);
+      const auto batch = script_batches_.find(it->second.owner);
+      if (batch != script_batches_.end()) {
+        batch->second.tokens.erase(it->first);
+        owners.insert(it->second.owner);
       }
+      pending_script_bytes_ -= it->second.bytes;
+      it = script_acks_.erase(it);
     } else
       ++it;
   }
-  for (const int owner : failed) {
+  for (const int owner : owners) {
     const auto batch = script_batches_.find(owner);
-    if (batch == script_batches_.end()) continue;
+    if (batch == script_batches_.end() || !batch->second.tokens.empty()) continue;
+    const int context = batch->second.context;
     auto reply = std::exchange(batch->second.reply, nullptr);
-    CancelInitScript(owner);
-    reply(false, nullptr, "Native frame closed during context init script registration");
+    script_batches_.erase(batch);
+    reply(true, Result(context), "");
   }
 }
 

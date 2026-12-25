@@ -144,13 +144,22 @@ class Parser {
             break;
           case 'u': {
             unsigned code = hex4();
+            // A JavaScript string can hold half of a surrogate pair, and a browser writes it as
+            // this escape. It is no character, so it reads as U+FFFD, the way a decoder reads
+            // text it cannot; whatever follows it is read on its own.
             if (code >= 0xd800 && code <= 0xdbff) {
-              if (!take('\\') || !take('u')) fail("unpaired high surrogate");
-              const unsigned low = hex4();
-              if (low < 0xdc00 || low > 0xdfff) fail("unpaired high surrogate");
-              code = 0x10000 + ((code - 0xd800) << 10) + low - 0xdc00;
-            } else if (code >= 0xdc00 && code <= 0xdfff)
-              fail("unpaired low surrogate");
+              const auto after = at_;
+              unsigned low = 0;
+              if (take('\\') && take('u')) low = hex4();
+              if (low >= 0xdc00 && low <= 0xdfff) {
+                code = 0x10000 + ((code - 0xd800) << 10) + low - 0xdc00;
+              } else {
+                at_ = after;
+                code = 0xfffd;
+              }
+            } else if (code >= 0xdc00 && code <= 0xdfff) {
+              code = 0xfffd;
+            }
             if (code < 0x80)
               out += static_cast<char>(code);
             else if (code < 0x800) {

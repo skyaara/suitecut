@@ -85,7 +85,8 @@ struct MediaPipelineResult {
 // Owns subprocesses and private files until waitpid and file cleanup settle.
 // All APIs except construction/destruction are thread-safe; Stop/Cancel are
 // nonblocking. A completed callback runs on the worker; embedders must marshal
-// it to their owning thread. At most sixteen pipelines exist engine-wide.
+// it to their owning thread. Any number of pipelines may run. The output is
+// published without replacing a file: construction throws if the name is taken.
 class MediaPipeline {
  public:
   using Completion = std::function<void(const MediaPipelineResult&)>;

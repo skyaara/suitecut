@@ -19,7 +19,7 @@ import time
 from .paths import ROOT, SUITE
 from .contracts import require
 from .catalogue import catalogue, selected
-from .evidence import pin_inputs, sha, validate_reports
+from .evidence import pin_inputs, validate_reports
 from .reporting import atomic_json, write_reports
 from .supervisor import STOP, supervised
 

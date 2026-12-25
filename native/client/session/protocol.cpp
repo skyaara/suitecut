@@ -1127,7 +1127,9 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
           const auto n = ::write(fd, bytes.data() + offset, bytes.size() - offset);
           if (n < 0 && errno == EINTR) continue;
           if (n <= 0) {
+            // Part of a picture is no picture: nothing is left where it was going.
             ::close(fd);
+            ::unlink(path.c_str());
             throw Refused("failed", "Cannot write " + path);
           }
           offset += static_cast<std::size_t>(n);

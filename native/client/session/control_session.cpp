@@ -248,7 +248,7 @@ Json session_request(const SessionOptions& options, const Json& request, bool st
   if (options.timeout_ms < 1 || options.timeout_ms > 300000 || options.idle_ms < 1000 ||
       options.idle_ms > 86400000)
     throw std::invalid_argument(
-        "Session timeout must be1..300000ms and idle timeout1000..86400000ms");
+        "Session timeout must be 1..300000 ms and idle timeout 1000..86400000 ms");
   ::signal(SIGPIPE, SIG_IGN);
   const auto base = directory(options), path = base + "/" + options.name + ".sock";
   int connected = connect_to(path);

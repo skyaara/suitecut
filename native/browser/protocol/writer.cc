@@ -18,13 +18,25 @@ Writer::~Writer() {
 
 auto Writer::Stop() -> void {
   publication_->Unsupported();
-  stopping_ = true;
+  // Set under the mutex the writer thread waits with, so the flag cannot change
+  // between its check and its sleep and leave the wake-up unheard.
+  {
+    std::lock_guard lock(mutex_);
+    stopping_ = true;
+  }
   reply_credits_.Stop();
   cv_.notify_all();
   if (thread_.joinable()) thread_.join();
 }
 
-auto Writer::WorkChanged() noexcept -> void { cv_.notify_one(); }
+auto Writer::WorkChanged() noexcept -> void {
+  // The work this reports changed outside the mutex. Passing through it orders
+  // the wake-up after the writer thread's check, as Stop does.
+  {
+    std::lock_guard lock(mutex_);
+  }
+  cv_.notify_one();
+}
 
 auto Writer::PublicationAudit() noexcept -> suitecut::AcceptedPublicationAudit& {
   return publication_audit_;
@@ -278,8 +290,17 @@ auto Writer::Run() -> void {
       packet.native_work.Dequeued();
     }
     if (!suitecut::WriteNativePacket(output_, packet.header, packet.data, stopping_,
-                                     packet.native_work))
+                                     packet.native_work)) {
+      // The output is gone and nothing more can be written. Stop taking packets
+      // and release the command reader, which otherwise waits for reply credits
+      // that only this thread returns.
+      {
+        std::lock_guard lock(mutex_);
+        stopping_ = true;
+      }
+      reply_credits_.Stop();
       break;
+    }
     const bool published = packet.native_work.FullWrite();
     if (packet.native_watermark) {
       std::lock_guard lock(mutex_);

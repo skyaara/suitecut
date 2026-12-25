@@ -11,6 +11,8 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 #include <unistd.h>
 using suitecut::Json;
 using namespace std::chrono_literals;
@@ -929,6 +931,39 @@ int main(int argc, char** argv) {
                 asked.at("results").at(0).at("result").contains("activePageId") &&
                 asked.at("results").at(1).at("result") == Json("https://fixture.test/"),
             "A sequence's reading steps did not answer");
+      // A host that keeps the pages tool to itself answers the tabs steps. It sees each one
+      // before anything is sent, and what it refuses then stops the whole sequence.
+      {
+        std::vector<std::pair<std::string, bool>> asked_of_host;
+        simple.set_tabs([&](const Json& request, bool check_only) {
+          const auto action =
+              request.contains("action") ? request.at("action").as_string() : std::string("list");
+          asked_of_host.emplace_back(action, check_only);
+          if (action == "adopt") throw std::runtime_error("the host keeps its tabs");
+          return check_only ? Json{} : Json{{"from", "host"}};
+        });
+        const auto own = simple.call(
+            "act", Json{{"response", "none"},
+                        {"actions",
+                         Json::array{Json{{"action", "tabs"}, {"do", "switch"}, {"pageId", 1}}}}});
+        check(own.at("ok").as_bool() &&
+                  own.at("results").at(0).at("result") == Json(Json{{"from", "host"}}) &&
+                  asked_of_host == std::vector<std::pair<std::string, bool>>{{"switch", true},
+                                                                             {"switch", false}},
+              "A host's tabs were not asked for a tabs step");
+        asked_of_host.clear();
+        const auto kept = simple.call(
+            "act", Json{{"response", "none"},
+                        {"actions",
+                         Json::array{Json{{"action", "tabs"}},
+                                     Json{{"action", "tabs"}, {"do", "adopt"}, {"pageId", 9}}}}});
+        check(!kept.at("ok").as_bool() && kept.at("error").at("index") == Json(1) &&
+                  kept.at("error").at("code") == Json("invalidAction") &&
+                  asked_of_host ==
+                      std::vector<std::pair<std::string, bool>>{{"list", true}, {"adopt", true}},
+              "A tabs step the host refuses was sent, or a step before it was");
+        simple.set_tabs({});
+      }
       check(!simple
                  .call("act", Json{{"actions",
                                     Json::array{Json{

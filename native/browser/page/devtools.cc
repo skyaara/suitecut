@@ -132,6 +132,7 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
           (!envelope->HasKey("sessionId") || envelope->GetType("sessionId") == VTYPE_STRING)) {
         const int native_id = envelope->GetInt("id");
         const auto native_session = envelope->GetString("sessionId").ToString();
+        raw_replies_.erase(native_id);
         const auto pending = devtools_.find(native_id);
         const auto trace = native_trace_protocol_.find(native_id);
         const bool trace_scalars =
@@ -678,7 +679,7 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
   // Their callbacks only parse the result, so it reaches them as sent.
   if (method.starts_with("Runtime.") || method.starts_with("DOM.") ||
       method.starts_with("Accessibility.") || method == "Page.captureScreenshot") {
-    raw_replies_.insert(id);
+    raw_replies_[id] = session;
   }
   const bool initial_tree = native_frame_debugger_trees_.Contains(id);
   const auto tree_attachment = native_frame_debugger_trees_.ExpectedAttachment(id, session);
@@ -694,7 +695,10 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
   if (devtools_observer_depth_) {
     const bool queued =
         QueueDeferredDevTools(id, json, final_release, session, initial_tree, tree_attachment);
-    if (!queued) NativeInspectorNeverDispatched(id);
+    if (!queued) {
+      NativeInspectorNeverDispatched(id);
+      raw_replies_.erase(id);
+    }
     return queued;
   }
   if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS") && !session.empty() &&
@@ -718,16 +722,21 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
   if (final_release) MarkFinalReleaseSubmitted(id);
   if (!NativeFrameDebuggerBeforeSend(id, session, initial_tree, tree_attachment)) {
     NativeInspectorNeverDispatched(id);
+    raw_replies_.erase(id);
     return false;
   }
   const auto actual_browser = browser_;
   if (!actual_browser) {
     NativeInspectorNeverDispatched(id);
+    raw_replies_.erase(id);
     return false;
   }
-  return NativeInspectorCall(id, session, [actual_browser, &json] {
+  const bool sent = NativeInspectorCall(id, session, [actual_browser, &json] {
     return actual_browser->GetHost()->SendDevToolsMessage(json.data(), json.size());
   });
+  // A command that was never sent gets no reply to retire its entry.
+  if (!sent) raw_replies_.erase(id);
+  return sent;
 }
 
 auto Source::MarkFinalReleaseSubmitted(int command) -> void {

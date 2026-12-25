@@ -41,8 +41,23 @@ static int RunSuiteCutBrowserMain(
   // Startup failures precede the asynchronous writer. A bounded initial error
   // packet fits in the empty stdout pipe and cannot race any media/control I/O.
   auto startup_error = [output](const char* message) {
+    // This runs before CEF starts, so the message is escaped by hand: one that
+    // carries a path or a system error must not break the packet.
+    std::string text;
+    for (const unsigned char c : std::string(message)) {
+      if (c == '"' || c == '\\') {
+        text += '\\';
+        text += static_cast<char>(c);
+      } else if (c < 32) {
+        static const char digits[] = "0123456789abcdef";
+        text += "\\u00";
+        text += digits[c >> 4];
+        text += digits[c & 15];
+      } else
+        text += static_cast<char>(c);
+    }
     const std::string header =
-        "{\"version\":1,\"type\":\"error\",\"bytes\":0,\"error\":\"" + std::string(message) + "\"}";
+        "{\"version\":1,\"type\":\"error\",\"bytes\":0,\"error\":\"" + text + "\"}";
     const uint32_t size = static_cast<uint32_t>(header.size());
     const uint8_t prefix[] = {static_cast<uint8_t>(size), static_cast<uint8_t>(size >> 8),
                               static_cast<uint8_t>(size >> 16), static_cast<uint8_t>(size >> 24)};

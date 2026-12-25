@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "page/frame_ownership.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <deque>
@@ -12,6 +13,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -798,6 +800,7 @@ std::string Key(const World& w, bool count_moves) {
 
 struct Result {
   size_t states = 0, settled = 0, merged = 0, wrongly_merged = 0;
+  size_t walks = 0, steps = 0;  // Of walks. Their states are the different ones they came to.
   std::map<std::string, std::string> failures;
 };
 std::string Shape(std::string why) {
@@ -816,9 +819,11 @@ struct Future {
   std::string why;
   bool settled = false;
   std::vector<Step> steps;
+  size_t arrivals = 0;  // So many of the steps, the first ones, are reports that arrive.
   Future(const World& world, const Size& size) : why(Broken(world.engine, world.told)) {
     if (!why.empty()) return;
     steps = Arrivals(world);
+    arrivals = steps.size();
     settled = steps.empty();
     if (settled) why = Unsettled(world);
     if (!why.empty()) return;
@@ -841,8 +846,7 @@ Print Of(const std::string& key) {
 }
 // check_key: also make sure that worlds taken to be the same are. What can happen in each must
 // lead to the same worlds; then so does all that can happen after it.
-Result Explore(const Size& size, bool loses_iframes = false, bool check_key = false,
-               bool progress = false) {
+World Start(const Size& size, bool loses_iframes) {
   World start;
   start.frames.push_back(
       {"main", "", true, false, false, false, "", "page#1", "", 1, 0, 0, 0, 0, 0});
@@ -859,6 +863,11 @@ Result Explore(const Size& size, bool loses_iframes = false, bool check_key = fa
     f.parent = i && size.nested ? names[i - 1] : "main";
     start.frames.push_back(f);
   }
+  return start;
+}
+Result Explore(const Size& size, bool loses_iframes = false, bool check_key = false,
+               bool progress = false) {
+  const World start = Start(size, loses_iframes);
   const auto key = [&](const World& world) { return Key(world, size.moves > 0); };
   struct Node {
     uint32_t parent;
@@ -920,6 +929,128 @@ Result Explore(const Size& size, bool loses_iframes = false, bool check_key = fa
     result.failures["merged"] = std::to_string(result.wrongly_merged) + " of " +
                                 std::to_string(result.merged) +
                                 " worlds were taken to be the same as one with another future\n";
+  return result;
+}
+
+// ---- Random walks, for sizes with more situations than can all be visited.
+
+struct Dice {
+  uint64_t state;
+  explicit Dice(uint64_t seed) : state(seed * 0x9E3779B97F4A7C15ULL + 1) {}
+  size_t operator()(size_t below) {
+    state ^= state << 13;
+    state ^= state >> 7;
+    state ^= state << 17;
+    return static_cast<size_t>((state >> 11) % below);
+  }
+};
+// How readily each thing happens in one walk. A walk that chooses evenly among all that can happen
+// is like every other: no process falls far behind another, and the engine has heard nearly all
+// of a move when the next one starts. So a walk leans its own way, and can change its mind.
+struct Leanings {
+  size_t moves = 1;
+  // Each process whose reports are on their way. 0: they arrive when nothing else can happen.
+  std::map<std::string, size_t> sources;
+  void Draw(Dice& dice) {
+    static constexpr size_t kMoves[] = {1, 1, 4, 16};
+    moves = kMoves[dice(4)];
+    sources.clear();
+  }
+  // The source of a report is what its text has before the colon.
+  size_t For(const std::string& text, Dice& dice) {
+    static constexpr size_t kHow[] = {0, 1, 1, 4, 16};
+    const auto [known, is_new] = sources.try_emplace(text.substr(0, text.find(':')), 0);
+    if (is_new) known->second = kHow[dice(5)];
+    return known->second;
+  }
+};
+// Takes the steps of a path by what they are called, leaving out what cannot happen, then lets
+// everything arrive, and says what is wrong. A path can be followed after steps were taken out.
+std::string Follow(const World& start, const Size& size, const std::vector<std::string>& path,
+                   std::vector<std::string>* taken = nullptr) {
+  World world = start;
+  for (size_t at = 0;;) {
+    const Future future(world, size);
+    if (!future.why.empty()) return future.why;
+    const Step* step = nullptr;
+    for (; at < path.size() && !step; ++at)
+      for (const auto& one : future.steps)
+        if (one.text == path[at]) step = &one;
+    if (!step && !future.arrivals) return "";
+    if (!step) step = &future.steps[0];
+    if (taken) taken->push_back(step->text);
+    step->run(world);
+  }
+}
+// seconds: stop then, however many walks were asked for. even: every walk chooses evenly.
+Result Wander(const Size& size, size_t walks, uint64_t seed, bool loses_iframes = false,
+              double seconds = 0, bool even = false) {
+  const World start = Start(size, loses_iframes);
+  const auto began = std::chrono::steady_clock::now();
+  Dice dice(seed);
+  Result result;
+  std::unordered_set<Print, PrintHash> seen{Of(Key(start, size.moves > 0))};
+  for (; result.walks < walks; ++result.walks) {
+    if (seconds && std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() >
+                       seconds)
+      break;
+    World world = start;
+    std::vector<std::string> path;
+    Leanings leanings;
+    leanings.Draw(dice);
+    const bool evenly = even || !dice(4);
+    // About once in so many steps it leans another way: what was held back arrives all at once.
+    const size_t turn = dice(2) ? 0 : size_t{8} << dice(4);
+    // With any number of moves, the pages rest after so many steps and everything arrives.
+    const size_t length = size_t{16} << dice(4);
+    std::string why;
+    for (;;) {
+      const Future future(world, size);
+      why = future.why;
+      if (!why.empty()) break;
+      const size_t count = path.size() < length ? future.steps.size() : future.arrivals;
+      if (!count) break;
+      if (turn && !dice(turn)) leanings.Draw(dice);
+      std::vector<size_t> weights(count, 1);
+      size_t all = 0;
+      if (!evenly)
+        for (size_t i = 0; i < count; ++i)
+          all += weights[i] =
+              i < future.arrivals ? leanings.For(future.steps[i].text, dice) : leanings.moves;
+      if (!all) weights.assign(count, 1), all = count;
+      size_t pick = 0;
+      for (size_t at = dice(all); at >= weights[pick]; ++pick) at -= weights[pick];
+      path.push_back(future.steps[pick].text);
+      future.steps[pick].run(world);
+      ++result.steps;
+      result.states += seen.insert(Of(Key(world, size.moves > 0))).second;
+    }
+    result.settled += why.empty();
+    const auto shape = Shape(why);
+    if (why.empty() || result.failures.contains(shape)) continue;
+    // One pass forward, and again from the start as long as a pass drops something.
+    for (size_t i = 0, dropped = 0; i < path.size() || dropped;) {
+      if (i >= path.size()) {
+        i = dropped = 0;
+        continue;
+      }
+      auto shorter = path;
+      shorter.erase(shorter.begin() + static_cast<long>(i));
+      if (Shape(Follow(start, size, shorter)) == shape) {
+        path = std::move(shorter);
+        ++dropped;
+      } else {
+        ++i;
+      }
+    }
+    std::vector<std::string> taken;
+    why = Follow(start, size, path, &taken);
+    std::string text;
+    for (const auto& step : taken) text += step + "\n";
+    result.failures.emplace(shape, text + "=> " + why + "\n   walk " +
+                                       std::to_string(result.walks + 1) + " of seed " +
+                                       std::to_string(seed) + "\n");
+  }
   return result;
 }
 
@@ -1298,7 +1429,14 @@ constexpr Size kSizes[] = {{1, 0, 1, true, true},  {1, 0, 1, false, true}, {1, 5
                            {1, 5, 0, false, true}, {2, 5, 0, true, true},  {2, 5, 0, false, true},
                            {2, 4, 0, true, false}, {2, 4, 0, false, false}};
 
-std::string Spec(const Evidence& seen, const std::vector<Result>& results) {
+// More situations than can all be visited: walked at random, with any number of moves.
+constexpr Size kWalked[] = {{2, 0, 2, true, true},  {2, 0, 2, false, true},
+                            {2, 0, 2, true, false}, {2, 0, 2, false, false},
+                            {2, 0, 3, true, true},  {2, 0, 3, false, false}};
+constexpr size_t kWalks = 1500;
+
+std::string Spec(const Evidence& seen, const std::vector<Result>& results,
+                 const std::vector<Result>& walked) {
   const auto n = [](auto count) { return std::to_string(count); };
   std::string text = R"(# Frame ownership across DevTools sessions
 
@@ -1377,9 +1515,23 @@ same are: whatever can happen next has to lead to the same ones.
                     kSizes[i].strict ? "as Chromium was seen to send" : "any its channels allow",
                     n(results[i].states), n(results[i].failures.size())});
   text += Table(rows);
-  text += R"(To show that it can fail, the test also explores an engine that lets the last session
-to report a context have the frame, the cause of iframes lost before 0.1.2, and
-requires the failure to be found.
+  text += "Two frames with any number of moves are more situations than the test can visit each\n"
+          "time. It walks through them at random instead, " +
+          n(kWalks) +
+          " times a size from start to end.\nA walk that chooses evenly among what can happen next "
+          "is like every other, so most\nwalks lean their own way: reports of one process arrive "
+          "readily and those of another\nlate or last of all, the pages move often or seldom, and "
+          "some walks change their minds\non the way.\n\n";
+  rows = {{"Frames", "Moves", "Orders", "Steps", "Different states", "Failures"}};
+  for (size_t i = 0; i < walked.size(); ++i)
+    rows.push_back({kWalked[i].nested ? "2, one in the other" : "2, side by side",
+                    "any number, up to " + n(kWalked[i].behind) + " still unheard",
+                    kWalked[i].strict ? "as Chromium was seen to send" : "any its channels allow",
+                    n(walked[i].steps), n(walked[i].states), n(walked[i].failures.size())});
+  text += Table(rows);
+  text += R"(To show that it can fail, the test also explores and walks an engine that lets the last
+session to report a context have the frame, the cause of iframes lost before 0.1.2, and
+requires the failure to be found both ways.
 
 ## What Chromium was seen to do
 
@@ -1437,7 +1589,8 @@ std::string Contents(const std::filesystem::path& path) {
 
 // frame_ownership_test RECORDINGS SPEC [--write] checks everything; --write updates the spec.
 // frame_ownership_test explore FRAMES MOVES [behind] [any] [beside] [check] [progress] tries one
-// size and prints what fails; tests/README.md says what the words mean.
+// size and prints what fails; model-checking/README.md says what the words mean.
+// ... walk [WALKS] [seed N] [seeds N] [seconds N] [even] walks that size at random instead.
 int main(int argc, char** argv) {
   const std::vector<std::string> args(argv + 1, argv + argc);
   if (args.size() >= 3 && args[0] == "explore") {
@@ -1445,9 +1598,35 @@ int main(int argc, char** argv) {
       return std::find(args.begin() + 3, args.end(), word) != args.end();
     };
     const int moves = std::stoi(args[2]);
-    const auto result = Explore({std::stoi(args[1]), given("behind") ? 0 : moves,
-                                 given("behind") ? moves : 0, !given("any"), !given("beside")},
-                                false, given("check"), given("progress"));
+    const Size size{std::stoi(args[1]), given("behind") ? 0 : moves, given("behind") ? moves : 0,
+                    !given("any"), !given("beside")};
+    if (given("walk")) {
+      // A number after a word, or what it is when the word is not there.
+      const auto number = [&](const char* word, double otherwise) {
+        const auto at = std::find(args.begin() + 3, args.end(), word);
+        return at != args.end() && at + 1 != args.end() ? std::stod(at[1]) : otherwise;
+      };
+      const auto walks = static_cast<size_t>(number("walk", 1e5));
+      const auto seed = static_cast<uint64_t>(number("seed", 1));
+      const double seconds = number("seconds", 0);
+      // A walker a core, each with the next seed.
+      std::vector<std::future<Result>> runs;
+      const unsigned cores = std::max(1u, std::thread::hardware_concurrency());
+      for (unsigned i = 0; i < static_cast<unsigned>(number("seeds", cores)); ++i)
+        runs.push_back(std::async(std::launch::async, Wander, size, walks, seed + i,
+                                  given("loses"), seconds, given("even")));
+      int failed = 0;
+      for (size_t i = 0; i < runs.size(); ++i) {
+        const auto result = runs[i].get();
+        std::printf("seed %llu: %zu walks, %zu steps, %zu different states, %zu kinds of failure\n",
+                    static_cast<unsigned long long>(seed + i), result.walks, result.steps,
+                    result.states, result.failures.size());
+        for (const auto& [shape, text] : result.failures) std::printf("\n%s\n", text.c_str());
+        failed += !result.failures.empty();
+      }
+      return failed ? 1 : 0;
+    }
+    const auto result = Explore(size, false, given("check"), given("progress"));
     if (result.merged)
       std::printf("%zu merged, %zu wrongly\n", result.merged, result.wrongly_merged);
     std::printf("%zu states, %zu settled, %zu kinds of failure\n", result.states, result.settled,
@@ -1493,14 +1672,22 @@ int main(int argc, char** argv) {
   std::vector<std::future<Result>> runs;
   for (const auto& size : kSizes)
     runs.push_back(std::async(std::launch::async, Explore, size, false, size.moves == 0, false));
+  std::vector<std::future<Result>> walks;
+  for (const auto& size : kWalked)
+    walks.push_back(std::async(std::launch::async, Wander, size, kWalks, 1, false, 0.0, false));
   if (Explore({1, 3, 0, true, true}, true).failures.empty())
     std::printf("The engine that loses iframes was not found out\n"), ++failed;
-  std::vector<Result> results;
+  if (Wander(kWalked[0], kWalks, 1, true).failures.empty())
+    std::printf("The engine that loses iframes was not found out by walks\n"), ++failed;
+  std::vector<Result> results, walked;
   for (auto& run : runs) results.push_back(run.get());
-  for (const auto& result : results)
-    for (const auto& [shape, text] : result.failures) std::printf("%s\n", text.c_str()), ++failed;
+  for (auto& run : walks) walked.push_back(run.get());
+  for (const auto* all : {&results, &walked})
+    for (const auto& result : *all)
+      for (const auto& [shape, text] : result.failures)
+        std::printf("%s\n", text.c_str()), ++failed;
 
-  const auto spec = Spec(seen, results);
+  const auto spec = Spec(seen, results, walked);
   if (args.size() > 2 && args[2] == "--write") {
     std::ofstream(args[1], std::ios::binary) << spec;
   } else if (Contents(args[1]) != spec) {

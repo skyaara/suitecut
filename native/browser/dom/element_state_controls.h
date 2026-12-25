@@ -100,10 +100,6 @@ class ElementStateControls {
     if (!state->cleanup_deadline) state->cleanup_deadline = now_() + 30000;
     if (!state->physical) Cleanup(state);
   }
-  bool Accepts(int id, const std::string& session) const {
-    const auto found = calls_.find(id);
-    return found != calls_.end() && found->second->session == session;
-  }
   bool Complete(int id, bool ok, const std::string& json, const std::string& session) {
     const auto found = calls_.find(id);
     if (found == calls_.end()) return false;

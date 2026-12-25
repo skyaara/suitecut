@@ -537,6 +537,11 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
         native_dom_getters_.insert(id);
       }
     }
+    // Only the handle command's selector wait sets this, after checking it.
+    if (message->HasKey("nativeSelectorWaitState")) {
+      Complete(id, false, "Invalid native selector-wait internal field");
+      return;
+    }
     if (message->HasKey("nativeAccessibilitySnapshot") ||
         message->HasKey("nativeSemanticSnapshotJson") || message->HasKey("nativeQueryNodes") ||
         (message->HasKey("accessibilitySnapshot") &&
@@ -641,6 +646,12 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
   } else if (command == "requests") {
     ActionRequestsCommand(id, message);
   } else if (command == "dialog") {
+    // A page refused at creation has a browser for a moment but never gets
+    // its dialog controls.
+    if (!dialogs_) {
+      Complete(id, false, "Native dialog page unavailable");
+      return;
+    }
     const auto action = message->GetString("action").ToString();
     if (action == "subscribe" && message->GetType("enabled") == VTYPE_BOOL) {
       dialogs_->Subscribe(message->GetBool("enabled"));
@@ -1574,6 +1585,9 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
 auto Source::ReadCommands() -> void {
   SuiteCutCommandFramer framer;
   static char buffer[1 << 16];
+  // Why the stream ended early, if it did. Reporting it closes the page, which
+  // is UI work, so it travels with the close below.
+  const char* failure = nullptr;
   while (!stopped_) {
     // Sleeps until input arrives or StopReader writes the wake pipe. Without
     // a wake pipe it looks at stopped_ every 100 ms instead.
@@ -1632,15 +1646,21 @@ auto Source::ReadCommands() -> void {
           }
           return true;
         })) {
-      if (!stopped_) Error("Invalid or rejected native command stream");
+      if (!stopped_) failure = "Invalid or rejected native command stream";
       stopped_ = true;
     }
   }
-  if (!stopped_ && !framer.End()) Error("Truncated native command stream");
-  CefPostTask(TID_UI, new Task([self = CefRefPtr<Source>(this)] {
-                self->engine_.LocatorHandlerChannelClosed();
-                self->engine_.CloseAll();
-              }));
+  if (!stopped_ && !framer.End()) failure = "Truncated native command stream";
+  if (!CefPostTask(TID_UI, new Task([self = CefRefPtr<Source>(this), failure] {
+                     if (failure) self->Error(failure);
+                     self->engine_.LocatorHandlerChannelClosed();
+                     self->engine_.CloseAll();
+                   })) &&
+      failure) {
+    // UI is shutting down and takes no more work. Queue the packet alone on
+    // the locked writer; the page state Error() reads belongs to the UI thread.
+    ErrorPacket(failure);
+  }
 }
 
 }  // namespace suitecut::browser

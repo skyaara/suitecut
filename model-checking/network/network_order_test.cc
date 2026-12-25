@@ -301,6 +301,7 @@ std::unordered_set<std::string> tried;
 struct Step {
   std::string text;
   std::function<void()> run;
+  std::string line = {};  // Of a report that arrives: the queue it waited in.
 };
 
 struct World {
@@ -1108,8 +1109,10 @@ struct World {
     };
     for (const auto& [line, events] : lines)
       if (Ready(line))
-        add("told   " + events.front().Text(), [this, name = line] { Deliver(name); });
-    if (scene.late && !replies.empty()) add("told   the reply to a command", [this] { Answer(); });
+        add("told   " + events.front().Text(), [this, name = line] { Deliver(name); }),
+            out.back().line = line;
+    if (scene.late && !replies.empty())
+      add("told   the reply to a command", [this] { Answer(); }), out.back().line = "replies";
     for (size_t i = 0; i < reads.size(); ++i)
       for (const char what : {'t', 'b', 'n'})
         add("told   " +
@@ -1117,7 +1120,8 @@ struct World {
                             : what == 't' ? "the"
                                           : "the binary") +
                 " body of " + reads[i].request,
-            [this, i, what] { Answer(reads, i, what); });
+            [this, i, what] { Answer(reads, i, what); }),
+            out.back().line = "bodies";
     if (!reads.empty() && !seconds)
       add("time   more than a second passes", [this] {
         ++seconds;
@@ -1574,6 +1578,7 @@ std::string Shape(std::string why) {
 }
 struct Result {
   size_t states = 0, steps = 0, ends = 0;
+  size_t met = 0;  // How many different states the walks came to.
   std::map<std::string, std::pair<size_t, std::vector<std::string>>> wrong;  // Count, a path.
   bool all = true;
 };
@@ -1749,47 +1754,145 @@ std::string Follow(const Scene& scene, const std::vector<std::string>& path,
   if (world.lines.empty() && world.replies.empty()) world.Settle();
   return world.wrong;
 }
-// Random paths from start to end. The searches above stop at a size; these go all the way.
-Result Wander(const Scene& scene, size_t walks, uint64_t seed) {
-  Result result;
-  result.all = false;
-  uint64_t state = seed * 0x9E3779B97F4A7C15ULL + 1;
-  const auto random = [&](size_t below) {
+struct Sizes {
+  size_t limit = 0, walks = 0;
+  uint64_t seed = 1;
+  std::string only = {};
+  double seconds = 0;  // Walks stop then, however many were asked for.
+  size_t seeds = 1;    // Every scene that is walked is walked with so many seeds, side by side.
+  // What walks do beyond choosing evenly. 1: they lean, 2: they leave things out, 4: they go on
+  // from where earlier ones came to something new. Less than all of it only to compare.
+  unsigned walker = 7;
+};
+struct Dice {
+  uint64_t state;
+  explicit Dice(uint64_t seed) : state(seed * 0x9E3779B97F4A7C15ULL + 1) {}
+  size_t operator()(size_t below) {
     state ^= state << 13;
     state ^= state >> 7;
     state ^= state << 17;
     return size_t((state >> 11) % below);
-  };
-  for (size_t walk = 0; walk < walks; ++walk) {
+  }
+};
+// What takes most of a scene away.
+bool Ends(const std::string& text) {
+  for (const char* what : {"removes the frame", "process dies", "shows another", "ends the worker"})
+    if (text.find(what) != std::string::npos) return true;
+  return false;
+}
+// How readily each thing happens in one walk. A walk that chooses evenly among all that can happen
+// is like every other: no queue falls far behind another, and the engine has heard nearly all of
+// one thing when the next happens. So a walk leans its own way, and can change its mind.
+struct Leanings {
+  size_t moves = 1, ends = 0;
+  std::map<std::string, size_t> lines;  // 0: its reports arrive when nothing else can happen.
+  void Draw(Dice& dice) {
+    static constexpr size_t kMoves[] = {1, 1, 4, 16};
+    moves = kMoves[dice(4)];
+    const size_t ending[] = {0, 0, 1, moves};
+    ends = ending[dice(4)];
+    lines.clear();
+  }
+  size_t For(const Step& step, Dice& dice) {
+    if (step.line.empty()) return Ends(step.text) ? ends : moves;
+    static constexpr size_t kHow[] = {0, 1, 1, 4, 16};
+    const auto [known, is_new] = lines.try_emplace(step.line, 0);
+    if (is_new) known->second = kHow[dice(5)];
+    return known->second;
+  }
+};
+// A walk's own scene. With everything a scene allows, most walks end its requests early and much
+// alike. Each thing is left out of one walk in three, so that the rest gets further.
+Scene Less(Scene scene, Dice& dice, std::string& without) {
+  const std::pair<bool Scene::*, const char*> may[] = {
+      {&Scene::plain, "plain"},       {&Scene::fails, "fails"},     {&Scene::leaves, "leaves"},
+      {&Scene::removed, "removed"},   {&Scene::crashes, "crashes"}, {&Scene::ends, "ends"},
+      {&Scene::unroute, "unroute"},   {&Scene::time, "time"},       {&Scene::cancels, "cancels"},
+      {&Scene::returns, "returns"},   {&Scene::route, "route"},     {&Scene::late, "late"},
+      {&Scene::frame_leaves, "frame_leaves"}};
+  for (const auto& [member, name] : may)
+    if (scene.*member && !dice(3)) scene.*member = false, without += std::string(" ") + name;
+  for (const auto& [member, name] :
+       {std::pair{&Scene::hops, "hops"}, std::pair{&Scene::login, "login"}})
+    if (scene.*member > 0 && !dice(3))
+      scene.*member = int(dice(size_t(scene.*member))), without += std::string(" ") + name;
+  for (const char answer : {'a', 'f'})
+    if (scene.answers.find(answer) != std::string::npos && !dice(3)) {
+      std::erase(scene.answers, answer);
+      without += std::string(" answer ") + answer;
+    }
+  return scene;
+}
+// Random paths from start to end. The searches above stop at a size; these go all the way.
+Result Wander(const Scene& whole, const Sizes& sizes, uint64_t seed) {
+  Result result;
+  result.all = false;
+  Dice dice(seed);
+  const auto began = std::chrono::steady_clock::now();
+  std::unordered_set<Print, PrintHash> met;
+  // Paths to states that no walk before had come to, the latest of them.
+  std::deque<std::vector<std::string>> far;
+  for (size_t walk = 0; walk < sizes.walks; ++walk) {
+    if (sizes.seconds &&
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() >
+            sizes.seconds)
+      break;
+    // One walk in four chooses evenly, and one in four has all of the scene.
+    const bool even = !(sizes.walker & 1) || !dice(4);
+    std::string without;
+    const Scene scene = (sizes.walker & 2) && dice(4) ? Less(whole, dice, without) : whole;
     World world(scene);
     std::vector<std::string> path;
-    // Some walks hear of things at once, some late: evenly random ones never fall far behind.
-    const size_t patience = random(4);
     std::string why;
-    while (why.empty()) {
-      auto steps = world.Steps();
-      if (steps.empty()) break;
-      auto pick = random(steps.size());
-      for (size_t i = 0; i < patience && steps[pick].text.starts_with("told"); ++i)
-        pick = random(steps.size());
-      // What takes most of the scene away comes late, or little would be left to happen.
-      const auto ends = [&](const std::string& text) {
-        for (const char* what :
-             {"removes the frame", "process dies", "shows another", "ends the worker"})
-          if (text.find(what) != std::string::npos) return true;
-        return false;
-      };
-      if (ends(steps[pick].text) && random(6)) {
-        if (steps.size() > 1) continue;
-      }
-      path.push_back(steps[pick].text);
-      steps[pick].run();
+    size_t new_at = 0;
+    const auto took = [&](const std::string& name) {
+      path.push_back(name);
       world.Quiet();
       ++result.steps;
       why = world.wrong;
+      if (why.empty() && met.insert(Of(world.Key())).second) new_at = path.size();
+    };
+    // One walk in three goes on from where an earlier one came to something new.
+    if ((sizes.walker & 4) && !far.empty() && !dice(3))
+      for (const auto& name : far[dice(far.size())]) {
+        auto steps = world.Steps();
+        const auto step =
+            std::find_if(steps.begin(), steps.end(), [&](const Step& s) { return s.text == name; });
+        if (step == steps.end()) continue;
+        step->run();
+        took(name);
+        if (!why.empty()) break;
+      }
+    Leanings leanings;
+    leanings.Draw(dice);
+    // About once in so many steps it leans another way: what was held back arrives all at once.
+    const size_t turn = dice(2) ? 0 : size_t{8} << dice(4);
+    // Of walks that choose evenly, some hear of things at once and some late.
+    const size_t patience = dice(4);
+    while (why.empty()) {
+      auto steps = world.Steps();
+      if (steps.empty()) break;
+      size_t pick = 0;
+      if (even) {
+        pick = dice(steps.size());
+        for (size_t i = 0; i < patience && steps[pick].text.starts_with("told"); ++i)
+          pick = dice(steps.size());
+        // What takes most of the scene away comes late, or little would be left to happen.
+        if (Ends(steps[pick].text) && dice(6) && steps.size() > 1) continue;
+      } else {
+        if (turn && !dice(turn)) leanings.Draw(dice);
+        std::vector<size_t> weights(steps.size());
+        size_t all = 0;
+        for (size_t i = 0; i < steps.size(); ++i) all += weights[i] = leanings.For(steps[i], dice);
+        if (!all) weights.assign(steps.size(), 1), all = steps.size();
+        for (size_t at = dice(all); at >= weights[pick]; ++pick) at -= weights[pick];
+      }
+      const auto name = steps[pick].text;
+      steps[pick].run();
+      took(name);
       // Everything has arrived: is it right as it stands?
       if (why.empty() && world.lines.empty() && world.replies.empty() && world.reads.empty() &&
-          !random(4))
+          !dice(4))
         why = Follow(scene, path, nullptr);
     }
     ++result.ends;
@@ -1797,7 +1900,14 @@ Result Wander(const Scene& scene, size_t walks, uint64_t seed) {
       world.Settle();
       why = world.wrong;
     }
-    if (why.empty()) continue;
+    if (why.empty()) {
+      if ((sizes.walker & 4) && new_at) {
+        path.resize(new_at);
+        far.push_back(std::move(path));
+        if (far.size() > 256) far.pop_front();
+      }
+      continue;
+    }
     auto& entry = result.wrong[Shape(why)];
     if (entry.first++) continue;
     // One pass forward, and again from the start as long as a pass drops something.
@@ -1816,7 +1926,10 @@ Result Wander(const Scene& scene, size_t walks, uint64_t seed) {
     }
     why = Follow(scene, path, &entry.second);
     entry.second.push_back("=> " + why);
+    entry.second.push_back("   walk " + std::to_string(walk + 1) + " of seed " + std::to_string(seed) +
+                           (without.empty() ? "" : ", without" + without));
   }
+  result.met = met.size();
   return result;
 }
 
@@ -2335,11 +2448,6 @@ struct Checked {
   std::string name, row, wrong;
   Result result;
 };
-struct Sizes {
-  size_t limit = 0, walks = 0;
-  uint64_t seed = 1;
-  std::string only = {};
-};
 // Each scene in a process of its own: they run side by side, and the class shares some state
 // between its instances. What they tried comes back in files.
 std::vector<Checked> Check(const Sizes& sizes) {
@@ -2359,12 +2467,19 @@ std::vector<Checked> Check(const Sizes& sizes) {
   };
   const size_t cores = std::max(1L, sysconf(_SC_NPROCESSORS_ONLN));
   std::fflush(stdout);
+  for (size_t again = 0; again < sizes.seeds; ++again)
   for (auto scene = scenes.begin(); scene != scenes.end(); ++scene) {
     if (!sizes.only.empty() && std::string(scene->name).find(sizes.only) == std::string::npos)
       continue;
+    // The search is the same whatever the seed: only walks are worth doing again.
+    if (again && (!sizes.walks || scene->whole)) continue;
     if (running.size() >= cores) wait();
     const auto file = (folder / std::to_string(out.size())).string();
-    out.push_back({.name = scene->name, .row = "", .wrong = "", .result = {}});
+    out.push_back({.name = scene->name + (again ? ", seed " + std::to_string(sizes.seed + again)
+                                                : std::string()),
+                   .row = "",
+                   .wrong = "",
+                   .result = {}});
     ended.push_back(false);
     const pid_t pid = fork();
     if (pid) {
@@ -2374,18 +2489,20 @@ std::vector<Checked> Check(const Sizes& sizes) {
     const auto began = std::chrono::steady_clock::now();
     Result result;
     result.all = false;
-    if (sizes.limit && scene < walked)
+    if (sizes.limit && !again && scene < walked)
       result = Explore(*scene, scene->whole ? SIZE_MAX : sizes.limit);
     if (sizes.walks && !result.all) {
-      auto more = Wander(*scene, sizes.walks, sizes.seed);
+      auto more = Wander(*scene, sizes, sizes.seed + again);
       result.steps += more.steps;
       result.ends += more.ends;
+      result.met = more.met;
       for (auto& [shape, found] : more.wrong) result.wrong.try_emplace(shape, std::move(found));
     }
     const auto took =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
     std::ofstream(file) << result.states << ' ' << result.steps << ' ' << result.ends << ' '
-                        << result.all << ' ' << result.wrong.size() << ' ' << took << '\n';
+                        << result.met << ' ' << result.all << ' ' << result.wrong.size() << ' '
+                        << took << '\n';
     std::ofstream wrong(file + ".wrong");
     for (const auto& [shape, found] : result.wrong) {
       wrong << "    " << found.first << " x " << shape << '\n';
@@ -2404,14 +2521,15 @@ std::vector<Checked> Check(const Sizes& sizes) {
     size_t wrong = 0;
     double took = 0;
     auto& r = out[i].result;
-    numbers >> r.states >> r.steps >> r.ends >> r.all >> wrong >> took;
+    numbers >> r.states >> r.steps >> r.ends >> r.met >> r.all >> wrong >> took;
     out[i].wrong = Contents(file + ".wrong");
     if (!ended[i] || !numbers) out[i].wrong += "    the scene did not end\n";
     std::ifstream orders(file + ".orders");
     for (std::string order; std::getline(orders, order);) tried.insert(order);
-    char row[200];
-    std::snprintf(row, sizeof row, "%-32s %8zu states %9zu steps %8zu ends %6.1fs%s",
-                  out[i].name.c_str(), r.states, r.steps, r.ends, took, r.all ? "  all of it" : "");
+    char row[240];
+    std::snprintf(row, sizeof row, "%-32s %8zu states %9zu steps %8zu ends %8zu walked to %6.1fs%s",
+                  out[i].name.c_str(), r.states, r.steps, r.ends, r.met, took,
+                  r.all ? "  all of it" : "");
     out[i].row = row;
   }
   std::filesystem::remove_all(folder);
@@ -2699,7 +2817,10 @@ Once every report has arrived:
 - nothing is kept of requests that are over.
 
 Each scene is searched breadth first up to a size, and then walked at random from its
-start to its end. In every scene that can have it, at every point: a request is
+start to its end. Most walks lean their own way: one queue is heard readily and another
+late or last of all, some of what a scene can have is left out, and one walk in three
+goes on from where an earlier one came upon a state no walk had been in. One walk in
+four chooses evenly among what can happen next. In every scene that can have it, at every point: a request is
 redirected, answered from the network or without it, asked for a login, called off, or
 left; a body is read, is not there, or takes its time; a page goes back; a page or a
 frame shows another document, a frame is removed, moves to another process or loses its
@@ -2708,12 +2829,13 @@ Chromium's replies come late; the engine's timer runs; and half a minute passes.
 
 )";
   std::vector<std::vector<std::string>> rows{
-      {"Scene", "States searched", "Walks", "Steps", "Failures"}};
+      {"Scene", "States searched", "Walks", "States walked to", "Steps", "Failures"}};
   for (const auto& scene : results)
     rows.push_back(
         {scene.name,
          scene.result.states ? n(scene.result.states) + (scene.result.all ? ", all" : "") : "none",
-         scene.result.all ? "none" : n(kWalks), n(scene.result.steps),
+         scene.result.all ? "none" : n(kWalks), scene.result.all ? "none" : n(scene.result.met),
+         n(scene.result.steps),
          n(scene.wrong.empty() ? 0 : 1)});
   text += Table(rows);
   text += "## What Chromium was seen to do\n\nFrom " + n(seen.recordings) +
@@ -2739,7 +2861,9 @@ Chromium's replies come late; the engine's timer runs; and half a minute passes.
 }  // namespace
 
 // network_order_test RECORDINGS SPEC [--write] checks everything; --write updates the spec.
-// network_order_test explore [--limit STATES] [--walks N] [--seed N] [--only SCENE] looks further.
+// network_order_test explore [--limit STATES] [--walks N] [--seed N] [--only SCENE] looks further:
+// [--seeds N] walks with so many seeds side by side, [--seconds N] ends the walks of each then,
+// and [--even] makes every walk choose evenly, as a measure for the others.
 int main(int argc, char** argv) {
   assert(cef_api_hash(CEF_API_VERSION, 0));
   Sizes sizes{.limit = kLimit, .walks = kWalks};
@@ -2750,6 +2874,8 @@ int main(int argc, char** argv) {
     if (arg == "explore") continue;
     if (arg == "--write")
       write = true;
+    else if (arg == "--even")
+      sizes.walker = 0;
     else if (!arg.starts_with("--"))
       files.push_back(arg);
     else if (i + 1 == argc)
@@ -2762,6 +2888,12 @@ int main(int argc, char** argv) {
       sizes.seed = std::stoul(argv[++i]);
     else if (arg == "--only")
       sizes.only = argv[++i];
+    else if (arg == "--seconds")
+      sizes.seconds = std::stod(argv[++i]);
+    else if (arg == "--seeds")
+      sizes.seeds = std::stoul(argv[++i]);
+    else if (arg == "--walker")
+      sizes.walker = unsigned(std::stoul(argv[++i]));
     else
       return 2;
   }

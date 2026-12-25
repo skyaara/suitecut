@@ -225,16 +225,18 @@ class NativeContextRoutes {
     if (target == targets_.end()) return;
     auto ready = std::exchange(target->second.ready, nullptr);
     targets_.erase(target);
-    std::vector<std::pair<int, uint64_t>> failed;
+    // A target that is gone has nothing left to acknowledge. The mutation is
+    // the context's: it finishes on the targets that remain and is not rolled
+    // back because one page closed.
+    std::vector<std::pair<int, uint64_t>> settled;
     for (auto& [operation, batch] : batches_)
-      if (std::any_of(batch.pending.begin(), batch.pending.end(),
-                      [&](const auto& key) { return key.first == owner; }))
-        failed.emplace_back(operation, batch.generation);
+      if (std::erase_if(batch.pending, [&](const auto& key) { return key.first == owner; }) &&
+          batch.pending.empty())
+        settled.emplace_back(operation, batch.generation);
     auto alive = alive_;
-    for (const auto& [operation, generation] : failed) {
+    for (const auto& [operation, generation] : settled) {
       if (!*alive) break;
-      Finish(operation, false, "Actual context route target closed before policy acknowledgement",
-             generation);
+      Finish(operation, true, "", generation);
     }
     if (ready) ready(false, "Actual context route owner closed before readiness acknowledgement");
   }

@@ -280,7 +280,7 @@ class FrameOwnership {
     // Contexts are for the sessions that reported them to end, while the frame can come back.
     if (for_good)
       aside_.erase(id);
-    else if (auto* frame = Find(id); frame && !frame->session.empty())
+    else if (auto* frame = Find(id))
       Keep(*frame);
     frames_.erase(id);
   }

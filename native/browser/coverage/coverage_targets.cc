@@ -106,7 +106,10 @@ class CoverageTargets::Impl : public std::enable_shared_from_this<Impl> {
     if (reply) reply(ok, error, json);
   }
   void Fail(const std::shared_ptr<Record>& record, const std::string& error) {
-    if (!Current(record) || record->phase == Phase::Cleaning) return;
+    // A failed record is already cleaned up and holds its failure for the next
+    // stop; failing it again would erase it and report "not enabled" instead.
+    if (!Current(record) || record->phase == Phase::Cleaning || record->phase == Phase::Failed)
+      return;
     record->retain_error = !record->owner && record->phase == Phase::Active;
     record->phase = Phase::Cleaning;
     if (record->error.empty()) record->error = error;

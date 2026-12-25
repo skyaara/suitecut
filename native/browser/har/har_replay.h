@@ -58,7 +58,6 @@ class NativeHARReplay {
       if (request->GetBool("_postDataUnavailable")) {
         entry.unavailable = true;
       } else if (auto post = request->GetDictionary("postData")) {
-        entry.post_present = true;
         if (!Bytes(post, "_encoding", entry.post, error)) return false;
       }
       auto content = response->GetDictionary("content");
@@ -191,7 +190,7 @@ class NativeHARReplay {
     std::vector<std::pair<std::string, std::string>> headers;
     std::vector<uint8_t> post;
     Match match;
-    bool post_present = false, unavailable = false;
+    bool unavailable = false;
   };
   static std::string Lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(),

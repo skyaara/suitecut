@@ -271,8 +271,9 @@ std::string cli_help() {
          "\"snapshot\"]]'\n"
          "  or as act's fields, {\"action\":\"fill\",\"ref\":\"e5\",\"value\":\"Ada\"}. It stops "
          "at a failure.\n"
-         "Discovery: help GROUP or api [GROUP] (core|network|state|debug|media|all): the tools as\n"
-         "  TypeScript, for code scripts and for call; tools [GROUP]: as JSON schemas; profiles\n"
+         "Discovery: help GROUP or api [GROUP] (core|network|state|debug|media|devtools|all): the\n"
+         "  tools as TypeScript, for code scripts and for call; tools [GROUP]: as JSON schemas;\n"
+         "  profiles\n"
          "Advanced: --tools GROUP call TOOL JSON_ARGUMENTS\n"
          "A snapshot is an outline: the page as indented text in reading order, one line per\n"
          "control, heading, landmark and text. A control's line ends in [ref=eN]; pass eN.\n"
@@ -290,7 +291,7 @@ std::string cli_help() {
          "Files: every file a command names (an upload, a download, --output) must be in the\n"
          "  session's files root, NAME.files in the session directory; a relative path is taken\n"
          "  there. open --files-root DIR|off sets it when the session starts.\n"
-         "Sessions: --idle-ms MS (default600000), --timeout-ms MS, --session-dir DIR.\n"
+         "Sessions: --idle-ms MS (default 600000), --timeout-ms MS, --session-dir DIR.\n"
          "Recording (--tools media): --ffmpeg FILE, --ffprobe FILE; default beside this program.\n"
          "An idle owned session closes automatically. close retires its browser.\n"
          "A ref names the same element until it leaves the page.\n"
@@ -546,7 +547,7 @@ std::string not_selected(const std::string& name, const Json& catalog) {
                        [&](const auto& tool) { return tool.at("name") == Json(name); });
   };
   std::string group = "all";
-  for (const auto* each : {"media", "debug", "state", "network"})
+  for (const auto* each : {"media", "debug", "state", "network", "devtools"})
     if (named(suitecut::agent_tool_catalog(each))) group = each;
   std::string out = named(suitecut::agent_tool_catalog("all"))
                         ? "The tool " + name +

@@ -57,6 +57,13 @@ class StreamingControls : public std::enable_shared_from_this<StreamingControls>
   StreamPipelineResult Status(const std::string&) const;
 
  private:
+  // The latest readiness record of one stream. Its pipeline worker fills it
+  // without a reference to the controls.
+  struct Startup {
+    std::mutex mutex;
+    StreamPipelineResult latest;
+    bool queued = false;
+  };
   struct Record {
     int owner_page = 0, owner_context = 0, selected_page = 0, selected_context = 0;
     int width = 0, height = 0;
@@ -65,8 +72,8 @@ class StreamingControls : public std::enable_shared_from_this<StreamingControls>
     std::string destination, client_token;
     std::string phase = "starting";
     std::shared_ptr<StreamPipeline> pipeline;
-    StreamPipelineResult result, queued_startup;
-    bool startup_queued = false;
+    StreamPipelineResult result;
+    std::shared_ptr<Startup> startup;
     std::map<int, std::shared_ptr<NativeLocatorHandlerAsyncWork>> handler_ready, handler_stopped;
     std::map<int, Reply> ready, stopped;
   };
@@ -78,7 +85,6 @@ class StreamingControls : public std::enable_shared_from_this<StreamingControls>
   uint64_t sequence_ = 0;
   bool closing_ = false;
   std::shared_ptr<StreamPipeline> Active(const std::string&) const;
-  void QueueStarted(const std::string&, const StreamPipelineResult&);
   void Started(const std::string&);
   void Finished(const std::string&, const StreamPipelineResult&);
 };

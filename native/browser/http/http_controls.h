@@ -97,7 +97,6 @@ class SuiteCutHTTPControls : public std::enable_shared_from_this<SuiteCutHTTPCon
     std::shared_ptr<const suitecut::APIOriginsSnapshot> origins;
     bool owned = false, closing = false, close_started = false, actually_closed = false,
          initializing = false;
-    size_t physical_visits = 0;
     double creation_deadline = 0;
     std::string close_error;
     std::vector<std::pair<int, Reply>> dispose_replies;
@@ -119,14 +118,12 @@ class SuiteCutHTTPControls : public std::enable_shared_from_this<SuiteCutHTTPCon
   bool PublishOrigins(int context, Dict result, bool indexed_db, bool opfs, double deadline,
                       std::string& error);
   std::map<int, ScopeCommand> scope_commands_;
-  std::shared_ptr<std::atomic_size_t> metadata_bytes_ = std::make_shared<std::atomic_size_t>(0);
   void BeginDispose(int context, Reply reply = {}, int owner = 0);
   void FinishDispose(int context);
   void ScopeCommandStart(int owner, int context, const std::string& action, Dict params,
                          Reply reply, bool initialize = false, double deadline = 0);
   void OrderCookies(int context, CefRefPtr<CefListValue> cookies,
-                    std::function<void(CefRefPtr<CefListValue>, const std::string&)> done,
-                    size_t retained_bytes = 0);
+                    std::function<void(CefRefPtr<CefListValue>, const std::string&)> done);
   void ProfileTick(double now);
   bool HasProfileWork() const;
   struct State {
@@ -173,7 +170,7 @@ class SuiteCutHTTPControls : public std::enable_shared_from_this<SuiteCutHTTPCon
   };
   // Request and response bodies of any size, as in Playwright: memory is the
   // only bound.
-  static bool URL(const std::string& url);
+  static std::string CanonicalURL(const std::string& url);
   static std::string Origin(const std::string& url);
   static bool Headers(CefRefPtr<CefListValue> input, CefRequest::HeaderMap& output);
   static std::string Lower(std::string value);
@@ -211,6 +208,5 @@ class SuiteCutHTTPControls : public std::enable_shared_from_this<SuiteCutHTTPCon
       std::make_shared<std::atomic<size_t>>(0);
   std::map<std::string, Response> responses_;
   std::map<std::string, Upload> uploads_;
-  size_t upload_bytes_ = 0, active_upload_bytes_ = 0, body_bytes_ = 0, active_body_bytes_ = 0,
-         pending_cookie_saves_ = 0, pending_cookie_visits_ = 0;
+  size_t upload_bytes_ = 0, active_upload_bytes_ = 0, body_bytes_ = 0, active_body_bytes_ = 0;
 };

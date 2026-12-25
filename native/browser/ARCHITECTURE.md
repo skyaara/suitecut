@@ -130,7 +130,10 @@ Run the native component checks relevant to the change and the complete
 [CEF regression package](../../tests/cef/README.md). The full suite must retain
 its strict report contracts, deadlines, process cleanup and source/runtime
 hashes. Record failures; do not retry them into a passing qualification.
-This layout does not enable CI or change the fixed macOS signing policy.
+CI builds the engine and runs its CTest checks, except those labelled
+`local-only`, and one real-browser regression case
+([CI and releases](../../docs/ci.md)). This layout does not change the fixed
+macOS signing policy.
 
 Sealed, unapplied candidates under `cef-patches/` retain their historical base
 paths and hashes. This split does not activate or rebase those candidates.

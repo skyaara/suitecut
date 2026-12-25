@@ -31,17 +31,7 @@ rebuilding Chromium, then run the suite:
 ```sh
 cmake -S native/client -B .suitecut/cef-regression-client \
   -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build .suitecut/cef-regression-client --parallel 2 --target \
-  native-client-real-browser \
-  suitecut-native-cross_browser_features \
-  suitecut-native-cef_artifact_workflows \
-  suitecut-native-cef_restricted_bootstrap \
-  suitecut-native-cef_media_workflows \
-  suitecut-native-cef_saved_profiles \
-  suitecut-native-code_mode_workflows \
-  suitecut-native-cef_hidden_pages \
-  suitecut-native-cef_hidden_media \
-  suitecut-native-cef_tracking_contract
+cmake --build .suitecut/cef-regression-client --parallel 2 --target client-cef-binaries
 python3 tests/cef --list
 python3 tests/cef \
   --engine /absolute/path/to/suitecut-browser \
@@ -87,10 +77,10 @@ inventory in the manifest; see [the evidence contract](../tests/cef/CONTRIBUTING
 
 ## Selection, repetition and future CI usage
 
-`--profile full` (the default) selects every case. `--profile smoke` and
-`--profile races` select cases tagged `smoke` or `race`; run `--list` with a
-profile to see what it selects, since an empty selection is an error. Explicit
-`--case` selects from the whole catalogue, overriding the profile:
+`--profile full` (the default) selects every case. No case carries the `smoke`
+or `race` tag yet, so `--profile smoke` and `--profile races` select nothing, and
+an empty selection is an error. Explicit `--case` selects from the whole
+catalogue, overriding the profile:
 
 ```sh
 python3 tests/cef \
@@ -112,7 +102,7 @@ production worker pool. Run larger load/soak tests on a dedicated machine.
 `--shard 1/4` through `--shard 4/4` assign each `(case, seed, repetition)` to
 exactly one shard using a stable SHA-256 hash. Start each shard with identical
 selection/seed/repeat arguments and a distinct output directory. Combine the
-JUnit files in the future CI system. An empty selection or empty shard is an
+JUnit files afterwards; CI does not shard today. An empty selection or empty shard is an
 error. `--timeout SECONDS` overrides the documented per-attempt hard budget;
 the default budgets are in the catalogue. No automatic retries are enabled.
 
@@ -187,7 +177,8 @@ To register the real-browser full suite, configure with
 `-DSUITECUT_FFPROBE=/absolute/ffprobe`. Missing dependencies fail configuration.
 The full CTest uses two workers, runs serially relative to other CTest cases, and
 has a 1,800-second outer deadline. Every invocation gets a fresh evidence directory.
-These entry points do not enable or change CI.
+CI does not use these CMake entry points. It runs the harness unit tests and
+`python3 tests/cef --case cpp.saved-profiles` directly.
 
 ## Strict qualification
 

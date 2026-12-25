@@ -7,7 +7,7 @@ namespace suitecut::detail {
 // session/world without discarding document-local references or input state.
 class CdpFrameScope {
  public:
-  CdpFrameScope(CdpRuntime&, CdpPage&, Deadline);
+  CdpFrameScope(CdpRuntime&, CdpPage&);
   ~CdpFrameScope();
   CdpFrameScope(const CdpFrameScope&) = delete;
   void enter_owner(const std::string& object_id, Deadline);
@@ -16,7 +16,6 @@ class CdpFrameScope {
   Json input(const Json&, Deadline);
   Json call_root(const std::string&, Json, Deadline);
   void insert_text(const std::string&, Deadline);
-  bool selected() const;
   void refresh(Deadline);
   void restore_root();
   std::string root_session() const;

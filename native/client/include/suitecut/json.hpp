@@ -22,8 +22,9 @@ struct JsonLimits {
   std::size_t max_string_bytes = 0;
 };
 // Small, owning JSON value. Integers remain exact; accessors never coerce types.
-// Parsing rejects duplicate keys, invalid UTF-8, unpaired surrogates and numbers
-// outside finite-double range. Integer literals outside int64 become doubles;
+// Parsing rejects duplicate keys, invalid UTF-8 and numbers outside finite-double
+// range. An escaped half of a surrogate pair, which a JavaScript string can hold,
+// reads as U+FFFD. Integer literals outside int64 become doubles;
 // as with JavaScript numbers, those large values can lose integer precision.
 // Object order is deterministic on dump.
 class Json {

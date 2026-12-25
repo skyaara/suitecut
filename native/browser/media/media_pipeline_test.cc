@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <sstream>
+#include <stdexcept>
 #include <spawn.h>
 #ifdef __linux__
 #include <sys/prctl.h>
@@ -962,28 +963,38 @@ int main(int argc, char** argv) {
       std::ofstream file(victim);
       file << "unchanged";
     }
+    // A taken output name is refused at start, before anything is recorded.
     auto o = options("link.webm");
-    std::filesystem::remove(o.output_path);
     std::filesystem::create_symlink(victim, o.output_path);
+    bool refused = false;
+    try {
+      MediaPipeline pipeline(o);
+    } catch (const std::runtime_error& error) {
+      refused = std::string(error.what()).find("already exists") != std::string::npos;
+    }
+    std::ifstream original(victim);
+    std::string text;
+    original >> text;
+    assert(refused && text == "unchanged" && std::filesystem::is_symlink(o.output_path));
+  }
+  {
+    // A file that takes the name during the recording is not replaced either.
+    auto o = options("taken.webm");
     Started started;
     MediaPipeline pipeline(o, {}, [&](double timestamp) { started.Signal(timestamp); });
     pipeline.Frame(Frame(true), 100);
     started.Wait();
+    {
+      std::ofstream file(o.output_path);
+      file << "unchanged";
+    }
     pipeline.Stop(200, Clock::now() + std::chrono::seconds(15));
     pipeline.Join();
-#ifdef __APPLE__
-    assert(!pipeline.Snapshot().failure.empty());
-    std::ifstream original(victim);
+    assert(pipeline.Snapshot().failure.find("already exists") != std::string::npos);
+    std::ifstream original(o.output_path);
     std::string text;
     original >> text;
-    assert(text == "unchanged" && std::filesystem::is_symlink(o.output_path));
-#else
-    CheckSuccess(pipeline.Snapshot());
-    std::ifstream original(victim);
-    std::string text;
-    original >> text;
-    assert(text == "unchanged" && !std::filesystem::is_symlink(o.output_path));
-#endif
+    assert(text == "unchanged");
   }
   {
     auto o = options("quota.webm");

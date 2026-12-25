@@ -445,5 +445,26 @@ int main(int argc, char** argv) {
         directory / (blocked ? "blocked-native-failure.txt" : "disconnected-native-failure.txt"));
     state << network_result.failure;
   }
+  {
+    // Stop floors its boundary to a whole video frame. At 5 frames a second the
+    // PCM already written is past that boundary, and the stream still closes.
+    Receiver slow(directory / "slow-rate.webm");
+    auto slow_options = Options(std::filesystem::absolute(argv[0]).c_str(), argv[1], slow.port);
+    slow_options.frames_per_second = 5;
+    suitecut::StreamPipeline stream(slow_options);
+    const auto began = Clock::now();
+    for (int tick = 0; tick * 20 < 1170 && !stream.Settled(); ++tick) {
+      stream.Frame(Frame(false), tick * 20);
+      std::this_thread::sleep_until(began + (tick + 1) * 20ms);
+      stream.Audio(std::vector<uint8_t>(960 * 4), tick * 20);
+    }
+    stream.Stop(Clock::now() + 5s);
+    stream.Join();
+    const auto stopped = stream.Snapshot();
+    if (!stopped.failure.empty()) std::cerr << stopped.failure << "\n";
+    slow.Join();
+    assert(stopped.failure.empty() && stopped.submitted_frames == 5 &&
+           stopped.physical_encoder_pid == 0);
+  }
   return 0;
 }

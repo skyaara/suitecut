@@ -597,7 +597,7 @@ void NativePristinePaused(const std::string& session, Dict pause, double deadlin
   auto finish = [this, key, actual_resume](bool ok, const std::string& error) {
     auto* current = NativePristineRecord(key);
     if (current && !ok) current->unavailable = error;
-    auto once = std::move(*actual_resume);
+    auto once = std::exchange(*actual_resume, nullptr);
     if (!once) return;
     once([this, key, ok](bool resumed, const std::string& error) {
       auto* current = NativePristineRecord(key);

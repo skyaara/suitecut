@@ -39,7 +39,7 @@ time permits. A short ref names one element until it leaves the page; a ref
 whose element is gone is rejected. `act.actions` executes a list of already known UI actions in order,
 stops on failure, and observes once. `wait` accepts rendered text, a URL, a ref
 state, or a change from the previous observation. Calls share one deadline,
-defaulting to five seconds and capped at 30 seconds; mutations are never retried.
+defaulting to five seconds and capped at 300 seconds (`timeoutMs` 1 to 300000); mutations are never retried.
 
 `delivered` records browser acknowledgement (`null` means an uncertain outcome).
 `effect` confirms only an optional visible UI condition; neither field proves
@@ -225,7 +225,9 @@ least 1); mouse `event:doubleclick` is also supported.
 
 A sequence of `act` can also read: `{"action":"get","kind":"value","ref"}`,
 `{"action":"read",...}` and `{"action":"tabs","do":"switch","pageId"}` answer in
-that step's result what the `get`, `read` and `pages` tools do. A step that opens a
+that step's result what the `get`, `read` and `pages` tools do. In a shared session a
+`tabs` step only lists the owner's tabs and switches among them, since the session
+opens and closes tabs itself. A step that opens a
 dialog ends the sequence, unless the next step is the `dialog` action that answers
 it.
 
@@ -263,7 +265,7 @@ suitecut-native-control --session shopping --response none fill e12 'Ada'
 # With response none, the other refs from that observation remain available.
 suitecut-native-control --session shopping click e15
 suitecut-native-control --session shopping snapshot --scope '#checkout'
-suitecut-native-control --session shopping screenshot --output /tmp/checkout.png
+suitecut-native-control --session shopping screenshot --output checkout.png
 suitecut-native-control --session shopping close
 ```
 
@@ -276,8 +278,10 @@ TOOL JSON_ARGUMENTS` exposes an explicitly selected advanced native tool. A
 steps too. `tabs` lists each tab's title and address (Firefox: the address). Use
 `--` before arguments that begin with `--`; text is passed literally without a
 shell. `--output FILE` saves JSON or screenshots in an exclusively created
-mode-0600 file and returns its path and size. A screenshot without `--output`
-gets a unique temporary PNG path. Files remain caller-owned after session close.
+mode-0600 file and returns its path and size. In a named session the file must
+be in the session's [files root](#an-agents-files): a relative path is taken
+there, and a screenshot without `--output` gets a unique PNG name there. Files
+remain caller-owned after session close.
 
 Only `open` starts an absent session. `status` reports the native worker PID;
 `close` retires the owned browser before acknowledging shutdown. The idle timeout
@@ -313,6 +317,15 @@ tools are rejected.
 A shared session's host manages tabs and profiles itself, so its agents have
 no `pages`, `profiles` or `events` tool; with `--code on` (the default) they
 have `code`.
+
+The groups publish the same tools on every backend, but not all of them work
+on every backend today. On SuiteCut's engine, the only backend
+`suitecut-session` runs, `initScript`, `tracing` and `profiler` fail as unknown
+commands, and the `network` tool answers only `harStart`, `harStop` and
+`exportHar`: its `route`, `unroute`, `routes`, `requests`, `responses`, `body`,
+`headers`, `credentials` and `offline` actions fail. `initScript` and those
+`network` actions work on the Chrome/Chromium and Firefox backends; `tracing`
+and `profiler` work on Chrome/Chromium only.
 
 `devtools` is a group of its own because its tools reach what the others
 gate. They can read every cookie, HttpOnly ones included, read response
@@ -995,9 +1008,9 @@ validation; their presence does not imply Firefox support.
 
 ## Browser-control coverage
 
-The public command inventory of **agent-browser 0.39.1** is the coverage
-reference. The table describes the Chromium backend; CEF retains its native
-engine's command availability. This is an independently implemented native browser SDK and agent
+The table below was drawn up in October 2026 against the public command
+inventory of agent-browser 0.39.1. It describes the Chromium backend; CEF
+retains its native engine's command availability. This is an independently implemented native browser SDK and agent
 tool interface. It does not include that product's AI chat application,
 installer/updater or provider ecosystem. The vault, image and media features
 above are independent native implementations. Implemented surfaces
@@ -1204,9 +1217,9 @@ also default to no limit.
 Completed futures and packets belong to the application; retaining an arbitrary
 number of completed results also retains their buffers. Caller-set queue limits
 do not cap application-owned results. JSON preserves exact signed 64-bit integers and
-uses finite doubles for larger numeric values. It requires valid Unicode scalar
-strings; use raw packet payloads if you need to preserve serialized lone UTF-16
-surrogates from JavaScript.
+uses finite doubles for larger numeric values. Its strings are Unicode scalar
+values: a lone UTF-16 surrogate that a page's string carries is read as U+FFFD.
+Use raw packet payloads if you need to preserve lone surrogates from JavaScript.
 
 C++ objects use RAII. C callers must destroy returned packets and request handles
 with their matching functions. Those objects may outlive the client handle;
@@ -1321,5 +1334,5 @@ names and root build-directory executable paths remain stable.
 
 Local presets `release` and `sanitizers` configure bounded builds and labeled CTest
 checks. Build `client-unit-binaries` for unit checks or `client-cef-binaries` for the
-ten C++ CEF workflows. Run browser qualification through `python3 tests/cef` from
+sixteen C++ CEF workflows. Run browser qualification through `python3 tests/cef` from
 the repository root. See [the regression guide](../../docs/cef-regressions.md).
