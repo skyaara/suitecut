@@ -59,6 +59,9 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
     std::map<std::pair<int, std::string>, bool> known_scripts;
     CefRefPtr<CefListValue> measured;
     std::string error, output;
+    // A failure of a source of the current document. A navigation reset drops
+    // those sources, and this with them.
+    std::string source_error;
   };
   struct Call {
     std::shared_ptr<Record> record;
@@ -96,6 +99,12 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
   }
   void Error(const std::shared_ptr<Record>& record, const std::string& error) {
     if (record->error.empty()) record->error = error;
+  }
+  void SourceError(const std::shared_ptr<Record>& record, const std::string& error) {
+    if (record->source_error.empty()) record->source_error = error;
+  }
+  static const std::string& Failure(const std::shared_ptr<Record>& record) {
+    return record->error.empty() ? record->source_error : record->error;
   }
   void Wake() {
     if (hooks_.wake) hooks_.wake();
@@ -289,8 +298,8 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
            record->frozen = true;
            if (record->kind == Kind::CSS) record->tracking = false;
            if (!record->reset) {
-             if (!record->error.empty()) {
-               Fail(record, record->error);
+             if (!Failure(record).empty()) {
+               Fail(record, Failure(record));
                return;
              }
              std::string decode_error;
@@ -378,7 +387,7 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
     if (found == records_.end()) {
       return false;
     }
-    error = found->second->error;
+    error = Failure(found->second);
     if (!found->second->terminal) return false;
     output = found->second->output;
     return true;
@@ -572,7 +581,7 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
         return;
       id = params->GetString("scriptId");
       if (!Text(params->GetValue("url"), url)) {
-        Error(record, "Native coverage script URL is unavailable");
+        SourceError(record, "Native coverage script URL is unavailable");
         return;
       }
       if (hooks_.script_url && !hooks_.script_url(params, url)) return;
@@ -584,13 +593,13 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
       if (origin != "regular") return;
       id = header->GetString("styleSheetId");
       if (!Text(header->GetValue("sourceURL"), url)) {
-        Error(record, "Native coverage stylesheet URL is unavailable");
+        SourceError(record, "Native coverage stylesheet URL is unavailable");
         return;
       }
       if (url.empty()) return;
     }
     if (id.empty()) {
-      Error(record, "Invalid native coverage source identity");
+      SourceError(record, "Invalid native coverage source identity");
       return;
     }
     if (record->sources.contains(id)) return;
@@ -628,7 +637,7 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
           source->second.native_owned)
         continue;
       if (hooks_.now() >= source->second.deadline) {
-        Error(record, "Native coverage source read timed out before dispatch");
+        SourceError(record, "Native coverage source read timed out before dispatch");
         continue;
       }
       auto params = CefDictionaryValue::Create();
@@ -649,8 +658,9 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
              if (!ok || !result ||
                  !Text(result->GetValue(record->kind == Kind::JS ? "scriptSource" : "text"), text,
                        &units)) {
-               Error(record,
-                     error.empty() ? "Actual native coverage source text is unavailable" : error);
+               SourceError(record, error.empty()
+                                       ? "Actual native coverage source text is unavailable"
+                                       : error);
                return;
              }
              Reserve(record, text.size());
@@ -671,6 +681,7 @@ class CoverageControls::Impl : public std::enable_shared_from_this<Impl> {
         record->sources.clear();
         record->author_contexts.clear();
         record->queue.clear();
+        record->source_error.clear();
         record->text_bytes = 0;
         if (record->reserved && record->release) {
           record->release(record->reserved);
@@ -756,8 +767,8 @@ void CoverageControls::Impl::MaybeBuild(const std::shared_ptr<Record>& record) {
   if (!Current(record) || !record->reset || record->phase != Phase::Stopping || !record->frozen ||
       record->reading || !record->queue.empty())
     return;
-  if (!record->error.empty()) {
-    Fail(record, record->error);
+  if (!Failure(record).empty()) {
+    Fail(record, Failure(record));
     return;
   }
   auto entries = CefListValue::Create();

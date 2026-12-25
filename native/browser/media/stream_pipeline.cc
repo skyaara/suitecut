@@ -742,8 +742,10 @@ struct StreamPipeline::Impl {
             throw StreamRetryableError("Native publisher input pipe failed (PCM): " + child.text);
           }
         }
-        if (stop && queued_frames == stop_frames && video.empty() &&
-            (!options.audio || (audio_cursor == stop_audio && pcm_offset == pcm.size())) &&
+        // Stop floors its boundary to a whole video frame, which PCM written in
+        // 20 ms pieces can already be past; equality would never close then.
+        if (stop && queued_frames >= stop_frames && video.empty() &&
+            (!options.audio || (audio_cursor >= stop_audio && pcm_offset == pcm.size())) &&
             !inputs_closed) {
           if (!state.submitted_frames)
             throw std::runtime_error(

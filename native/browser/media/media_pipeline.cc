@@ -18,6 +18,7 @@
 #include <deque>
 #include <fcntl.h>
 #include <filesystem>
+#include <functional>
 #include <iomanip>
 #include <limits>
 #include <mutex>
@@ -320,63 +321,76 @@ struct PrivateFiles {
     return files[static_cast<size_t>(index)].Get();
   }
   std::array<int, 3> ChildFiles() const { return {files[0].Get(), files[1].Get(), files[2].Get()}; }
-  void Commit(int fd) {
+  // Darwin cannot relink an unlinked descriptor, so the finished file is
+  // copied into an exclusive private sibling before it is published. The copy
+  // is as long as the recording, so it runs without the pipeline lock and
+  // `check` ends it on cancel or deadline. Linux has nothing to stage.
+  void Stage(int fd, const std::function<void()>& check) {
+#ifdef __APPLE__
     static std::atomic<uint64_t> sequence{0};
+    FD destination;
     // Each attempt takes a fresh sequence name, so EEXIST retries until one is free.
     for (;;) {
       const auto name =
           ".suitecut-media-commit-" + std::to_string(getpid()) + "-" + std::to_string(++sequence);
-#ifdef __linux__
-      int result = linkat(fd, "", parent.Get(), name.c_str(), AT_EMPTY_PATH);
-      // Without CAP_DAC_READ_SEARCH, kernels before 6.10 refuse AT_EMPTY_PATH
-      // with ENOENT, later ones with EPERM; the /proc path works for both.
-      if (result != 0 && (errno == EPERM || errno == ENOENT)) {
-        const auto owned = "/proc/self/fd/" + std::to_string(fd);
-        result = linkat(AT_FDCWD, owned.c_str(), parent.Get(), name.c_str(), AT_SYMLINK_FOLLOW);
-      }
-      if (result == 0) {
+      destination.Reset(openat(parent.Get(), name.c_str(),
+                               O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600));
+      if (destination.Get() >= 0) {
         commit_name = name;
-        if (renameat(parent.Get(), name.c_str(), parent.Get(), output_name.c_str()) != 0)
-          throw std::runtime_error("Could not commit native recording output");
-        commit_name.clear();
-        return;
+        break;
       }
-      if (errno != EEXIST) throw std::runtime_error("Could not link native recording output");
-#elif defined(__APPLE__)
-      // Darwin cannot relink an unlinked descriptor. Copy into an exclusive,
-      // private sibling, then atomically publish without replacing user files.
-      FD destination(openat(parent.Get(), name.c_str(),
-                            O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600));
-      if (destination.Get() < 0) {
-        if (errno == EEXIST) continue;
-        throw std::runtime_error("Could not stage native recording output");
-      }
-      commit_name = name;
-      std::array<char, 65536> buffer;
-      off_t offset = 0;
-      for (;;) {
-        const auto count = pread(fd, buffer.data(), buffer.size(), offset);
-        if (count < 0 && errno == EINTR) continue;
-        if (count < 0) throw std::runtime_error("Could not read native recording output");
-        if (!count) break;
-        size_t written = 0;
-        while (written < static_cast<size_t>(count)) {
-          const auto size = write(destination.Get(), buffer.data() + written,
-                                  static_cast<size_t>(count) - written);
-          if (size < 0 && errno == EINTR) continue;
-          if (size <= 0)
-            throw std::runtime_error("Could not publish complete native recording output");
-          written += static_cast<size_t>(size);
-        }
-        offset += count;
-      }
-      if (fsync(destination.Get()) ||
-          renameatx_np(parent.Get(), name.c_str(), parent.Get(), output_name.c_str(), RENAME_EXCL))
-        throw std::runtime_error("Could not commit native recording output");
-      commit_name.clear();
-      return;
-#endif
+      if (errno != EEXIST) throw std::runtime_error("Could not stage native recording output");
     }
+    std::array<char, 65536> buffer;
+    off_t offset = 0;
+    for (;;) {
+      check();
+      const auto count = pread(fd, buffer.data(), buffer.size(), offset);
+      if (count < 0 && errno == EINTR) continue;
+      if (count < 0) throw std::runtime_error("Could not read native recording output");
+      if (!count) break;
+      size_t written = 0;
+      while (written < static_cast<size_t>(count)) {
+        const auto size =
+            write(destination.Get(), buffer.data() + written, static_cast<size_t>(count) - written);
+        if (size < 0 && errno == EINTR) continue;
+        if (size <= 0)
+          throw std::runtime_error("Could not publish complete native recording output");
+        written += static_cast<size_t>(size);
+      }
+      offset += count;
+    }
+    if (fsync(destination.Get()))
+      throw std::runtime_error("Could not commit native recording output");
+#else
+    (void)fd;
+    (void)check;
+#endif
+  }
+  // Publishes whole at the output name, and never replaces a file already there.
+  void Commit(int fd) {
+#ifdef __linux__
+    int result = linkat(fd, "", parent.Get(), output_name.c_str(), AT_EMPTY_PATH);
+    // Without CAP_DAC_READ_SEARCH, kernels before 6.10 refuse AT_EMPTY_PATH
+    // with ENOENT, later ones with EPERM; the /proc path works for both.
+    if (result != 0 && (errno == EPERM || errno == ENOENT)) {
+      const auto owned = "/proc/self/fd/" + std::to_string(fd);
+      result =
+          linkat(AT_FDCWD, owned.c_str(), parent.Get(), output_name.c_str(), AT_SYMLINK_FOLLOW);
+    }
+    if (result != 0)
+      throw std::runtime_error(errno == EEXIST ? "Native recording output already exists"
+                                               : "Could not link native recording output");
+#elif defined(__APPLE__)
+    (void)fd;
+    if (renameatx_np(parent.Get(), commit_name.c_str(), parent.Get(), output_name.c_str(),
+                     RENAME_EXCL))
+      throw std::runtime_error(errno == EEXIST ? "Native recording output already exists"
+                                               : "Could not commit native recording output");
+    commit_name.clear();
+#else
+    (void)fd;
+#endif
   }
 };
 }  // namespace
@@ -572,9 +586,6 @@ struct MediaPipeline::Impl {
     bool nv12 = false;
     std::shared_ptr<MacCaptureFrame> surface{};
     std::function<void(std::vector<uint8_t>)> painted{};
-    size_t Bytes() const {
-      return surface ? static_cast<size_t>(width) * height * (nv12 ? 3 : 8) / 2 : data.size();
-    }
   };
   MediaPipelineOptions options;
   Clock::time_point admitted_at = Clock::now();
@@ -587,9 +598,7 @@ struct MediaPipeline::Impl {
   std::array<FD, 2> wake = Pipe();
   std::condition_variable changed;
   std::deque<Sample> pending;
-  size_t pending_bytes = 0;
   std::deque<Sample> audio;
-  size_t audio_bytes = 0;
   std::thread worker;
   std::atomic<bool> canceled{false};
   std::atomic<bool> settled{false};
@@ -657,7 +666,6 @@ struct MediaPipeline::Impl {
     sample.arrived = Clock::now();
     // Every paint is kept until the encoder takes it, however far the encoder
     // falls behind; never block CEF's paint thread or reset the capture clock.
-    pending_bytes += sample.Bytes();
     pending.push_back(std::move(sample));
   }
   Impl(MediaPipelineOptions value, Completion done, Started ready, Completion update)
@@ -670,6 +678,11 @@ struct MediaPipeline::Impl {
     if (!options.ffmpeg_path.empty() && options.ffmpeg_path.front() != '/')
       options.ffmpeg_path = ResolveMediaExecutable(options.ffmpeg_path);
     ValidateMediaPipelineOptions(options);
+    // The output is published without replacing a file. Refuse a taken name
+    // now, so a whole recording is not lost to it when it is finished.
+    struct stat existing{};
+    if (lstat(options.output_path.c_str(), &existing) == 0)
+      throw std::runtime_error("Native recording output already exists");
     capture_fence_ms = options.start_timestamp_ms;
 #ifdef __APPLE__
     // Warm the shared GPU converter before starting hardware preparation;
@@ -745,6 +758,12 @@ struct MediaPipeline::Impl {
       timeout = static_cast<int>(std::clamp(std::ceil(remaining), 0.0, 50.0));
     }
     const int count = poll(streams, 3, timeout);
+    // A wake byte left in the pipe would make every later poll return at once.
+    if (count > 0 && streams[2].revents) {
+      uint8_t bytes[64];
+      while (read(wake[0].Get(), bytes, sizeof(bytes)) > 0) {
+      }
+    }
     Check();
     if (count < 0 && errno != EINTR) throw std::runtime_error("Native encoder pipe polling failed");
   }
@@ -914,7 +933,6 @@ struct MediaPipeline::Impl {
           result.preparation_packets = preparation_packets;
           result.preparation_ms = finished.preparation_ms;
           pending.clear();
-          pending_bytes = 0;
           if (options.capture_timestamps_exact)
             capture_fence_ms =
                 options.start_timestamp_ms +
@@ -924,11 +942,7 @@ struct MediaPipeline::Impl {
           // surface has its contemporaneous sound, then trim by its PTS.
           const double audio_cutoff = audio.empty() ? 0 : audio.back().timestamp - 200;
           while (!audio.empty() && audio.front().timestamp < audio_cutoff) audio.pop_front();
-          audio_bytes = 0;
-          for (const auto& packet : audio) {
-            audio_bytes += packet.data.size();
-            result.audio_input_frames += packet.data.size() / 4;
-          }
+          for (const auto& packet : audio) result.audio_input_frames += packet.data.size() / 4;
         }
         if (progress)
           progress(finished);  // One preparation receipt requests a fresh static-page paint.
@@ -1002,7 +1016,6 @@ struct MediaPipeline::Impl {
               changed.wait(lock);
           }
           if (!pending.empty() && !ready(false, stopping)) {
-            pending_bytes -= pending.front().Bytes();
             input = std::move(pending.front());
             pending.pop_front();
           }
@@ -1116,16 +1129,12 @@ struct MediaPipeline::Impl {
         Check();
         {
           std::lock_guard lock(mutex);
-          if (first >= 0 || frame) {
-            packets.swap(audio);
-            audio_bytes = 0;
-          }
+          if (first >= 0 || frame) packets.swap(audio);
         }
         if (frame) {
           if (options.dynamic_viewport) {
-            // The bounded newest-paint queue drops superseded input before any
-            // scaling. Work stays off CEF's UI thread and uses the
-            // current paint extent rather than the page's launch geometry.
+            // Every queued paint is fitted here, off CEF's UI thread, to its
+            // own paint extent rather than the page's launch geometry.
             const double fit = std::min({1., options.output_width / frame->css_width,
                                          options.output_height / frame->css_height});
             const int width = std::clamp(static_cast<int>(std::floor(frame->css_width * fit)), 1,
@@ -1529,6 +1538,8 @@ struct MediaPipeline::Impl {
               stat.st_size <= 0 || fchmod(file.Get(), 0600) != 0 || fsync(file.Get()) != 0)
             throw std::runtime_error("Could not validate native recording output");
           Check();
+          // Only the publishing step holds the lock that every paint takes.
+          files.Stage(file.Get(), [this] { Check(); });
           {
             std::lock_guard lock(mutex);
             if (canceled) throw std::runtime_error(cancel_reason);
@@ -1556,9 +1567,7 @@ struct MediaPipeline::Impl {
       finished.audio_input_frames = result.audio_input_frames;
       result = finished;
       pending.clear();
-      pending_bytes = 0;
       audio.clear();
-      audio_bytes = 0;
       if (lease) {
         active_pipelines.fetch_sub(1);
         lease = false;
@@ -1818,13 +1827,11 @@ void MediaPipeline::Audio(std::vector<uint8_t> bytes, double timestamp) {
       if (!chunk.data.empty()) chunks.push_back(std::move(chunk));
       for (auto& item : chunks) {
         impl_->result.audio_input_frames += item.data.size() / 4;
-        impl_->audio_bytes += item.data.size();
         impl_->audio.push_back(std::move(item));
       }
     } else {
       timestamp -= impl_->excluded;
       impl_->result.audio_input_frames += bytes.size() / 4;
-      impl_->audio_bytes += bytes.size();
       impl_->audio.push_back(Impl::Sample{std::move(bytes), timestamp});
     }
   }

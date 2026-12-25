@@ -150,8 +150,8 @@ int main() {
     }
     assert(!writer->PhysicalCount());
   };
-  // A filesystem ENOTDIR retires its trace session before replying;
-  // the same context must accept another recording and native ZIP write.
+  // A filesystem ENOTDIR fails the stop while the trace is still recording;
+  // the same recording is then stopped into a native ZIP write.
   {
     std::ofstream blocker(directory / "blocker");
     blocker << "actual file";
@@ -166,10 +166,9 @@ int main() {
     ++rejected;
   });
   drain();
-  assert(rejected == 1 && !writer->Configuration(1) && writer->ContextReady(1) &&
+  assert(rejected == 1 && writer->Configuration(1) && writer->ContextReady(1) &&
          !writer->PhysicalCount());
   std::filesystem::remove(directory / "blocker");
-  start();
   stop("actual.zip");
   assert(writer->PhysicalCount() == 1 && !writer->ContextReady(1));
   drain();

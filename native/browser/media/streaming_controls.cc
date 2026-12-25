@@ -53,6 +53,8 @@ std::string StreamingControls::Start(int owner, int page, int context,
     record.handler_ready.emplace(owner, std::move(receipt));
   const auto weak = weak_from_this();
   const auto dispatch = hooks_.dispatch;
+  const auto startup = std::make_shared<Startup>();
+  record.startup = startup;
   record.pipeline = std::make_shared<StreamPipeline>(
       std::move(options),
       [weak, dispatch, id](const auto& result) {
@@ -60,8 +62,20 @@ std::string StreamingControls::Start(int owner, int page, int context,
           if (auto controls = weak.lock()) controls->Finished(id, result);
         });
       },
-      [weak, id](const auto& result) {
-        if (auto controls = weak.lock()) controls->QueueStarted(id, result);
+      [weak, dispatch, id, startup](const auto& result) {
+        // Only the owning thread locks the controls: a reference taken on this
+        // worker could be the last, and destroying them here joins the worker
+        // from itself. Repeated network attempts keep one latest readiness
+        // record, so they cannot pile up tasks while CEF is occupied.
+        {
+          std::lock_guard lock(startup->mutex);
+          startup->latest = result;
+          if (startup->queued) return;
+          startup->queued = true;
+        }
+        dispatch([weak, id] {
+          if (auto controls = weak.lock()) controls->Started(id);
+        });
       });
   records_.emplace(id, std::move(record));
   return id;
@@ -73,23 +87,6 @@ std::shared_ptr<StreamPipeline> StreamingControls::Active(const std::string& id)
   if (!found->second.pipeline) throw std::runtime_error("Native stream has already completed");
   return found->second.pipeline;
 }
-void StreamingControls::QueueStarted(const std::string& id, const StreamPipelineResult& startup) {
-  {
-    std::lock_guard lock(mutex_);
-    const auto found = records_.find(id);
-    if (found == records_.end() || !found->second.pipeline) return;
-    auto& record = found->second;
-    record.queued_startup = startup;
-    if (record.startup_queued) return;
-    record.startup_queued = true;
-  }
-  // Repeated network attempts cannot accumulate owning-thread tasks
-  // while CEF is occupied. Retain one bounded latest readiness record.
-  const auto weak = weak_from_this();
-  hooks_.dispatch([weak, id] {
-    if (auto controls = weak.lock()) controls->Started(id);
-  });
-}
 void StreamingControls::Started(const std::string& id) {
   std::map<int, Reply> replies;
   StreamPipelineResult result;
@@ -100,8 +97,12 @@ void StreamingControls::Started(const std::string& id) {
     const auto found = records_.find(id);
     if (found == records_.end() || !found->second.pipeline) return;
     auto& record = found->second;
-    record.startup_queued = false;
-    auto startup = std::move(record.queued_startup);
+    StreamPipelineResult startup;
+    {
+      std::lock_guard slot(record.startup->mutex);
+      record.startup->queued = false;
+      startup = std::move(record.startup->latest);
+    }
     if (record.phase != "stopping") record.phase = "streaming";
     result = record.pipeline->Snapshot();
     // A queued physical completion may follow this UI task. The original

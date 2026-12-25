@@ -232,6 +232,30 @@ int main() {
   ack("Profiler.takePreciseCoverage", Object(R"({"result":[{"scriptId":"old","functions":[]}]})"));
   jsEnd();
   assert(success && result == "[]");
+  // A failed read of a source the navigation dropped does not fail the stop:
+  // the reset clears that document's sources and their failure together.
+  invoke("startJS");
+  jsStart();
+  coverage.Event(
+      "Debugger.scriptParsed",
+      Object(R"({"scriptId":"gone","url":"http://actual/gone.js","executionContextId":7})"));
+  ack("Debugger.getScriptSource", nullptr, false);
+  coverage.Navigated();
+  invoke("stopJS");
+  ack("Profiler.takePreciseCoverage", Object(R"({"result":[]})"));
+  jsEnd();
+  assert(success && result == "[]");
+  // Without a navigation the same failed read still fails the stop.
+  invoke("startJS");
+  jsStart();
+  coverage.Event(
+      "Debugger.scriptParsed",
+      Object(R"({"scriptId":"kept","url":"http://actual/kept.js","executionContextId":7})"));
+  ack("Debugger.getScriptSource", nullptr, false);
+  invoke("stopJS");
+  ack("Profiler.takePreciseCoverage", Object(R"({"result":[]})"));
+  jsEnd();
+  assert(!success && error == "actual protocol failure");
   // Native stylesheet text and unused CSS ranges remain represented.
   invoke("startCSS");
   ack("DOM.enable");

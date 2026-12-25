@@ -219,17 +219,27 @@ struct MacNativeEncoder::Impl {
         throw std::runtime_error("Invalid native NV12 canvas");
       CheckStatus(CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &copied),
                   "Native canvas allocation failed");
-      CheckStatus(CVPixelBufferLockBaseAddress(copied, 0), "Native canvas lock failed");
+      // The buffer is released on every failure below; nothing else owns it yet.
+      const auto locked = CVPixelBufferLockBaseAddress(copied, 0);
+      bool filled = locked == kCVReturnSuccess;
       size_t offset = 0;
-      for (int plane = 0; plane < 2; ++plane) {
+      for (int plane = 0; filled && plane < 2; ++plane) {
         auto* dest = static_cast<uint8_t*>(CVPixelBufferGetBaseAddressOfPlane(copied, plane));
+        if (!dest) {
+          filled = false;
+          break;
+        }
         const auto stride = CVPixelBufferGetBytesPerRowOfPlane(copied, plane);
         for (int row = 0; row < (plane ? height / 2 : height); ++row) {
           std::memcpy(dest + row * stride, data.data() + offset, width);
           offset += width;
         }
       }
-      CVPixelBufferUnlockBaseAddress(copied, 0);
+      if (locked == kCVReturnSuccess) CVPixelBufferUnlockBaseAddress(copied, 0);
+      if (!filled) {
+        CVPixelBufferRelease(copied);
+        throw std::runtime_error("Native canvas lock failed: " + std::to_string(locked));
+      }
       image = copied;
     }
     const auto index = sequence++;

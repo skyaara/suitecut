@@ -260,6 +260,20 @@ int main() {
     b.Clean();
   }
   {
+    // A failure held for the next stop is not replaced when the record fails again.
+    Backend b;
+    b.Invoke("startJS");
+    b.StartJS("");
+    b.coverage->RendererTerminated();
+    b.EndJS("");
+    b.coverage->Tick(b.now);
+    b.coverage->RendererTerminated();
+    b.coverage->Tick(b.now);
+    b.Invoke("stopJS");
+    assert(!b.ok && b.error.find("renderer terminated") != std::string::npos);
+    b.Clean();
+  }
+  {
     Backend b;
     b.Child();
     b.Invoke("startJS");
