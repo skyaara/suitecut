@@ -23,10 +23,10 @@ bool ReadsNoDomWorld(const std::string& command) {
 // page an open dialog has stopped does none of that until the dialog is answered.
 bool WaitsForPage(const std::string& command) {
   static const std::set<std::string_view> commands{
-      "evaluate",       "queryEvaluate",      "locator",        "form",
-      "handle",         "snapshotReferences", "waitFor",        "input",
-      "navigate",       "navigateFrame",      "reload",         "historyBack",
-      "historyForward", "waitLoadState",      "waitNavigation", "waitFrameNavigation",
+      "evaluate",       "queryEvaluate",      "locator", "form",
+      "handle",         "snapshotReferences", "waitFor", "input",
+      "navigate",       "navigateFrame",      "reload",  "historyBack",
+      "historyForward", "waitLoadState",
   };
   return commands.contains(command);
 }
@@ -54,17 +54,12 @@ throw new Error('Element is not a checkbox or radio button');})JS";
 // not know is not counted, so a host cannot grow that table with names of its own.
 bool KnownCommand(const std::string& command) {
   static const std::set<std::string_view> commands{
-      "acknowledgeConsole",
       "artifact",
       "bindings",
       "bringToFront",
       "cancel",
-      "claimConsoleArguments",
       "clock",
       "console",
-      "continueAction",
-      "continueEventPredicate",
-      "continueURLPredicate",
       "devtools",
       "diagnostics",
       "dialog",
@@ -74,7 +69,6 @@ bool KnownCommand(const std::string& command) {
       "form",
       "frameSubscription",
       "frames",
-      "gc",
       "handle",
       "har",
       "historyBack",
@@ -92,21 +86,15 @@ bool KnownCommand(const std::string& command) {
       "recoverPage",
       "reload",
       "requests",
-      "responseBody",
       "screen",
       "snapshotReferences",
       "streaming",
       "surfaceOutput",
-      "urlPredicate",
       "viewport",
       "waitEvent",
-      "waitEventPredicate",
       "waitFor",
       "waitForURL",
-      "waitFrameNavigation",
       "waitLoadState",
-      "waitNavigation",
-      "waitTimeout",
       "websocket",
       "worker",
   };
@@ -150,11 +138,9 @@ auto Source::Command(const std::string& line) -> void {
     ++command_counts_[failed_action.empty() ? command : command + "." + failed_action];
   const bool failed_owner_control =
       command == "diagnostics" || command == "recoverPage" || command == "frameSubscription" ||
-      command == "surfaceOutput" || command == "layerView" || command == "continueEventPredicate" ||
-      ((command == "waitEventPredicate" || command == "waitEvent") &&
-       message->GetString("event") == "crash") ||
-      command == "cancel" || command == "download" || command == "networkBody" ||
-      command == "routeCallback" ||
+      command == "surfaceOutput" || command == "layerView" ||
+      (command == "waitEvent" && message->GetString("event") == "crash") || command == "cancel" ||
+      command == "download" || command == "networkBody" ||
       ((command == "streaming" || command == "recording") &&
        (failed_action == "status" || failed_action == "stop" || failed_action == "cancel"));
   if (command == "recoverPage" && native_websocket_policy_recovery_blocked_) {
@@ -173,14 +159,6 @@ auto Source::Command(const std::string& line) -> void {
   if (operations_.Contains(id)) {
     writer_.ReleaseReply();
     Error("Duplicate active native command ID");
-    return;
-  }
-  if (command == "claimConsoleArguments") {
-    ClaimConsoleArguments(id, message);
-    return;
-  }
-  if (command == "acknowledgeConsole") {
-    AcknowledgeConsoleDelivery(id, message);
     return;
   }
   // Raw-frame observation stays outside the operation registry and does
@@ -262,18 +240,6 @@ auto Source::Command(const std::string& line) -> void {
     return;
   }
 #endif
-  if (command == "continueAction") {
-    ContinueAction(id, message);
-    return;
-  }
-  if (command == "continueURLPredicate") {
-    ContinueURLPredicate(id, message);
-    return;
-  }
-  if (command == "continueEventPredicate") {
-    ContinueEventPredicate(id, message);
-    return;
-  }
   // Cancellation is control traffic: it never enters the operation registry.
   if (command == "cancel") {
     if (message->GetType("target") != VTYPE_INT || message->GetInt("target") < 1 ||
@@ -356,17 +322,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       return;
     }
     BeginRendererRecovery(id, message, static_cast<int>(timeout));
-    return;
-  }
-  if (command == "waitTimeout") {
-    if ((message->GetType("ms") != VTYPE_INT && message->GetType("ms") != VTYPE_DOUBLE) ||
-        !std::isfinite(Number(message, "ms")) || Number(message, "ms") < 0) {
-      Complete(id, false, "Invalid native wait duration");
-      return;
-    }
-    operation_frames_[id] = FrameId(message);
-    native_wait_until_[id] = Now() + Number(message, "ms");
-    if (Number(message, "ms") == 0) Complete(id, true);
     return;
   }
   if (NativeVirtualTimeOwned() &&
@@ -640,10 +595,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
                        [this, id](bool ok, const std::string& error, const std::string& json) {
                          Complete(id, ok, error, json);
                        });
-  } else if (command == "urlPredicate") {
-    StartURLPredicate(id, operation->generation, message);
-  } else if (command == "waitEventPredicate") {
-    StartEventPredicate(id, operation->generation, message);
   } else if (command == "networkBody") {
     const bool accepted = network_ && network_->BodyAcknowledged(message->GetString("bodyId"),
                                                                  message->GetString("stage"));
@@ -663,10 +614,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     }
     if (message->GetString("action").ToString().starts_with("route")) {
       NativeWebSocketRouteCommand(id, operation->generation, message);
-      return;
-    }
-    if (message->GetString("action") == "waitPredicate") {
-      StartWebSocketPredicate(id, operation->generation, message);
       return;
     }
     if (!sockets_ || message->GetString("action") != "waitEvent" ||
@@ -799,12 +746,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     artifact_configs_[id]->SetInt("timeoutMs", static_cast<int>(timeout));
     context_retries_[id] = [this, id] { ArtifactStart(id); };
     ArtifactStart(id);
-  } else if (command == "gc") {
-    WithFrame(id, FrameId(message), [this, id](int) {
-      DevTools(id, "HeapProfiler.collectGarbage", nullptr, [this, id](bool ok, const std::string&) {
-        Complete(id, ok, ok ? "" : "Native garbage collection failed");
-      });
-    });
   } else if (command == "viewport") {
     if (artifacts_ && artifacts_->ViewportLocked()) {
       Complete(id, false, "Native viewport resize unavailable during screenshot rasterization");
@@ -850,25 +791,8 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     }
     BeginInput(id, operation->generation, message);
   } else if (command == "navigateFrame" || command == "reload" || command == "historyBack" ||
-             command == "historyForward" || command == "waitLoadState" || command == "waitForURL" ||
-             command == "waitFrameNavigation") {
+             command == "historyForward" || command == "waitLoadState" || command == "waitForURL") {
     BeginNavigation(id, message, command, static_cast<int>(timeout));
-  } else if (command == "responseBody") {
-    const auto session = message->GetString("session").ToString();
-    const auto request = message->GetString("requestId").ToString();
-    if (request.empty() ||
-        (!session.empty() && !sessions_.contains(session) && !worker_sessions_.contains(session))) {
-      Complete(id, false, "Native response context is unavailable");
-      return;
-    }
-    const auto key = session + "\n" + request;
-    const auto document = documents_.find(key);
-    if (document == documents_.end()) {
-      Complete(id, false, "Native response is no longer retained");
-      return;
-    }
-    body_waiters_[id] = {key};
-    CheckBodies();
   } else if (command == "navigate") {
     const auto url = message->GetString("url").ToString();
     if (!url.starts_with("https://") && !url.starts_with("http://")) {
@@ -1057,8 +981,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
           },
           FrameId(message));
     }
-  } else if (command == "waitNavigation") {
-    navigation_waiters_.insert(id);
   } else if (command == "waitEvent") {
     const auto event = message->GetString("event").ToString();
     if (event != "frameattached" && event != "framenavigated" && event != "framedetached" &&
@@ -1244,9 +1166,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("nativeAriaJSON", static_cast<int>(aria_json_operations_.size()));
     response->SetInt("nativeVisibilitySnapshots", static_cast<int>(visibility_snapshots_.Size()));
     RendererRecoveryDiagnostics(response);
-    response->SetInt("pausedActions", static_cast<int>(action_pauses_.Size()));
-    response->SetInt("pendingURLWaits", static_cast<int>(url_waits_.size()));
-    response->SetInt("pendingURLPredicates", static_cast<int>(url_predicates_.Size()));
     response->SetInt("pendingConsoleArguments", static_cast<int>(console_arguments_.size()));
     response->SetInt("consoleArgumentBytes", static_cast<int>(console_argument_bytes_));
     response->SetInt("consoleMessages", static_cast<int>(console_journal_.Size()));
@@ -1255,8 +1174,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("pageErrorJournalBytes", static_cast<int>(page_error_journal_.Bytes()));
     response->SetInt("pendingConsoleMaterializations",
                      static_cast<int>(console_materializations_.size()));
-    response->SetInt("pendingEventPredicates", static_cast<int>(event_predicates_.Size()));
-    response->SetInt("eventPredicateBytes", static_cast<int>(event_predicates_.PendingBytes()));
     response->SetInt("dialogs", dialogs_ ? static_cast<int>(dialogs_->Size()) : 0);
     response->SetInt("pendingFirstObservations", static_cast<int>(first_observations_.size()));
     response->SetInt("lazyQueries", static_cast<int>(lazy_queries_.size()));
@@ -1328,7 +1245,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     for (const auto& [owner, wait] : action_navigations_)
       action_navigation_intents += static_cast<int>(wait.intents.size());
     response->SetInt("actionNavigationIntents", action_navigation_intents);
-    response->SetInt("bodyWaits", static_cast<int>(body_waiters_.size()));
     response->SetInt("activeRequests", static_cast<int>(active_requests_.size()));
     response->SetInt("documentResponses", static_cast<int>(documents_.size()));
     response->SetInt(
@@ -1429,14 +1345,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     if (config->HasKey("diagnosticExpressionJSON") &&
         config->GetType("diagnosticExpressionJSON") != VTYPE_STRING) {
       Complete(id, false, "Invalid native action diagnostic expression");
-      return;
-    }
-    if ((config->HasKey("pauseBeforeStable") &&
-         config->GetType("pauseBeforeStable") != VTYPE_BOOL) ||
-        (config->GetBool("pauseBeforeStable") &&
-         (config->GetType("clientToken") != VTYPE_STRING ||
-          config->GetString("clientToken").ToString().empty()))) {
-      Complete(id, false, "Invalid native action hook identity");
       return;
     }
     if (action == "click" || action == "tap" || action == "hover" || action == "fill" ||

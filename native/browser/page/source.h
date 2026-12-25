@@ -117,7 +117,6 @@ class Source : public CefClient,
   bool ContextWorkerNetworkEvent(Dict event);
   void NativeStartPrivateResponseSession();
   static bool NativePrivateBodyFallback(bool actual_ok, const std::string& actual_json);
-  std::string NativePrimaryBodyError(int owner, const std::string& json);
   void NativeImageStreamEvent(const std::string& method, Dict actual, const std::string& session);
   void NativeReadResponseBody(const std::string& session, const std::string& request,
                               double deadline, suitecut::NativeResponseBodyReads::Reply reply);
@@ -321,10 +320,6 @@ class Source : public CefClient,
     // whose document committed ends with that document (FrameDocument).
     bool navigation = false;
   };
-  struct BodyWait {
-    std::string key, frame, loader;
-    bool dispatched = false;
-  };
 #include "controllers/dom/element_state_controller.inc"
 #include "controllers/dom/selector_wait_controller.inc"
 #include "controllers/dom/frame_element_controller.inc"
@@ -514,21 +509,16 @@ class Source : public CefClient,
 #include "controllers/artifacts/artifact_config_inputs.inc"
 #include "controllers/artifacts/artifact_navigation.inc"
 #include "controllers/artifacts/artifact_documents.inc"
-#include "controllers/artifacts/artifact_before_screenshot.inc"
 #include "controllers/artifacts/artifact_geometry.inc"
 #include "controllers/artifacts/artifact_masks.inc"
 #include "controllers/artifacts/screenshot_assertion_cleanup.inc"
 #include "controllers/artifacts/screenshot_assertion_finalization.inc"
-#include "controllers/lifecycle/action_hooks.inc"
-#include "controllers/network/websocket_predicates.inc"
 #include "controllers/network/websocket_routing.inc"
 #include "controllers/network/websocket_policy_source.inc"
-#include "controllers/lifecycle/event_predicates.inc"
 #include "controllers/lifecycle/virtual_time_source.inc"
 #include "controllers/lifecycle/crash_controller.inc"
 #include "controllers/lifecycle/recovery_controller.inc"
 #include "controllers/debugger/devtools_dispatch.inc"
-#include "controllers/lifecycle/url_predicates.inc"
 #include "controllers/lifecycle/action_navigation.inc"
   bool Descendant(const std::string& child, const std::string& root);
   void NetworkActivity(const std::string& id);
@@ -541,7 +531,6 @@ class Source : public CefClient,
                                          const std::string& child, const std::string& url);
   void AttributeInitialPopupRequest(Dict data);
   void NetworkEvent(const std::string& method, Dict data, const std::string& session);
-  void CheckBodies();
   void BeginNavigation(int id, Dict message, const std::string& command, int timeout);
   void CheckNavigations();
   void ScheduleRecordingSnapshot(const std::string& id, int delay = 25);
@@ -746,9 +735,7 @@ class Source : public CefClient,
   bool dom_worlds_ = false, dom_worlds_settling_ = false, dom_worlds_release_posted_ = false;
   double dom_worlds_deadline_ = 0;
   std::vector<std::function<void()>> dom_world_waiters_;
-  std::set<int> navigation_waiters_;
   std::map<int, Navigation> navigations_;
-  std::map<int, BodyWait> body_waiters_;
   std::map<int, std::string> har_pending_;
   std::map<std::string, ActiveRequest> active_requests_;
   std::map<std::string, Document> documents_;

@@ -476,51 +476,6 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
   if (!operations_.Contains(owner)) return;
   const auto bytes = static_cast<const uint8_t*>(result);
   const auto json = size ? std::string(reinterpret_cast<const char*>(bytes), size) : "{}";
-  if (image_streams_)
-    if (const auto body = body_waiters_.find(owner);
-        body != body_waiters_.end() && body->second.dispatched) {
-      const auto document = documents_.find(body->second.key);
-      if (document != documents_.end()) {
-        const auto recovered = image_streams_->Resolve(document->second.session,
-                                                       document->second.request, success, json);
-        if (recovered.first && (!success || recovered.second != json)) {
-          callback(true, recovered.second);
-          return;
-        }
-      }
-    }
-  if (private_response_ && NativePrivateBodyFallback(success, json))
-    if (const auto body = body_waiters_.find(owner);
-        body != body_waiters_.end() && body->second.dispatched) {
-      const auto document = documents_.find(body->second.key);
-      const auto operation = operations_.Get(owner);
-      if (operation && document != documents_.end() && document->second.session.empty()) {
-        const auto generation = operation->generation;
-        const auto deadline = operation->deadline_ms ? operation->deadline_ms : Now() + 30000;
-        if (private_response_->Read(
-                document->second.request, deadline,
-                [this, owner, generation, callback, success, json](bool ok,
-                                                                   const std::string& actual) {
-                  if (!operations_.IsCurrent(owner, generation)) return;
-                  if (closing_page_ || !browser_) {
-                    Complete(owner, false,
-                             closed_reason_.empty() ? "Native page is closed" : closed_reason_);
-                    return;
-                  }
-                  if (operations_.IsExpired(owner, generation, Now())) {
-                    Complete(owner, false, "Native response body original deadline exceeded");
-                    return;
-                  }
-                  if (ok)
-                    callback(true, actual);
-                  else if (success)
-                    callback(true, json);
-                  else
-                    Complete(owner, false, NativePrimaryBodyError(owner, json));
-                }))
-          return;
-      }
-    }
   if (!success) {
     auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
     auto response = parsed ? parsed->GetDictionary() : nullptr;
@@ -532,17 +487,6 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
          (message.find("destroyed") != std::string::npos ||
           message.find("find") != std::string::npos)))
       message += " (execution context unavailable after navigation or closure)";
-    // A failed body lookup can outlive its document resource. Use
-    // the original request's loader, rather than the current URL, to explain
-    // the failure while preserving Chromium's original error text.
-    const auto body_read = body_waiters_.find(owner);
-    if (body_read != body_waiters_.end() && body_read->second.dispatched &&
-        !body_read->second.loader.empty()) {
-      const auto frame = frame_states_.find(body_read->second.frame);
-      if (frame != frame_states_.end() && !frame->second.loader.empty() &&
-          frame->second.loader != body_read->second.loader)
-        message += " (response frame has navigated away)";
-    }
     if (count_queries_.contains(owner) &&
         (message.find("Cannot find context") != std::string::npos ||
          message.find("Execution context was destroyed") != std::string::npos ||

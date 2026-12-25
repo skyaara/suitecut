@@ -56,10 +56,6 @@ void WorkerConsoleSessionRemoved(const std::string& session) {
     if (argument.session == session) removed.push_back(handle);
   for (const auto handle : removed) WorkerConsoleDrop(handle, false);
 }
-void WorkerConsoleClaim(int handle) {
-  const auto found = worker_console_arguments_.find(handle);
-  if (found != worker_console_arguments_.end()) found->second.claimed = true;
-}
 // Unclaimed arguments live as long as their worker document, as in Playwright:
 // consoleMessages() can hand out any journal record, so delivery alone never
 // releases them. Clear, worker close and frame removal do.

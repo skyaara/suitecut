@@ -77,7 +77,6 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
     std::function<CefRefPtr<CefRequestContext>(int)> context;
     std::function<void(int, Dict)> event;
     std::function<void(int, Dict)> console;
-    std::function<void(int, Dict)> predicate;
     std::function<void(int, const std::string&)> error;
     std::function<void(int)> idle;
     std::function<double()> now;

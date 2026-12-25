@@ -51,13 +51,6 @@ auto Source::OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
   if (frame->IsMain() && navigation_) {
     Complete(navigation_, status < 400, status < 400 ? "" : "HTTP navigation failed");
   }
-  if (frame->IsMain() && ready_) {
-    auto response = CefDictionaryValue::Create();
-    response->SetString("url", frame->GetURL());
-    response->SetInt("status", status);
-    const auto waiters = navigation_waiters_;
-    for (const int id : waiters) Complete(id, true, "", Json(response));
-  }
 }
 
 auto Source::OnLoadError(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, ErrorCode code,
@@ -168,46 +161,6 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
   }
 }
 
-auto Source::CheckBodies() -> void {
-  std::vector<int> ready;
-  for (const auto& [id, wait] : body_waiters_) {
-    const auto document = documents_.find(wait.key);
-    if (!wait.dispatched && (document == documents_.end() || document->second.finished))
-      ready.push_back(id);
-  }
-  for (const int id : ready) {
-    const auto wait = body_waiters_.find(id);
-    if (wait == body_waiters_.end()) continue;
-    const auto document = documents_.find(wait->second.key);
-    if (document == documents_.end()) {
-      Complete(id, false, "Native response is no longer retained");
-      continue;
-    }
-    if (!document->second.error.empty()) {
-      Complete(id, false, document->second.error);
-      continue;
-    }
-    wait->second.dispatched = true;
-    wait->second.frame = document->second.frame;
-    wait->second.loader = document->second.loader;
-    operation_sessions_[id] = document->second.session;
-    auto params = CefDictionaryValue::Create();
-    params->SetString("requestId", document->second.request);
-    DevTools(id, "Network.getResponseBody", params,
-             [this, id](bool success, const std::string& json) {
-               // With bodies off nothing buffers one and no private session can recover it;
-               // only what Chromium's memory cache still holds is read. A read that fails
-               // says why.
-               const bool off = !engine_.response_bodies() && !private_response_error_.empty();
-               Complete(id, success,
-                        success ? ""
-                        : off   ? private_response_error_
-                                : "Native response body failed",
-                        json);
-             });
-  }
-}
-
 auto Source::BeginNavigation(int id, Dict message, const std::string& command, int timeout)
     -> void {
   const auto frame_id = FrameId(message);
@@ -240,7 +193,6 @@ auto Source::BeginNavigation(int id, Dict message, const std::string& command, i
   }
   if (nav.api != "page.goto" && nav.api != "frame.goto" && nav.api != "page.reload" &&
       nav.api != "page.goBack" && nav.api != "page.goForward" &&
-      nav.api != "page.waitForNavigation" && nav.api != "frame.waitForNavigation" &&
       nav.api != "page.waitForLoadState" && nav.api != "frame.waitForLoadState") {
     Complete(id, false, "Invalid native navigation API");
     return;
@@ -327,8 +279,7 @@ auto Source::BeginNavigation(int id, Dict message, const std::string& command, i
     return;
   }
   if (command != "navigateFrame") {
-    nav.wait_only = command == "waitLoadState" || command == "waitForURL";
-    nav.next = !nav.wait_only;
+    nav.wait_only = true;
     nav.dispatched = true;
     if (message->GetType("afterNavigation") == VTYPE_INT)
       nav.after = message->GetInt("afterNavigation");

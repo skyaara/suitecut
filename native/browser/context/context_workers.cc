@@ -31,7 +31,6 @@
 #include "work/operation_registry.h"
 #include "observability/console_journal.h"
 #include "observability/console_array_preview.h"
-#include "input/event_predicates.h"
 #include "storage/storage_utf16.h"
 #include "debugger/devtools_utf16.h"
 #include "work/broker_dispatch_queue.h"
@@ -1049,9 +1048,7 @@ class SuiteCutContextWorkers::Client : public CefClient,
       Complete(owner, true, "", Json(result));
       return;
     }
-    if (action == "console" || action == "claimConsoleArguments" ||
-        action == "acknowledgeConsole" || action == "waitEventPredicate" ||
-        action == "continueEventPredicate") {
+    if (action == "console") {
       ContextConsoleControl(owner, request->second.params);
       return;
     }
@@ -1280,7 +1277,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
     publication_eligible_.erase(owner);
     if (!operations_.Finish(owner)) return;
     WorkerCancel(owner);
-    event_predicates_.Cancel(owner);
     event_waiters_.erase(owner);
     operation_sessions_.erase(owner);
     for (auto it = devtools_.begin(); it != devtools_.end();)
@@ -1315,8 +1311,6 @@ class SuiteCutContextWorkers::Client : public CefClient,
   void JournalEvent(uint64_t sequence, const std::string& event, const std::string& json) {
     journal_.push_back({sequence, event, json});
     journal_bytes_ += json.size();
-    for (const auto scope : event_predicates_.Active())
-      PollContextPredicate(scope.owner, scope.generation);
     if (event == "worker") {
       auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
       auto info = parsed ? parsed->GetDictionary() : nullptr;

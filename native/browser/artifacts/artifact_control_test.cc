@@ -456,31 +456,6 @@ int main(int argc, char** argv) {
   }
   {
     Fixture test;
-    Controller::Callback resumed;
-    test.controller->SetBeforeScreenshot([&resumed](int owner, Dict, Controller::Callback done) {
-      assert(owner == 1);
-      resumed = std::move(done);
-    });
-    auto config = test.Config();
-    config->SetBool("beforeScreenshot", true);
-    test.active.insert(1);
-    test.controller->Begin(1, config, 1, 2);
-    assert(test.calls.front()
-               .params->GetString("expression")
-               .ToString()
-               .find("requestAnimationFrame") != std::string::npos);
-    while (!resumed && !test.calls.empty()) test.Ack();
-    assert(resumed && test.calls.empty() && test.controller->HookPending(1));
-    test.Cancel(1);
-    test.Begin(1);
-    const auto count = test.calls.size();
-    resumed(true, "");
-    assert(test.calls.size() == count);
-    test.Drain();
-    test.Empty();
-  }
-  {
-    Fixture test;
     test.content_height = 1000;
     test.controller->SetViewLease(
         [](int owner, int width, int height, Controller::Callback done) {
@@ -516,18 +491,7 @@ int main(int argc, char** argv) {
     const auto admitted = registry.Begin(1, 100, 50);
     assert(admitted);
     auto canonical = test.Config();
-    canonical->SetBool("beforeScreenshot", true);
-    int hooks = 0, retries = 0;
-    test.controller->SetBeforeScreenshot(
-        [&hooks, canonical](int owner, Dict config, Controller::Callback done) {
-          assert(owner == 1);
-          ++hooks;
-          // Source stores completion in its canonical configuration before acquiring
-          // the resumed document, rather than trusting a canceled job's private copy.
-          canonical->SetBool("beforeScreenshot", false);
-          config->SetInt("__artifactContextId", 2);
-          done(true, "");
-        });
+    int retries = 0;
     test.controller->SetRetry([&test, &registry, &retries, canonical, admitted](int owner) {
       assert(owner == 1 && test.controller->PhysicalCount() == 0);
       assert(registry.IsCurrent(owner, admitted->generation));
@@ -545,7 +509,6 @@ int main(int argc, char** argv) {
       physical.callback(false, "{\"message\":\"Execution context was destroyed.\"}");
       assert(test.replies.empty());
       test.ToCapture();
-      assert(hooks == 1);
     }
     assert(retries == 4 && registry.IsExpired(1, admitted->generation, 150));
     // Expiration/cancellation while the last physical readback is pending keeps

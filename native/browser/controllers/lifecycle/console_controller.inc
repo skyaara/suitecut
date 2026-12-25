@@ -12,7 +12,6 @@ struct ConsoleRawArgument {
 std::map<int, ConsoleRawArgument> console_arguments_;
 std::map<int, std::set<int>> console_materializations_;
 std::size_t console_argument_bytes_ = 0;
-std::uint64_t console_delivered_ = 0;
 static double ConsoleWallTime() {
   return std::chrono::duration<double, std::milli>(
              std::chrono::system_clock::now().time_since_epoch())
@@ -361,36 +360,6 @@ void ConsoleException(Dict data, const std::string& session = "") {
 void ConsoleNavigation() {
   console_journal_.Navigation(event_sequence_);
   page_error_journal_.Navigation(event_sequence_);
-}
-void ClaimConsoleArguments(int reply_id, Dict message) {
-  const auto ids = message->GetList("handles");
-  if (!ids) {
-    writer_.Reply(reply_id, false, "Invalid native console argument claim");
-    return;
-  }
-  for (std::size_t index = 0; index < ids->GetSize(); ++index)
-    if (ids->GetType(index) != VTYPE_INT || ids->GetInt(index) < 1) {
-      writer_.Reply(reply_id, false, "Invalid native console argument claim");
-      return;
-    }
-  for (std::size_t index = 0; index < ids->GetSize(); ++index) {
-    const auto found = console_arguments_.find(ids->GetInt(index));
-    if (found != console_arguments_.end()) found->second.claimed = true;
-    WorkerConsoleClaim(ids->GetInt(index));
-  }
-  writer_.Reply(reply_id, true);
-}
-void AcknowledgeConsoleDelivery(int reply_id, Dict message) {
-  const auto type = message->GetType("sequence");
-  const auto sequence =
-      type == VTYPE_INT ? double(message->GetInt("sequence")) : message->GetDouble("sequence");
-  if ((type != VTYPE_INT && type != VTYPE_DOUBLE) || !std::isfinite(sequence) || sequence < 1 ||
-      sequence > double(event_sequence_) || std::floor(sequence) != sequence) {
-    writer_.Reply(reply_id, false, "Invalid native console delivery cursor");
-    return;
-  }
-  console_delivered_ = std::max(console_delivered_, std::uint64_t(sequence));
-  writer_.Reply(reply_id, true);
 }
 void ConsoleCommand(int owner, Dict message) {
   const auto action = message->GetString("action").ToString();

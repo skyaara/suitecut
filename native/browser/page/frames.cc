@@ -26,11 +26,10 @@ auto Source::FrameJson(const FrameState& frame) -> Dict {
 
 auto Source::JournalEvent(uint64_t sequence, const std::string& event, const std::string& json)
     -> void {
-  // waitForEvent predicates read this journal from their cursor. Nothing is
+  // Event waits read this journal from their cursor. Nothing is
   // evicted; the journal is released with its page.
   event_history_.push_back({sequence, event, json});
   event_history_bytes_ += json.size();
-  PumpEventPredicates();
 }
 
 auto Source::FrameEvent(const char* event, const FrameState& frame) -> void {
@@ -265,10 +264,8 @@ auto Source::FrameDocument(FrameState& frame, const std::string& loader, const s
   if (loader == frame.loader) return;
   frame.loader = loader;
   frame.milestones.clear();
-  // The requests the previous document left unanswered end with it, and a body read waiting on one
-  // of them fails now instead of at its timeout.
+  // The requests the previous document left unanswered end with it.
   if (network_) network_->FrameDocument(frame.id, loader, session);
-  CheckBodies();
 }
 
 auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
@@ -284,7 +281,6 @@ auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
   }
   if (network_)
     for (const auto& frame : detached) network_->FrameRemoved(frame);
-  CheckBodies();
   std::vector<int> canceled;
   for (const auto& [id, frame] : operation_frames_)
     if (detached.contains(frame)) canceled.push_back(id);

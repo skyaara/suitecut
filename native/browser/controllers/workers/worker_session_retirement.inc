@@ -73,8 +73,7 @@ void NativeTargetSessionDetached(const std::string& root) {
     }
     std::vector<int> canceled;
     for (const auto& [id, current] : operation_sessions_)
-      if (current == child && !navigations_.contains(id) && !action_navigations_.contains(id) &&
-          !url_waits_.contains(id))
+      if (current == child && !navigations_.contains(id) && !action_navigations_.contains(id))
         canceled.push_back(id);
     for (const int id : canceled) {
       if (count_queries_.contains(id))
@@ -85,5 +84,4 @@ void NativeTargetSessionDetached(const std::string& root) {
         Complete(id, false, "Native execution context destroyed by process swap");
     }
   }
-  CheckBodies();
 }

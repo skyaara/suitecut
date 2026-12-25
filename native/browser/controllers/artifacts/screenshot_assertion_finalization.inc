@@ -22,9 +22,7 @@ bool ScreenshotAssertionStart(int owner, uint64_t generation, double deadline,
   const auto root = config->GetType("artifactsDir");
   if (root != VTYPE_INVALID && root != VTYPE_STRING) return false;
   const auto screenshot = config->GetDictionary("screenshot");
-  if (!screenshot || screenshot->HasKey("beforeScreenshot") ||
-      screenshot->HasKey("__testHookBeforeScreenshot") || screenshot->HasKey("clientToken"))
-    return false;
+  if (!screenshot || screenshot->HasKey("clientToken")) return false;
   const auto path = config->GetString("artifactsDir").ToString();
   if (!path.empty() && (path[0] != '/' || path.find('\0') != std::string::npos)) return false;
   try {

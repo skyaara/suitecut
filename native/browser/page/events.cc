@@ -269,14 +269,7 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
       ++found->second.navigation;
       FrameEvent("framenavigated", found->second);
       CheckNavigations();
-      if (found->first == main_frame_id_) {
-        if (navigation_) Complete(navigation_, true);
-        auto response = CefDictionaryValue::Create();
-        response->SetString("url", url);
-        response->SetInt("status", 0);
-        const auto waiters = navigation_waiters_;
-        for (const int id : waiters) Complete(id, true, "", Json(response));
-      }
+      if (found->first == main_frame_id_ && navigation_) Complete(navigation_, true);
     }
   } else if (method == "Page.frameDetached") {
     const auto id = data->GetString("frameId").ToString();

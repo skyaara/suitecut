@@ -512,9 +512,7 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
         auto header = Header("websocket");
         header->SetInt("pageId", page_id_);
         header->SetDictionary("socket", info->Copy(false));
-        const bool accepted = writer_.TryEvent(header, bytes);
-        if (accepted) WebSocketPredicatePublished(info);
-        return accepted;
+        return writer_.TryEvent(header, bytes);
       },
       [this] { WakeDeadlines(); },
       [this](const std::string& error) {
@@ -545,16 +543,12 @@ auto Source::OnAfterCreated(CefRefPtr<CefBrowser> browser) -> void {
         }
         auto request = info->GetDictionary("request");
         if (request && request->GetBool("serviceWorker")) return;
-        // A host that reads no request or response events is sent none, and none is kept for an
-        // event wait. Route events still go out: the host that set a route answers them.
+        // A host that reads no request or response events is sent none. Route events still go out:
+        // the host that set a route answers them.
         if (!engine_.network_events() && (lifecycle || event == "requestupdated")) return;
         auto header = Header("network");
         const auto json = Json(info);
-        if (lifecycle) {
-          const auto sequence = ++event_sequence_;
-          header->SetDouble("sequence", static_cast<double>(sequence));
-          JournalEvent(sequence, event, json);
-        }
+        if (lifecycle) header->SetDouble("sequence", static_cast<double>(++event_sequence_));
         SendPacket(header, std::vector<uint8_t>(json.begin(), json.end()));
       },
       [this](const std::string& error) { NetworkFatal(error); }, [this] { WakeDeadlines(); },
@@ -939,9 +933,7 @@ auto Source::OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) -> void {
   visibility_snapshots_.Clear();
   expect_results_.clear();
   evaluation_groups_.clear();
-  navigation_waiters_.clear();
   navigations_.clear();
-  body_waiters_.clear();
   active_requests_.clear();
   documents_.clear();
   ClearConsoleRawArguments(true);

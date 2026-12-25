@@ -17,7 +17,6 @@ struct NativeTraceProtocolCall {
 };
 std::map<int, NativeTraceAPI> native_trace_api_;
 std::map<int, NativeTraceProtocolCall> native_trace_protocol_;
-std::map<int, double> native_wait_until_;
 uint64_t native_trace_snapshot_ = 0;
 bool native_trace_page_closing_ = false;
 double native_trace_last_invalidate_ = -100;
@@ -297,7 +296,7 @@ void NativeTracePhysicalRelease(NativeTraceProtocolCall& work) {
 bool NativeTraceNeedsTick() const {
   for (const auto& [id, work] : native_trace_protocol_)
     if (!work.expired) return true;
-  return !native_wait_until_.empty() || NativeTraceScreenshots() ||
+  return NativeTraceScreenshots() ||
          (native_trace_phases_ && native_trace_phases_->NeedsTick());
 }
 void NativeTraceTick() {
@@ -316,17 +315,12 @@ void NativeTraceTick() {
       if (work.reply) expired.push_back(std::exchange(work.reply, nullptr));
     }
   for (auto& reply : expired) reply(false, "Native trace DOM capture deadline expired");
-  std::vector<int> waited;
-  for (const auto& [id, until] : native_wait_until_)
-    if (Now() >= until) waited.push_back(id);
-  for (int id : waited) Complete(id, true);
 }
 void NativeTraceClear() {
   if (native_trace_phases_) native_trace_phases_->Clear();
   for (auto& [id, work] : native_trace_protocol_) NativeTracePhysicalRelease(work);
   native_trace_protocol_.clear();
   native_trace_api_.clear();
-  native_wait_until_.clear();
 }
 bool NativeTraceBegin(int id, Dict message, const std::string& command, double timeout) {
   const int context = engine_.contexts()->ContextId(page_id_);
@@ -370,7 +364,6 @@ bool NativeTraceBegin(int id, Dict message, const std::string& command, double t
   return true;
 }
 void NativeTraceEnd(int id, bool ok, const std::string& error, const std::string& json) {
-  native_wait_until_.erase(id);
   const auto found = native_trace_api_.find(id);
   if (found == native_trace_api_.end()) return;
   const auto record = found->second;

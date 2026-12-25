@@ -115,22 +115,6 @@ auto Source::NativePrivateBodyFallback(bool actual_ok, const std::string& actual
          value->GetType("base64Encoded") == VTYPE_BOOL && value->GetString("body").empty();
 }
 
-auto Source::NativePrimaryBodyError(int owner, const std::string& json) -> std::string {
-  const auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
-  const auto response = parsed ? parsed->GetDictionary() : nullptr;
-  std::string error = response && response->GetType("message") == VTYPE_STRING
-                          ? response->GetString("message").ToString()
-                          : "Native DevTools command failed";
-  const auto read = body_waiters_.find(owner);
-  if (read != body_waiters_.end() && !read->second.loader.empty()) {
-    const auto frame = frame_states_.find(read->second.frame);
-    if (frame != frame_states_.end() && !frame->second.loader.empty() &&
-        frame->second.loader != read->second.loader)
-      error += " (response frame has navigated away)";
-  }
-  return error;
-}
-
 auto Source::NativeImageStreamEvent(const std::string& method, Dict actual,
                                     const std::string& session) -> void {
   // Streaming an image sends its bytes through DevTools a second time, as base64 text, so that
@@ -299,8 +283,6 @@ auto Source::NativeFrameRequestSession(const std::string& request, const std::st
     active.key() = new_key;
     active_requests_.insert(std::move(active));
   }
-  for (auto& [owner, wait] : body_waiters_)
-    if (wait.key == old_key) wait.key = new_key;
 }
 
 auto Source::NativeWorkerInitialRequestSession(const std::string& target, const std::string& parent,
@@ -417,7 +399,6 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
     }
   }
   CheckNavigations();
-  CheckBodies();
   CheckActionRequests();
 }
 

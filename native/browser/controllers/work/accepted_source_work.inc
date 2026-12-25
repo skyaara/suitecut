@@ -39,12 +39,8 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if (!har_pending_.empty()) return "!har_pending_.empty()";
   if (!binding_calls_.empty()) return "!binding_calls_.empty()";
   if (!event_waiters_.empty()) return "!event_waiters_.empty()";
-  if (!body_waiters_.empty()) return "!body_waiters_.empty()";
-  if (!navigation_waiters_.empty()) return "!navigation_waiters_.empty()";
   if (native_websocket_explicit_payloads_.Pending())
     return "native_websocket_explicit_payloads_.Pending()";
-  if (event_predicates_.Size()) return "event_predicates_.Size()";
-  if (!websocket_predicates_.empty()) return "!websocket_predicates_.empty()";
   if (!pending_child_bootstraps_.empty()) return "!pending_child_bootstraps_.empty()";
   if (!init_snapshot_requests_.empty()) return "!init_snapshot_requests_.empty()";
   if (!init_snapshot_continuations_.empty()) return "!init_snapshot_continuations_.empty()";

@@ -194,11 +194,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   if (element_states_) element_states_->Cancel(id);
   if (selector_waits_) selector_waits_->Cancel(id);
   CancelConsoleMaterialization(id);
-  action_pauses_.Cancel(id);
-  url_predicates_.Cancel(id);
-  url_waits_.erase(id);
-  event_predicates_.Cancel(id);
-  websocket_predicates_.erase(id);
   crash_wait_owners_.erase(id);
   action_navigations_.erase(id);
   NativeDropCancel(id);
@@ -248,9 +243,7 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
     else
       ++it;
   }
-  navigation_waiters_.erase(id);
   navigations_.erase(id);
-  body_waiters_.erase(id);
   native_dom_getters_.erase(id);
   element_bounds_operations_.erase(id);
   element_bounds_work_.erase(id);
@@ -348,7 +341,6 @@ auto Source::Deadlines() -> void {
   if (sockets_) sockets_->Tick(Now());
   native_websocket_explicit_payloads_.Tick();
   NativeWebSocketRoutePump();
-  PumpWebSocketPredicates();
   if (request_reads_) request_reads_->Tick(Now());
   if (private_response_) private_response_->Tick(Now());
   if (image_streams_) image_streams_->Tick(Now());
@@ -402,11 +394,6 @@ auto Source::Deadlines() -> void {
     if (observed != expect_results_.end()) {
       const auto snapshot = observed->second;
       Complete(id, true, "", snapshot);
-      continue;
-    }
-    const auto url_wait = url_waits_.find(id);
-    if (url_wait != url_waits_.end()) {
-      Complete(id, false, url_wait->second.api + ": Timeout exceeded while waiting for URL");
       continue;
     }
     const auto nav = navigations_.find(id);

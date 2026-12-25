@@ -142,33 +142,6 @@ void ContextConsoleEvent(Dict data, const std::string& session) {
 }
 void ContextConsoleControl(int owner, Dict config) {
   const auto action = config->GetString("action").ToString();
-  if (action == "claimConsoleArguments") {
-    auto ids = config->GetList("handles");
-    if (!ids) {
-      Complete(owner, false, "Invalid native context worker console claim");
-      return;
-    }
-    for (size_t i = 0; i < ids->GetSize(); ++i)
-      if (ids->GetType(i) != VTYPE_INT || ids->GetInt(i) < 1) {
-        Complete(owner, false, "Invalid native context worker console claim");
-        return;
-      }
-    for (size_t i = 0; i < ids->GetSize(); ++i) WorkerConsoleClaim(ids->GetInt(i));
-    Complete(owner, true);
-    return;
-  }
-  if (action == "acknowledgeConsole") {
-    const auto type = config->GetType("sequence");
-    const auto sequence =
-        type == VTYPE_INT ? double(config->GetInt("sequence")) : config->GetDouble("sequence");
-    if ((type != VTYPE_INT && type != VTYPE_DOUBLE) || !std::isfinite(sequence) || sequence < 1 ||
-        sequence > double(event_sequence_) || std::floor(sequence) != sequence) {
-      Complete(owner, false, "Invalid native context worker console delivery cursor");
-      return;
-    }
-    Complete(owner, true);
-    return;
-  }
   if (action == "console") {
     const auto params = config->GetDictionary("params");
     if (!params) {
@@ -195,92 +168,5 @@ void ContextConsoleControl(int owner, Dict config) {
     Complete(owner, true, "", CefWriteJSON(value, JSON_WRITER_DEFAULT));
     return;
   }
-  if (action == "waitEventPredicate") {
-    const auto operation = operations_.Get(owner);
-    const auto event = config->GetString("event").ToString();
-    const auto type = config->GetType("afterSequence");
-    const double cursor = config->HasKey("afterSequence")
-                              ? (type == VTYPE_INT ? double(config->GetInt("afterSequence"))
-                                                   : config->GetDouble("afterSequence"))
-                              : double(event_sequence_);
-    if (event != "console" || !operation || !std::isfinite(cursor) || cursor < 0 ||
-        std::floor(cursor) != cursor || cursor > double(event_sequence_) ||
-        (config->HasKey("afterSequence") && type != VTYPE_INT && type != VTYPE_DOUBLE) ||
-        config->GetType("clientToken") != VTYPE_STRING ||
-        !event_predicates_.Start(owner, operation->generation, config->GetString("clientToken"),
-                                 event, uint64_t(cursor))) {
-      Complete(owner, false, "Invalid native context worker console predicate");
-      return;
-    }
-    PollContextPredicate(owner, operation->generation);
-    return;
-  }
-  if (action == "continueEventPredicate") {
-    const int target = config->GetInt("target");
-    auto number = [&](const char* key) {
-      const auto kind = config->GetType(key);
-      const double value = kind == VTYPE_INT ? double(config->GetInt(key)) : config->GetDouble(key);
-      return (kind == VTYPE_INT || kind == VTYPE_DOUBLE) && std::isfinite(value) && value >= 1 &&
-                     value <= 9007199254740991.0 && std::floor(value) == value
-                 ? uint64_t(value)
-                 : uint64_t(0);
-    };
-    const auto generation = number("generation"), token = number("token");
-    if (target < 1 || target == owner || !generation || !token ||
-        config->GetType("matches") != VTYPE_BOOL ||
-        config->GetType("clientToken") != VTYPE_STRING ||
-        !operations_.IsCurrent(target, generation)) {
-      Complete(owner, false, "Native context worker console predicate continuation is stale");
-      return;
-    }
-    std::string json;
-    const auto decision =
-        event_predicates_.Answer(target, generation, token, config->GetString("clientToken"),
-                                 config->GetBool("matches"), json);
-    if (decision == SuiteCutEventPredicateController::Decision::Stale) {
-      Complete(owner, false, "Native context worker console predicate continuation is stale");
-      return;
-    }
-    Complete(owner, true);
-    if (operations_.IsExpired(target, generation, Now()))
-      Complete(target, false, "Native context worker console predicate Timeout exceeded");
-    else if (decision == SuiteCutEventPredicateController::Decision::Matched)
-      Complete(target, true, "", json);
-    else
-      PollContextPredicate(target, generation);
-    return;
-  }
   Complete(owner, false, "Unsupported native context worker console control");
 }
-void PollContextPredicate(int id, uint64_t generation) {
-  if (!operations_.IsCurrent(id, generation)) return;
-  if (operations_.IsExpired(id, generation, Now())) {
-    Complete(id, false, "Native context worker console predicate Timeout exceeded");
-    return;
-  }
-  if (event_predicates_.Pending(id, generation)) return;
-  const auto cursor = event_predicates_.Cursor(id, generation);
-  if (!cursor) return;
-  for (const auto& record : journal_) {
-    const auto status =
-        event_predicates_.Offer(id, generation, record.sequence, record.event, record.json);
-    if (status == SuiteCutEventPredicateController::Status::InvalidPayload) {
-      Complete(id, false, "Native context worker console predicate payload or sequence is invalid");
-      return;
-    }
-    if (status != SuiteCutEventPredicateController::Status::CandidateReady) continue;
-    const auto candidate = event_predicates_.Pending(id, generation);
-    if (!candidate) return;
-    auto info = CefDictionaryValue::Create();
-    info->SetInt("id", id);
-    info->SetDouble("generation", double(generation));
-    info->SetDouble("token", double(candidate->token));
-    info->SetDouble("sequence", double(candidate->sequence));
-    info->SetString("clientToken", candidate->client_token);
-    info->SetString("event", candidate->event);
-    info->SetValue("value", CefParseJSON(candidate->json, JSON_PARSER_RFC));
-    if (auto parent = owner_.lock()) parent->hooks_.predicate(context_, info);
-    return;
-  }
-}
-SuiteCutEventPredicateController event_predicates_;

@@ -528,7 +528,6 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       return;
     }
   }
-  if (action_pauses_.Contains(id)) return;
   if (action == "sendKeys") {
     if (!input_work_.contains(id)) {
       BeginSendKeys(id, generation, config);
@@ -551,9 +550,6 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
     return;
   }
   browser_->GetHost()->SetFocus(true);
-  const bool pause_before_stable = !pointer_work && config->GetBool("pauseBeforeStable") &&
-                                   !config->GetBool("resumeBeforeStable");
-  config->Remove("resumeBeforeStable");
   const char* alignments[] = {"'center'", "'end'", "'start'", "'nearest'"};
   static_assert(kNearestAlignment == 3);
   const auto alignment = pointer_work ? "'nearest'" : alignments[locator_attempts_[id]++ % 4];
@@ -656,9 +652,6 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       "q=point(),width=document.documentElement.clientWidth,height=document.documentElement."
       "clientHeight;window.scrollBy({left:q.x<0||q.x>=width?q.x-width/"
       "2:0,top:q.y<0||q.y>=height?q.y-height/2:0,behavior:'instant'});}"
-      "if(" +
-      std::string(pause_before_stable ? "true" : "false") +
-      ")return {ready:false,beforeStable:true};"
       // Click stability belongs after focus/hover, on the node we will
       // press. Trial clicks still prove stability without admitting real input.
       "const a=bounds();if(" +
@@ -818,10 +811,6 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
                                           pointer_work);
                           });
                });
-      return;
-    }
-    if (state->GetBool("beforeStable")) {
-      PauseActionBeforeStable(id, generation, selector, action, text, config);
       return;
     }
     if (state->GetBool("done")) {
@@ -1403,9 +1392,6 @@ auto Source::RetryContext(int id) -> void {
   }
   const auto entry = operations_.Get(id);
   const auto retry = context_retries_.find(id);
-  // The SDK owns the callback until it resumes. Its native reacquisition uses
-  // the current main frame and must not emit a second pause after navigation.
-  if (artifacts_ && artifacts_->HookPending(id)) return;
   if (!entry || retry == context_retries_.end()) return;
   if (selector_waits_ && selector_waits_->Contains(id)) {
     // No attempt can reenter while its old document still has physical

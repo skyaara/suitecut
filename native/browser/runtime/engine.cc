@@ -577,20 +577,6 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     if (!context_console_->ObserveWorker(context, info))
       Degraded("Native context worker console journal rejected payload");
   };
-  worker_hooks.predicate = [this](int context, Dict snapshot) {
-    auto record = CefDictionaryValue::Create();
-    record->SetInt("contextId", context);
-    record = snapshot->Copy(false);
-    record->SetInt("contextId", context);
-    auto typed = CefValue::Create();
-    typed->SetDictionary(record->Copy(false));
-    std::string json;
-    if (!suitecut::DevToolsLosslessJSON(typed, json, std::numeric_limits<size_t>::max())) {
-      Degraded("Native context console predicate output could not be encoded");
-      return;
-    }
-    writer_.Send(Header("contextworkerpredicate"), std::vector<uint8_t>(json.begin(), json.end()));
-  };
   worker_hooks.error = [](int context, const std::string& error) {
     std::fprintf(stderr, "Native context worker broker %d: %s\n", context, error.c_str());
   };

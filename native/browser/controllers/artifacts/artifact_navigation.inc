@@ -81,9 +81,6 @@ void ArtifactStart(int id) {
           ArtifactAcquireView(owner, width, height, std::move(done));
         },
         [this](int owner) { ArtifactReleaseView(owner); });
-    artifacts_->SetBeforeScreenshot([this](int owner, Dict config, auto done) {
-      ArtifactBeforeScreenshot(owner, config, std::move(done));
-    });
     artifacts_->SetGeometry([this](int owner, Dict config, auto done) {
       ArtifactGeometry(owner, config, std::move(done));
     });

@@ -26,7 +26,6 @@ class SuiteCutArtifactController {
   using Fire = std::function<void(const std::string&, Dict)>;
   using ViewLease = std::function<void(int, int, int, Callback)>;
   using ViewRelease = std::function<void(int)>;
-  using BeforeScreenshot = std::function<void(int, Dict, Callback)>;
   using Geometry = std::function<void(int, Dict, Callback)>;
   using Retry = std::function<void(int)>;
   using DocumentPreparation = std::function<void(int, const std::string&, Callback)>;
@@ -109,8 +108,6 @@ class SuiteCutArtifactController {
     release_lease_ = std::move(release);
   }
 
-  void SetBeforeScreenshot(BeforeScreenshot before) { before_screenshot_ = std::move(before); }
-
   void SetRetry(Retry retry) { retry_ = std::move(retry); }
   void SetDocumentPreparation(DocumentPreparation prepare, DocumentCleanup cleanup) {
     prepare_documents_ = std::move(prepare);
@@ -134,10 +131,6 @@ class SuiteCutArtifactController {
            "}}"
            "m.delete(" +
            std::to_string(owner) + ");}return true})()";
-  }
-  bool HookPending(int owner) const {
-    const auto job = jobs_.find(owner);
-    return job != jobs_.end() && job->second.waiting_hook;
   }
 
   void Begin(int owner, Dict config, int context, double device_scale,
@@ -277,10 +270,8 @@ class SuiteCutArtifactController {
            "ms exceeded.\nCall log:\n - " +
            (job->second.waiting_fonts
                 ? "waiting for fonts to load..."
-                : (job->second.waiting_hook
-                       ? "waiting for beforeScreenshot callback"
-                       : (active_ == owner ? "waiting for native artifact rendering"
-                                           : "waiting for the native artifact pipeline")));
+                : (active_ == owner ? "waiting for native artifact rendering"
+                                    : "waiting for the native artifact pipeline"));
   }
   int PhysicalCount() const {
     return (physical_owner_ || external_owner_ ? 1 : 0) + (restoration_owner_ ? 1 : 0);
@@ -307,7 +298,6 @@ class SuiteCutArtifactController {
     bool background = false;
     bool style = false;
     bool waiting_fonts = false;
-    bool waiting_hook = false;
     bool viewport_override = false;
     bool physical_view_lease = false;
     bool documents = false;
@@ -412,29 +402,20 @@ class SuiteCutArtifactController {
       Media(owner);
       return;
     }
-    found->second.waiting_fonts = true;
-    // Screenshots have a paint barrier after their preparation. Only
-    // PDF and user hooks need a rendered observation before that preparation.
-    // This promise changes no DOM, even if it settles late.
-    const bool wait_for_paint = found->second.config->GetString("action") == "pdf" ||
-                                found->second.config->GetBool("beforeScreenshot");
-    // A plain screenshot awaits fonts in ScreenshotReady, after its
-    // preparation, as Playwright does; waiting here too only adds a round trip.
-    if (!wait_for_paint) {
-      found->second.waiting_fonts = false;
-      BeforeScreenshotReady(owner);
+    // A plain screenshot awaits fonts in ScreenshotReady, after its preparation, as Playwright
+    // does; waiting here too only adds a round trip. A PDF needs a rendered page first. This
+    // promise changes no DOM, even if it settles late.
+    if (found->second.config->GetString("action") != "pdf") {
+      PrepareScreenshot(owner);
       return;
     }
+    found->second.waiting_fonts = true;
     auto params = CefDictionaryValue::Create();
     params->SetInt("contextId", found->second.context);
-    params->SetString(
-        "expression",
-        "(async()=>{await document.fonts.ready;" +
-            std::string(
-                wait_for_paint
-                    ? "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));"
-                    : "") +
-            "return true})()");
+    params->SetString("expression",
+                      "(async()=>{await document.fonts.ready;"
+                      "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));"
+                      "return true})()");
     params->SetBool("awaitPromise", true);
     params->SetBool("returnByValue", true);
     SendRequest(owner, "Runtime.evaluate", params, ResponseStage::Boolean,
@@ -446,47 +427,8 @@ class SuiteCutArtifactController {
                     return;
                   }
                   jobs_.at(owner).waiting_fonts = false;
-                  if (jobs_.at(owner).config->GetString("action") == "pdf")
-                    Print(owner);
-                  else
-                    BeforeScreenshotReady(owner);
+                  Print(owner);
                 });
-  }
-  void BeforeScreenshotReady(int owner) {
-    auto& job = jobs_.at(owner);
-    const auto config = job.config;
-    if (!config->HasKey("beforeScreenshot")) {
-      PrepareScreenshot(owner);
-      return;
-    }
-    if (config->GetType("beforeScreenshot") != VTYPE_BOOL || !before_screenshot_) {
-      Fail(owner, "Native beforeScreenshot scheduling is unavailable");
-      return;
-    }
-    if (!config->GetBool("beforeScreenshot")) {
-      PrepareScreenshot(owner);
-      return;
-    }
-    job.waiting_hook = true;
-    const auto token = job.token;
-    before_screenshot_(owner, config, [this, owner, token](bool ok, const std::string& error) {
-      const auto current = jobs_.find(owner);
-      if (current == jobs_.end() || current->second.token != token) return;
-      current->second.waiting_hook = false;
-      if (!ok) {
-        Fail(owner, error);
-        return;
-      }
-      const auto config = current->second.config;
-      if (config->GetType("__artifactContextId") != VTYPE_INT ||
-          config->GetInt("__artifactContextId") <= 0) {
-        Fail(owner, "Native beforeScreenshot context is unavailable");
-        return;
-      }
-      current->second.context = config->GetInt("__artifactContextId");
-      config->SetBool("beforeScreenshot", false);
-      PrepareScreenshot(owner);
-    });
   }
   void PrepareScreenshot(int owner) {
     auto& job = jobs_.at(owner);
@@ -1014,7 +956,6 @@ class SuiteCutArtifactController {
   DocumentPreparation prepare_documents_;
   DocumentCleanup cleanup_documents_;
   Geometry geometry_;
-  BeforeScreenshot before_screenshot_;
   ViewLease view_lease_;
   ViewRelease release_lease_;
   std::map<int, Job> jobs_;

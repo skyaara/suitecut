@@ -406,9 +406,7 @@ void Engine::Route(const std::string& line) {
     if (action == "worker") {
       workers_->Handle(id, params->GetInt("contextId"), params, operation->deadline_ms,
                        [this, alive = alive_, id, generation = operation->generation,
-                        console = params->GetString("action") == "console" ||
-                                  params->GetString("action") == "waitEventPredicate" ||
-                                  params->GetString("action") == "continueEventPredicate"](
+                        console = params->GetString("action") == "console"](
                            bool ok, Dict result, const std::string& error) {
                          if (*alive && operations_.IsCurrent(id, generation))
                            CompleteContext(id, ok, result, error, console);
