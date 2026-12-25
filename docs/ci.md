@@ -52,7 +52,8 @@ developer machines, which a plain `ctest` still runs:
 - the real-time media checks (`native-media-pipeline`,
   `native-recording-controls`, `native-recording-automatic-fast-close`, and on
   Linux `native-stream-pipeline`, `native-streaming-controls`,
-  `native-stream-reconnect`), which pace frames by the wall clock and flake on
+  `native-stream-reconnect`, `native-stream-timing`,
+  `native-stream-timing-boundaries`), which pace frames by the wall clock and flake on
   shared runners;
 - `client_layout_negative_controls` and
   `native-runtime-layout-negative-controls`, which test the layout checkers

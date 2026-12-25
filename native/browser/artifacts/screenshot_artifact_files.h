@@ -13,8 +13,6 @@ namespace suitecut {
 struct ScreenshotArtifactPublication {
   bool committed = false, rollback = false, cleanup_failed = false;
   std::string actual_path, diff_path, error, cleanup_error;
-  int error_number = 0;
-  uint64_t directory_device = 0, directory_inode = 0;
 };
 ScreenshotArtifactPublication WriteScreenshotArtifacts(const std::string& root,
                                                        const std::vector<uint8_t>& actual,

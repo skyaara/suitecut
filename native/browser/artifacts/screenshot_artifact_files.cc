@@ -180,8 +180,6 @@ ScreenshotArtifactPublication WriteScreenshotArtifacts(
         ::openat(parent.value, staging.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
     if (own.value < 0) System("staging directory open failed");
     if (::fstat(own.value, &own_identity)) System("staging directory stat failed");
-    result.directory_device = uint64_t(own_identity.st_dev);
-    result.directory_inode = uint64_t(own_identity.st_ino);
     const auto write = [&](File& file, const std::vector<uint8_t>& bytes) {
       check();
       FD output(::openat(own.value, file.name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW,
@@ -251,7 +249,6 @@ ScreenshotArtifactPublication WriteScreenshotArtifacts(
     return result;
   } catch (const Failure& error) {
     result.error = error.what();
-    result.error_number = error.number;
   } catch (const std::exception& error) {
     result.error = "Native screenshot artifact file operation failed: " + std::string(error.what());
   } catch (...) {

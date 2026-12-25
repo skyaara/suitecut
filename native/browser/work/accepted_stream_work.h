@@ -323,10 +323,6 @@ class AcceptedWriterWork {
     }
     return created;
   }
-  bool KnownCut(NativeStreamCut cut) const noexcept {
-    std::lock_guard lock(mutex_);
-    return ValidCut(cut);
-  }
   bool Through(NativeStreamCut cut) const noexcept {
     std::lock_guard lock(mutex_);
     if (poisoned_ || !ValidCut(cut)) return false;
