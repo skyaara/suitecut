@@ -59,12 +59,19 @@ bool NativeDropOperationCurrent(const NativeDropCore::Scope& scope) const {
   const auto found = drag_work_.find(scope.owner);
   return found != drag_work_.end() && found->second == payload->helper;
 }
+// The page this drag began in is still open. Its cleanup needs no more: a
+// mouse-up goes where the pointer is, as it does when a person lets go after
+// the drop has replaced the document.
+bool NativeDropChannelCurrent(const NativeDropCore::Scope& scope) const {
+  const auto payload = native_drop_payload_;
+  return payload && payload->scope == scope && browser_ && !closing_page_ &&
+         static_cast<uint64_t>(browser_->GetIdentifier()) == scope.channel &&
+         native_drag_incarnation_ == scope.incarnation;
+}
 bool NativeDropDocumentCurrent(const NativeDropCore::Scope& scope) const {
   const auto payload = native_drop_payload_;
-  if (!payload || !(payload->scope == scope) || !browser_ || closing_page_ ||
-      static_cast<uint64_t>(browser_->GetIdentifier()) != scope.channel || renderer_failed_ ||
-      native_pristine_renderer_epoch_ != payload->renderer ||
-      native_drag_incarnation_ != scope.incarnation)
+  if (!NativeDropChannelCurrent(scope) || renderer_failed_ ||
+      native_pristine_renderer_epoch_ != payload->renderer)
     return false;
   if (payload->manual && !NativeDropManualCurrent(payload)) return false;
   // Observe only documents present at admission. A new unrelated iframe alone
@@ -92,15 +99,16 @@ bool NativeDropDispatchRefused(int command, const std::string& error) {
   devtools_.erase(command);
   auto callback = std::move(*receipt);
   if (callback) callback(NativeDropCore::Outcome::Refused, error);
+  NativeDropRetired();
   return true;
 }
 bool NativeDropDispatchReady(int command) {
   const auto found = native_drop_transport_.find(command);
   if (found == native_drop_transport_.end()) return true;
   const auto scope = found->second.scope;
-  const bool cleanup = found->second.stage == NativeDropCore::Stage::DisableIntercept;
-  if (!NativeDropDocumentCurrent(scope) || (native_drop_ && native_drop_->Closing()) ||
-      (!cleanup && (!NativeDropOperationCurrent(scope) ||
+  const bool cleanup = found->second.stage != NativeDropCore::Stage::Drop;
+  if (!NativeDropChannelCurrent(scope) || (native_drop_ && native_drop_->Closing()) ||
+      (!cleanup && (!NativeDropDocumentCurrent(scope) || !NativeDropOperationCurrent(scope) ||
                     operations_.IsExpired(scope.owner, scope.generation, Now())))) {
     NativeDropDispatchRefused(command, "Native drag owner expired before actual submission");
     return false;
@@ -109,7 +117,9 @@ bool NativeDropDispatchReady(int command) {
 }
 bool NativeDropSend(const NativeDropCore::Scope& scope, NativeDropCore::Stage stage,
                     const NativeDropCore::Payload& opaque, NativeDropCore::Reply reply) {
-  if (!NativeDropDocumentCurrent(scope) || !reply) return false;
+  if (!reply || !(stage == NativeDropCore::Stage::Drop ? NativeDropDocumentCurrent(scope)
+                                                       : NativeDropChannelCurrent(scope)))
+    return false;
   const auto payload = std::static_pointer_cast<NativeDropPayload>(opaque);
   if (payload != native_drop_payload_) return false;
   Dict params;
@@ -120,8 +130,6 @@ bool NativeDropSend(const NativeDropCore::Scope& scope, NativeDropCore::Stage st
     if (!params) return false;
     method = "Input.dispatchDragEvent";
   } else if (stage == NativeDropCore::Stage::MouseRelease) {
-    // Ordinary successful helper behavior only. The core never enters this
-    // stage after cancellation or observed document/drag incarnation loss.
     params = MousePacket("mouseReleased", "left", 1);
     method = "Input.dispatchMouseEvent";
   } else {
@@ -168,7 +176,7 @@ NativeDropCore& NativeDropCompletions() {
       return NativeDropOperationCurrent(scope);
     };
     hooks.incarnation_current = [this](const auto& scope) {
-      return NativeDropDocumentCurrent(scope);
+      return NativeDropChannelCurrent(scope);
     };
     hooks.logical = [this](const auto& scope, const auto& opaque, bool ok,
                            const std::string& error) {
@@ -201,6 +209,11 @@ bool NativeDropBegin(int owner, uint64_t generation, Dict data,
                      std::function<void()> done) {
   const auto entry = operations_.Get(owner);
   if (!entry || !operations_.IsCurrent(owner, generation)) return false;
+  if (operations_.IsExpired(owner, generation, Now())) {
+    // Nothing was dropped: the ordinary cancel ends the drag and lets go.
+    Complete(owner, false, "Native drag original operation timed out");
+    return false;
+  }
   if (NativeDropBusy() || !browser_ || closing_page_ || !data || !native_drag_incarnation_) {
     native_drop_failed_owner_ = owner;
     NetworkFatal("Native drag completion admission unavailable");

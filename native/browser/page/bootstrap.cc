@@ -10,19 +10,22 @@ auto Source::FailChildBootstrap(const std::string& error) -> void {
 }
 
 auto Source::WakeChildBootstrapDeadlines() -> void {
-  if (child_bootstrap_timer_ || pending_child_bootstraps_.empty() || closing_page_ ||
-      child_bootstrap_failed_)
+  if (child_bootstrap_timer_ || closing_page_ || child_bootstrap_failed_ ||
+      std::all_of(pending_child_bootstraps_.begin(), pending_child_bootstraps_.end(),
+                  [](const auto& entry) { return entry.second.late; }))
     return;
   child_bootstrap_timer_ = true;
   CefPostDelayedTask(TID_UI, new Task([self = CefRefPtr<Source>(this)] {
                        self->child_bootstrap_timer_ = false;
                        if (self->closing_page_ || self->child_bootstrap_failed_) return;
-                       for (const auto& [session, bootstrap] : self->pending_child_bootstraps_) {
-                         if (bootstrap.deadline <= Now()) {
-                           self->FailChildBootstrap("Native child target initialization timed out");
-                           return;
+                       // A busy renderer answers late, as it does in Chrome. Count
+                       // it; the frame stays paused until it answers, and the page
+                       // stays open.
+                       for (auto& [session, bootstrap] : self->pending_child_bootstraps_)
+                         if (!bootstrap.late && bootstrap.deadline <= Now()) {
+                           bootstrap.late = true;
+                           self->Degraded("Native child frame initialization is late");
                          }
-                       }
                        self->WakeChildBootstrapDeadlines();
                      }),
                      // Short ticks: a pending task keeps a handover waiting,
@@ -38,7 +41,10 @@ auto Source::ChildBootstrapFinished(const std::string& session, const std::strin
       !sessions_.contains(session) || sessions_.at(session) != frame)
     return;
   if (!ok) {
-    FailChildBootstrap("Native child target initialization failed: " + error);
+    // Without its context's settings, routes and scripts the frame must not run
+    // the site's code, so it stays paused. The rest of the page goes on.
+    Degraded("Native child frame left paused, its initialization failed: " + error);
+    pending_child_bootstraps_.erase(found);
     return;
   }
   if (--found->second.remaining == 0) {

@@ -1105,6 +1105,13 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     else
       dispatch();
   } else if (command == "evaluate") {
+    if (const auto path = message->GetList("framePath"); path && path->GetSize()) {
+      ResolveFramePath(id, operation->generation, message, 0, FrameId(message),
+                       [this, id, command, timeout](Dict resolved) {
+                         DispatchCommand(id, resolved, command, timeout);
+                       });
+      return;
+    }
     if (message->GetType("function") == VTYPE_STRING) {
       auto params = CefDictionaryValue::Create();
       params->SetString("functionDeclaration", message->GetString("function"));

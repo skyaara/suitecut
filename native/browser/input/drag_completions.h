@@ -20,6 +20,12 @@ namespace suitecut {
 // UI-thread-only. Source supplies retained protocol receipts and calls
 // ChannelClosed only after the real Inspector channel has closed. This header
 // alone does not integrate native pointer dispatch or manufacture an ACK.
+//
+// A drop is followed by its cleanup, the helper's mouse-up and the end of drag
+// interception, whatever became of the command: the button is up in the end
+// after a drop that failed, took too long or replaced the document too. A page
+// that is slow to answer is waited for, and no drag closes it. Other input
+// waits until the cleanup is done and times out on its own deadline.
 class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
  public:
   struct Scope {
@@ -62,7 +68,7 @@ class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
     const double now = hooks_.now();
     if (closed_ || !records_.empty() || !scope.channel || !scope.incarnation || scope.owner < 1 ||
         !scope.generation || !payload || !std::isfinite(now) || !std::isfinite(deadline) ||
-        deadline < 0 || (deadline > 0 && (now >= deadline || !std::isfinite(deadline + kGrace))))
+        deadline < 0 || (deadline > 0 && now >= deadline))
       return false;
     auto record = std::make_shared<Record>();
     record->scope = scope;
@@ -81,24 +87,18 @@ class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
   }
   void Cancel(const Scope& scope) {
     const auto record = Find(scope);
-    if (!record || record->closing) return;
-    record->logical = false;
-    ArmRetirement(record);
+    if (record) record->logical = false;
   }
   void Tick() {
     std::vector<std::shared_ptr<Record>> snapshot;
     for (const auto& [id, record] : records_) snapshot.push_back(record);
     for (const auto& record : snapshot) {
-      if (!Live(record) || record->closing) continue;
-      Expire(record);
-      if (Live(record) && !record->closing && record->retirement > 0 &&
-          hooks_.now() >= record->retirement)
-        Close(record, "Native drag exceeded its physical cleanup grace");
+      if (Live(record) && !record->closing) Expire(record);
     }
   }
   bool NeedsTick() const {
     for (const auto& [id, record] : records_)
-      if (!record->closing && (record->deadline > 0 || record->retirement > 0)) return true;
+      if (!record->closing && record->logical && record->deadline > 0) return true;
     return false;
   }
   void ChannelClosed() {
@@ -121,14 +121,13 @@ class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
   }
 
  private:
-  static constexpr double kGrace = 30000;
   struct Record {
     Scope scope;
     Kind kind = Kind::Manual;
     Stage stage = Stage::Drop;
     Payload payload;
     size_t bytes = 0;
-    double deadline = 0, retirement = 0;
+    double deadline = 0;
     uint64_t sequence = 0;
     bool logical = true, waiting = false, closing = false, reserved = false;
   };
@@ -141,18 +140,9 @@ class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
   bool Live(const std::shared_ptr<Record>& record) const {
     return !closed_ && Find(record->scope) == record && record->reserved;
   }
-  void ArmRetirement(const std::shared_ptr<Record>& record) {
-    const double limit = hooks_.now() + kGrace;
-    const double original = record->deadline > 0 ? record->deadline + kGrace : limit;
-    const double retirement = std::min(limit, original);
-    record->retirement =
-        record->retirement > 0 ? std::min(record->retirement, retirement) : retirement;
-    hooks_.wake();
-  }
   void Fail(const std::shared_ptr<Record>& record, const std::string& error) {
     if (!record->logical) return;
     record->logical = false;
-    ArmRetirement(record);
     if (hooks_.operation_current(record->scope))
       hooks_.logical(record->scope, record->payload, false, error);
   }
@@ -160,7 +150,6 @@ class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
     if (!record->logical) return;
     if (!hooks_.operation_current(record->scope)) {
       record->logical = false;
-      ArmRetirement(record);
       return;
     }
     if (record->deadline > 0 && hooks_.now() >= record->deadline)
@@ -198,7 +187,7 @@ class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
   void Dispatch(const std::shared_ptr<Record>& record, Stage stage) {
     if (!Live(record) || record->closing) return;
     if (!hooks_.incarnation_current(record->scope)) {
-      Close(record, "Native drag owner changed before physical cleanup");
+      Close(record, "Native drag channel ended before its cleanup");
       return;
     }
     record->stage = stage;
@@ -230,24 +219,12 @@ class DragCompletions : public std::enable_shared_from_this<DragCompletions> {
     if (!Live(record)) return;
     if (record->closing) return;
     if (!hooks_.incarnation_current(record->scope)) {
-      Close(record, "Native drag owner changed before physical cleanup");
+      Close(record, "Native drag channel ended before its cleanup");
       return;
     }
     if (outcome != Outcome::Acknowledged) {
       Fail(record, error.empty() ? "Native drag command failed" : error);
       if (!Live(record)) return;
-      // Refusal proves this command did not run; it does not identify the
-      // original press widget for a replacement cleanup mouse-up. Keep the
-      // ownership reservation until owning-channel closure.
-      Close(record, "Native drag physical command failed: " + error);
-      return;
-    }
-    // A canceled helper cannot send an old final mouse-up through a current
-    // widget lookup. Public CEF has no immutable widget delivery lease here;
-    // owning-channel closure is the conservative settlement boundary.
-    if (!record->logical && record->kind == Kind::Helper) {
-      Close(record, "Native canceled helper drag requires owning-channel closure");
-      return;
     }
     switch (record->stage) {
       case Stage::Drop:

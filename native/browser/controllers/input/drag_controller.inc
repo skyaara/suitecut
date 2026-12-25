@@ -143,7 +143,8 @@ void NativeDragEvent(Dict data) {
     return;
   }
   if (NativeDropBusy()) {
-    NetworkFatal("Native intercepted drag arrived while a completion is physically owned");
+    // The last drop is still being cleaned up, so nothing would carry this one.
+    SendDevTools("Input.cancelDragging", nullptr);
     return;
   }
   const auto drag = data->GetDictionary("data");

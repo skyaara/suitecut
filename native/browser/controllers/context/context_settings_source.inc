@@ -104,49 +104,15 @@ void SettingsPrepare() {
           done(false, "Native context settings command unavailable or page closed");
           return;
         }
-        if (method == "Emulation.setLocaleOverride" && session.empty() &&
-            engine_.contexts()->IsPopup(page_id_)) {
+        if (method == "Emulation.setLocaleOverride") {
           auto original = std::move(done);
-          done = [this, original = std::move(original)](bool ok, const std::string& error) {
+          done = [this, session, original = std::move(original)](bool ok,
+                                                                 const std::string& error) {
             if (ok ||
-                error.find("Another locale override is already in effect") == std::string::npos) {
+                error.find("Another locale override is already in effect") == std::string::npos)
               original(ok, error);
-              return;
-            }
-            // A same-process popup may already inherit its opener's ICU locale.
-            // Read a fresh isolated native realm; never infer success from error text.
-            auto params = CefDictionaryValue::Create();
-            params->SetString("frameId", main_frame_id_);
-            params->SetString("worldName", "__suitecut_context_settings");
-            SettingsReadCommand(
-                "Page.createIsolatedWorld", params,
-                [this, original = std::move(original), error](bool world_ok,
-                                                              const std::string& json) {
-                  auto value = CefParseJSON(json, JSON_PARSER_RFC);
-                  auto result = value ? value->GetDictionary() : nullptr;
-                  if (!world_ok || !result || result->GetType("executionContextId") != VTYPE_INT) {
-                    original(false, error);
-                    return;
-                  }
-                  auto query = CefDictionaryValue::Create();
-                  query->SetInt("contextId", result->GetInt("executionContextId"));
-                  query->SetString("expression", "Intl.DateTimeFormat().resolvedOptions().locale");
-                  query->SetBool("returnByValue", true);
-                  SettingsReadCommand(
-                      "Runtime.evaluate", query,
-                      [this, original = std::move(original), error](bool read_ok,
-                                                                    const std::string& json) {
-                        auto value = CefParseJSON(json, JSON_PARSER_RFC);
-                        auto result = value ? value->GetDictionary() : nullptr;
-                        auto observed = result ? result->GetDictionary("result") : nullptr;
-                        const bool inherited =
-                            read_ok && result && !result->HasKey("exceptionDetails") && observed &&
-                            observed->GetType("value") == VTYPE_STRING &&
-                            context_settings_->locale &&
-                            observed->GetString("value") == *context_settings_->locale;
-                        original(inherited, inherited ? std::string{} : error);
-                      });
-                });
+            else
+              SettingsLocaleShared(session, error, original);
           };
         }
         network_calls_.emplace(id, NetworkCall{session, std::move(done), Now() + 30000});
@@ -169,16 +135,109 @@ void SettingsPrepare() {
   }
   SettingsStart();
 }
-void SettingsReadCommand(const std::string& method, Dict params,
+// Sessions whose renderer process took its locale from another session.
+std::set<std::string> settings_shared_locales_;
+// Blink keeps one locale override per renderer process, and the session that
+// set it owns it: a popup in its opener's process, or a second iframe of the
+// same site, is refused. It has the locale already, as a process belongs to one
+// context, so read what a fresh isolated realm there says; never infer success
+// from the error text.
+// A paused iframe cannot be asked first: Chromium makes the realm once the frame
+// has navigated, and the frame would wait for ever for its own answer. It goes
+// on, and a different locale there, which only a raw command can set, is counted.
+void SettingsLocaleShared(const std::string& session, const std::string& error,
+                          suitecut::ContextSettingsPage::Result done) {
+  if (!session.empty()) {
+    settings_shared_locales_.insert(session);
+    SettingsLocaleRead(session, error, [this](bool ok, const std::string&) {
+      if (!ok) Degraded("Native child frame does not have its context's locale");
+    });
+    done(true, "");
+    return;
+  }
+  SettingsLocaleRead(session, error, [this, done = std::move(done)](bool ok, const std::string& e) {
+    if (ok) settings_shared_locales_.insert("");
+    done(ok, e);
+  });
+}
+void SettingsLocaleRead(const std::string& session, const std::string& error,
+                        suitecut::ContextSettingsPage::Result done) {
+  const auto frame = session.empty()               ? main_frame_id_
+                     : sessions_.contains(session) ? sessions_.at(session)
+                                                   : std::string{};
+  if (frame.empty()) {
+    done(false, error);
+    return;
+  }
+  auto params = CefDictionaryValue::Create();
+  params->SetString("frameId", frame);
+  params->SetString("worldName", "__suitecut_context_settings");
+  SettingsReadCommand(
+      "Page.createIsolatedWorld", params, session,
+      [this, session, error, done = std::move(done)](bool world_ok, const std::string& json) {
+        auto value = CefParseJSON(json, JSON_PARSER_RFC);
+        auto result = value ? value->GetDictionary() : nullptr;
+        if (!world_ok || !result || result->GetType("executionContextId") != VTYPE_INT) {
+          done(false, error);
+          return;
+        }
+        auto query = CefDictionaryValue::Create();
+        query->SetInt("contextId", result->GetInt("executionContextId"));
+        query->SetString("expression", "Intl.DateTimeFormat().resolvedOptions().locale");
+        query->SetBool("returnByValue", true);
+        SettingsReadCommand("Runtime.evaluate", query, session,
+                            [this, session, error, done](bool read_ok, const std::string& json) {
+                              auto value = CefParseJSON(json, JSON_PARSER_RFC);
+                              auto result = value ? value->GetDictionary() : nullptr;
+                              auto observed = result ? result->GetDictionary("result") : nullptr;
+                              const bool shared =
+                                  read_ok && result && !result->HasKey("exceptionDetails") &&
+                                  observed && observed->GetType("value") == VTYPE_STRING &&
+                                  context_settings_->locale &&
+                                  observed->GetString("value") == *context_settings_->locale;
+                              done(shared, shared ? std::string{} : error);
+                            });
+      });
+}
+// A renderer process drops its locale and its time zone with the session that
+// owned them, and other iframes may live there. Offer both to the sessions that
+// are left: where the process has none, one of them owns it from now on. Else a
+// locale is refused, and a time zone that is not a session's own is ignored.
+void SettingsSessionDetached(const std::string& session) {
+  settings_shared_locales_.erase(session);
+  if (closing_page_ || !browser_ || !context_settings_) return;
+  if (context_settings_->locale) {
+    const auto shared = settings_shared_locales_;
+    for (const auto& other : shared) {
+      auto params = CefDictionaryValue::Create();
+      params->SetString("locale", *context_settings_->locale);
+      SettingsReadCommand("Emulation.setLocaleOverride", params, other,
+                          [this, other](bool ok, const std::string&) {
+                            if (ok) settings_shared_locales_.erase(other);
+                          });
+    }
+  }
+  if (context_settings_->timezone) {
+    const auto left = sessions_;
+    for (const auto& [other, frame] : left) {
+      if (other == session || other.empty()) continue;
+      auto params = CefDictionaryValue::Create();
+      params->SetString("timezoneId", *context_settings_->timezone);
+      SettingsReadCommand("Emulation.setTimezoneOverride", params, other,
+                          [](bool, const std::string&) {});
+    }
+  }
+}
+void SettingsReadCommand(const std::string& method, Dict params, const std::string& session,
                          suitecut::ContextSettingsPage::Result done) {
   const int id = AllocateDevToolsId();
   if (!id || closing_page_) {
     done(false, "Native settings read unavailable or page closed");
     return;
   }
-  network_calls_.emplace(id, NetworkCall{"", std::move(done), Now() + 30000});
+  network_calls_.emplace(id, NetworkCall{session, std::move(done), Now() + 30000});
   WakeDeadlines();
-  if (!SubmitDevTools(id, method, params, "")) {
+  if (!SubmitDevTools(id, method, params, session)) {
     auto found = network_calls_.find(id);
     if (found != network_calls_.end()) {
       auto callback = std::exchange(found->second.callback, nullptr);

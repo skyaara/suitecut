@@ -298,6 +298,30 @@ Security and packaging:
   writes it. The raw tools (the `devtools` group, `command`, `bidi`) are not
   held to the root.
 
+Tabs that closed on things a page may do:
+
+- A context with a `locale` opens pages that hold two iframes of the same other
+  site, such as two embedded videos. The second iframe closed the tab while the
+  page was loading: Chromium keeps one locale for each renderer process and
+  refuses it a second time. Such iframes also keep their locale and time zone
+  when the first of them is removed.
+- `dragTo` survives its drop. A drop that removed an iframe, or that took longer
+  than the command's deadline, closed the tab. The mouse button is let go and
+  drag interception ends in every case now, and only the command fails when
+  there is a failure.
+- An iframe whose process is busy for more than 30 seconds no longer closes the
+  tab that holds it. It stays paused until its process answers, and starts then.
+  An iframe that cannot be set up stays paused too, so it never runs without
+  its context's settings, and the rest of the page goes on.
+
+`evaluate`, `url`, `title` and `content` on a `frame_locator` answer from that
+iframe. They ran in the top page and gave its answer, without an error.
+
+What a stream reports no longer contains the stream key, or a user name and
+password in the destination. FFmpeg can only be given the address as an
+argument, so the key is still visible in the machine's process list
+([publishing](docs/native-publishing.md)).
+
 A review of the whole code:
 
 - An iframe in the page's own process that sits inside another process's iframe

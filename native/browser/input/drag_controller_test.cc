@@ -282,9 +282,12 @@ int main() {
     assert(!work->held);
     s.Complete(1, false, "caller abort");
     s.Ack();
-    assert(s.posted_closes == 1 && s.calls.empty() && s.cleanup.empty());
-    assert(s.NativeDropBusy() && s.native_drop_->Retained() == 1);
-    s.Closed();
+    assert(s.calls.size() == 1 && s.calls[0].method == "Input.dispatchMouseEvent" &&
+           s.calls[0].params->GetString("type") == "mouseReleased");
+    s.Ack();
+    assert(s.calls[0].method == "Input.setInterceptDrags");
+    s.Ack();
+    assert(s.posted_closes == 0 && s.cleanup.empty() && s.results.size() == 1);
     assert(!s.NativeDropBusy() && s.native_drop_->Retained() == 0);
     ++groups;
   }
@@ -307,7 +310,9 @@ int main() {
     s.Ack();
     s.Complete(1, false, "caller abort during mouse release");
     s.Ack();
-    assert(s.calls.empty() && s.cleanup.empty() && s.posted_closes == 1 && s.NativeDropBusy());
+    assert(s.calls.size() == 1 && s.calls[0].method == "Input.setInterceptDrags");
+    s.Ack();
+    assert(s.cleanup.empty() && s.posted_closes == 0 && !s.NativeDropBusy());
     ++groups;
   }
   {
@@ -317,8 +322,35 @@ int main() {
     s.DropManual(work, done);
     ++s.frame_states_.begin()->second.context_generation;
     s.Ack();
-    assert(s.calls.empty() && s.cleanup.empty() && done == 0 && s.posted_closes == 1);
-    assert(s.NativeDropBusy());
+    s.Ack();
+    assert(done == 1 && s.cleanup.empty() && s.posted_closes == 0 && !s.NativeDropBusy());
+    ++groups;
+  }
+  {
+    // A drop that removes an iframe or replaces the document has worked.
+    Source s;
+    auto work = s.Helper();
+    s.NativeDragDispatch(work, "drop", [] {});
+    s.frame_states_.clear();
+    ++s.native_pristine_renderer_epoch_;
+    s.Ack();
+    assert(s.calls[0].method == "Input.dispatchMouseEvent");
+    s.Ack();
+    s.Ack();
+    assert(s.results.size() == 1 && s.results[0].ok && s.posted_closes == 0);
+    assert(!s.NativeDropBusy());
+    ++groups;
+  }
+  {
+    // A deadline that passed before the drop ends the drag the ordinary way.
+    Source s;
+    auto work = s.Helper(9);
+    s.now = 10;
+    s.NativeDragDispatch(work, "drop", [] {});
+    assert(s.calls.empty() && s.results.size() == 1 && !s.results[0].ok);
+    assert(s.posted_closes == 0 && !s.NativeDropBusy() && s.cleanup.size() == 3);
+    assert(s.cleanup[1].params->GetString("type") == "dragCancel" &&
+           s.cleanup[2].params->GetString("type") == "mouseReleased");
     ++groups;
   }
   {
@@ -328,7 +360,9 @@ int main() {
     s.DropManual(work, done);
     s.renderer_failed_ = true;
     s.Ack(false, "Target crashed");
-    assert(s.NativeDropBusy() && s.posted_closes == 1 && s.cleanup.empty());
+    s.Ack();
+    assert(!s.NativeDropBusy() && s.posted_closes == 0 && s.cleanup.empty());
+    assert(s.results.size() == 1 && s.results[0].error == "Target crashed");
     ++groups;
   }
   {
@@ -337,8 +371,8 @@ int main() {
     int done = 0;
     s.refuse = true;
     s.DropManual(work, done);
-    assert(s.devtools_.empty() && s.calls.empty() && s.posted_closes == 1 && done == 0);
-    assert(s.NativeDropBusy() && s.cleanup.empty());
+    assert(s.devtools_.empty() && s.calls.empty() && s.posted_closes == 0 && done == 0);
+    assert(!s.NativeDropBusy() && s.cleanup.empty() && !s.results[0].ok);
     ++groups;
   }
   {
@@ -347,8 +381,9 @@ int main() {
     int done = 0;
     s.DropManual(work, done);
     s.Ack(false, "accepted error");
+    s.Ack();
     assert(s.calls.empty() && s.cleanup.empty());
-    assert(s.posted_closes == 1 && s.NativeDropBusy() && s.results[0].error == "accepted error");
+    assert(s.posted_closes == 0 && !s.NativeDropBusy() && s.results[0].error == "accepted error");
     ++groups;
   }
   {
@@ -358,12 +393,11 @@ int main() {
     s.DropManual(work, done);
     s.now = 30010;
     s.NativeDropTick();
-    assert(s.posted_closes == 1 && s.NativeDropBusy());
+    assert(s.posted_closes == 0 && s.NativeDropBusy());
     assert(s.devtools_.size() == 1 && !s.NativeDropNeedsTick());
     s.Ack();
-    assert(s.calls.empty() && s.NativeDropBusy());
-    s.Closed();
-    assert(!s.NativeDropBusy());
+    s.Ack();
+    assert(s.posted_closes == 0 && !s.NativeDropBusy() && s.results.size() == 1);
     ++groups;
   }
   {
@@ -504,8 +538,11 @@ int main() {
     s.DropManual(work, done);
     const int command = s.calls[0].id;
     s.Complete(1, false, "abort before queued send");
-    assert(!s.NativeDropDispatchReady(command) && s.devtools_.empty());
-    assert(s.cleanup.empty() && s.NativeDropBusy() && s.posted_closes == 1 && !done);
+    assert(!s.NativeDropDispatchReady(command) && !s.devtools_.contains(command));
+    s.calls.erase(s.calls.begin());
+    assert(s.calls.size() == 1 && s.calls[0].method == "Input.setInterceptDrags");
+    s.Ack();
+    assert(s.cleanup.empty() && !s.NativeDropBusy() && s.posted_closes == 0 && !done);
     ++groups;
   }
   {
@@ -516,8 +553,9 @@ int main() {
     s.Ack();
     const int command = s.calls[0].id;
     ++s.frame_states_.begin()->second.context_generation;
-    assert(!s.NativeDropDispatchReady(command) && s.devtools_.empty());
-    assert(s.cleanup.empty() && s.NativeDropBusy() && s.posted_closes == 1 && !done);
+    assert(s.NativeDropDispatchReady(command));
+    s.Ack();
+    assert(s.cleanup.empty() && !s.NativeDropBusy() && s.posted_closes == 0 && done == 1);
     ++groups;
   }
   {
@@ -527,8 +565,10 @@ int main() {
     s.DropManual(work, done);
     const int command = s.calls[0].id;
     assert(s.NativeDropDispatchRefused(command, "actual queued refusal"));
-    assert(!s.NativeDropDispatchRefused(command, "duplicate refusal") && s.devtools_.empty());
-    assert(s.posted_closes == 1 && s.NativeDropBusy() && !done);
+    assert(!s.NativeDropDispatchRefused(command, "duplicate refusal"));
+    s.calls.erase(s.calls.begin());
+    s.Ack();
+    assert(s.posted_closes == 0 && !s.NativeDropBusy() && !done);
     ++groups;
   }
   {
@@ -566,8 +606,9 @@ int main() {
     auto replacement = std::make_shared<Source::InputWork>(*work);
     s.input_work_[1] = replacement;
     s.Ack();
+    s.Ack();
     assert(!done && s.results.empty() && s.input_work_[1] == replacement);
-    assert(s.NativeDropBusy() && s.posted_closes == 1 && s.calls.empty());
+    assert(!s.NativeDropBusy() && s.posted_closes == 0 && s.calls.empty());
     ++groups;
   }
   {
@@ -577,8 +618,10 @@ int main() {
     auto replacement = std::make_shared<Source::NativeDragWork>(*work);
     s.drag_work_[1] = replacement;
     s.Ack();
-    assert(s.calls.empty() && s.posted_closes == 1 && s.results.empty());
-    assert(s.drag_work_[1] == replacement && s.NativeDropBusy());
+    s.Ack();
+    s.Ack();
+    assert(s.calls.empty() && s.posted_closes == 0 && s.results.empty());
+    assert(s.drag_work_[1] == replacement && !s.NativeDropBusy());
     ++groups;
   }
   {
@@ -613,7 +656,8 @@ int main() {
     const auto replacement = s.Data();
     s.manual_drag_ = replacement;
     s.Ack();
-    assert(s.manual_drag_ == replacement && s.NativeDropBusy() && s.posted_closes == 1);
+    s.Ack();
+    assert(s.manual_drag_ == replacement && !s.NativeDropBusy() && s.posted_closes == 0);
     assert(s.calls.empty() && s.cleanup.empty() && !done);
     ++groups;
   }

@@ -362,6 +362,49 @@ struct StreamChild {
   }
 };
 }  // namespace
+std::string HideStreamSecrets(std::string text, const std::string& destination) {
+  const auto scheme = destination.find("://");
+  if (text.empty() || scheme == std::string::npos) return text;
+  constexpr std::string_view hidden = "[hidden]";
+  // scheme://user:password@host/application/key?query. Everything after the
+  // application is the key; without an application the first part is.
+  const auto host = scheme + 3;
+  const auto path = std::min(destination.find_first_of("/?#", host), destination.size());
+  const auto at = destination.rfind('@', path);
+  const auto user = at != std::string::npos && at >= host ? at + 1 : host;
+  auto key = path < destination.size() ? destination.find_first_of("/?#", path + 1) : path;
+  if (key == std::string::npos) key = path;
+  if (key < destination.size() && destination[key] == '/') ++key;
+  const auto given = destination.substr(0, key), secret = destination.substr(key);
+  if (secret.empty() && user == host) return text;
+  const auto shown = destination.substr(0, host) + destination.substr(user, key - user) +
+                     (secret.empty() ? "" : std::string(hidden));
+  // The address, up to where the key ends or a long line was cut short.
+  for (size_t found = 0; (found = text.find(given, found)) != std::string::npos;) {
+    auto end = found + given.size();
+    end = text.compare(end, secret.size(), secret) == 0
+              ? end + secret.size()
+              : std::min(text.find_first_of(" \t\r\n'\"", end), text.size());
+    text.replace(found, end - found, shown);
+    found += shown.size();
+  }
+  // The key by itself, as a whole word.
+  const auto word = [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
+           c == '-';
+  };
+  if (!secret.empty())
+    for (size_t found = 0; (found = text.find(secret, found)) != std::string::npos;) {
+      const auto end = found + secret.size();
+      if ((found && word(text[found - 1])) || (end < text.size() && word(text[end]))) {
+        ++found;
+        continue;
+      }
+      text.replace(found, secret.size(), hidden);
+      found += hidden.size();
+    }
+  return text;
+}
 void ValidateStreamPipelineOptions(const StreamPipelineOptions& o) {
   if (o.launcher_path.empty() || o.launcher_path.front() != '/' ||
       o.launcher_path.find('\0') != std::string::npos || o.ffmpeg_path.empty() ||
@@ -495,6 +538,8 @@ struct StreamPipeline::Impl {
       throw std::runtime_error("Timeout: native publisher stop deadline expired");
   }
   void Publish(StreamPipelineResult& state) {
+    state.failure = HideStreamSecrets(std::move(state.failure), options.destination);
+    state.diagnostics = HideStreamSecrets(std::move(state.diagnostics), options.destination);
     std::lock_guard lock(mutex);
     state.paused_input_video_frames = result.paused_input_video_frames;
     state.input_frames = result.input_frames;
@@ -827,6 +872,8 @@ struct StreamPipeline::Impl {
     if (retryable && !encoder_acknowledged && !StreamNetworkFailure(state.failure + child.text))
       retryable = false;
     state.physical_encoder_pid = 0;
+    state.failure = HideStreamSecrets(std::move(state.failure), options.destination);
+    state.diagnostics = HideStreamSecrets(std::move(state.diagnostics), options.destination);
     StreamAttemptResult attempt;
     attempt.number = attempt_number;
     attempt.encoder_pid = child.pid > 0 ? child.pid : attempt_pid;

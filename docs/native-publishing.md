@@ -62,6 +62,17 @@ service. AAC decoding can include codec priming and padding. Graceful
 page/context/browser closure finalizes the publisher; crashes and forced
 termination report failure.
 
+## The stream key
+
+An RTMP address ends in the stream key. Failures, diagnostics and events name
+the server and the application and show `[hidden]` in place of the key and of
+any user name and password in the address.
+
+FFmpeg takes the address only as a command argument, so while a stream runs,
+other programs on the same machine can read the key in the process list. Do not
+stream from a machine that other people have accounts on, unless it hides one
+user's processes from another (`hidepid` on Linux).
+
 ## Reconnecting
 
 Without `reconnect` the engine makes one publisher attempt. A `reconnect`

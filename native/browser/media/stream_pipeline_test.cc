@@ -166,6 +166,54 @@ int main(int argc, char** argv) {
   const int helper = suitecut::MediaEncoderHelperMain(argc, argv);
   if (helper >= 0) return helper;
   assert(argc == 3);
+  {
+    // What a stream reports names the server, never the key or a password.
+    const auto hide = [](const std::string& text, const std::string& destination) {
+      return suitecut::HideStreamSecrets(text, destination);
+    };
+    const std::string url = "rtmp://live.test:1935/app/live_1-a?x=1&y=/z";
+    assert(hide("Error opening output " + url + ": Connection refused", url) ==
+           "Error opening output rtmp://live.test:1935/app/[hidden]: Connection refused");
+    assert(hide("file " + url + ".\nfile " + url, url) ==
+           "file rtmp://live.test:1935/app/[hidden].\nfile rtmp://live.test:1935/app/[hidden]");
+    assert(hide("publish 'live_1-a?x=1&y=/z' failed", url) == "publish '[hidden]' failed");
+    assert(hide("cut rtmp://live.test:1935/app/live_1-", url) ==
+           "cut rtmp://live.test:1935/app/[hidden]");
+    assert(hide("rtmp://u:p@h.test/app/k refused", "rtmp://u:p@h.test/app/k") ==
+           "rtmp://h.test/app/[hidden] refused");
+    assert(hide("rtmp://u:p@h.test/app refused", "rtmp://u:p@h.test/app") ==
+           "rtmp://h.test/[hidden] refused");
+    assert(hide("rtmp://h.test/k: broken k, ok", "rtmp://h.test/k") ==
+           "rtmp://h.test/[hidden]: broken [hidden], ok");
+    assert(hide("tcp://127.0.0.1:9 refused", "tcp://127.0.0.1:9") == "tcp://127.0.0.1:9 refused");
+    assert(hide("", url).empty());
+  }
+  {
+    // The same from a real FFmpeg that cannot reach the server.
+    auto refused = Options(std::filesystem::absolute(argv[0]).c_str(), argv[1], 1);
+    refused.video_codec = "h264";
+    refused.audio_codec = "aac";
+    refused.container = "flv";
+    refused.destination = "rtmp://127.0.0.1:1/app/live_secret";
+    refused.first_frame_deadline = Clock::now() + 20s;
+    suitecut::StreamPipeline stream(refused);
+    const auto began = Clock::now();
+    while (!stream.Settled()) {
+      const double at = std::chrono::duration<double, std::milli>(Clock::now() - began).count();
+      stream.Frame(Frame(false), at);
+      stream.Audio(Audio(), at);
+      std::this_thread::sleep_for(33ms);
+    }
+    stream.Join();
+    const auto result = stream.Snapshot();
+    assert(!result.failure.empty() && !result.attempts.empty());
+    auto text = result.failure + "\n" + result.diagnostics + "\n" + result.last_attempt_failure;
+    for (const auto& attempt : result.attempts)
+      text += "\n" + attempt.failure + "\n" + attempt.diagnostics;
+    if (text.find("rtmp://127.0.0.1:1/app/[hidden]") == std::string::npos) std::cerr << text;
+    assert(text.find("rtmp://127.0.0.1:1/app/[hidden]") != std::string::npos);
+    assert(text.find("live_secret") == std::string::npos);
+  }
   const auto directory = std::filesystem::absolute(argv[2]);
   std::filesystem::create_directories(directory);
   Receiver receiver(directory / "actual-stream.webm");
