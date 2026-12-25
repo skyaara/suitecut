@@ -7,7 +7,7 @@ CEF executable or local toolchains, and none publish anything.
 | Pattern                                                       | Purpose                                                              |
 | ------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `package-native-runtime*.py`, `verify-native-runtime*.py`     | Build and check relocatable native runtimes (Linux x64, macOS arm64) |
-| `package-embed-kit-macos.py`, `build-embed-kit-deps-macos.py` | Build the signed macOS embed kit and its dependencies                |
+| `package-embed-kit-macos.py`, `build-embed-kit-deps-macos.py` | Build the signed macOS embed kit and the static OpenSSL it links     |
 | `verify-embed-kit-macos.py`, `verify-embed-sample-macos.py`   | Check the embed kit and the sample app that uses it                  |
 | `sign-native-macos.py`, `native_macos_signing.py`             | Sign macOS bundles with the shared signing policy                    |
 | `verify-native-macos-recording.py`                            | Measure encoded frames and audio from a native runtime's recording   |

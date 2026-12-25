@@ -99,7 +99,7 @@ jobs:
           git -C "$LIBYUV_ROOT" checkout -q --detach FETCH_HEAD
           test "$(git -C "$LIBYUV_ROOT" rev-parse HEAD)" = "$commit"
 
-      # Static OpenSSL, curl, libpsl and Brotli for macOS 14, then the LGPL
+      # Static OpenSSL for macOS 14, then the LGPL
       # FFmpeg with its source. Both are rebuilt from scratch for a release.
       - name: Build the static libraries
         run: |
@@ -121,10 +121,6 @@ jobs:
               -DCEF_ROOT="$sdk" -DLIBYUV_ROOT="$LIBYUV_ROOT" \
               -DCMAKE_PREFIX_PATH=$P "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local" \
               -DOPENSSL_ROOT_DIR=$P -DOPENSSL_USE_STATIC_LIBS=ON \
-              -DSUITECUT_PSL_INCLUDE_DIR=$P/include -DSUITECUT_PSL=$P/lib/libpsl.a \
-              -DSUITECUT_BROTLI_INCLUDE_DIR=$P/include \
-              -DSUITECUT_BROTLI_DECODER=$P/lib/libsuitecut-brotlidec.a \
-              -DSUITECUT_BROTLI_ENCODER=$P/lib/libsuitecut-brotlienc.a \
               -DCMAKE_CXX_FLAGS=-D_LIBCPP_ENABLE_EXPERIMENTAL
             cmake --build "$W/$dir" --parallel 3
             version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$W/$dir/suitecut-browser.app/Contents/Info.plist")

@@ -140,7 +140,7 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build xvfb xauth \
-            libcurl4-openssl-dev libpsl-dev libbrotli-dev libssl-dev zlib1g-dev libx11-dev \
+            libssl-dev zlib1g-dev libx11-dev \
             libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 \
             libxcomposite1 libxdamage1 libxrandr2 libxfixes3 libgbm1 libpango-1.0-0 libcairo2 \
             libasound2t64 libxshmfence1 libdbus-1-3 fonts-liberation clang-18 ffmpeg
@@ -189,10 +189,6 @@ jobs:
             P=$KIT_DEPS/prefix
             extra=(-DCMAKE_PREFIX_PATH=$P "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local"
               -DOPENSSL_ROOT_DIR=$P -DOPENSSL_USE_STATIC_LIBS=ON
-              -DSUITECUT_PSL_INCLUDE_DIR=$P/include -DSUITECUT_PSL=$P/lib/libpsl.a
-              -DSUITECUT_BROTLI_INCLUDE_DIR=$P/include
-              -DSUITECUT_BROTLI_DECODER=$P/lib/libsuitecut-brotlidec.a
-              -DSUITECUT_BROTLI_ENCODER=$P/lib/libsuitecut-brotlienc.a
               -DCMAKE_CXX_FLAGS=-D_LIBCPP_ENABLE_EXPERIMENTAL)
           else
             # CEF's flags are written for Clang, and GCC 13 at -O3 reports a

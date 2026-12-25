@@ -52,12 +52,12 @@ and block navigation and shutdown until macOS settles that request.
 Use the exact macOS ARM64 distribution of the CEF version pinned in
 `native/browser/cef-build.json`, the pinned libyuv source, CMake, Ninja and an
 Apple C++20 toolchain. Link the engine, the CLI and the SDKs against the static
-OpenSSL, curl, libpsl and Brotli that `scripts/build-embed-kit-deps-macos.py`
-builds for macOS 14 (pinned in `native/browser/macos-kit-deps.json`), not
-against Homebrew's: Homebrew builds its libraries for the host's macOS, so a
-bundled Homebrew dylib makes the archive need that macOS (27 on the 0.1.0 build
-host) whatever the engine itself needs. Keep a few GB free for builds,
-archives, and an independent extraction.
+OpenSSL that `scripts/build-embed-kit-deps-macos.py` builds for macOS 14
+(pinned in `native/browser/macos-kit-deps.json`), not against Homebrew's:
+Homebrew builds its libraries for the host's macOS, so a bundled Homebrew dylib
+makes the archive need that macOS (27 on the 0.1.0 build host) whatever the
+engine itself needs. Keep a few GB free for builds, archives, and an
+independent extraction.
 
 ```sh
 python3 scripts/build-embed-kit-deps-macos.py fetch --work .suitecut/kit-deps
@@ -69,10 +69,6 @@ cmake -S native/browser -B build/macos-engine -G Ninja \
   -DPROJECT_ARCH=arm64 -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=$P "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local" \
   -DOPENSSL_ROOT_DIR=$P -DOPENSSL_USE_STATIC_LIBS=ON \
-  -DSUITECUT_PSL_INCLUDE_DIR=$P/include -DSUITECUT_PSL=$P/lib/libpsl.a \
-  -DSUITECUT_BROTLI_INCLUDE_DIR=$P/include \
-  -DSUITECUT_BROTLI_DECODER=$P/lib/libsuitecut-brotlidec.a \
-  -DSUITECUT_BROTLI_ENCODER=$P/lib/libsuitecut-brotlienc.a \
   -DCMAKE_CXX_FLAGS=-D_LIBCPP_ENABLE_EXPERIMENTAL
 cmake --build build/macos-engine --target suitecut-browser --parallel 2
 
@@ -203,14 +199,14 @@ within a one-slot phase bound, avoiding accumulated quantization collisions. A
 real multi-slot source interval still inserts its CFR hold. Source images missing
 from CEF remain visible as held output slots.
 
-For matching even-size manual MP4 recordings without live pixel subscribers,
-open popups or screenshot tracing, Metal converts the borrowed CEF surface to
+For matching even-size manual MP4 recordings without live pixel subscribers
+or open popups, Metal converts the borrowed CEF surface to
 an owned BT.709 limited-range NV12 surface before returning from its callback.
 The media worker submits that surface directly to a hardware-only VideoToolbox
 H.264 session. Pixel data does not return to the CPU or cross a raw-video pipe.
 FFmpeg remains responsible for final audio encoding/container muxing and the
 software VP9 path. Other geometries retain bounded worker-side fitting and
-conversion. Live pixel subscribers, popup composition and screenshot tracing
+conversion. Live pixel subscribers and popup composition
 use the genuine full-pixel path. A stale CPU view is never sent to a new frame
 subscriber: it requests a fresh native paint first.
 
@@ -353,9 +349,8 @@ AAC or HEVC in pages. The third-party codec build plays them but is not an
 official CEF build and carries no codec patent licence (see
 [playback codecs](../native/browser/CODECS.md)). Bundling FFmpeg does not add
 playback codecs to CEF; recording to `.mp4` encodes H.264 through VideoToolbox
-either way. CEF WebSocket routing, directory upload, cross-navigation coverage, full
-clock control, and offscreen out-of-process-frame full-page capture remain
-outside this runtime's advertised capabilities. Embedded native streaming uses bounded FFmpeg subprocesses on Linux and macOS.
+either way. Directory upload and offscreen out-of-process-frame full-page capture
+remain outside this runtime's capabilities. Embedded native streaming uses bounded FFmpeg subprocesses on Linux and macOS.
 The macOS regression verifies actual publisher startup and physical child
 retirement after renderer failure; it does not qualify every live destination. Firefox needs a separately supplied browser and separate
 macOS validation.

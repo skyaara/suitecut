@@ -12,8 +12,8 @@ to request for internal factory consumers is gone. The native DebuggerDomains
 arbiter still tracks two states per actual Inspector session:
 
 - Internal factory consumers alone.
-- An explicit Developer or Coverage consumer, while that consumer owns the
-  domain, its paused capture, or real source/group receipts awaiting completion.
+- An explicit Developer or Coverage consumer. No command opens one any more; only
+  the component tests do.
 - After the last observer releases its physical ownership, a surviving internal
   factory returns to the first state before the observer's release succeeds. If
   no consumer remains, the existing actual Debugger.disable cleanup retires the

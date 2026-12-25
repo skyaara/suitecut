@@ -70,7 +70,7 @@ void Engine::Route(const std::string& line) {
         params->SetInt("contextId", context);
     // Without request events a context has no worker broker until something needs it
     // (runtime/lifecycle.cc). A context-wide setting (routes, headers, credentials, offline,
-    // traces, HAR) must reach service and shared workers from their start, so any context
+    // HAR) must reach service and shared workers from their start, so any context
     // command but page lifetime, the list of pages, downloads and video brings the broker up
     // before it applies. A cookie or storage-state read is not exempt: the broker is the
     // context's cookie channel, so that read starts it anyway.

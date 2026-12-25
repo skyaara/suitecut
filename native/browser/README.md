@@ -121,29 +121,9 @@ not establish those gates.
 
 Linux also needs Chromium's runtime dependencies. Set `headless: true` in native
 launch options for display-free software rendering; the sandbox stays enabled.
-Native HTTP additionally requires libcurl 7.88 or newer and its development
-package (`libcurl4-openssl-dev` on Debian), plus libpsl headers and library
-(`libpsl-dev` on Debian; `libpsl` on macOS). CMake checks these dependencies;
-the independent API cookie policy uses curl's native URL punycode API and the
-actual public-suffix list. Associated/page request contexts use the genuine CEF
-cookie store. Independent API contexts use a native cookie jar; their backing CEF
-contexts still own actual origin storage.
 Native credential generation/import additionally requires OpenSSL 3 Crypto and
 its development package (`libssl-dev` on Debian; `openssl@3` on macOS). CMake
 checks the version and links the native credential controller to Crypto.
-
-Native HTTP content validation requires zlib and Brotli development libraries
-(`zlib1g-dev` and `libbrotli-dev` on Debian; `zlib` and `brotli` on macOS).
-CMake links these explicitly. Brotli's encoder is used only by the content
-validation component test; the browser uses its decoder. Native validation
-sets no memory, decoded-size or encoding-chain limit of its own, and checks the
-owning HTTP operation's original deadline. Incomplete HTTP framing retains the actual
-libcurl/OS result; incomplete compressed representations produce a native
-validation diagnostic without inventing an observed curl error code. A genuinely
-successful HTTP transfer carrying zero representation octets remains empty when
-supported encoding metadata is present. Nonempty compressed data must reach its
-codec's terminal state; a zero Content-Length alone cannot bypass HTTP framing,
-header validation, cancellation or the original deadline.
 
 The macOS example requires the
 corresponding macOS ARM64 SDK of exactly the same CEF version, with its own
@@ -204,15 +184,6 @@ SuiteCut's source is MIT licensed. CEF and Chromium retain their own licenses an
 third-party notices. SDK binaries are not committed.
 libyuv retains its BSD-3-Clause license. Keep `CEF-LICENSE.txt`, `CEF-CREDITS.html`,
 and `libyuv-LICENSE.txt` in any native binary distribution.
-
-The HTTP/1 surplus parser examines only raw incoming bytes actually observed
-past an agreed Content-Length, with no transfer encoding or bodyless method or
-status. The native libcurl framing length/version must agree; folded/ambiguous
-headers disable that parser. A real parser failure aborts through curl's native
-write/progress callbacks so its connection cannot enter the idle pool. It does
-not wait for unseen bytes, log raw messages, or relabel orderly EOF as reset.
-Header continuations extend only their actual preceding field; derived cookie
-metadata commits complete field values after the real header section ends.
 
 Default native builds leave component-check executables out of `all`. Explicit
 check targets still work; `-DSUITECUT_BUILD_BROWSER_CHECKS=ON` includes them in

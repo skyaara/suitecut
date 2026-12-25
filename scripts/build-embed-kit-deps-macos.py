@@ -1,17 +1,10 @@
 #!/usr/bin/env python3
-"""Build the static libraries the macOS embed kit links, for macOS 14.
+"""Build the static OpenSSL the macOS embed kit links, for macOS 14.
 
 The kit may link only system libraries (scripts/package-embed-kit-macos.py
 checks it with otool), and Homebrew's builds target the host's macOS, so
-OpenSSL, brotli, libpsl and curl are built here from the sources pinned in
+OpenSSL is built here from the source pinned in
 native/browser/macos-kit-deps.json, as static libraries only.
-
-curl is configured like Homebrew's, minus what the engine does not use: the
-OpenSSL backend (the engine reads OpenSSL objects through curl), Apple's
-trust store for certificate checks (no CA bundle path), Apple's IDN for
-CURLU_PUNYCODE, libpsl for its cookie engine and GSS-API. It leaves out
-HTTP/2 and HTTP/3 (the engine accepts only HTTP/1.x answers), brotli and
-zstd (the engine decodes bodies itself), SSH and LDAP.
 
   python3 scripts/build-embed-kit-deps-macos.py fetch --work .suitecut/kit-deps
   python3 scripts/build-embed-kit-deps-macos.py build --work .suitecut/kit-deps
@@ -31,7 +24,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 PINS = json.loads((ROOT / 'native/browser/macos-kit-deps.json').read_text())
-ORDER = ['openssl', 'brotli', 'libpsl', 'curl']
+ORDER = ['openssl']
 JOBS = '2'
 # OpenSSL compiles its prefix in (ENGINESDIR, MODULESDIR, OPENSSLDIR). Give
 # it a folder no user can create, never this build's path: the kit loads no
@@ -90,69 +83,25 @@ def build(work):
         shutil.rmtree(prefix)
     prefix.mkdir(parents=True)
     minimum = PINS['deploymentTarget']
-    # Source paths compiled in (__FILE__) name files from WORK, not this machine.
-    flags = f'-arch arm64 -mmacosx-version-min={minimum} -O2 -ffile-prefix-map={work}/='
+    flags = f'-arch arm64 -mmacosx-version-min={minimum} -O2'
     env = {key: value for key, value in os.environ.items() if not key.startswith(('CFLAGS', 'LDFLAGS', 'CPPFLAGS'))}
-    env.update({'MACOSX_DEPLOYMENT_TARGET': minimum, 'CFLAGS': flags, 'LDFLAGS': flags,
-                # Nothing from Homebrew: only what is installed into the prefix.
-                'PKG_CONFIG_LIBDIR': str(prefix / 'lib/pkgconfig'), 'PKG_CONFIG_PATH': ''})
-    cmake = ['cmake', '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', f'-DCMAKE_INSTALL_PREFIX={prefix}',
-             f'-DCMAKE_OSX_DEPLOYMENT_TARGET={minimum}', '-DCMAKE_OSX_ARCHITECTURES=arm64',
-             f'-DCMAKE_PREFIX_PATH={prefix}', '-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local',
-             '-DBUILD_SHARED_LIBS=OFF']
-
+    env.update({'MACOSX_DEPLOYMENT_TARGET': minimum, 'CFLAGS': flags, 'LDFLAGS': flags})
     source = extract(work, 'openssl')
     # OpenSSL compiles its whole compiler command line in (openssl version -f),
-    # so it gets no -ffile-prefix-map: it builds in-tree with relative names.
-    openssl_env = {**env, 'CFLAGS': env['CFLAGS'].replace(f' -ffile-prefix-map={work}/=', '')}
+    # so nothing here may name WORK: it builds in-tree with relative names.
     run(['./Configure', 'darwin64-arm64-cc', 'no-shared', 'no-module', 'no-tests', 'no-docs',
          f'--prefix={OPENSSL_PREFIX}', '--libdir=lib', f'--openssldir={OPENSSL_PREFIX}',
-         f'-mmacosx-version-min={minimum}'], source, openssl_env)
-    run(['make', f'-j{JOBS}', 'build_libs'], source, openssl_env)
+         f'-mmacosx-version-min={minimum}'], source, env)
+    run(['make', f'-j{JOBS}', 'build_libs'], source, env)
     # Install through DESTDIR, then point the pkg-config and CMake files at
-    # the real prefix the other builds use.
+    # the real prefix the engine and client builds use.
     stage = work / 'openssl-stage'
     shutil.rmtree(stage, ignore_errors=True)
-    run(['make', 'install_dev', f'DESTDIR={stage}'], source, openssl_env)
+    run(['make', 'install_dev', f'DESTDIR={stage}'], source, env)
     shutil.copytree(stage / OPENSSL_PREFIX.lstrip('/'), prefix, dirs_exist_ok=True, symlinks=True)
     shutil.rmtree(stage)
     for path in [*(prefix / 'lib/pkgconfig').glob('*.pc'), *(prefix / 'lib/cmake').rglob('*.cmake')]:
         path.write_text(path.read_text().replace(OPENSSL_PREFIX, str(prefix)))
-
-    source = extract(work, 'brotli')
-    run(cmake + ['-S', source, '-B', source / 'build', '-DBROTLI_DISABLE_TESTS=ON', '-DBROTLI_BUILD_TOOLS=OFF'],
-        source, env)
-    run(['cmake', '--build', source / 'build', '--parallel', JOBS], source, env)
-    run(['cmake', '--install', source / 'build'], source, env)
-    # The engine names one library for each side; static brotli splits the
-    # shared tables into brotlicommon, so join them.
-    for side in ['dec', 'enc']:
-        run(['/usr/bin/libtool', '-static', '-o', prefix / f'lib/libsuitecut-brotli{side}.a',
-             prefix / f'lib/libbrotli{side}.a', prefix / 'lib/libbrotlicommon.a'], source, env)
-
-    source = extract(work, 'libpsl')
-    # The built-in list only: no IDNA library, so nothing beyond libSystem.
-    run(['./configure', f'--prefix={prefix}', '--disable-shared', '--enable-static', '--disable-runtime',
-         '--enable-builtin', '--disable-man', '--disable-gtk-doc', '--disable-nls'], source, env)
-    run(['make', f'-j{JOBS}', '-C', 'src'], source, env)
-    run(['make', '-C', 'src', 'install'], source, env)
-    run(['make', '-C', 'include', 'install'], source, env)
-
-    source = extract(work, 'curl')
-    run(cmake + ['-S', source, '-B', source / 'build',
-                 '-DBUILD_STATIC_LIBS=ON', '-DBUILD_CURL_EXE=OFF', '-DBUILD_TESTING=OFF', '-DBUILD_LIBCURL_DOCS=OFF',
-                 '-DBUILD_MISC_DOCS=OFF', '-DENABLE_CURL_MANUAL=OFF', '-DBUILD_EXAMPLES=OFF',
-                 '-DCURL_USE_OPENSSL=ON', f'-DOPENSSL_ROOT_DIR={prefix}', '-DOPENSSL_USE_STATIC_LIBS=ON',
-                 '-DUSE_APPLE_SECTRUST=ON', '-DCURL_CA_BUNDLE=none', '-DCURL_CA_PATH=none', '-DCURL_CA_FALLBACK=OFF',
-                 '-DUSE_APPLE_IDN=ON', '-DUSE_LIBIDN2=OFF', '-DCURL_USE_LIBPSL=ON',
-                 f'-DLIBPSL_INCLUDE_DIR={prefix}/include', f'-DLIBPSL_LIBRARY={prefix}/lib/libpsl.a',
-                 '-DCURL_USE_GSSAPI=ON', '-DCURL_BROTLI=OFF', '-DCURL_ZSTD=OFF', '-DUSE_NGHTTP2=OFF',
-                 '-DUSE_NGTCP2=OFF', '-DUSE_QUICHE=OFF', '-DUSE_OPENSSL_QUIC=OFF', '-DCURL_USE_LIBSSH2=OFF',
-                 '-DCURL_USE_LIBSSH=OFF', '-DUSE_LIBRTMP=OFF', '-DCURL_DISABLE_LDAP=ON', '-DENABLE_ARES=OFF',
-                 '-DCURL_USE_PKGCONFIG=OFF'],
-        source, env)
-    run(['cmake', '--build', source / 'build', '--parallel', JOBS], source, env)
-    run(['cmake', '--install', source / 'build'], source, env)
 
     for path in sorted((prefix / 'lib').glob('*.dylib')):
         raise ValueError(f'A shared library was installed: {path}')

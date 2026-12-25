@@ -12,7 +12,6 @@ in [`native/browser`](../../native/browser/).
 | [Native credential support and backend dependencies](native-credential-backend-boundaries.md) |
 | [Native HAR route registration and archive ownership](native-har-route-order-contract.md)     |
 | [Page route callback removal](native-page-route-removal-contract.md)                          |
-| [Native worker debugger ownership contract](native-worker-debugger-ownership.md)              |
 | [Upstream CEF reports and feature ownership](cef-issues/README.md)                            |
 
 What the engine does with every order of Chromium's reports on iframes and requests

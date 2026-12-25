@@ -7,8 +7,7 @@ contract and ten unchanged cases are from606ecd8b; this API first appeared in1.6
 C++ owns every selection and retry. QueryInspect selects in the actual utility
 realm, enforcing native strict diagnostics. The selected backend DOM node is
 adopted into that frame's actual main world before invoking the user predicate.
-Custom selector engines keep their declared execution worlds through the existing
-query planner. A Promise is awaited once; only an actual missing selection or
+A Promise is awaited once; only an actual missing selection or
 false boolean result schedules another native retry. User exceptions/rejections
 are not classified by their text and never cause a replay.
 

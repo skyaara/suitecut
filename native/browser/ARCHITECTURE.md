@@ -35,25 +35,24 @@ parallel service registry or a second set of lifecycle state.
 | ---------------- | ------------------------------------------------------------------------------ |
 | `app/`           | Platform entry points, helpers, the renderer app, profiles and window glue     |
 | `artifacts/`     | Screenshots, screenshot assertions, artifacts and downloads                    |
-| `context/`       | Browser contexts: settings, permissions, bindings, routes and video options    |
-| `coverage/`      | JavaScript and CSS coverage                                                     |
+| `context/`       | Browser contexts: settings, permissions, routes and worker networks            |
 | `credentials/`   | The credential store, its encryption and login pages                           |
-| `debugger/`      | The developer debugger: breakpoints, frames, scopes, scripts and evaluation    |
+| `debugger/`      | Debugger ownership for the pristine event dispatch                             |
 | `dom/`           | Queries, element state, ARIA and accessibility trees, frames and handles       |
 | `har/`           | HAR recording, replay and network archives                                     |
-| `http/`          | The engine's own HTTP client: curl transport, cookies and request policy       |
-| `init/`          | Init scripts and the startup snapshot sent to renderers                        |
+| `http/`          | The browser cookie store: reading, writing and filtering cookies               |
+| `init/`          | Init scripts sent to renderers                                                 |
 | `input/`         | Keyboard, mouse, touch, drag, forms and dialogs                                |
-| `lifecycle/`     | Virtual time, page activation, before-unload and idle detection                |
-| `locators/`      | Locator handlers, normalization, highlighting and selector waits               |
+| `lifecycle/`     | Page activation, before-unload and idle detection                              |
+| `locators/`      | Selector waits                                                                 |
 | `media/`         | Capture, the recording and streaming pipelines, encoders and audio             |
-| `network/`       | Request interception, routes, bodies, WebSocket routing and URL predicates     |
+| `network/`       | Request interception, routes and bodies                                        |
 | `observability/` | Console journals, page errors and memory diagnostics                           |
 | `snapshots/`     | Snapshot references and their stable refs                                      |
 | `storage/`       | Storage state codecs and scripts                                                |
-| `trace/`         | Tracing: journals, archives, DOM trees, live and raw traces                    |
-| `work/`          | Accepted work, dispatch queues, budgets, shutdown fences and the Linux endpoint |
-| `workers/`       | Worker control and worker route fetch tests                                    |
+| `trace/`         | The ZIP writer HAR archives use, and the background file pool                  |
+| `work/`          | Commands and operations, dispatch queues, budgets and shutdown fences          |
+| `workers/`       | Worker control tests                                                           |
 | `tests/`         | Engine-wide control and fuzz tests, architecture checks and test support       |
 
 ## Ownership and execution

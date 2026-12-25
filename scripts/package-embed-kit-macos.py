@@ -80,7 +80,7 @@ PIN_MARKER = '.suitecut-cef-pin.json'
 # any other language.
 LOCALES = {'en.lproj'}
 NAME = re.compile(r'[A-Za-z0-9 ()._@+/-]+')
-LICENSES = {'openssl': 'LICENSE.txt', 'brotli': 'LICENSE', 'libpsl': 'COPYING', 'curl': 'COPYING'}
+LICENSES = {'openssl': 'LICENSE.txt'}
 
 
 _LINKS = None
