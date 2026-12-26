@@ -144,7 +144,7 @@ There are no modifier fields; modifiers are keys sent down and up in turn.
 | `page_crashed` | the tab's renderer crashed; navigating recovers it (protocol 1) |
 | `engine_exited` | the engine connection died |
 | `failed` | any other exception |
-| `busy` | the connection limit |
+| `busy` | the connection limit; `tabs.sleep`: the tab holds something a sleep would lose, or can't tell (protocol 1) |
 | no code | an exception in the connection loop |
 
 **Control.**

@@ -65,7 +65,15 @@
 // host event), and one whose path starts /selfsigned is refused for one
 // (-202, ERR_CERT_AUTHORITY_INVALID, with its details in the loaderror) until
 // the certificate action accepts it, which only a localhost origin's can be.
-// An engine from before load errors reports no certificates either.
+// An engine from before load errors reports no certificates either, and puts
+// no page to sleep.
+// Evaluating "activity:WORDS" (any of audible, capturing, edited) sets what
+// the page says of itself when the activity action asks, and "typed" what the
+// engine reports at once, by an activity event. The sleep action refuses a
+// page with any of them; else the page is one whose renderer died, with a
+// sleeping event and no pagecrash, until recoverPage. "sleep:slowly" makes
+// the next sleep take 400 ms. A listing asks for activity on every tab, so
+// commands.log leaves those out.
 // Navigating to a URL containing "fail" answers with an engine error; one
 // ending in /auth or /auth-agent then asks for a login (as auth, auth:agent),
 // and one ending in /download starts a download (/download-slow one that
@@ -97,6 +105,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "suitecut/json.hpp"
@@ -287,6 +296,7 @@ void ready(int page) {
       capabilities["loadErrors"] = true;
       capabilities["recoverTarget"] = true;
       capabilities["certificates"] = true;
+      capabilities["sleep"] = true;
     }
   }
   packet(Json{{"type", "ready"},
@@ -315,6 +325,11 @@ Json fake_certificate(bool trusted) {
   return Json{{"subject", name("fake.test", "")},    {"issuer", name("Fake Root", "Fake CA")},
               {"validFrom", 1700000000000.0},        {"expires", 4102444800000.0},
               {"sha256", trusted ? "aa11" : "bb22"}, {"trusted", trusted}};
+}
+Json activity_of(const std::set<std::string>& words) {
+  Json out = Json::object{};
+  for (const auto* key : {"audible", "capturing", "edited"}) out[key] = words.contains(key);
+  return out;
 }
 std::string origin_of(const std::string& url) { return url.substr(0, url.find('/', 8)); }
 // The engine's rules for a saved profile's name and for one cookie.
@@ -408,6 +423,8 @@ int main(int argc, char** argv) {
   std::set<int> certified;             // pages that show a certificate
   std::map<int, std::string> refused;  // the origin each page's certificate was refused for
   std::set<std::string> accepted;      // "context origin" the host accepted it for
+  std::map<int, std::set<std::string>> activity;  // what each page says of itself
+  bool sleep_slowly = false;
   std::ofstream log;
   if (!profile.empty()) log.open(profile + "/commands.log", std::ios::app);
   try {
@@ -453,7 +470,7 @@ int main(int argc, char** argv) {
     std::string line;
     while (std::getline(std::cin, line)) {
       const auto request = Json::parse(line);
-      if (log) {
+      if (log && !(request.contains("action") && request.at("action") == Json("activity"))) {
         if (request.contains("answer") && request.at("answer").is_object() &&
             request.at("answer").contains("password")) {
           auto redacted = request;
@@ -513,6 +530,7 @@ int main(int argc, char** argv) {
           } else {
             crashed.erase(page);
             crash_late.erase(page);
+            activity.erase(page);
             urls[page] = target;
             titles[page] = "Title of " + target;
             packet(Json{{"type", "navigation"}, {"pageId", page}, {"url", target}});
@@ -764,6 +782,18 @@ int main(int argc, char** argv) {
           crashed.insert(page);
           if (expression == "crash:late") crash_late.insert(page);
         }
+        if (expression.starts_with("activity:") || expression == "typed") {
+          activity[page].clear();
+          for (const auto* key : {"audible", "capturing", "edited"})
+            if (expression.find(key) != std::string::npos) activity[page].insert(key);
+          if (expression == "typed") {
+            activity[page].insert("edited");
+            auto event = activity_of(activity[page]);
+            event["event"] = "activity";
+            after_host.emplace_back(page, std::move(event));
+          }
+        }
+        if (expression == "sleep:slowly") sleep_slowly = true;
         if (expression == "loaderror:bare" && host_events) {
           // A loaderror with only an unnamed code, and one with nothing.
           after_host.emplace_back(page, Json{{"event", "loaderror"}, {"code", -999}, {"name", ""}});
@@ -1060,10 +1090,23 @@ int main(int argc, char** argv) {
           } else {
             accepted.insert(std::to_string(page_context[page]) + " " + refused[page]);
           }
+        } else if (action == "activity" && !old_engine) {
+          result = activity_of(activity[page]);
+        } else if (action == "sleep" && !old_engine) {
+          if (std::exchange(sleep_slowly, false))
+            std::this_thread::sleep_for(std::chrono::milliseconds(400));
+          if (!activity[page].empty()) {
+            result = Json{{"sleeping", false}, {"reason", "it is " + *activity[page].begin()}};
+          } else {
+            crashed.insert(page);
+            host_event(page, Json{{"event", "sleeping"}});
+            result = Json{{"sleeping", true}, {"title", titles[page]}};
+          }
         } else if (action != "stop" && action != "ime" && action != "edit") {
           ok = false;
           error =
-              "A host command is stop, ime, edit, prompts, answer, zoom, find, menu or certificate";
+              "A host command is stop, ime, edit, prompts, answer, zoom, find, menu, certificate, "
+              "activity or sleep";
         } else if (action == "stop") {
           after_host.emplace_back(page, Json{{"event", "loading"},
                                              {"loading", false},

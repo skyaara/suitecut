@@ -195,6 +195,15 @@ SC_API sc_status sc_tab_release(sc_session* session, int32_t page, sc_tab* out, 
  * for the person. SC_UNSUPPORTED unless the session has host events
  * (capability "tabs.stop"). */
 SC_API sc_status sc_tab_stop(sc_session* session, int32_t page, sc_tab* out, sc_error* error);
+/* Host role. Ends the renderer of a tab no view shows, to give its memory
+ * back, and keeps the tab with its history. What needs the page next (a view,
+ * a navigation, an agent's call, a screenshot) loads it again. SC_REFUSED
+ * ("busy", and why) while anything in the tab would be lost: it plays, holds a
+ * camera, was typed in, or can't be told. A tab this library shows through an
+ * input-only view is the host's to leave alone. With the capability
+ * "tabs.sleep", which it needs (SC_UNSUPPORTED without), sc_tab_list's tabs
+ * have "audible", "capturing", "edited" and "sleeping". */
+SC_API sc_status sc_tab_sleep(sc_session* session, int32_t page, sc_tab* out, sc_error* error);
 /* Host role. The certificate the tab's document was loaded with: {"page",
  * "origin","certificate":{"subject":{"name","commonName","organization"},
  * "issuer":{the same},"validFrom","expires" (ms since 1970),"sha256" (hex),

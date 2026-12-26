@@ -954,6 +954,15 @@ sc_status sc_tab_stop(sc_session* session, int32_t page, sc_tab* out, sc_error* 
   });
 }
 
+sc_status sc_tab_sleep(sc_session* session, int32_t page, sc_tab* out, sc_error* error) {
+  return boundary(error, [&] {
+    if (out) check_struct(out, "tab");
+    auto& core = core_of(session);
+    if (!core.Can("tabs.sleep")) throw embed::Unsupported("This session can't put a tab to sleep");
+    fill_tab(core.Request("tabs.sleep", Json{{"page", page}}), out);
+  });
+}
+
 sc_status sc_tab_certificate(sc_session* session, int32_t page, sc_json** out, sc_error* error) {
   if (out) *out = nullptr;
   return boundary(error, [&] {

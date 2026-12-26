@@ -545,6 +545,24 @@ void session_flow() {
     check(sc_tab_accept_certificate(host, secured.page, "https://localhost:9000", "bb22", &error) ==
               SC_OK,
           std::string("sc_tab_accept_certificate accepts it: ") + error.message);
+    sc_tab_navigate(host, secured.page, "https://embed.test/idle", nullptr, &error);
+    // Refused while the page is still loading.
+    auto idle = sc_tab_sleep(host, secured.page, &secured, &error);
+    for (int i = 0; i < 100 && idle == SC_REFUSED; ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      idle = sc_tab_sleep(host, secured.page, &secured, &error);
+    }
+    check(idle == SC_OK, std::string("sc_tab_sleep puts a tab to sleep: ") + error.message);
+    sc_json* sleepers = nullptr;
+    require(sc_tab_list(host, &sleepers, &error) == SC_OK, "list with a sleeping tab");
+    size_t sleepers_size = 0;
+    const char* sleepers_data = sc_json_data(sleepers, &sleepers_size);
+    bool sleeps = false;
+    const auto sleeper_tabs = Json::parse(std::string_view(sleepers_data, sleepers_size));
+    for (const auto& tab : sleeper_tabs.at("tabs").as_array())
+      if (tab.at("page") == Json(secured.page)) sleeps = tab.at("sleeping") == Json(true);
+    sc_json_destroy(sleepers);
+    check(sleeps, "and sc_tab_list says that it sleeps");
     sc_tab_close(host, secured.page, &error);
     sc_tab_release(host, loaded.page, &loaded, &error);
 

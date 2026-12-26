@@ -2061,6 +2061,178 @@ void certificates(Service& service) {
         "another owner's tab is unknown_page");
   host.call("tabs.close", Json{{"page", page}});
 }
+void sleeping(Service& service) {
+  const std::string owner = "sleeper";
+  Client host(service, Client::host(owner));
+  bool offered = false;
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    offered = offered || name == Json("tabs.sleep");
+  check(offered, "hello lists tabs.sleep");
+  Reader reader(service, owner);
+  const int page = page_of(host.result("tabs.open", Json{{"url", "https://sleep.test/a"}}));
+  const auto evaluate = [&](const std::string& expression) {
+    const auto reply =
+        host.call("agent.call", Json{{"page", page},
+                                     {"tool", "evaluate"},
+                                     {"arguments", Json{{"expression", expression}}}});
+    require(ok(reply), "evaluate " + expression + ": " + reply.dump());
+    host.call("tabs.release", Json{{"page", page}});
+  };
+  const auto sleep = [&] { return host.call("tabs.sleep", Json{{"page", page}}); };
+  const auto asleep = [&] { return tab_of(host, page).at("sleeping") == Json(true); };
+  const auto recoveries = [&] { return page_commands(service, "recoverPage", page); };
+  const auto sleeps = [&] {
+    std::size_t count = 0;
+    for (const auto& command : page_commands(service, "host", page))
+      count += command.at("action") == Json("sleep");
+    return count;
+  };
+  require(eventually([&] { return tab_of(host, page).at("loading") == Json(false); }),
+          "the page has loaded");
+  auto tab = tab_of(host, page);
+  check(tab.at("audible") == Json(false) && tab.at("capturing") == Json(false) &&
+            tab.at("edited") == Json(false) && tab.at("sleeping") == Json(false),
+        "a tab says what a sleep would lose, and that it is awake", tab);
+
+  // 1. What the page says of itself is read by a listing.
+  for (const std::string word : {"audible", "capturing", "edited"}) {
+    evaluate("activity:" + word);
+    tab = tab_of(host, page);
+    check(tab.at(word) == Json(true), "tabs.list reads " + word + " from the page", tab);
+    const auto refused = sleep();
+    check(code(refused) == "busy" && refused.at("error").at("retryable") == Json(true) &&
+              refused.at("error").at("message").as_string().find(word) != std::string::npos &&
+              !asleep(),
+          "a tab that is " + word + " stays awake, and the refusal says why", refused);
+  }
+  evaluate("activity:");
+  tab = tab_of(host, page);
+  check(tab.at("edited") == Json(false), "and is read again once it is over", tab);
+  evaluate("typed");
+  const auto typed = reader.wait_for([&](const Json& event) {
+    return is(event, "tab.changed") && event.at("tab").at("page") == Json(page) &&
+           event.at("tab").at("edited") == Json(true);
+  });
+  check(typed.is_object(), "typing is a tab.changed at once");
+  check(code(sleep()) == "busy", "a tab that was typed in stays awake");
+  evaluate("activity:");
+
+  // 2. What the session knows by itself is not asked of the engine.
+  const auto asked = sleeps();
+  std::thread call([&] {
+    Client agent(service, Client::host(owner));
+    agent.call("agent.call", Json{{"page", page},
+                                  {"tool", "evaluate"},
+                                  {"arguments", Json{{"expression", "slow:700"}}}});
+  });
+  std::this_thread::sleep_for(200ms);
+  check(code(sleep()) == "busy", "a tab an agent's call runs on stays awake");
+  call.join();
+  host.call("tabs.release", Json{{"page", page}});
+  {
+    auto hello = Client::host(owner);
+    hello["capabilities"] = Json::array{Json("prompts")};
+    Client prompting(service, std::move(hello));
+    evaluate("dialog:confirm:Sure?");
+    std::string prompt;
+    const auto opened = reader.wait_for([&](const Json& event) {
+      return is(event, "prompt.opened") && event.at("prompt").at("page") == Json(page);
+    });
+    if (opened.is_object()) prompt = opened.at("prompt").at("id").as_string();
+    check(!prompt.empty() && code(sleep()) == "busy", "a tab with an open question stays awake",
+          opened);
+    prompting.call("prompt.answer", Json{{"prompt", prompt}, {"accept", true}});
+    check(
+        reader.wait_for([&](const Json& event) { return is(event, "prompt.closed"); }).is_object(),
+        "and once it is answered the question is over");
+  }
+  check(sleeps() == asked, "none of these reached the engine");
+  {
+    Client agent(service, Client::agent(owner));
+    check(code(agent.call("tabs.sleep", Json{{"page", page}})) == "forbidden",
+          "putting a tab to sleep is a host's operation");
+  }
+  Client stranger(service, Client::host("sleep-stranger"));
+  check(code(stranger.call("tabs.sleep", Json{{"page", page}})) == "unknown_page",
+        "another owner's tab is unknown_page");
+
+  // 3. A sleep keeps the tab, and what only names the tab does not wake it.
+  const auto before = tab_of(host, page);
+  auto slept = sleep();
+  require(ok(slept), "an idle tab goes to sleep: " + slept.dump());
+  const auto same = [&](const Json& now) {
+    bool equal = now.at("sleeping") == Json(true) && !now.contains("crashed");
+    for (const auto* key : {"page", "url", "title", "control", "generation", "profile"})
+      equal = equal && now.at(key) == before.at(key);
+    return equal;
+  };
+  check(same(slept.at("result")), "it answers with the tab, asleep and otherwise the same", slept);
+  const auto told = reader.wait_for([&](const Json& event) {
+    return is(event, "tab.changed") && event.at("tab").at("page") == Json(page) &&
+           event.at("tab").at("sleeping") == Json(true);
+  });
+  check(told.is_object() && told.at("tab").at("title") == before.at("title"),
+        "tab.changed says it sleeps, with its title", told);
+  const auto count = sleeps();
+  check(ok(sleep()) && sleeps() == count, "a sleeping tab put to sleep again just answers");
+  host.result("tabs.certificate", Json{{"page", page}});
+  host.result("tabs.stop", Json{{"page", page}});
+  host.result("tabs.take", Json{{"page", page}});
+  host.result("tabs.release", Json{{"page", page}});
+  check(asleep() && recoveries().empty(),
+        "listing, stopping, taking, releasing and its certificate don't wake it");
+
+  // 4. Whatever needs the page wakes it, by loading the page that slept.
+  host.result("view.screenshot", Json{{"page", page}, {"format", "png"}, {"to", "inline"}});
+  check(!asleep() && recoveries().size() == 1 && !recoveries().back().contains("url") &&
+            tab_of(host, page).at("url") == Json("https://sleep.test/a"),
+        "a screenshot wakes it to its own page", tab_of(host, page));
+  require(ok(sleep()), "asleep again");
+  evaluate("1");
+  check(!asleep() && recoveries().size() == 2 && !recoveries().back().contains("url"),
+        "an agent's call wakes it first");
+  require(ok(sleep()), "asleep before a navigation");
+  check(ok(host.call("tabs.navigate", Json{{"page", page}, {"url", "https://sleep.test/b"}})) &&
+            !asleep() && recoveries().size() == 3 &&
+            recoveries().back().at("url") == Json("https://sleep.test/b"),
+        "a navigation takes it straight to its target");
+  host.call("tabs.release", Json{{"page", page}});
+  require(ok(sleep()), "asleep before an agent's navigation");
+  check(ok(host.call("agent.call", Json{{"page", page},
+                                        {"tool", "navigate"},
+                                        {"arguments", Json{{"url", "https://sleep.test/c"}}}})) &&
+            recoveries().size() == 4 &&
+            recoveries().back().at("url") == Json("https://sleep.test/c"),
+        "and so does an agent's");
+  host.call("tabs.release", Json{{"page", page}});
+
+  // 5. A use that comes while the engine decides waits for the answer.
+  evaluate("sleep:slowly");
+  Client other(service, Client::host(owner));
+  bool slowly = false;
+  std::thread sleeping_now([&] { slowly = ok(other.call("tabs.sleep", Json{{"page", page}})); });
+  std::this_thread::sleep_for(150ms);
+  const auto reached = recoveries().size();
+  evaluate("2");
+  sleeping_now.join();
+  check(slowly && recoveries().size() == reached + 1 && !asleep(),
+        "a call made meanwhile waits, then wakes the tab");
+
+  // 6. A wake whose load fails says so and tries again the next time.
+  require(ok(sleep()), "asleep before a failed wake");
+  check(
+      code(host.call("tabs.navigate", Json{{"page", page}, {"url", "https://unresolved.test/"}})) ==
+          "navigation_failed",
+      "waking to a page that can't load is navigation_failed");
+  check(eventually([&] { return tab_of(host, page).contains("loadError"); }) && asleep(),
+        "the tab still sleeps, with a loadError", tab_of(host, page));
+  check(ok(host.call("tabs.navigate", Json{{"page", page}, {"url", "https://sleep.test/d"}})) &&
+            !asleep() && !tab_of(host, page).contains("loadError"),
+        "and the next navigation wakes it");
+  host.call("tabs.release", Json{{"page", page}});
+  require(ok(sleep()), "asleep before it closes");
+  check(ok(host.call("tabs.close", Json{{"page", page}})), "a sleeping tab closes");
+}
 void crashes_on_older_engine() {
   ::setenv("SUITECUT_FAKE_OLD_ENGINE", "1", 1);
   Service service(binary, engine, "older-engine");
@@ -2075,6 +2247,7 @@ void crashes_on_older_engine() {
         "an engine that reports no load errors gets no loadError in hello");
   check(!capabilities.contains("tab.certificate") && !capabilities.contains("certificate.accept"),
         "nor certificates");
+  check(!capabilities.contains("tabs.sleep"), "nor sleeping tabs");
   const int page = page_of(host.result("tabs.open", Json{{"url", "https://old.test/a"}}));
   const auto crash = [&] {
     host.call("tabs.release", Json{{"page", page}});
@@ -2109,6 +2282,9 @@ void crashes_on_older_engine() {
         "an older engine reports no loadError");
   check(code(host.call("tabs.certificate", Json{{"page", page}})) == "unsupported",
         "tabs.certificate on an older engine is unsupported");
+  check(code(host.call("tabs.sleep", Json{{"page", page}})) == "unsupported" &&
+            !tab_of(host, page).contains("sleeping") && !tab_of(host, page).contains("edited"),
+        "tabs.sleep on an older engine is unsupported, and its tabs say nothing of it");
   host.call("tabs.close", Json{{"page", page}});
 }
 
@@ -2735,6 +2911,8 @@ int main(int argc, char** argv) {
       crashes_and_load_errors(service);
       std::cerr << "-- certificates\n";
       certificates(service);
+      std::cerr << "-- sleeping\n";
+      sleeping(service);
       std::cerr << "-- native_input\n";
       native_input(service);
       std::cerr << "-- person_prompts\n";
