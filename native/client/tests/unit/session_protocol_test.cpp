@@ -1970,7 +1970,7 @@ void certificates(Service& service) {
   check(capabilities.contains("tab.certificate") && capabilities.contains("certificate.accept"),
         "hello lists tab.certificate and certificate.accept");
   Reader reader(service, owner);
-  const int page = page_of(host.result("tabs.open", Json{}));
+  const int page = page_of(host.result("tabs.open"));
   const auto read = [&] { return host.result("tabs.certificate", Json{{"page", page}}); };
   const auto navigate = [&](const std::string& url) {
     return host.call("tabs.navigate", Json{{"page", page}, {"url", url}});
