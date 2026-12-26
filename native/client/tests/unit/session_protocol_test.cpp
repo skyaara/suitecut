@@ -2173,6 +2173,7 @@ void sleeping(Service& service) {
   });
   check(told.is_object() && told.at("tab").at("title") == before.at("title"),
         "tab.changed says it sleeps, with its title", told);
+  const auto loads = [&] { return page_commands(service, "waitLoadState", page).size(); };
   const auto count = sleeps();
   check(ok(sleep()) && sleeps() == count, "a sleeping tab put to sleep again just answers");
   host.result("tabs.certificate", Json{{"page", page}});
@@ -2187,10 +2188,14 @@ void sleeping(Service& service) {
   check(!asleep() && recoveries().size() == 1 && !recoveries().back().contains("url") &&
             tab_of(host, page).at("url") == Json("https://sleep.test/a"),
         "a screenshot wakes it to its own page", tab_of(host, page));
+  check(loads() == 1, "and waits for it to load");
   require(ok(sleep()), "asleep again");
   evaluate("1");
   check(!asleep() && recoveries().size() == 2 && !recoveries().back().contains("url"),
         "an agent's call wakes it first");
+  check(loads() == 2, "and waits for it to load too");
+  evaluate("1");
+  check(loads() == 2, "a call on a tab that was awake waits for nothing");
   require(ok(sleep()), "asleep before a navigation");
   check(ok(host.call("tabs.navigate", Json{{"page", page}, {"url", "https://sleep.test/b"}})) &&
             !asleep() && recoveries().size() == 3 &&

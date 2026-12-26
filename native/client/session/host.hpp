@@ -345,11 +345,15 @@ class Host {
 
  private:
   // Keeps a tab awake while it is held: waits out a sleep under way, and
-  // wakes a tab that sleeps unless |wake| is false (what comes next loads
-  // another page anyway). Made and dropped outside state_.
+  // wakes a tab that sleeps as |wake| says. Made and dropped outside state_.
+  enum class Wake {
+    none,       // what comes next loads another page anyway
+    committed,  // enough to show or feed the page while it loads
+    loaded,     // for a call that reads the page: a loading one looks empty
+  };
   class Use {
    public:
-    Use(Host& host, int page, bool wake = true);
+    Use(Host& host, int page, Wake wake = Wake::committed);
     ~Use();
     Use(const Use&) = delete;
     Use& operator=(const Use&) = delete;

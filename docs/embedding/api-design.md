@@ -1266,9 +1266,10 @@ navigation, never from a connection of the session's own:
   crashed tab keeps the last.
 - CEF gives the protocol but not the cipher, so there is none here.
 
-A certificate Chromium refuses is a failed load, as before. Its `loadError`
-adds `origin`, `certificate` (as above) and `acceptable`: whether a host may
-accept it, which is only when the origin's host is `localhost`, a name under
+A certificate Chromium refuses is a failed load, as before. Its `loadError`, and
+no other failure's, adds `origin`, `certificate` (as above) and `acceptable`:
+whether a host may accept it, which is only when the origin's host is
+`localhost`, a name under
 `.localhost`, in `127.0.0.0/8` or `::1`. The engine never accepts one itself.
 A host that has asked the person sends `certificate.accept {page, origin,
 sha256}` with what the `loadError` said, then navigates again. An acceptance:
@@ -1379,7 +1380,9 @@ to look at it.
 events do not. The session wakes a tab as it recovers a crashed one: a
 navigation goes straight to its target without loading the old page first; for
 anything else the page is loaded again. `tab.changed` then has
-`sleeping:false`.
+`sleeping:false`. An `agent.call` and `view.screenshot` that woke the tab wait
+up to 15 seconds for it to load before they read it; a page that never finishes
+is read as it is then.
 
 - A wake whose load fails refuses the operation as `navigation_failed`. The
   tab has both `sleeping` and `loadError`; the next operation tries again.

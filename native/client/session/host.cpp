@@ -30,6 +30,9 @@ constexpr const char* kPageCrashed = "The page crashed. Navigate or reload the t
 // How long a recovery waits for the engine's pagerecovered to reach Pump,
 // once the engine has answered; it is sent before the answer.
 constexpr auto kRecoveredWait = std::chrono::seconds(5);
+// How long a call that reads a tab waits for it to load once it is awake. A
+// page that never finishes is read as it is then.
+constexpr auto kWokenLoad = std::chrono::seconds(15);
 
 // Why |path| cannot answer a chooser in |mode|, or "". A path to read is
 // absolute, exists and is a readable regular file, or a directory for a
@@ -281,7 +284,7 @@ Host::CallResult Host::Agent(const std::string& owner, int page, const std::stri
   }
   // A navigation takes a sleeping tab where it goes; anything else needs the
   // page that slept.
-  const Use use(*this, page, !AgentRecovery(tool, arguments));
+  const Use use(*this, page, AgentRecovery(tool, arguments) ? Wake::none : Wake::loaded);
   struct Switched {
     OwnerAgent& agent;
     ~Switched() { agent.switched.clear(); }
@@ -483,7 +486,7 @@ Json Host::StepTabs(const std::string& owner, OwnerAgent& agent, const Json& req
       EmitTab(page, tab);
     }
   }
-  agent.switched.push_back(std::make_unique<Use>(*this, page));
+  agent.switched.push_back(std::make_unique<Use>(*this, page, Wake::loaded));
   return agent.driver->call("pages", Json{{"action", "switch"}, {"pageId", page}});
 }
 
@@ -743,7 +746,7 @@ Json Host::Stop(const std::string& owner, int page) {
     TakeByPersonLocked(owner, page, Owned(owner, page));
   }
   // A crashed or sleeping tab is loading nothing: there is nothing to stop.
-  const Use use(*this, page, false);
+  const Use use(*this, page, Wake::none);
   if (!Dead(page)) Engine(page, Json{{"command", "host"}, {"action", "stop"}});
   return Describe(page);
 }
@@ -987,7 +990,7 @@ Json Host::Screenshot(const std::string& owner, int page) {
     std::lock_guard lock(state_);
     Owned(owner, page);
   }
-  const Use use(*this, page);
+  const Use use(*this, page, Wake::loaded);
   // What the person sees, for the app's composer. A viewer's request: it
   // reads the tab without taking it, and works while a person or the agent
   // holds it. It goes to the engine directly: a Page handle from
@@ -1661,7 +1664,7 @@ std::string Host::Title(int page) {
 // URL, reach viewers through watch as the engine reports them.
 void Host::NavigateEngine(int page, Json fields) {
   // A sleeping tab goes straight where it is sent, as a crashed one does.
-  const Use use(*this, page, false);
+  const Use use(*this, page, Wake::none);
   // The engine's navigateFrame returns at commit; its older navigate command
   // waited for the load's end whatever it was asked. Without host events the
   // older command stays, so protocol 0 clients see the original timing and history.
@@ -1832,7 +1835,7 @@ std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string
   return reply;
 }
 
-Host::Use::Use(Host& host, int page, bool wake) : host_(host), page_(page) {
+Host::Use::Use(Host& host, int page, Wake wake) : host_(host), page_(page) {
   bool asleep = false;
   {
     std::unique_lock lock(host_.state_);
@@ -1845,12 +1848,21 @@ Host::Use::Use(Host& host, int page, bool wake) : host_(host), page_(page) {
     ++found->second.uses;
     asleep = found->second.sleeping;
   }
-  if (!asleep || !wake) return;
+  if (!asleep || wake == Wake::none) return;
   try {
     host_.RecoverEngine(page_, Json::object{}, "commit");
   } catch (...) {
     Release();
     throw;
+  }
+  if (wake != Wake::loaded) return;
+  try {
+    host_.Engine(
+        page_,
+        Json{{"command", "waitLoadState"}, {"waitUntil", "load"}, {"api", "page.waitForLoadState"}},
+        kWokenLoad);
+  } catch (const std::exception&) {
+    // Still loading, stopped by a dialog, or gone: the call says what it finds.
   }
 }
 Host::Use::~Use() { Release(); }

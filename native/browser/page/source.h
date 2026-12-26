@@ -169,7 +169,7 @@ class Source : public CefClient,
   // (page/certificates.cc), host events only.
   void ReportCertificate();
   void SendCertificate(const std::string& origin, Dict certificate, Dict connection);
-  void DescribeRefusedCertificate(const std::string& url, Dict fields);
+  void DescribeRefusedCertificate(ErrorCode code, const std::string& url, Dict fields);
   void RecheckLocalCertificate(const CefString& url);
   void AcceptCertificate(int id, Dict message);
   // The last one refused for this page's own document.

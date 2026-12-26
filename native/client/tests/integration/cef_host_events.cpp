@@ -189,6 +189,14 @@ class PageServer {
            "close\r\n\r\n");
       // Hold the load open, but let the server stop promptly.
       for (int i = 0; i < 300 && !stopped_; ++i) std::this_thread::sleep_for(100ms);
+    } else if (head.starts_with("GET /late")) {
+      // The document commits a while before the text that matters is there.
+      Send(client,
+           "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\n"
+           "Connection: close\r\n\r\n<!doctype html><title>Late</title><p>first</p>" +
+               std::string(2048, ' '));
+      for (int i = 0; i < 15 && !stopped_; ++i) std::this_thread::sleep_for(100ms);
+      Send(client, "<p id=last>last</p>");
     } else {
       const std::string body =
           head.starts_with("GET /page")    ? kPage
@@ -1358,6 +1366,21 @@ int host_events_main(int argc, char** argv) {
               "asking again does not accept it, and the server was sent nothing");
     run.check(certificate_of().at("certificate").is_null(),
               "a refused page shows no certificate of its own", certificate_of());
+    {
+      auto stopping = std::make_unique<suitecut_test::TlsServer>(own_certificate);
+      const auto url = stopping->Origin("localhost") + "/";
+      run.check(refused_at(url).contains("certificate"), "a server that will stop is refused too");
+      stopping.reset();
+      sc_tab_navigate(session, page, url.c_str(), &tab, &error);
+      run.check(listed_until([&](const Json& now) {
+                  return now.contains("loadError") &&
+                         now.at("loadError").at("name") == Json("ERR_CONNECTION_REFUSED") &&
+                         !now.at("loadError").contains("certificate") &&
+                         !now.at("loadError").contains("acceptable");
+                }),
+                "once it has stopped, its failure names no certificate", listed_tab());
+      refused_at(secure_url);
+    }
     run.check(accept(beside.Origin("localhost"), sha256) == SC_REFUSED &&
                   accept(secure.Origin("localhost"), std::string(64, '0')) == SC_REFUSED,
               "another origin or certificate than the refused one is not accepted");
@@ -1607,6 +1630,13 @@ int host_events_main(int argc, char** argv) {
     run.check(went.at("sleeping") == Json(false) && went.at("url") == Json(pages.Url("/files")) &&
                   went.at("canGoForward") == Json(true),
               "at the page before, with the way forward kept", went);
+    // What wakes a tab to read it reads the whole page, not its first bytes.
+    fresh("/late");
+    again = sc_tab_sleep(session, sleeper, &quiet, &error);
+    run.check(again == SC_OK, std::string("a page that loads slowly sleeps: ") +
+                                  (again == SC_OK ? "" : error.message));
+    run.check(quiet_is("!!document.getElementById('last')+document.readyState", "truecomplete"),
+              "an agent's call that wakes it waits for it to load");
     sc_tab_close(session, sleeper, &error);
 
     sc_view_destroy(view);

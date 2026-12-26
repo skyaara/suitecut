@@ -197,8 +197,13 @@ auto Source::OnCertificateError(CefRefPtr<CefBrowser> browser, cef_errorcode_t c
   return false;
 }
 
-// What a loaderror says of the certificate this page was refused for.
-auto Source::DescribeRefusedCertificate(const std::string& url, Dict fields) -> void {
+// What a loaderror says of the certificate this page was refused for. A load
+// that failed for another reason, such as a server that has stopped, ends that
+// refusal: there is nothing to accept any more.
+auto Source::DescribeRefusedCertificate(ErrorCode code, const std::string& url, Dict fields)
+    -> void {
+  // Chromium numbers its certificate errors -200 to -299.
+  if (code > -200 || code <= -300) refused_certificate_ = {};
   if (!refused_certificate_.certificate || refused_certificate_.url != url) return;
   fields->SetString("origin", refused_certificate_.origin);
   fields->SetDictionary("certificate", refused_certificate_.certificate->Copy(false));
