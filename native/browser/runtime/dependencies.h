@@ -54,6 +54,7 @@
 #include "context/context_network_controls.h"
 #include "context/context_worker_network.h"
 #include "context/context_network_policy.h"
+#include "context/local_certificates.h"
 #include "har/network_archives.h"
 #include "context/context_network_headers.h"
 #include "context/context_settings.h"

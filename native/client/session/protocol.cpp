@@ -850,6 +850,10 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
           capabilities.push_back(name);
       // A tab's `loadError` field, from an engine that reports failed loads.
       if (host_.LoadErrors()) capabilities.push_back("loadError");
+      // tabs.certificate and tab.certificate, and certificate.accept.
+      if (host_.Certificates())
+        for (const auto* name : {"tab.certificate", "certificate.accept"})
+          capabilities.push_back(name);
       // The display a view is on, and a popup's own fields.
       if (host_.Screens())
         for (const auto* name : {"view.screen", "tab.popup"}) capabilities.push_back(name);
@@ -1241,6 +1245,19 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
         throw Refused("menu_closed", error.what());
       }
       result = Json::object{};
+    } else if (op == "tabs.certificate") {
+      host_only(connection, op);
+      result = host_.Certificate(owner, page_of(params));
+    } else if (op == "certificate.accept") {
+      // The person accepts what loadError showed them: a loopback server's
+      // certificate, for that origin and profile, until the engine ends.
+      host_only(connection, op);
+      const int page = page_of(params);
+      const auto origin = text_in(params, "origin"), sha256 = text_in(params, "sha256");
+      if (origin.empty() || sha256.empty())
+        throw Refused("invalid_request", "Name the origin and the certificate's sha256");
+      host_.AcceptCertificate(owner, page, origin, sha256);
+      result = Json{{"accepted", true}};
     } else if (op == "tabs.stop") {
       host_only(connection, op);
       result = host_.Stop(owner, page_of(params));

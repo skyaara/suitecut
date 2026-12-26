@@ -954,6 +954,29 @@ sc_status sc_tab_stop(sc_session* session, int32_t page, sc_tab* out, sc_error* 
   });
 }
 
+sc_status sc_tab_certificate(sc_session* session, int32_t page, sc_json** out, sc_error* error) {
+  if (out) *out = nullptr;
+  return boundary(error, [&] {
+    if (!out) throw std::invalid_argument("Nowhere to put the certificate");
+    auto& core = core_of(session);
+    if (!core.Can("tab.certificate"))
+      throw embed::Unsupported("This session reports no certificates");
+    *out = owned_json(core.Request("tabs.certificate", Json{{"page", page}}));
+  });
+}
+
+sc_status sc_tab_accept_certificate(sc_session* session, int32_t page, const char* origin,
+                                    const char* sha256, sc_error* error) {
+  return boundary(error, [&] {
+    if (!origin || !sha256) throw std::invalid_argument("Name the origin and the certificate");
+    auto& core = core_of(session);
+    if (!core.Can("certificate.accept"))
+      throw embed::Unsupported("This session accepts no certificates");
+    core.Request("certificate.accept",
+                 Json{{"page", page}, {"origin", origin}, {"sha256", sha256}});
+  });
+}
+
 sc_status sc_tab_screenshot(sc_session* session, int32_t page, const char* path, sc_error* error) {
   return boundary(error, [&] {
     if (!path || !std::filesystem::path(path).is_absolute())
@@ -1504,6 +1527,7 @@ sc_event_kind sc_event_kind_of(const sc_event* event) {
   if (type == "prompt.closed") return SC_EVENT_PROMPT_CLOSED;
   if (type == "view.menu") return SC_EVENT_VIEW_MENU;
   if (type == "view.find") return SC_EVENT_VIEW_FIND;
+  if (type == "tab.certificate") return SC_EVENT_TAB_CERTIFICATE;
   return SC_EVENT_OTHER;
 }
 

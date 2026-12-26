@@ -209,6 +209,16 @@ Embedding (`embed.h`):
 - A page that sets no background is drawn on white, as in Chrome, and so are its
   popups. It was drawn on black. A screenshot with `omitBackground` is still
   transparent.
+- A host can show the certificate a page was loaded with: `sc_tab_certificate`
+  and `SC_EVENT_TAB_CERTIFICATE` (`tabs.certificate` and `tab.certificate`)
+  give its subject, issuer, dates and SHA-256, and the TLS version, from the
+  connection the page came over. An http or internal page says it has none.
+- A development server's https certificate can be accepted on this machine. A
+  refused certificate comes with the tab's `loadError`, and a host may accept
+  it with `sc_tab_accept_certificate` (`certificate.accept`) when the server is
+  `localhost`, `*.localhost`, `127.0.0.0/8` or `::1`: for that origin,
+  certificate and profile, until the engine ends. The engine accepts none by
+  itself, and any other host's is refused as before.
 
 Iframes that move between processes:
 

@@ -140,6 +140,7 @@ auto Source::OnLoadingStateChange(CefRefPtr<CefBrowser> browser, bool loading, b
   fields->SetBool("canGoBack", back);
   fields->SetBool("canGoForward", forward);
   HostEvent("loading", fields);
+  if (!loading) ReportCertificate();
 }
 
 auto Source::OnLoadingProgressChange(CefRefPtr<CefBrowser> browser, double progress) -> void {
@@ -300,7 +301,12 @@ auto Source::HostCommand(int id, Dict message) -> void {
     MenuCommand(id, message);
     return;
   }
-  Complete(id, false, "A host command is stop, ime, edit, prompts, answer, zoom, find or menu");
+  if (action == "certificate") {
+    AcceptCertificate(id, message);
+    return;
+  }
+  Complete(id, false,
+           "A host command is stop, ime, edit, prompts, answer, zoom, find, menu or certificate");
 }
 
 }  // namespace suitecut::browser

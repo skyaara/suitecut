@@ -518,6 +518,34 @@ void session_flow() {
     check(sc_tab_stop(host, loaded.page, &loaded, &error) == SC_OK &&
               loaded.control == SC_CONTROL_HUMAN,
           "sc_tab_stop answers and takes the tab");
+    // Certificates: a page's own, and a loopback server's refused one.
+    sc_tab secured;
+    sc_tab_init(&secured);
+    require(sc_tab_open(host, "https://embed.test/certified", 0, &secured, &error) == SC_OK,
+            std::string("open a page with a certificate: ") + error.message);
+    bool certified = false;
+    while (!certified && sc_session_next_event(host, 3000, &event, &error) == SC_OK) {
+      certified = sc_event_kind_of(event) == SC_EVENT_TAB_CERTIFICATE &&
+                  sc_event_page(event) == secured.page;
+      sc_event_destroy(event);
+    }
+    sc_json* shown = nullptr;
+    require(sc_tab_certificate(host, secured.page, &shown, &error) == SC_OK,
+            std::string("certificate: ") + error.message);
+    size_t shown_size = 0;
+    const char* shown_data = sc_json_data(shown, &shown_size);
+    const auto certificate = Json::parse(std::string_view(shown_data, shown_size));
+    sc_json_destroy(shown);
+    check(certified && certificate.at("certificate").at("sha256") == Json("aa11"),
+          "a page's certificate is SC_EVENT_TAB_CERTIFICATE and sc_tab_certificate");
+    sc_tab_navigate(host, secured.page, "https://localhost:9000/selfsigned", nullptr, &error);
+    check(sc_tab_accept_certificate(host, secured.page, "https://localhost:9001", "bb22", &error) ==
+              SC_REFUSED,
+          "a certificate is accepted only for the origin it was refused for");
+    check(sc_tab_accept_certificate(host, secured.page, "https://localhost:9000", "bb22", &error) ==
+              SC_OK,
+          std::string("sc_tab_accept_certificate accepts it: ") + error.message);
+    sc_tab_close(host, secured.page, &error);
     sc_tab_release(host, loaded.page, &loaded, &error);
 
     sc_view_options ime_options;

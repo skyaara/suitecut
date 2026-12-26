@@ -9,7 +9,9 @@
 // (crashed; recovered by a reload, a URL, going back and an agent's
 // navigate; refused calls; another tab, the engine and the session carry
 // on; a crashed tab closes) and a failed load (loadError at the failed URL,
-// cleared by the next commit; a recovery whose load fails). No frames are
+// cleared by the next commit; a recovery whose load fails). Then certificates:
+// a loopback https server's is refused until the host accepts it, for its
+// origin alone, and the page's own is reported. No frames are
 // needed: the view is input-only.
 //
 // usage: suitecut-native-cef_host_events RUNTIME ARTIFACTS
@@ -21,6 +23,7 @@
 #include "suitecut/embed.h"
 #include "suitecut/json.hpp"
 #include "posix_fixture.hpp"
+#include "tls_server.hpp"
 
 #include <cerrno>
 #include <arpa/inet.h>
@@ -1273,6 +1276,93 @@ int host_events_main(int argc, char** argv) {
                        now.at("title") == Json("Host events");
               }),
               "the next navigation recovers the tab after a failed recovery", listed_tab());
+
+    // Certificates. Both servers show the one certificate, on two ports.
+    run.stage("certificates");
+    const suitecut_test::TestCertificate own_certificate;
+    suitecut_test::TlsServer secure(own_certificate), beside(own_certificate);
+    const auto certificate_of = [&] {
+      sc_json* out = nullptr;
+      if (sc_tab_certificate(session, page, &out, &error) != SC_OK)
+        throw std::runtime_error(std::string("certificate: ") + error.message);
+      return Json::parse(text_of(out));
+    };
+    const auto accept = [&](const std::string& origin, const std::string& sha256) {
+      return sc_tab_accept_certificate(session, page, origin.c_str(), sha256.c_str(), &error);
+    };
+    // Loads |url| and gives the loadError it ends in.
+    const auto refused_at = [&](const std::string& url) {
+      sc_tab_navigate(session, page, url.c_str(), &tab, &error);
+      listed_until([&](const Json& now) {
+        return now.contains("loadError") && now.at("loadError").at("url") == Json(url);
+      });
+      const auto now = listed_tab();
+      return now.contains("loadError") ? now.at("loadError") : Json::object{};
+    };
+    run.check(
+        certificate_of().at("certificate").is_null() && certificate_of().at("connection").is_null(),
+        "an http page has no certificate", certificate_of());
+    const auto sha256 = own_certificate.Sha256();
+    const auto secure_url = secure.Origin("localhost") + "/";
+    const auto untrusted = refused_at(secure_url);
+    run.check(
+        untrusted.contains("certificate") &&
+            untrusted.at("name") == Json("ERR_CERT_AUTHORITY_INVALID") &&
+            untrusted.at("origin") == Json(secure.Origin("localhost")) &&
+            untrusted.at("acceptable") == Json(true) &&
+            untrusted.at("certificate").at("sha256") == Json(sha256) &&
+            untrusted.at("certificate").at("trusted") == Json(false) &&
+            untrusted.at("certificate").at("subject").at("commonName") == Json("local.test") &&
+            untrusted.at("certificate").at("issuer").at("organization") == Json("Suitecut Tests") &&
+            untrusted.at("certificate").at("expires").as_double() >
+                untrusted.at("certificate").at("validFrom").as_double(),
+        "a loopback server's untrusted certificate is refused, with its details", untrusted);
+    run.check(refused_at(secure_url).contains("certificate") && secure.served() == 0,
+              "asking again does not accept it, and the server was sent nothing");
+    run.check(certificate_of().at("certificate").is_null(),
+              "a refused page shows no certificate of its own", certificate_of());
+    run.check(accept(beside.Origin("localhost"), sha256) == SC_REFUSED &&
+                  accept(secure.Origin("localhost"), std::string(64, '0')) == SC_REFUSED,
+              "another origin or certificate than the refused one is not accepted");
+    run.check(accept(secure.Origin("localhost"), sha256) == SC_OK,
+              std::string("the host accepts it: ") + error.message);
+    events->mark();
+    run.check(sc_tab_navigate(session, page, secure_url.c_str(), &tab, &error) == SC_OK &&
+                  listed_until([&](const Json& now) {
+                    return !now.contains("loadError") && now.at("title") == Json("Secure local");
+                  }),
+              std::string("the page then loads: ") + error.message, listed_tab());
+    const auto certified = events->wait([&](sc_event_kind kind, const Json& event) {
+      return kind == SC_EVENT_TAB_CERTIFICATE && event.at("page") == Json(page) &&
+             event.at("certificate").is_object();
+    });
+    run.check(certified.is_object() && certified.at("origin") == Json(secure.Origin("localhost")) &&
+                  certified.at("certificate").at("sha256") == Json(sha256) &&
+                  certified.at("certificate").at("trusted") == Json(false) &&
+                  certified.at("connection").at("protocol") == Json("TLS 1.3"),
+              "the page's certificate is SC_EVENT_TAB_CERTIFICATE", certified);
+    run.check(certificate_of().at("certificate") == certified.at("certificate"),
+              "and what sc_tab_certificate answers", certificate_of());
+    run.check(refused_at(beside.Origin("localhost") + "/").contains("certificate") &&
+                  beside.served() == 0,
+              "the same certificate on another port is refused", listed_tab());
+    run.check(refused_at(secure.Origin("127.0.0.1") + "/").contains("certificate"),
+              "and on another loopback name of the same server", listed_tab());
+    run.check(sc_tab_navigate(session, page, secure_url.c_str(), &tab, &error) == SC_OK &&
+                  listed_until([&](const Json& now) {
+                    return !now.contains("loadError") && now.at("title") == Json("Secure local");
+                  }),
+              "the accepted origin still loads after those", listed_tab());
+    events->mark();
+    run.check(sc_tab_navigate(session, page, pages.Url("/page").c_str(), &tab, &error) == SC_OK,
+              std::string("leaving for http: ") + error.message);
+    run.check(events
+                  ->wait([&](sc_event_kind kind, const Json& event) {
+                    return kind == SC_EVENT_TAB_CERTIFICATE && event.at("page") == Json(page) &&
+                           event.at("certificate").is_null();
+                  })
+                  .is_object(),
+              "leaving for an http page reports none");
 
     sc_view_destroy(view);
     view = nullptr;

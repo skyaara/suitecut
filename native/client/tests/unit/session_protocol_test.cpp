@@ -1958,6 +1958,109 @@ void crashes_and_load_errors(Service& service) {
 
 // An engine from before load errors: no loadError in hello, and a crashed
 // tab recovers by a reload before its navigation runs.
+// The certificate a page was loaded with reaches its host as an event and an
+// operation; a refused one comes with the load error, and only a loopback
+// server's can be accepted, by a host, for the origin that showed it.
+void certificates(Service& service) {
+  const std::string owner = "certified";
+  Client host(service, Client::host(owner));
+  std::set<std::string> capabilities;
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    capabilities.insert(name.as_string());
+  check(capabilities.contains("tab.certificate") && capabilities.contains("certificate.accept"),
+        "hello lists tab.certificate and certificate.accept");
+  Reader reader(service, owner);
+  const int page = page_of(host.result("tabs.open", Json{}));
+  const auto read = [&] { return host.result("tabs.certificate", Json{{"page", page}}); };
+  const auto navigate = [&](const std::string& url) {
+    return host.call("tabs.navigate", Json{{"page", page}, {"url", url}});
+  };
+  check(read() ==
+            Json{{"page", page}, {"origin", ""}, {"certificate", Json{}}, {"connection", Json{}}},
+        "a new tab has no certificate", read());
+
+  // The certificate the page was loaded with, by event and by operation.
+  navigate("https://fake.test/certified");
+  const auto event = reader.wait_for([&](const Json& event) {
+    return is(event, "tab.certificate") && event.at("page") == Json(page);
+  });
+  check(event.is_object() && event.at("origin") == Json("https://fake.test") &&
+            event.at("certificate").at("sha256") == Json("aa11") &&
+            event.at("certificate").at("trusted") == Json(true) &&
+            event.at("certificate").at("issuer").at("organization") == Json("Fake CA") &&
+            event.at("connection") == Json{{"protocol", "TLS 1.3"}},
+        "tab.certificate carries the page's certificate and connection", event);
+  const auto shown = read();
+  check(event.is_object() && shown.at("origin") == event.at("origin") &&
+            shown.at("certificate") == event.at("certificate") &&
+            shown.at("connection") == event.at("connection"),
+        "tabs.certificate answers what the event said", shown);
+  navigate("http://fake.test/plain");
+  const auto none = reader.wait_for([&](const Json& event) {
+    return is(event, "tab.certificate") && event.at("page") == Json(page) &&
+           event.at("certificate") == Json{};
+  });
+  check(none.is_object() && none.at("origin") == Json("http://fake.test") &&
+            none.at("connection") == Json{} && read().at("certificate") == Json{},
+        "an http page has none, and the event says so", none);
+
+  // A refused certificate comes with the load error, and nothing accepts it.
+  const auto refused = [&](const std::string& url) {
+    navigate(url);
+    require(eventually([&] {
+              const auto tab = tab_of(host, page);
+              return tab.contains("loadError") && tab.at("loadError").at("url") == Json(url);
+            }),
+            "the refused certificate is a load error");
+    return tab_of(host, page).at("loadError");
+  };
+  const auto accept = [&](const std::string& origin, const std::string& sha256) {
+    return host.call("certificate.accept",
+                     Json{{"page", page}, {"origin", origin}, {"sha256", sha256}});
+  };
+  const auto local = refused("https://localhost:3000/selfsigned");
+  check(local.at("name") == Json("ERR_CERT_AUTHORITY_INVALID") &&
+            local.at("origin") == Json("https://localhost:3000") &&
+            local.at("certificate").at("sha256") == Json("bb22") &&
+            local.at("certificate").at("trusted") == Json(false) &&
+            local.at("acceptable") == Json(true),
+        "a loopback refusal names the certificate and can be accepted", local);
+  navigate("https://fake.test/plain");
+  check(eventually([&] { return !tab_of(host, page).contains("loadError"); }) &&
+            refused("https://localhost:3000/selfsigned") == local,
+        "loading it again is refused again");
+  check(code(accept("https://localhost:4000", "bb22")) == "not_acceptable" &&
+            code(accept("https://localhost:3000", "cc33")) == "not_acceptable",
+        "another origin or certificate than the refused one is not_acceptable");
+  check(code(host.call("certificate.accept", Json{{"page", page}})) == "invalid_request",
+        "an acceptance names its origin and certificate");
+  {
+    Client agent(service, Client::agent(owner));
+    check(ok(agent.hello()) &&
+              code(agent.call("certificate.accept", Json{{"page", page},
+                                                         {"origin", "https://localhost:3000"},
+                                                         {"sha256", "bb22"}})) == "forbidden" &&
+              code(agent.call("tabs.certificate", Json{{"page", page}})) == "forbidden",
+          "both are a host's operations, never an agent's");
+  }
+  check(accept("https://localhost:3000", "bb22").at("result") == Json{{"accepted", true}},
+        "the host accepts the certificate it was shown");
+  navigate("https://localhost:3000/selfsigned");
+  check(eventually([&] {
+          return !tab_of(host, page).contains("loadError") && read().at("certificate").is_object();
+        }) &&
+            read().at("certificate").at("trusted") == Json(false),
+        "the page then loads, with a certificate that is still not trusted", read());
+  refused("https://localhost:4000/selfsigned");
+  const auto web = refused("https://web.test/selfsigned");
+  check(web.at("acceptable") == Json(false) &&
+            code(accept("https://web.test", "bb22")) == "not_acceptable",
+        "any other host's certificate cannot be accepted", web);
+  Client stranger(service, Client::host("stranger"));
+  check(code(stranger.call("tabs.certificate", Json{{"page", page}})) == "unknown_page",
+        "another owner's tab is unknown_page");
+  host.call("tabs.close", Json{{"page", page}});
+}
 void crashes_on_older_engine() {
   ::setenv("SUITECUT_FAKE_OLD_ENGINE", "1", 1);
   Service service(binary, engine, "older-engine");
@@ -1970,6 +2073,8 @@ void crashes_on_older_engine() {
     capabilities.insert(name.as_string());
   check(capabilities.contains("crash") && !capabilities.contains("loadError"),
         "an engine that reports no load errors gets no loadError in hello");
+  check(!capabilities.contains("tab.certificate") && !capabilities.contains("certificate.accept"),
+        "nor certificates");
   const int page = page_of(host.result("tabs.open", Json{{"url", "https://old.test/a"}}));
   const auto crash = [&] {
     host.call("tabs.release", Json{{"page", page}});
@@ -2002,6 +2107,8 @@ void crashes_on_older_engine() {
   const auto failed = host.call("tabs.navigate", Json{{"page", page}, {"url", "https://unresolved.test/"}});
   check(ok(failed) && !tab_of(host, page).contains("loadError"),
         "an older engine reports no loadError");
+  check(code(host.call("tabs.certificate", Json{{"page", page}})) == "unsupported",
+        "tabs.certificate on an older engine is unsupported");
   host.call("tabs.close", Json{{"page", page}});
 }
 
@@ -2626,6 +2733,8 @@ int main(int argc, char** argv) {
       host_events(service);
       std::cerr << "-- crashes_and_load_errors\n";
       crashes_and_load_errors(service);
+      std::cerr << "-- certificates\n";
+      certificates(service);
       std::cerr << "-- native_input\n";
       native_input(service);
       std::cerr << "-- person_prompts\n";

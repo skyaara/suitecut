@@ -52,6 +52,7 @@ class Engine {
   suitecut::NativeContextGeolocation& geolocation();
   suitecut::NativeContextAuthenticationControls& authentication();
   void AuthenticationFatal(int context, const std::string& error);
+  suitecut::LocalCertificates& local_certificates() { return local_certificates_; }
   Dict BrowserInfo(int page) const;
   suitecut::NativeContextNetworkPolicy& network_policy();
   suitecut::NativeNetworkArchives& network_archive();
@@ -111,6 +112,7 @@ class Engine {
   std::unique_ptr<suitecut::NativeContextNetworkControls> context_network_;
   std::unique_ptr<suitecut::NativeContextWorkerNetwork> worker_network_;
   suitecut::NativeContextNetworkPolicy network_policy_;
+  suitecut::LocalCertificates local_certificates_;
   std::unique_ptr<suitecut::NativeNetworkArchives> network_archive_;
   std::unique_ptr<suitecut::NativeContextRoutes> context_routes_;
   std::unique_ptr<suitecut::NativeContextHARRoutes> context_har_;

@@ -175,7 +175,9 @@ SC_API void sc_tab_init(sc_tab* tab);
  * capability "crash", a tab whose renderer died has "crashed":true
  * (navigating it recovers it; other calls on it are refused as
  * "page_crashed"); with "loadError", one whose last main-frame load failed
- * has "loadError":{code, name, url}. */
+ * has "loadError":{code, name, url}, and for a refused certificate also
+ * "origin", "certificate" (as sc_tab_certificate gives it) and "acceptable":
+ * whether sc_tab_accept_certificate can accept it. */
 SC_API sc_status sc_tab_list(sc_session* session, sc_json** out, sc_error* error);
 /* |url| NULL opens a blank tab. A host's tab opens unclaimed unless
  * for_agent != 0; an agent's opens held by the agent. */
@@ -193,6 +195,21 @@ SC_API sc_status sc_tab_release(sc_session* session, int32_t page, sc_tab* out, 
  * for the person. SC_UNSUPPORTED unless the session has host events
  * (capability "tabs.stop"). */
 SC_API sc_status sc_tab_stop(sc_session* session, int32_t page, sc_tab* out, sc_error* error);
+/* Host role. The certificate the tab's document was loaded with: {"page",
+ * "origin","certificate":{"subject":{"name","commonName","organization"},
+ * "issuer":{the same},"validFrom","expires" (ms since 1970),"sha256" (hex),
+ * "trusted"},"connection":{"protocol"}}. An http or internal page, and a
+ * failed load, have null for both. SC_UNSUPPORTED without the capability
+ * "tab.certificate". */
+SC_API sc_status sc_tab_certificate(sc_session* session, int32_t page, sc_json** out,
+                                    sc_error* error);
+/* Host role. The person accepts the certificate this tab was just refused
+ * for, as its loadError names it; load the page again afterwards. Only a
+ * loopback server's (localhost, *.localhost, 127.0.0.0/8, ::1), for that
+ * origin, certificate and profile, until the engine ends. Refused as
+ * "not_acceptable" otherwise. */
+SC_API sc_status sc_tab_accept_certificate(sc_session* session, int32_t page, const char* origin,
+                                           const char* sha256, sc_error* error);
 /* Writes a PNG of the tab to the absolute |path|. Does not take the tab. */
 SC_API sc_status sc_tab_screenshot(sc_session* session, int32_t page, const char* path,
                                    sc_error* error);
@@ -519,8 +536,9 @@ typedef enum sc_event_kind {
                             * "title","page","frame","misspelled"}}, or
                             * {"view","menu","state":"closed","reason"}: CSS pixels */
   /* With host events: */
-  SC_EVENT_VIEW_FIND = 12 /* {"view","text","matches","active" (1-based, 0 none),"final",
-                           * "rect":[x,y,width,height]} */
+  SC_EVENT_VIEW_FIND = 12,      /* {"view","text","matches","active" (1-based, 0 none),"final",
+                                 * "rect":[x,y,width,height]} */
+  SC_EVENT_TAB_CERTIFICATE = 13 /* what sc_tab_certificate gives, when it changes */
 } sc_event_kind;
 /* Long-polls; SC_TIMEOUT when nothing happened. The first event a session
  * returns is SC_EVENT_RESYNC. */

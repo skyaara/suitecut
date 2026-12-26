@@ -1184,6 +1184,8 @@ it trusts with them. Page data that looks like a path (an IndexedDB
 | `tabs.open` | any | `url?`, `by?` (host only: `human`\|`agent`), `sink?` (host only: `"remote-layer"`) | `Tab` |
 | `tabs.close` | host; agent on its tabs | `page` | `{closed:true}` |
 | `tabs.navigate` | host | `page`, `url` or `history` | `Tab`; takes the tab |
+| `tabs.certificate` | host | `page` | `{page, origin, certificate, connection}`; the last two null when there is none (capability `tab.certificate`) |
+| `certificate.accept` | host | `page`, `origin`, `sha256` | `{accepted:true}`; a loopback server's refused certificate only (capability `certificate.accept`) |
 | `tabs.take` | host | `page` | `Tab` |
 | `tabs.share` | host | `share` (bool) | `{share}`; while true, the owner's input and navigation take no tab (capability `tabs.share`) |
 | `tabs.release` | host: `human`→`unclaimed`; agent: `agent`→`unclaimed` | `page` | `Tab` |
@@ -1235,6 +1237,57 @@ may add:
 
 Both reach a host through `tab.changed` and `tabs.list`; protocol 0 replies
 leave them out. A client that doesn't know them ignores them.
+
+**Certificates** (2026-12-27). With host events, `hello` lists
+`tab.certificate` and `certificate.accept` when the engine has them.
+
+`tabs.certificate` and the `tab.certificate` event say which certificate the
+tab's document was loaded with, from CEF's SSL status of the committed
+navigation, never from a connection of the session's own:
+
+```json
+{"page":4,"origin":"https://example.com",
+ "certificate":{"subject":{"name":"example.com","commonName":"example.com","organization":""},
+  "issuer":{"name":"R11","commonName":"R11","organization":"Let's Encrypt"},
+  "validFrom":1700000000000,"expires":1707776000000,"sha256":"9f86…","trusted":true},
+ "connection":{"protocol":"TLS 1.3"}}
+```
+
+- Dates are milliseconds since 1970, `sha256` is lowercase hex of the
+  certificate as sent (DER), and `trusted` is false when Chromium found
+  anything wrong with it and it was accepted. Names are the certificate's own
+  text: show them as text. A certificate may name nobody in its subject, only
+  its hosts; the page's origin is then what it was checked for.
+- `certificate` and `connection` are null for an http page, `about:`, `data:`
+  and `file:` pages, and a tab whose load failed. `origin` is `""` where there
+  is none.
+- The event comes when any of it changes, and once a document has committed. A
+  crashed tab keeps the last.
+- CEF gives the protocol but not the cipher, so there is none here.
+
+A certificate Chromium refuses is a failed load, as before. Its `loadError`
+adds `origin`, `certificate` (as above) and `acceptable`: whether a host may
+accept it, which is only when the origin's host is `localhost`, a name under
+`.localhost`, in `127.0.0.0/8` or `::1`. The engine never accepts one itself.
+A host that has asked the person sends `certificate.accept {page, origin,
+sha256}` with what the `loadError` said, then navigates again. An acceptance:
+
+- must name the certificate that this page was last refused for, or it is
+  `not_acceptable`, as it is for any host that is not this machine. No setting
+  changes that.
+- holds for that origin (scheme, host and port), that certificate and that
+  profile (the engine's context), until the profile's context closes or the
+  engine ends. The engine keeps it in memory. A server with a new certificate
+  is asked about again.
+- is for documents a tab loads. CEF refuses a subresource's bad certificate
+  without asking, except that Chromium allows, by itself, a certificate that
+  was accepted for the same host name on another port. The engine makes
+  Chromium forget it before a tab goes to another port of that host, so a page
+  there is asked about on its own. An open page of the accepted origin may
+  then fail new connections until it is loaded again.
+- leaves a mark in a saved profile while the engine runs: Chromium writes what
+  it was told to allow there. The engine has it forgotten when the profile
+  opens, before anything loads, and when it closes, so no later run uses it.
 
 **Recovering a crashed tab.** A host's `tabs.navigate` recovers it:
 
@@ -1324,6 +1377,7 @@ been added. Imports run one at a time.
 | `tab.closed` | `page` | no |
 | `tab.loading` | `page`, `loading`, `canGoBack`, `canGoForward` | yes: `OnLoadingStateChange` |
 | `tab.title` | `page`, `title` | yes: `OnTitleChange` |
+| `tab.certificate` | `page`, `origin`, `certificate`, `connection` | yes: `CefSSLStatus` (built) |
 | `tab.favicon` | `page`, `url` | not emitted: the engine has no favicon handler |
 | `view.cursor` | `view`, `cursor` (CSS cursor name or `custom` with a PNG) | yes: `OnCursorChange` |
 | `view.ime` | `view`, `range`, `caretBounds` (to place the candidate window) | yes |
@@ -1389,6 +1443,7 @@ been added. Imports run one at a time.
 | `path_refused` | an agent named a file outside the session's files root, through `..` or a symbolic link, or a new file that already exists |
 | `reply_too_large` | over the client's `maxMessageBytes`; for screenshots use `to:{file}` |
 | `page_crashed` | the tab's renderer crashed; navigating it recovers it |
+| `not_acceptable` | the certificate is not the one the page was refused for, or not a loopback server's |
 | `navigation_failed`, `engine_exited`, `unsupported`, `busy`, `failed` | as protocol 0 |
 
 **Ownership and control rules (normative).**

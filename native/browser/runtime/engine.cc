@@ -206,6 +206,7 @@ Engine::Engine(Writer& writer, int width, int height, double scale, bool i420, i
     authentication_.Closed(context);
     network_headers_.Closed(context);
     network_policy_.Closed(context);
+    local_certificates_.Drop(context);
     settings_.Drop(context);
   };
   hooks.create_page = [this](int page, int context, CefRefPtr<CefRequestContext> cef, bool layer) {

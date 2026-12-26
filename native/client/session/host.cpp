@@ -119,6 +119,8 @@ Host::Host(HostOptions options)
     // recoverPage names.
     load_errors_ = host_events_ && ready.at("capabilities").contains("loadErrors") &&
                    ready.at("capabilities").at("loadErrors") == Json(true);
+    certificates_ = host_events_ && ready.at("capabilities").contains("certificates") &&
+                    ready.at("capabilities").at("certificates") == Json(true);
     screens_ = host_events_ && ready.at("capabilities").contains("hostScreen") &&
                ready.at("capabilities").at("hostScreen") == Json(true);
     recover_target_ = host_events_ && ready.at("capabilities").contains("recoverTarget") &&
@@ -699,6 +701,29 @@ Json Host::Navigate(const std::string& owner, int page, Json fields) {
   return Describe(page);
 }
 
+Json Host::Certificate(const std::string& owner, int page) {
+  if (!certificates_) throw Refused("unsupported", "This engine does not report certificates");
+  std::lock_guard lock(state_);
+  auto out = Owned(owner, page).certificate;
+  out["page"] = page;
+  return out;
+}
+void Host::AcceptCertificate(const std::string& owner, int page, const std::string& origin,
+                             const std::string& sha256) {
+  if (!certificates_) throw Refused("unsupported", "This engine accepts no certificates");
+  {
+    std::lock_guard lock(state_);
+    Owned(owner, page);
+  }
+  try {
+    Engine(page, Json{{"command", "host"},
+                      {"action", "certificate"},
+                      {"origin", origin},
+                      {"sha256", sha256}});
+  } catch (const suitecut::CommandError& error) {
+    throw Refused("not_acceptable", error.what());
+  }
+}
 Json Host::Stop(const std::string& owner, int page) {
   if (!host_events_) throw Refused("unsupported", "This engine cannot stop a load for a host");
   {
@@ -2028,9 +2053,21 @@ std::optional<std::string> Host::HostPacket(int page, const Json& event) {
                                        ? event.at("name")
                                        : Json(std::to_string(code))},
                           {"url", url}};
+    // For a refused certificate, which one, for which origin, and whether the
+    // host may accept it.
+    for (const auto* key : {"origin", "certificate", "acceptable"})
+      if (event.contains(key)) (*tab.load_error)[key] = event.at(key);
     if (!url.empty()) tab.url = url;
     Changed();
     EmitTab(page, tab);
+  } else if (name == "certificate") {
+    tab.certificate = Json{{"origin", event.at("origin")},
+                           {"certificate", event.at("certificate")},
+                           {"connection", event.at("connection")}};
+    auto out = tab.certificate;
+    out["type"] = "tab.certificate";
+    out["page"] = page;
+    Emit(tab.owner, std::move(out));
   } else if (name == "cursor") {
     Json out{{"type", "view.cursor"}, {"view", page}, {"cursor", event.at("cursor")}};
     for (const auto* key : {"hotspotX", "hotspotY", "width", "height"})

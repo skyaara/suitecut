@@ -81,6 +81,9 @@ struct Tab {
   // The last main-frame load's failure, {code, name, url}, until the next
   // main-frame commit or a recovery (protocol 1's host events only).
   std::optional<Json> load_error;
+  // The certificate of the document the tab shows, {origin, certificate,
+  // connection}, as the engine last reported it.
+  Json certificate{{"origin", ""}, {"certificate", Json{}}, {"connection", Json{}}};
 };
 
 // A question the page asked. JavaScript dialogs ("dialog") go to a prompt
@@ -208,6 +211,13 @@ class Host {
   void CloseTab(const std::string& owner, int page);
   // A person's navigation: fields are the engine command and its arguments.
   Json Navigate(const std::string& owner, int page, Json fields);
+  // The certificate the tab's document was loaded with: {page, origin,
+  // certificate, connection}, the last two null when there is none.
+  Json Certificate(const std::string& owner, int page);
+  // A person accepts the certificate the tab was just refused for: only a
+  // loopback server's, which the engine checks.
+  void AcceptCertificate(const std::string& owner, int page, const std::string& origin,
+                         const std::string& sha256);
   // Stops the tab's load; a person's action, so it takes the tab.
   Json Stop(const std::string& owner, int page);
   Json Take(const std::string& owner, int page);
@@ -288,6 +298,8 @@ class Host {
   bool HostEvents() const { return host_events_; }
   // Whether failed main-frame loads reach tabs as loadError.
   bool LoadErrors() const { return load_errors_; }
+  // Whether the engine reports pages' certificates and accepts loopback ones.
+  bool Certificates() const { return certificates_; }
   // Whether the engine takes the display a view is on.
   bool Screens() const { return screens_; }
 
@@ -440,7 +452,8 @@ class Host {
   bool layer_views_ = false;
   // The engine's ready says it sends loaderror, and aims a recovery.
   bool load_errors_ = false, recover_target_ = false;
-  bool screens_ = false;  // the engine's ready says hostScreen
+  bool screens_ = false;       // the engine's ready says hostScreen
+  bool certificates_ = false;  // the engine's ready says certificates
   std::map<std::string, Prompt> prompts_;
   std::map<std::string, std::set<std::uint64_t>>
       prompt_hosts_;  // owner -> connections that show prompts

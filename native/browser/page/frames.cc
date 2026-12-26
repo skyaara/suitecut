@@ -187,6 +187,8 @@ auto Source::MaybeReady() -> void {
     capabilities->SetBool("recoverTarget", true);
     // The screen command: the display a host shows a page on.
     capabilities->SetBool("hostScreen", true);
+    // The certificate host event and command (page/certificates.cc).
+    capabilities->SetBool("certificates", true);
 #if defined(__APPLE__)
     // Windowed pages shown through a remote layer (newPage layer, layerView).
     if (!ChromeWindowMode()) capabilities->SetBool("layerViews", true);

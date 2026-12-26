@@ -215,6 +215,7 @@ auto Source::OnAddressChange(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> 
   auto header = Header("navigation");
   header->SetString("url", url);
   SendPacket(header);
+  ReportCertificate();
 }
 
 auto Source::CanDownload(CefRefPtr<CefBrowser> browser, const CefString& routed_arg1,

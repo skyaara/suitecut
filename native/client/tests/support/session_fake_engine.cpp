@@ -61,6 +61,11 @@
 // With host events, navigating to a URL containing "unresolved" commits an
 // error page: loading, navigation, a loaderror host event (-105,
 // ERR_NAME_NOT_RESOLVED) and loading again, then an engine error.
+// An https URL whose path starts /certified shows a certificate (a certificate
+// host event), and one whose path starts /selfsigned is refused for one
+// (-202, ERR_CERT_AUTHORITY_INVALID, with its details in the loaderror) until
+// the certificate action accepts it, which only a localhost origin's can be.
+// An engine from before load errors reports no certificates either.
 // Navigating to a URL containing "fail" answers with an engine error; one
 // ending in /auth or /auth-agent then asks for a login (as auth, auth:agent),
 // and one ending in /download starts a download (/download-slow one that
@@ -281,6 +286,7 @@ void ready(int page) {
     if (!old_engine) {
       capabilities["loadErrors"] = true;
       capabilities["recoverTarget"] = true;
+      capabilities["certificates"] = true;
     }
   }
   packet(Json{{"type", "ready"},
@@ -302,6 +308,15 @@ void dialog_event(int page, const Json& dialog) {
 void download_event(int page, const Json& download) {
   packet(Json{{"type", "download"}, {"pageId", page}}, download.dump());
 }
+Json fake_certificate(bool trusted) {
+  const auto name = [](const char* common, const char* organization) {
+    return Json{{"name", common}, {"commonName", common}, {"organization", organization}};
+  };
+  return Json{{"subject", name("fake.test", "")},    {"issuer", name("Fake Root", "Fake CA")},
+              {"validFrom", 1700000000000.0},        {"expires", 4102444800000.0},
+              {"sha256", trusted ? "aa11" : "bb22"}, {"trusted", trusted}};
+}
+std::string origin_of(const std::string& url) { return url.substr(0, url.find('/', 8)); }
 // The engine's rules for a saved profile's name and for one cookie.
 bool saved_name(const std::string& name) {
   if (name.empty() || name.size() > 64) return false;
@@ -390,6 +405,9 @@ int main(int argc, char** argv) {
   std::map<int, std::string> outputs;  // bootstrap name per page with a view
   std::set<int> crashed, crash_late;   // pages whose renderer died; of those, not yet reported
   std::map<int, std::string> urls;     // each page's committed URL
+  std::set<int> certified;             // pages that show a certificate
+  std::map<int, std::string> refused;  // the origin each page's certificate was refused for
+  std::set<std::string> accepted;      // "context origin" the host accepted it for
   std::ofstream log;
   if (!profile.empty()) log.open(profile + "/commands.log", std::ios::app);
   try {
@@ -625,6 +643,19 @@ int main(int argc, char** argv) {
                                 {"canGoForward", false}});
           ok = false;
           error = "net::ERR_NAME_NOT_RESOLVED";
+        } else if (url.find("/selfsigned") != std::string::npos && host_events && !old_engine &&
+                   !accepted.contains(std::to_string(page_context[page]) + " " + origin_of(url))) {
+          urls[page] = url;
+          refused[page] = origin_of(url);
+          host_event(page, Json{{"event", "loaderror"},
+                                {"code", -202},
+                                {"name", "ERR_CERT_AUTHORITY_INVALID"},
+                                {"url", url},
+                                {"origin", origin_of(url)},
+                                {"certificate", fake_certificate(false)},
+                                {"acceptable", url.starts_with("https://localhost")}});
+          ok = false;
+          error = "net::ERR_CERT_AUTHORITY_INVALID";
         } else if (url.find("fail") != std::string::npos) {
           ok = false;
           error = "net::ERR_NAME_NOT_RESOLVED";
@@ -655,6 +686,15 @@ int main(int argc, char** argv) {
             host_event(page, Json{{"event", "progress"}, {"progress", 0.5}});
           }
           packet(Json{{"type", "navigation"}, {"pageId", page}, {"url", url}});
+          const bool selfsigned = url.find("/selfsigned") != std::string::npos;
+          const bool shows = selfsigned || url.find("/certified") != std::string::npos;
+          if (host_events && !old_engine && (shows || certified.erase(page) > 0)) {
+            if (shows) certified.insert(page);
+            host_event(page, Json{{"event", "certificate"},
+                                  {"origin", origin_of(url)},
+                                  {"certificate", shows ? fake_certificate(!selfsigned) : Json{}},
+                                  {"connection", shows ? Json{{"protocol", "TLS 1.3"}} : Json{}}});
+          }
           if (url.ends_with("/auth") || url.ends_with("/auth-agent")) {
             if (host_events && person[page]) {
               const auto engine_id = std::to_string(++prompt_sequence);
@@ -1009,9 +1049,21 @@ int main(int argc, char** argv) {
           } else {
             open_menus[page] = 0;
           }
+        } else if (action == "certificate" && !old_engine) {
+          if (!refused.contains(page) || request.at("origin") != Json(refused[page]) ||
+              request.at("sha256") != Json("bb22")) {
+            ok = false;
+            error = "This page was not refused that certificate for that origin";
+          } else if (!refused[page].starts_with("https://localhost")) {
+            ok = false;
+            error = "Only a loopback server's certificate can be accepted";
+          } else {
+            accepted.insert(std::to_string(page_context[page]) + " " + refused[page]);
+          }
         } else if (action != "stop" && action != "ime" && action != "edit") {
           ok = false;
-          error = "A host command is stop, ime, edit, prompts, answer, zoom, find or menu";
+          error =
+              "A host command is stop, ime, edit, prompts, answer, zoom, find, menu or certificate";
         } else if (action == "stop") {
           after_host.emplace_back(page, Json{{"event", "loading"},
                                              {"loading", false},

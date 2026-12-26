@@ -77,7 +77,10 @@ auto Source::OnLoadError(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
     fields->SetInt("code", static_cast<int>(code));
     fields->SetString("name", NetErrorName(static_cast<int>(code)));
     fields->SetString("url", routed_arg4);
+    DescribeRefusedCertificate(routed_arg4.ToString(), fields);
     HostEvent("loaderror", fields);
+    load_failed_ = true;
+    ReportCertificate();
   }
 }
 
@@ -109,6 +112,8 @@ auto Source::OnLoadStart(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
     // Chromium resets dialog state only once a page has shown a dialog.
     if (person_prompts_) person_prompts_->Reset();
     agent_auth_tries_.Reset();
+    load_failed_ = false;
+    ReportCertificate();
   }
 }
 

@@ -161,6 +161,22 @@ class Source : public CefClient,
                                     const RectList& bounds) override;
   void HostEvent(const char* name, Dict fields);
   void HostCommand(int id, Dict message);
+  // The page's certificate, and accepting a loopback server's refused one
+  // (page/certificates.cc), host events only.
+  void ReportCertificate();
+  void SendCertificate(const std::string& origin, Dict certificate, Dict connection);
+  void DescribeRefusedCertificate(const std::string& url, Dict fields);
+  void RecheckLocalCertificate(const CefString& url);
+  void AcceptCertificate(int id, Dict message);
+  // The last one refused for this page's own document.
+  struct RefusedCertificate {
+    std::string url, host, origin, sha256;
+    bool local = false;
+    Dict certificate;
+  } refused_certificate_;
+  std::string certificate_sent_;
+  // The main frame's last load failed: it shows an error page, not a document.
+  bool load_failed_ = false;
   // Find in page and native menus for a window (page/host_menus.cc), host
   // events only.
   CefRefPtr<CefFindHandler> GetFindHandler() override { return this; }
