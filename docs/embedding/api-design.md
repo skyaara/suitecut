@@ -1186,6 +1186,7 @@ it trusts with them. Page data that looks like a path (an IndexedDB
 | `tabs.navigate` | host | `page`, `url` or `history` | `Tab`; takes the tab |
 | `tabs.certificate` | host | `page` | `{page, origin, certificate, connection}`; the last two null when there is none (capability `tab.certificate`) |
 | `certificate.accept` | host | `page`, `origin`, `sha256` | `{accepted:true}`; a loopback server's refused certificate only (capability `certificate.accept`) |
+| `tabs.sleep` | host | `page` | `Tab`, with `sleeping:true`; `busy` while anything in the tab would be lost (capability `tabs.sleep`) |
 | `tabs.take` | host | `page` | `Tab` |
 | `tabs.share` | host | `share` (bool) | `{share}`; while true, the owner's input and navigation take no tab (capability `tabs.share`) |
 | `tabs.release` | host: `human`→`unclaimed`; agent: `agent`→`unclaimed` | `page` | `Tab` |
@@ -1313,6 +1314,81 @@ sha256}` with what the `loadError` said, then navigates again. An acceptance:
   `crashed` and `loadError`; the next navigation recovers it again.
 - Any other call on a crashed tab, a host's or an agent's, is refused as
   `page_crashed`. `tabs.stop` answers, as there is nothing to stop.
+
+**Sleeping tabs** (2026-12-27). A hidden tab stops drawing but keeps its
+renderer's memory. `tabs.sleep {page}` ends that renderer and keeps the tab:
+its page number, control, generation, URL, title, history, session storage and
+certificate. With host events, `hello` lists `tabs.sleep` when the engine can.
+A `Tab` then always has four more fields (protocol 0 replies leave them out):
+
+| Field | True while |
+|---|---|
+| `audible` | a video or audio element plays with sound, the page speaks, or a Web Audio context runs |
+| `capturing` | the page has a camera, a microphone or another live media track, or records |
+| `edited` | something was typed, pasted, cut, deleted, dropped or picked from a menu, or a file chosen, since the document loaded; a form control differs from what the page set in its markup; or the page has a `beforeunload` handler. In any frame |
+| `sleeping` | the tab's renderer was ended by `tabs.sleep` |
+
+`edited` stays true until the main frame has a new document. The engine can't
+tell a message that was sent from one that was not.
+
+*When they are read.* Input, a chosen file and a camera or microphone are
+known at once. Sound and forms are read from the page, by `tabs.list` and
+`tabs.sleep`, so a `tab.changed` for them can come late, and a host must not
+decide from the fields alone: `tabs.sleep` looks at everything again and is
+what decides.
+
+`tabs.sleep` refuses with `busy` (retryable) and says why. First of all it must
+lose nothing a person typed or was doing, so whatever it can't tell is `busy`
+too: a frame that does not answer, a script that fails. The session refuses
+when:
+
+- a view is attached (an input-only view is the client library's own and the
+  session does not know of it: a host does not put a tab it shows to sleep);
+- a call or input is running on the tab, or a prompt is open in it;
+- it is loading, crashed, or its last load failed.
+
+The engine refuses when:
+
+- `audible`, `capturing` or `edited` is true, a video or sound was paused
+  part way, or a picture-in-picture window is open;
+- a call to another person is open (`RTCPeerConnection`), or a wake lock is
+  held;
+- the page is sending something, or waits for the answer to it: a request that
+  is not `GET`, `HEAD` or `OPTIONS`;
+- a dialog or prompt, another command, a download, a recording, a stream, a
+  frame subscription or a protocol trace is open;
+- the document came from a form's `POST`, or is not `http`, `https` or `file`:
+  loading it again would send the form again, or give another document;
+- the page and another open one can reach each other (`window.opener`), or a
+  shared worker, or a service worker another tab uses, serves its origin;
+- the renderer also holds another tab. The renderer checks this itself.
+
+*Not seen*, so not refused: work in a dedicated worker, a canvas or script
+state the page has not saved. Chrome's own discarding of tabs has the same
+limits. A renderer ended this way runs no `pagehide` or `unload` handler, as
+in Chrome; the page has had `visibilitychange` since it was hidden.
+
+*How it ends.* The engine asks the page's renderer to exit, rather than killing
+a process that may hold something else. It sends a `sleeping` host event, not
+`pagecrash`: a sleep is not a crash. It does not make a hidden page visible
+to look at it.
+
+*Waking.* Any operation that needs the page wakes it first: `view.attach`,
+`view.screenshot`, `tabs.navigate`, `agent.call`, and input. `tabs.list`,
+`tabs.take`, `tabs.release`, `tabs.certificate`, `tabs.close`, `tabs.stop` and
+events do not. The session wakes a tab as it recovers a crashed one: a
+navigation goes straight to its target without loading the old page first; for
+anything else the page is loaded again. `tab.changed` then has
+`sleeping:false`.
+
+- A wake whose load fails refuses the operation as `navigation_failed`. The
+  tab has both `sleeping` and `loadError`; the next operation tries again.
+- Back and forward work, as the history is the browser's, not the renderer's.
+- The page's own scroll position is put back once it has loaded, if the page
+  has grown tall enough within two seconds and nothing else scrolled it. This
+  is an attempt, not a promise. The position of areas that scroll inside the
+  page is not kept, nor is script state, nor the refs an agent had.
+- A page loaded again is what the server sends now, which may differ.
 
 **Profiles** (2026-11-29). Where an owner's tabs keep cookies and site data:
 
