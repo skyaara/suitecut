@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "page/activity.h"
+#include "context/page_activity.h"
 
 #include <cassert>
 

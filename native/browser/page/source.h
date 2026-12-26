@@ -10,7 +10,7 @@
 #endif
 #include "dom/closed_shadow_roots.h"
 #include "input/person_prompts.h"
-#include "page/activity.h"
+#include "context/page_activity.h"
 #include "page/frame_ownership.h"
 #include "page/window_mode.h"
 #include "runtime/engine.h"
