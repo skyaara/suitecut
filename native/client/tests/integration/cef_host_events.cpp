@@ -11,8 +11,11 @@
 // on; a crashed tab closes) and a failed load (loadError at the failed URL,
 // cleared by the next commit; a recovery whose load fails). Then certificates:
 // a loopback https server's is refused until the host accepts it, for its
-// origin alone, and the page's own is reported. No frames are
-// needed: the view is input-only.
+// origin alone, and the page's own is reported. Then sleeping: a tab where
+// something was typed, changed, guarded, playing or left part way stays awake;
+// a plain one's renderer ends without a crash report, and the tab wakes with
+// its history and its scroll position. No frames are needed: the view is
+// input-only.
 //
 // usage: suitecut-native-cef_host_events RUNTIME ARTIFACTS
 //   RUNTIME   SuiteCut.app, a directory holding suitecut-browser and
@@ -35,12 +38,15 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <mutex>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -63,6 +69,10 @@ const char kPage[] =
     "<script>setTimeout(()=>{document.title='Changed'},300);window.left=0;window.downs=[];"
     "document.documentElement.addEventListener('mouseleave',()=>{window.left++});"
     "addEventListener('mousedown',e=>{downs.push(e.shiftKey?'shift':'plain')})</script>";
+
+const char kTall[] =
+    "<!doctype html><meta charset=utf-8><title>Tall</title><style>html,body{margin:0}"
+    "div{height:4000px}</style><div></div>";
 
 const char kFiles[] =
     "<!doctype html><meta charset=utf-8><title>Files</title><style>html,body{margin:0}"
@@ -184,6 +194,7 @@ class PageServer {
           head.starts_with("GET /page")    ? kPage
           : head.starts_with("GET /stall") ? "<!doctype html><title>Stalled</title><img src=/slow>"
           : head.starts_with("GET /files") ? kFiles
+          : head.starts_with("GET /tall")  ? kTall
                                            : "<!doctype html><title>other</title>";
       Send(
           client,
@@ -208,6 +219,32 @@ class PageServer {
   std::mutex mutex_;
   std::vector<std::thread> clients_;
 };
+
+// The engine's renderer processes: every descendant with --type=renderer.
+std::set<int> renderers_of(int engine) {
+  std::map<int, int> parents;
+  std::set<int> found;
+  FILE* list = ::popen("ps -axww -o pid=,ppid=,command=", "r");
+  if (!list) throw std::runtime_error("Cannot list processes");
+  std::vector<char> line(1 << 20);
+  while (std::fgets(line.data(), static_cast<int>(line.size()), list)) {
+    int pid = 0, parent = 0;
+    if (std::sscanf(line.data(), "%d %d", &pid, &parent) != 2) continue;
+    parents[pid] = parent;
+    if (std::strstr(line.data(), "--type=renderer")) found.insert(pid);
+  }
+  ::pclose(list);
+  std::erase_if(found, [&](int pid) {
+    for (int depth = 0; depth < 8 && pid > 1; ++depth) {
+      if (pid == engine) return false;
+      const auto up = parents.find(pid);
+      if (up == parents.end()) break;
+      pid = up->second;
+    }
+    return true;
+  });
+  return found;
+}
 
 class Run {
  public:
@@ -1363,6 +1400,203 @@ int host_events_main(int argc, char** argv) {
                   })
                   .is_object(),
               "leaving for an http page reports none");
+
+    // A sleep ends a hidden tab's renderer, and first of all loses nothing.
+    run.stage("sleep");
+    run.check(has("tabs.sleep"), "hello lists tabs.sleep", hello.at("capabilities"));
+    // Not to be told apart from a page that still loads, so a check that means
+    // another reason waits for the load to end.
+    const auto at_rest = [&](int id) {
+      for (int i = 0; i < 100; ++i) {
+        sc_json* listing = nullptr;
+        if (sc_tab_list(session, &listing, &error) != SC_OK) throw std::runtime_error("list");
+        const auto all = Json::parse(text_of(listing));
+        for (const auto& entry : all.at("tabs").as_array())
+          if (entry.at("page") == Json(id) && entry.at("loading") == Json(false)) return entry;
+        std::this_thread::sleep_for(100ms);
+      }
+      throw std::runtime_error("the tab does not finish loading");
+    };
+    const auto stays_awake = [&](int id, const std::string& why) {
+      at_rest(id);
+      const auto status = sc_tab_sleep(session, id, nullptr, &error);
+      const auto after = at_rest(id);
+      run.check(status == SC_REFUSED && refusal() == "busy" && after.at("sleeping") == Json(false),
+                why + " stays awake", Json{{"error", error.message}, {"tab", after}});
+      return after;
+    };
+    // What a person types, through the view.
+    at_rest(page);
+    sc_pointer_event into;
+    sc_pointer_event_init(&into);
+    into.x = 170;
+    into.y = 40;
+    for (const auto action : {SC_POINTER_DOWN, SC_POINTER_UP}) {
+      into.action = action;
+      if (sc_view_pointer(view, &into, &error) != SC_OK)
+        throw std::runtime_error(std::string("click the input: ") + error.message);
+    }
+    run.check(listed_tab().at("edited") == Json(false), "a click alone edits nothing",
+              listed_tab());
+    events->mark();
+    sc_key_event letter;
+    sc_key_event_init(&letter);
+    letter.key = "h";
+    for (const int down : {1, 0}) {
+      letter.down = down;
+      if (sc_view_key(view, &letter, &error) != SC_OK)
+        throw std::runtime_error(std::string("type: ") + error.message);
+    }
+    run.check(
+        changed_tab([](const Json& now) { return now.at("edited") == Json(true); }).is_object(),
+        "typing is SC_EVENT_TAB_CHANGED with edited:true");
+    stays_awake(page, "a tab with typed text");
+    run.check(value_is("box.value", "h"), "and keeps the text");
+
+    // The rest in a tab of its own, which no view shows.
+    sc_tab quiet;
+    sc_tab_init(&quiet);
+    if (sc_tab_open(session, pages.Url("/page").c_str(), 0, &quiet, &error) != SC_OK)
+      throw std::runtime_error(std::string("open a tab to sleep: ") + error.message);
+    const int sleeper = quiet.page;
+    const auto evaluate_quiet = [&](const std::string& expression) {
+      const auto arguments = Json{{"expression", expression}}.dump();
+      sc_json* reply = nullptr;
+      const auto status = sc_agent_call(session, sleeper, "evaluate", arguments.data(),
+                                        arguments.size(), 0, 0, &reply, &error);
+      if (status != SC_OK)
+        throw std::runtime_error("evaluate " + expression + ": " + error.message);
+      sc_tab released;
+      sc_tab_init(&released);
+      sc_error ignored;
+      sc_tab_release(session, sleeper, &released, &ignored);
+      return text_of(reply);
+    };
+    const auto quiet_is = [&](const std::string& expression, const std::string& expected) {
+      return evaluate_quiet("String(" + expression + ")").find("\"" + expected + "\"") !=
+             std::string::npos;
+    };
+    const auto quiet_until = [&](const std::string& expression, const std::string& expected) {
+      for (int i = 0; i < 50; ++i) {
+        try {
+          if (quiet_is(expression, expected)) return true;
+        } catch (const std::exception&) {
+          // The page is between two documents.
+        }
+        std::this_thread::sleep_for(100ms);
+      }
+      return false;
+    };
+    const auto fresh = [&](const char* path) {
+      sc_tab_release(session, sleeper, &quiet, &error);
+      if (sc_tab_navigate(session, sleeper, pages.Url(path).c_str(), &quiet, &error) != SC_OK)
+        throw std::runtime_error(std::string("navigate the tab to sleep: ") + error.message);
+      sc_tab_release(session, sleeper, &quiet, &error);
+      return at_rest(sleeper);
+    };
+    at_rest(sleeper);
+    evaluate_quiet("box.value='draft';1");
+    run.check(stays_awake(sleeper, "a tab with a changed form").at("edited") == Json(true),
+              "a changed form lists edited:true");
+    evaluate_quiet("box.value='';1");
+    run.check(at_rest(sleeper).at("edited") == Json(false), "and it is over once it is undone");
+    evaluate_quiet("window.guard=e=>e.preventDefault();addEventListener('beforeunload',guard);1");
+    stays_awake(sleeper, "a tab that asks before it is left");
+    evaluate_quiet("removeEventListener('beforeunload',guard);1");
+    evaluate_quiet(
+        "window.sound=new AudioContext();window.tone=sound.createOscillator();"
+        "tone.connect(sound.destination);tone.start();1");
+    if (quiet_until("sound.state", "running")) {
+      run.check(stays_awake(sleeper, "a tab that plays a sound").at("audible") == Json(true),
+                "a playing sound lists audible:true");
+      evaluate_quiet("sound.close();1");
+    } else {
+      run.note("no sound plays here", Json(evaluate_quiet("sound.state")));
+    }
+    // Two seconds of silence, paused after one, in no document.
+    fresh("/page");
+    evaluate_quiet(
+        "(()=>{const n=16000,b=new DataView(new ArrayBuffer(44+n));"
+        "const t=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));"
+        "t(0,'RIFF');b.setUint32(4,36+n,true);t(8,'WAVEfmt ');b.setUint32(16,16,true);"
+        "b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,8000,true);"
+        "b.setUint32(28,8000,true);b.setUint16(32,1,true);b.setUint16(34,8,true);"
+        "t(36,'data');b.setUint32(40,n,true);for(let i=0;i<n;i++)b.setUint8(44+i,128);"
+        "window.player=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));"
+        "player.onloadedmetadata=()=>{player.currentTime=1};player.load()})();1");
+    run.check(quiet_until("player.currentTime", "1"), "a sound stands part way");
+    stays_awake(sleeper, "a tab with a sound paused part way");
+    // A form's answer: loading it again would send the form again.
+    evaluate_quiet(
+        "(()=>{const f=document.createElement('form');f.method='post';f.action='/page?sent';"
+        "document.body.append(f);f.submit()})();1");
+    run.check(quiet_until("location.search", "?sent"), "a form is sent");
+    stays_awake(sleeper, "a form's answer");
+
+    // A page with nothing to lose sleeps.
+    fresh("/files");
+    fresh("/tall");
+    evaluate_quiet("scrollTo(0,1200);window.marker='awake';1");
+    run.check(quiet_is("scrollY", "1200"), "the page is scrolled");
+    const auto awake = at_rest(sleeper);
+    const auto running = renderers_of(engine_pid);
+    events->mark();
+    const auto slept = sc_tab_sleep(session, sleeper, &quiet, &error);
+    run.check(slept == SC_OK, std::string("a hidden tab with nothing to lose sleeps: ") +
+                                  (slept == SC_OK ? "" : error.message));
+    run.check(events
+                  ->wait([&](sc_event_kind kind, const Json& event) {
+                    return kind == SC_EVENT_TAB_CHANGED &&
+                           event.at("tab").at("page") == Json(sleeper) &&
+                           event.at("tab").at("sleeping") == Json(true);
+                  })
+                  .is_object(),
+              "it is SC_EVENT_TAB_CHANGED with sleeping:true");
+    bool ended = false;
+    for (int i = 0; i < 50 && !ended; ++i) {
+      const auto left = renderers_of(engine_pid);
+      for (const int pid : running) ended = ended || !left.contains(pid);
+      if (!ended) std::this_thread::sleep_for(100ms);
+    }
+    run.check(ended, "its renderer process ends",
+              Json{{"before", static_cast<std::int64_t>(running.size())}});
+    const auto asleep = at_rest(sleeper);
+    run.check(asleep.at("sleeping") == Json(true) && !asleep.contains("crashed") &&
+                  asleep.at("url") == awake.at("url") && asleep.at("title") == awake.at("title") &&
+                  asleep.at("canGoBack") == Json(true),
+              "the tab keeps its URL, title and history, and did not crash", asleep);
+    events->mark();
+    run.check(!events
+                   ->wait(
+                       [&](sc_event_kind kind, const Json& event) {
+                         return kind == SC_EVENT_TAB_CHANGED &&
+                                event.at("tab").at("page") == Json(sleeper);
+                       },
+                       1s)
+                   .is_object(),
+              "listing it does not wake it, and no crash is reported late");
+    run.check(sc_tab_sleep(session, sleeper, &quiet, &error) == SC_OK,
+              "putting it to sleep again just answers");
+    run.check(value_is("1+1", "2"), "another tab carries on");
+
+    // An agent's call wakes it: a new document, where the old one was scrolled.
+    run.check(quiet_is("typeof window.marker", "undefined"), "an agent's call wakes it, reloaded");
+    const auto woken = at_rest(sleeper);
+    run.check(woken.at("sleeping") == Json(false) && woken.at("url") == awake.at("url"),
+              "it is awake at the same URL", woken);
+    run.check(quiet_until("Math.round(scrollY)", "1200"), "and scrolled as it was");
+    // Straight back from sleep, over the browser's own history.
+    at_rest(sleeper);
+    auto again = sc_tab_sleep(session, sleeper, &quiet, &error);
+    run.check(again == SC_OK,
+              std::string("it sleeps again: ") + (again == SC_OK ? "" : error.message));
+    run.check(sc_tab_history(session, sleeper, SC_HISTORY_BACK, &quiet, &error) == SC_OK,
+              std::string("going back wakes it: ") + error.message);
+    const auto went = at_rest(sleeper);
+    run.check(went.at("sleeping") == Json(false) && went.at("url") == Json(pages.Url("/files")) &&
+                  went.at("canGoForward") == Json(true),
+              "at the page before, with the way forward kept", went);
+    sc_tab_close(session, sleeper, &error);
 
     sc_view_destroy(view);
     view = nullptr;

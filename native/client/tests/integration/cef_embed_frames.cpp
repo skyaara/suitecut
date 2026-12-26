@@ -6,7 +6,8 @@
 // resize, and that they stop after detach. With a session that hides tabs
 // nothing shows (suitecut-session does), a tab hidden behind a detached view
 // gives a view attached to it again a frame at once, and frames keep coming.
-// A page that sets no background is drawn on white, also in a popup.
+// A page that sets no background is drawn on white, also in a popup. A tab a
+// view shows is not put to sleep, nor one that its popup can still reach.
 //
 // usage: suitecut-native-cef_embed_frames RUNTIME ARTIFACTS
 //   RUNTIME   SuiteCut.app, a directory holding suitecut-browser and
@@ -441,6 +442,8 @@ int frames_main(int argc, char** argv) {
         return near(centre_luma(f.surface), kWhite);
       });
       sc_frame_release(&current.value);
+      run.check(sc_tab_sleep(session, page, nullptr, &error) == SC_REFUSED,
+                std::string(name) + " that a view shows stays awake");
       if (click) {
         sc_pointer_event press;
         sc_pointer_event_init(&press);
@@ -475,6 +478,11 @@ int frames_main(int argc, char** argv) {
     }
     run.check(popup > 0, "the page's popup is a tab", popup);
     drawn_on_white(popup, "a popup", false);
+    // Both are idle now, and no view shows them.
+    run.check(sc_tab_sleep(session, tab.page, nullptr, &error) == SC_REFUSED &&
+                  sc_tab_sleep(session, popup, nullptr, &error) == SC_REFUSED,
+              std::string("a page and its popup, which can reach each other, stay awake: ") +
+                  error.message);
     run.case_done("background", Json{{"popup", popup}});
 
     run.stage("close");
