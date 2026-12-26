@@ -206,6 +206,9 @@ Embedding (`embed.h`):
   display's, not the view's own size at 0,0 (the capability `view.screen`).
   Chromium gives the page the whole display as `availWidth` and `availHeight`;
   the free part the app names bounds popups.
+- A page that sets no background is drawn on white, as in Chrome, and so are its
+  popups. It was drawn on black. A screenshot with `omitBackground` is still
+  transparent.
 
 Iframes that move between processes:
 

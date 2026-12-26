@@ -6,6 +6,7 @@
 // resize, and that they stop after detach. With a session that hides tabs
 // nothing shows (suitecut-session does), a tab hidden behind a detached view
 // gives a view attached to it again a frame at once, and frames keep coming.
+// A page that sets no background is drawn on white, also in a popup.
 //
 // usage: suitecut-native-cef_embed_frames RUNTIME ARTIFACTS
 //   RUNTIME   SuiteCut.app, a directory holding suitecut-browser and
@@ -44,7 +45,8 @@ using Clock = std::chrono::steady_clock;
 namespace {
 constexpr int kScale = 2;
 constexpr int kLight = 200,
-              kDark = 32;  // grey levels of the two pages; full-range luma equals them
+              kDark = 32;    // grey levels of the two pages; full-range luma equals them
+constexpr int kWhite = 255;  // what a page that sets no background is drawn on
 constexpr int kLumaTolerance = 12;
 
 // A page of one grey level with a small square moving in the corner, so the
@@ -73,6 +75,8 @@ class PageServer {
   std::string Url(int grey) const {
     return "http://127.0.0.1:" + std::to_string(port_) + "/grey/" + std::to_string(grey);
   }
+  // A page that sets no background. A click on it opens the same page as a popup.
+  std::string BareUrl() const { return "http://127.0.0.1:" + std::to_string(port_) + "/bare"; }
 
  private:
   void Serve() {
@@ -90,14 +94,16 @@ class PageServer {
       if (const auto at = head.find("GET /grey/"); at != std::string::npos)
         grey = std::atoi(head.c_str() + at + 10);
       const auto level = std::to_string(grey);
-      const std::string body = "<!doctype html><meta charset=utf-8><title>grey " + level +
-                               "</title><style>html,body{margin:0;height:100%;"
-                               "background:rgb(" +
-                               level + "," + level + "," + level +
-                               ")}#tick{position:fixed;left:0;top:0;width:24px;"
-                               "height:24px;background:#e33;animation:m .5s linear infinite "
-                               "alternate}@keyframes m{to{transform:"
-                               "translateX(60px)}}</style><div id=tick></div>";
+      const bool bare = head.find("GET /bare") != std::string::npos;
+      const std::string body =
+          "<!doctype html><meta charset=utf-8><title>grey " + level +
+          "</title><style>html,body{margin:0;height:100%;" +
+          (bare ? "" : "background:rgb(" + level + "," + level + "," + level + ")") +
+          "}#tick{position:fixed;left:0;top:0;width:24px;"
+          "height:24px;background:#e33;animation:m .5s linear infinite "
+          "alternate}@keyframes m{to{transform:"
+          "translateX(60px)}}</style><div id=tick></div>" +
+          (bare ? "<script>onclick=()=>open('/bare')</script>" : "");
       const std::string response =
           "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\n"
           "Connection: close\r\nContent-Length: " +
@@ -386,7 +392,8 @@ int frames_main(int argc, char** argv) {
       throw std::runtime_error(std::string("attach again: ") + error.message);
     const int again = run.until(
         view, current, 15s, [](const sc_frame& f) { return f.width == 640 && f.height == 480; });
-    const double shown_ms = std::chrono::duration<double, std::milli>(Clock::now() - attached).count();
+    const double shown_ms =
+        std::chrono::duration<double, std::milli>(Clock::now() - attached).count();
     run.check(again > 0, "frames come again after attaching anew", again);
     sc_frame_release(&current.value);
     sc_view_detach(view, &error);
@@ -406,7 +413,8 @@ int frames_main(int argc, char** argv) {
     const int woke = run.until(view, current, 15s, [](const sc_frame& f) {
       return f.width == 640 && f.height == 480 && near(centre_luma(f.surface), kDark);
     });
-    const double woke_ms = std::chrono::duration<double, std::milli>(Clock::now() - attached).count();
+    const double woke_ms =
+        std::chrono::duration<double, std::milli>(Clock::now() - attached).count();
     run.check(woke == 1, "the first frame of a hidden tab's new view shows the page", woke);
     run.check(woke_ms < 1000, "and arrives within a second of attaching", woke_ms);
     int moving = 0;
@@ -421,6 +429,53 @@ int frames_main(int argc, char** argv) {
     sc_view_destroy(view);
     view = nullptr;
     run.case_done("hidden", Json{{"attachToFrameMs", woke_ms}, {"framesAfter", moving}});
+
+    // 7. A page that sets no background is drawn on white, as in Chrome, and so is one a page
+    //    opened. The popup is the tab with an opener.
+    run.stage("background");
+    const auto drawn_on_white = [&](int page, const char* name, bool click) {
+      view_options.page = page;
+      if (sc_view_attach(session, &view_options, &view, &error) != SC_OK)
+        throw std::runtime_error(std::string("attach to ") + name + ": " + error.message);
+      const int white = run.until(view, current, 15s, [](const sc_frame& f) {
+        return near(centre_luma(f.surface), kWhite);
+      });
+      sc_frame_release(&current.value);
+      if (click) {
+        sc_pointer_event press;
+        sc_pointer_event_init(&press);
+        press.x = 160;
+        press.y = 120;
+        for (const auto action : {SC_POINTER_DOWN, SC_POINTER_UP}) {
+          press.action = action;
+          if (sc_view_pointer(view, &press, &error) != SC_OK)
+            throw std::runtime_error(std::string("click: ") + error.message);
+        }
+      }
+      sc_view_detach(view, &error);
+      sc_view_destroy(view);
+      view = nullptr;
+      run.check(white > 0, std::string(name) + " that sets no background is drawn on white", white);
+    };
+    if (sc_tab_navigate(session, tab.page, pages.BareUrl().c_str(), &tab, &error) != SC_OK)
+      throw std::runtime_error(std::string("navigate to the bare page: ") + error.message);
+    drawn_on_white(tab.page, "a page", true);
+    int popup = 0;
+    for (int i = 0; i < 100 && !popup; ++i) {
+      sc_json* listed = nullptr;
+      if (sc_tab_list(session, &listed, &error) != SC_OK) throw std::runtime_error("list");
+      std::size_t length = 0;
+      const char* text = sc_json_data(listed, &length);
+      const auto tabs = Json::parse(std::string_view(text, length));
+      sc_json_destroy(listed);
+      for (const auto& entry : tabs.at("tabs").as_array())
+        if (entry.contains("opener") && entry.at("opener") == Json(tab.page))
+          popup = static_cast<int>(entry.at("page").as_int());
+      if (!popup) std::this_thread::sleep_for(100ms);
+    }
+    run.check(popup > 0, "the page's popup is a tab", popup);
+    drawn_on_white(popup, "a popup", false);
+    run.case_done("background", Json{{"popup", popup}});
 
     run.stage("close");
     if (sc_session_close(session, 1, &error) != SC_OK)

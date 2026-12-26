@@ -19,6 +19,11 @@ inline bool ChromeWindowMode() {
   return chrome;
 }
 
+// What a page that sets no background is drawn on: white, as in Chrome. A windowless page would be
+// transparent if CEF were given no colour. A popup starts with its opener's settings, this one
+// included, and a screenshot's omitBackground still replaces it for that screenshot.
+inline constexpr cef_color_t kPageBackground = 0xFFFFFFFF;
+
 // `--suitecut-new-pages=windows` gives each new page a window of its own;
 // otherwise, like Chrome, a context's later pages open as tabs.
 inline bool WindowsByDefault() {
