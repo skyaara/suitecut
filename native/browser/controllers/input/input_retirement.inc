@@ -4,7 +4,6 @@ void CleanupInput(int id) {
   const auto found = input_work_.find(id);
   if (found == input_work_.end()) return;
   const auto work = found->second;
-  const suitecut::NativeWorkOriginFrame handler_origin(work->native_origin);
   if (SendKeysPhysicalPending(id)) return;
   if ((work->standards_send_keys || work->keyboard_target) && CleanupSendKeysSequence(work)) return;
   for (auto it = work->held_keys.rbegin(); !work->keyboard_target && it != work->held_keys.rend();
@@ -12,7 +11,7 @@ void CleanupInput(int id) {
     auto params = KeyPacket(*it, false);
     if (params) SendDevTools("Input.dispatchKeyEvent", params);
   }
-  if (work->held_mouse && work->message->GetString("backend") != "widget" && !NativeDropOwns(id)) {
+  if (work->held_mouse && !NativeDropOwns(id)) {
     auto params =
         MousePacket("mouseReleased", work->message->GetString("button").ToString(), work->count);
     if (work->message->GetString("backend") == "cef")

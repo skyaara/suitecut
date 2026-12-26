@@ -1,8 +1,7 @@
 # Upstream CEF reports and feature ownership
 
 Drafts of upstream CEF reports, written 2026-10-17 against stock CEF
-`156.0.7+g47dbc1d+chromium-156.0.8078.17`. They are not filed upstream. The
-candidate vendor patches do not establish a compiled fix.
+`156.0.7+g47dbc1d+chromium-156.0.8078.17`. They are not filed upstream.
 
 | Report | Classification and evidence |
 | --- | --- |
@@ -71,16 +70,12 @@ This qualification is preserved instead of labeling the whole control clean.
 
 | Pending capability | Ownership / upstream route | Current reporting decision |
 | --- | --- | --- |
-| WebSocket frame routing/mocking | Chromium Blink/DevTools extension plus our controller/SDK | Feature request/design discussion only; no CEF bug established |
-| Full clocks across contexts/frames/workers | Chromium scheduler/DevTools extension and our scheduling barriers | Feature extension; process-wall-time candidate does not complete clocks |
 | Explicit empty native file selection | Chromium Blink file-input semantics | Candidate API behavior extension; no standalone confirmed CEF bug submitted |
-| Coverage retention after navigation | V8/Chromium Inspector retention plus our adapter/interval merge | Feature extension; destruction/process-change guarantees still unverified |
 | Offscreen OOPIF full-page capture | Chromium raster/lifecycle and our capture synchronization | Possible capture correctness issue; insufficient standalone evidence to submit as confirmed bug |
 | Context-local client certificate/private-key import | CEF public API extension plus native credential integration | Feature/API extension; do not describe general TLS or existing certificate selection as broken |
 | Concurrent credential ceremonies | Our session/credential controller plus real backend constraints | Finish native ownership/integration first; no concrete CEF bug established |
-| Original-widget input receipts | Chromium input acknowledgment observability plus native controller | API extension/design work; not a claim that ordinary input delivery is broken |
 
-Do not submit the isolated policy-changing ordinary-MIDI patch as the fix for
+Do not submit a change to the ordinary-MIDI policy as the fix for
 the setter trap. A missing-entry guard/documentation repair has a narrower
 purpose and should preserve upstream permission policy.
 

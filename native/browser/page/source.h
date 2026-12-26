@@ -117,7 +117,6 @@ class Source : public CefClient,
   bool ContextWorkerNetworkEvent(Dict event);
   void NativeStartPrivateResponseSession();
   static bool NativePrivateBodyFallback(bool actual_ok, const std::string& actual_json);
-  std::string NativePrimaryBodyError(int owner, const std::string& json);
   void NativeImageStreamEvent(const std::string& method, Dict actual, const std::string& session);
   void NativeReadResponseBody(const std::string& session, const std::string& request,
                               double deadline, suitecut::NativeResponseBodyReads::Reply reply);
@@ -223,7 +222,7 @@ class Source : public CefClient,
   struct ChildBootstrap {
     std::string frame;
     bool ignored = false;
-    int phase = 0, remaining = 2;
+    int phase = 0, remaining = 0;
     double deadline = 0;
     bool late = false;
   };
@@ -262,12 +261,6 @@ class Source : public CefClient,
   struct NetworkCall {
     std::string session;
     suitecut::NetworkControls::Result callback;
-    double deadline;
-    bool expired = false;
-  };
-  struct BindingCall {
-    std::string session;
-    suitecut::BindingControls::Result callback;
     double deadline;
     bool expired = false;
   };
@@ -321,10 +314,6 @@ class Source : public CefClient,
     // whose document committed ends with that document (FrameDocument).
     bool navigation = false;
   };
-  struct BodyWait {
-    std::string key, frame, loader;
-    bool dispatched = false;
-  };
 #include "controllers/dom/element_state_controller.inc"
 #include "controllers/dom/selector_wait_controller.inc"
 #include "controllers/dom/frame_element_controller.inc"
@@ -343,8 +332,7 @@ class Source : public CefClient,
   // False if the report is about a document the frame no longer has.
   bool StoreFrame(Dict info, const char* event, const std::string& session = "",
                   bool restored = false);
-  void ImportFrameTree(Dict tree, const std::string& session = "", int observed_tree = 0);
-  bool http_user_agent_pending_ = false;
+  void ImportFrameTree(Dict tree, const std::string& session = "");
   void MaybeReady();
   bool PopupDocumentCommitted() const;
   // for_good: it was removed from its page. Otherwise its page is gone, which can come back.
@@ -388,7 +376,6 @@ class Source : public CefClient,
                        std::function<void()> done);
   void Handle(int id, Dict message, bool frame_ready = false);
 #include "controllers/input/input_work.inc"
-#include "controllers/input/widget_mouse_source.inc"
   double Number(Dict message, const char* key);
   Dict KeyPacket(const std::string& name, bool down);
 #include "controllers/input/input_retirement.inc"
@@ -426,7 +413,6 @@ class Source : public CefClient,
   // Posts the one deadline timer: 10 ms while work is pending, or a long
   // passive interval while only network retention records wait to expire.
   void ScheduleDeadlines(bool passive);
-  bool BindingCommandsNeedTick() const;
   void Deadlines();
   int AllocateDevToolsId();
   bool SubmitDevTools(int id, const std::string& method, Dict params, const std::string& session);
@@ -448,11 +434,6 @@ class Source : public CefClient,
   void MapFramePoint(int id, const std::string& frame, double x, double y, double width,
                      double height, std::function<void(double, double)> done);
   Dict QueryOptions(bool metadata = false);
-  bool QueryNeedsSelectorWorld(Dict message, bool isolated);
-  bool QueryNeedsMainWorld(Dict message);
-  bool QueryNeedsIsolatedWorld(Dict message);
-  bool QueryUsesMultipleWorlds(Dict message);
-  void QueryNodesInMainWorld(int id, Dict message, std::function<void(const std::string&)> done);
   void QueryNodesInWorld(int id, Dict message, bool to_utility,
                          std::function<void(const std::string&)> done);
   void QueryInspect(int id, Dict message, const std::string& body, bool utility, bool by_value,
@@ -462,7 +443,7 @@ class Source : public CefClient,
   // nodes. Candidate aliases use only authored builtin engines and a single
   // aggregate work budget; registered selector factories are never reentered.
   std::string QueryDiagnosticExpression(Dict message, const std::string& nodes);
-  std::string QueryExpression(Dict message, const std::string& native_query_intrinsics = "");
+  std::string QueryExpression(Dict message);
   void EvaluateFixedNode(int id, Dict config, const std::string& expression,
                          DevToolsCallback callback);
 #include "controllers/input/send_keys.inc"
@@ -482,24 +463,12 @@ class Source : public CefClient,
   void LocatorAction(int id, std::uint64_t generation, const std::string& selector,
                      const std::string& action, const std::string& text, Dict config,
                      std::shared_ptr<InputWork> pointer_work = nullptr);
-#include "controllers/context/binding_argument_handle.inc"
 #include "controllers/dom/ax_controller.inc"
 #include "controllers/dom/dom_semantic_controller.inc"
 #include "controllers/dom/snapshot_reference_dispatch.inc"
 #include "controllers/dom/snapshot_reference_controller.inc"
-#include "controllers/dom/locator_normalization_controller.inc"
-#include "controllers/dom/locator_suggestion_controller.inc"
-#include "controllers/dom/locator_pick_controller.inc"
-#include "controllers/dom/native_highlight_source.inc"
-#include "controllers/observability/trace_source.inc"
 #include "controllers/debugger/native_debugger_controller.inc"
-#include "controllers/observability/coverage_source.inc"
-#include "controllers/debugger/developer_debugger_source.inc"
-#include "controllers/debugger/developer_debugger_documents_source.inc"
-#include "controllers/debugger/developer_debugger_frames_source.inc"
 #include "controllers/workers/worker_controller.inc"
-#include "controllers/workers/developer_debugger_worker_documents_source.inc"
-#include "controllers/workers/developer_debugger_workers_source.inc"
 #include "controllers/workers/worker_session_retirement.inc"
 #include "controllers/workers/worker_console.inc"
 #include "controllers/workers/worker_console_publication.inc"
@@ -524,24 +493,13 @@ class Source : public CefClient,
 #include "controllers/artifacts/artifact_config_inputs.inc"
 #include "controllers/artifacts/artifact_navigation.inc"
 #include "controllers/artifacts/artifact_documents.inc"
-#include "controllers/artifacts/artifact_before_screenshot.inc"
 #include "controllers/artifacts/artifact_geometry.inc"
 #include "controllers/artifacts/artifact_masks.inc"
 #include "controllers/artifacts/screenshot_assertion_cleanup.inc"
 #include "controllers/artifacts/screenshot_assertion_finalization.inc"
-#include "controllers/lifecycle/action_hooks.inc"
-#include "controllers/dom/locator_handler_references.inc"
-#include "controllers/dom/locator_handler_source.inc"
-#include "controllers/network/websocket_predicates.inc"
-#include "controllers/network/websocket_routing.inc"
-#include "controllers/network/websocket_policy_source.inc"
-#include "controllers/lifecycle/event_predicates.inc"
-#include "controllers/lifecycle/virtual_time_source.inc"
 #include "controllers/lifecycle/crash_controller.inc"
 #include "controllers/lifecycle/recovery_controller.inc"
-#include "controllers/work/accepted_inspector_owner.inc"
 #include "controllers/debugger/devtools_dispatch.inc"
-#include "controllers/lifecycle/url_predicates.inc"
 #include "controllers/lifecycle/action_navigation.inc"
   bool Descendant(const std::string& child, const std::string& root);
   void NetworkActivity(const std::string& id);
@@ -554,7 +512,6 @@ class Source : public CefClient,
                                          const std::string& child, const std::string& url);
   void AttributeInitialPopupRequest(Dict data);
   void NetworkEvent(const std::string& method, Dict data, const std::string& session);
-  void CheckBodies();
   void BeginNavigation(int id, Dict message, const std::string& command, int timeout);
   void CheckNavigations();
   void ScheduleRecordingSnapshot(const std::string& id, int delay = 25);
@@ -601,9 +558,6 @@ class Source : public CefClient,
   void DispatchCommand(int id, Dict message, const std::string& command, double timeout);
 #include "controllers/work/accepted_source_work.inc"
   void ReadCommands();
-  const suitecut::NativeWorkContinuation native_creation_origin_;
-  std::shared_ptr<suitecut::NativeLocatorHandlerAsyncWork> native_creation_handler_receipt_ =
-      suitecut::RetainNativeLocatorHandlerAsync();
   Writer& writer_;
   Engine& engine_;
   const int page_id_;
@@ -659,7 +613,7 @@ class Source : public CefClient,
   // Body receipts and diagnostics reads in progress: the host's bookkeeping, which neither
   // shows a hidden page nor restarts a shown one's grace.
   std::set<int> bookkeeping_operations_;
-  std::set<int> page_waits_;  // Commands that wait for the page (WaitsForPage).
+  std::set<int> page_waits_;        // Commands that wait for the page (WaitsForPage).
   bool deadlines_ticking_ = false;  // inside Deadlines(): wakes wait for its end
 
  public:
@@ -762,9 +716,7 @@ class Source : public CefClient,
   bool dom_worlds_ = false, dom_worlds_settling_ = false, dom_worlds_release_posted_ = false;
   double dom_worlds_deadline_ = 0;
   std::vector<std::function<void()>> dom_world_waiters_;
-  std::set<int> navigation_waiters_;
   std::map<int, Navigation> navigations_;
-  std::map<int, BodyWait> body_waiters_;
   std::map<int, std::string> har_pending_;
   std::map<std::string, ActiveRequest> active_requests_;
   std::map<std::string, Document> documents_;
@@ -773,7 +725,6 @@ class Source : public CefClient,
   std::unique_ptr<SuiteCutArtifactController> artifacts_;
   bool network_policy_ready_ = false;
   bool popup_initial_navigation_observed_ = false;
-  std::unique_ptr<suitecut::NativeWebSocketControls> sockets_;
   suitecut::NativeNetworkPublicationResults network_publication_results_;
   std::set<int> network_publication_operations_;
   int network_context_id_ = 0;
@@ -793,8 +744,6 @@ class Source : public CefClient,
 #include "controllers/context/context_settings_source.inc"
 #include "controllers/lifecycle/idle_emulation.inc"
 #include "controllers/lifecycle/initial_navigation.inc"
-  std::map<int, BindingCall> binding_calls_;
-  std::unique_ptr<suitecut::BindingControls> bindings_;
   bool file_chooser_subscribed_ = false;
   Dict manual_drag_;
   std::map<int, std::shared_ptr<NativeDragWork>> drag_work_;

@@ -42,10 +42,9 @@ struct Harness {
         [this](const std::string& method, Dict params, SuiteCutQueryNodeTransfer::Result done) {
           calls.push_back({method, params->Copy(false), std::move(done)});
         },
-        [this] { return current; }, [this](const std::string& cause) { error = cause; }, 3, 7,
+        [this] { return current; }, [this](const std::string& cause) { error = cause; }, 7,
         "controlled-operation-group",
         "function(){throw new Error('Controlled helper is never executed');}", "{}", plan,
-        [](const std::string&) { return false; },
         [this](auto nodes) { delivered = std::move(nodes); }, true, std::move(root),
         std::move(lookup));
   }

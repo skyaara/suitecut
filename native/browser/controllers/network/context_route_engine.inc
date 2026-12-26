@@ -3,8 +3,7 @@
 // and page-less brokers; no external command can select another context owner.
 suitecut::NativeContextRoutes& routes() { return *context_routes_; }
 void ContextRoute(int context, const std::string& owner, int page, Dict worker, Dict event) {
-  if (context < 1 || owner.empty() || !event ||
-      (event->GetString("event") != "route" && event->GetString("event") != "routematch"))
+  if (context < 1 || owner.empty() || !event || event->GetString("event") != "route")
     return;
   auto record = CefDictionaryValue::Create();
   record->SetInt("contextId", context);
@@ -44,11 +43,9 @@ void HandleContextRoutes(int id, Dict params, double deadline, uint64_t generati
   const auto action = params->GetString("action").ToString();
   bool accepted = false;
   if (action == "register" && params->GetType("registrationId") == VTYPE_STRING &&
-      params->GetType("url") == VTYPE_STRING && params->GetType("times") == VTYPE_INT &&
-      (!params->HasKey("hostMatcher") || params->GetType("hostMatcher") == VTYPE_BOOL)) {
+      params->GetType("url") == VTYPE_STRING && params->GetType("times") == VTYPE_INT) {
     auto route = suitecut::NativeContextRouteRegistration::Create(
-        params->GetString("registrationId"), params->GetString("url"), params->GetInt("times"),
-        params->GetBool("hostMatcher"));
+        params->GetString("registrationId"), params->GetString("url"), params->GetInt("times"));
     if (route) accepted = context_routes_->Install(id, context, std::move(route), deadline, reply);
   } else if (action == "remove") {
     auto values = params->GetList("registrationIds");

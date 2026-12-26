@@ -3,7 +3,6 @@
 
 namespace suitecut::browser {
 auto Source::FrameContextChanged(FrameState& frame) -> void {
-  NativeHighlightsFrameChanged(frame.id);
   if (snapshot_references_) {
     snapshot_references_->InvalidateFrame(frame.id, Now());
     WakeDeadlines();
@@ -27,11 +26,10 @@ auto Source::FrameJson(const FrameState& frame) -> Dict {
 
 auto Source::JournalEvent(uint64_t sequence, const std::string& event, const std::string& json)
     -> void {
-  // waitForEvent predicates read this journal from their cursor. Nothing is
+  // Event waits read this journal from their cursor. Nothing is
   // evicted; the journal is released with its page.
   event_history_.push_back({sequence, event, json});
   event_history_bytes_ += json.size();
-  PumpEventPredicates();
 }
 
 auto Source::FrameEvent(const char* event, const FrameState& frame) -> void {
@@ -74,9 +72,7 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
                                                  : Report::Tree,
                                        id, info->GetString("parentId").ToString(), session);
   if (reported && navigated) {
-    NativeFrameDebuggerFrameInvalidated(id, session);
     CompleteCountsInFrame(id);
-    if (bindings_ && !restored) bindings_->FrameRemoved(id);
   }
   // The document the session had there takes its frames with it. Chromium can discard them
   // without a frameDetached event for each.
@@ -98,12 +94,7 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
     InvalidateFrameHandles(id);
     upload_store_.DropFrame(id);
   }
-  if (frame.parent.empty() && session.empty()) {
-    main_frame_id_ = id;
-    NativeFrameDebuggerMainObserved();
-  }
-  if (restored && frame.context > 0 && !frame.context_identity.empty())
-    NativeFrameDebuggerDefaultObserved(frame);
+  if (frame.parent.empty() && session.empty()) main_frame_id_ = id;
   if (!*event && id == main_frame_id_ && frame.url == last_cef_load_url_) {
     frame.milestones.insert("commit");
     frame.milestones.insert("DOMContentLoaded");
@@ -114,8 +105,6 @@ auto Source::StoreFrame(Dict info, const char* event, const std::string& session
   if (dom_worlds_) EnsureUtilityWorld(id);
   if (*event) FrameEvent(event, frame);
   if (restored) {
-    if (bindings_ && frame.context)
-      bindings_->ContextAvailable(FrameJson(frame), session, frame.context);
     ObserveRestoredDocument(id);
   }
   CheckNavigations();
@@ -133,7 +122,7 @@ auto Source::RequestFrameTree(const std::string& session) -> void {
   if (!SubmitDevTools(id, "Page.getFrameTree", nullptr, session)) session_trees_.erase(id);
 }
 
-auto Source::ImportFrameTree(Dict tree, const std::string& session, int observed_tree) -> void {
+auto Source::ImportFrameTree(Dict tree, const std::string& session) -> void {
   auto info = tree->GetDictionary("frame");
   if (!info) return;
   const auto id = info->GetString("id").ToString();
@@ -145,12 +134,11 @@ auto Source::ImportFrameTree(Dict tree, const std::string& session, int observed
     FrameEvent("frameattached", frame_states_.at(id));
     ObserveRestoredDocument(id);
   }
-  NativeFrameDebuggerInitialAssociated(observed_tree, id, session);
   auto children = tree->GetList("childFrames");
   if (children)
     for (size_t i = 0; i < children->GetSize(); ++i) {
       auto child = children->GetDictionary(i);
-      if (child) ImportFrameTree(child, session, observed_tree);
+      if (child) ImportFrameTree(child, session);
     }
 }
 
@@ -165,8 +153,7 @@ auto Source::PopupDocumentCommitted() const -> bool {
 }
 
 auto Source::MaybeReady() -> void {
-  if (ready_ || !native_websocket_policy_root_ready_ || !native_worker_discovery_ready_ ||
-      !private_response_ready_ ||
+  if (ready_ || !native_worker_discovery_ready_ || !private_response_ready_ ||
       (private_response_ && private_response_->parent_close_requested()) || !geolocation_ready_ ||
       !initial_empty_ready_ || settings_bootstrap_ || (settings_page_ && !settings_applied_) ||
       !authentication_ready_ || !network_policy_ready_ ||
@@ -174,41 +161,8 @@ auto Source::MaybeReady() -> void {
     return;
   const auto frame = frame_states_.find(main_frame_id_);
   if (frame == frame_states_.end()) return;
-  if (!NativeWidgetMouseReady()) return;
-  if (engine_.http_user_agent_.empty()) {
-    if (http_user_agent_pending_) return;
-    http_user_agent_pending_ = true;
-    const int id = AllocateDevToolsId();
-    if (!id) {
-      NetworkFatal("Native HTTP user-agent discovery command unavailable");
-      return;
-    }
-    network_calls_.emplace(
-        id, NetworkCall{"",
-                        [this](bool ok, const std::string& json) {
-                          if (closing_page_) return;
-                          const auto value = ok ? CefParseJSON(json, JSON_PARSER_RFC) : nullptr;
-                          const auto result = value ? value->GetDictionary() : nullptr;
-                          const auto agent =
-                              result ? result->GetString("userAgent").ToString() : "";
-                          if (agent.empty()) {
-                            NetworkFatal("Native browser user-agent discovery failed");
-                            return;
-                          }
-                          engine_.http_user_agent_ = agent;
-                          MaybeReady();
-                        },
-                        Now() + 30000});
-    WakeDeadlines();
-    if (!SubmitDevTools(id, "Browser.getVersion", CefDictionaryValue::Create(), "")) {
-      network_calls_.erase(id);
-      NetworkFatal("Native browser user-agent discovery dispatch failed");
-    }
-    return;
-  }
   if (!PrepareInitialHistory()) return;
   if (!engine_.StartupReady(page_id_)) return;
-  native_creation_handler_receipt_.reset();
   ready_ = true;
   auto header = Header("ready");
   header->SetDouble("timestampMs", Now());
@@ -223,8 +177,6 @@ auto Source::MaybeReady() -> void {
   else
     header->SetDictionary("viewport", viewport);
   auto capabilities = suitecut::NativeBackendCapabilities();
-  capabilities->SetBool("originalWidgetInputReceipts",
-                        native_widget_mouse_ && native_widget_mouse_->available());
   // Only when asked for: a client that did not ask may refuse a capability it
   // does not know.
   if (HostEventsEnabled()) {
@@ -274,18 +226,13 @@ auto Source::FrameDocument(FrameState& frame, const std::string& loader, const s
   if (loader == frame.loader) return;
   frame.loader = loader;
   frame.milestones.clear();
-  // The requests the previous document left unanswered end with it, and a body read waiting on one
-  // of them fails now instead of at its timeout.
+  // The requests the previous document left unanswered end with it.
   if (network_) network_->FrameDocument(frame.id, loader, session);
-  CheckBodies();
 }
 
 auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
   const auto detached = ownership_.Subtree(root);
   for (const auto& frame : detached) {
-    const auto known = frame_states_.find(frame);
-    if (known != frame_states_.end())
-      NativeFrameDebuggerFrameInvalidated(frame, known->second.session);
     NativePristineFrameDetached(frame);
   }
   if (element_states_)
@@ -296,7 +243,6 @@ auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
   }
   if (network_)
     for (const auto& frame : detached) network_->FrameRemoved(frame);
-  CheckBodies();
   std::vector<int> canceled;
   for (const auto& [id, frame] : operation_frames_)
     if (detached.contains(frame)) canceled.push_back(id);
@@ -324,7 +270,6 @@ auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
   }
   DomWorldsSettled(false);
   for (const auto& id : detached) {
-    if (bindings_) bindings_->FrameRemoved(id);
     InvalidateFrameHandles(id);
     upload_store_.DropFrame(id);
     const auto found = frame_states_.find(id);
@@ -337,7 +282,6 @@ auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
 }
 
 auto Source::InvalidateFrameHandles(const std::string& frame) -> void {
-  NativeHighlightsFrameChanged(frame);
   ConsoleFrameRemoved(frame);
   for (auto it = handles_.begin(); it != handles_.end();) {
     if (it->second.frame_id != frame) {
@@ -385,16 +329,14 @@ auto Source::DeferForDomWorlds(int id, std::function<void()> run) -> bool {
   if (!dom_worlds_settling_) return false;
   const auto operation = operations_.Get(id);
   if (!operation) return false;
-  const auto origin = suitecut::CurrentNativeWorkOrigin();
   dom_world_waiters_.push_back(
-      [this, id, generation = operation->generation, origin, run = std::move(run)] {
+      [this, id, generation = operation->generation, run = std::move(run)] {
         if (!operations_.IsCurrent(id, generation) || !browser_ || closing_page_) return;
         const auto original = operations_.Get(id);
         if (original && original->deadline_ms > 0 && Now() >= original->deadline_ms) {
           Complete(id, false, "Native operation timed out");
           return;
         }
-        const suitecut::NativeWorkOriginFrame scope(origin);
         run();
       });
   return true;
@@ -408,17 +350,15 @@ auto Source::DomWorldsSettled(bool expired) -> void {
   if (!dom_worlds_settling_ || dom_worlds_release_posted_) return;
   if (!expired && !utility_worlds_.empty()) return;
   dom_worlds_release_posted_ = true;
-  CefPostTask(TID_UI, new Task(
-                          [self = CefRefPtr<Source>(this), expired] {
-                            self->dom_worlds_release_posted_ = false;
-                            if (!self->dom_worlds_settling_) return;
-                            // A frame created meanwhile was asked too; its answer comes back here.
-                            if (!expired && !self->utility_worlds_.empty()) return;
-                            self->dom_worlds_settling_ = false;
-                            auto waiters = std::exchange(self->dom_world_waiters_, {});
-                            for (auto& run : waiters) run();
-                          },
-                          suitecut::AcceptedTaskWork::Kind::Work, suitecut::NativeWorkOrigin{}));
+  CefPostTask(TID_UI, new Task([self = CefRefPtr<Source>(this), expired] {
+                self->dom_worlds_release_posted_ = false;
+                if (!self->dom_worlds_settling_) return;
+                // A frame created meanwhile was asked too; its answer comes back here.
+                if (!expired && !self->utility_worlds_.empty()) return;
+                self->dom_worlds_settling_ = false;
+                auto waiters = std::exchange(self->dom_world_waiters_, {});
+                for (auto& run : waiters) run();
+              }));
 }
 
 auto Source::EnsureUtilityWorld(const std::string& id) -> void {
@@ -544,7 +484,6 @@ auto Source::ResolveFramePath(int id, uint64_t generation, Dict message, size_t 
   }
   auto stage = CefDictionaryValue::Create();
   stage->SetList("query", message->GetList("framePath")->GetList(index)->Copy());
-  const bool utility = !QueryNeedsMainWorld(stage);
   WithFrame(
       id, frame,
       [this, id, generation, message, index, frame, stage, done = std::move(done),
@@ -629,7 +568,7 @@ auto Source::ResolveFramePath(int id, uint64_t generation, Dict message, size_t 
                      ResolveFramePath(id, generation, message, index + 1, child, done, unavailable);
                    });
         };
-        if (QueryUsesMultipleWorlds(stage)) {
+        if (QueryHasSnapshotReferences(stage)) {
           auto config = stage->Copy(false);
           config->SetString("frame", frame);
           QueryInspect(id, config,
@@ -642,7 +581,7 @@ auto Source::ResolveFramePath(int id, uint64_t generation, Dict message, size_t 
         } else
           DevTools(id, "Runtime.evaluate", params, std::move(callback), std::nullopt, false, true);
       },
-      utility);
+      true);
 }
 
 auto Source::MapFramePoint(int id, const std::string& frame, double x, double y, double width,

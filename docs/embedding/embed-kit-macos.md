@@ -19,7 +19,7 @@ suitecut-browser.app/                 the engine (com.suitecut.browser)
     suitecut-browser Helper (Plugin).app    .helper.plugin
     suitecut-browser Helper (Alerts).app    .helper.alerts
 suitecut-session                      the session service, protocols 0 and 1 (com.suitecut.session)
-licenses/                             CEF, Chromium credits, libyuv, SuiteCut, OpenSSL, curl, libpsl, brotli
+licenses/                             CEF, Chromium credits, libyuv, SuiteCut, OpenSSL
 kit.json                              versions, protocols, signing, and every file's path, size and sha256
 ```
 
@@ -69,20 +69,12 @@ standard layout. The engine needs no layout code of its own.
 
 ## No Homebrew libraries, macOS 14
 
-The engine links curl, OpenSSL, libpsl and brotli. Homebrew builds them for
-the host's macOS (`minos 27.0` here), so bundling them would not load on
-macOS 14.
-- `scripts/build-embed-kit-deps-macos.py` builds them from source as static
+The engine links OpenSSL. Homebrew builds it for the host's macOS (`minos
+27.0` here), so a bundled copy would not load on macOS 14.
+- `scripts/build-embed-kit-deps-macos.py` builds it from source as static
   libraries for macOS 14.
-- The sources are pinned in `native/browser/macos-kit-deps.json`, with the
-  same URLs and sha256 as the Homebrew formulae.
-- curl is configured like Homebrew's for what the engine uses:
-  - TLS: the OpenSSL backend, with certificates checked by Apple's trust
-    store (`USE_APPLE_SECTRUST`; no CA bundle path is compiled in).
-  - Apple IDN, for `CURLU_PUNYCODE`.
-  - libpsl and GSS-API.
-- curl leaves out HTTP/2 and HTTP/3 (the engine accepts only HTTP/1.x
-  answers), brotli and zstd (the engine decodes bodies itself), SSH and LDAP.
+- The source is pinned in `native/browser/macos-kit-deps.json`, with the same
+  URL and sha256 as the Homebrew formula.
 - OpenSSL's compiled-in config folder is `/var/empty/suitecut-openssl`.
   Only root can create it, so no user can plant an `openssl.cnf` there.
 
@@ -154,10 +146,7 @@ P=$PWD/.suitecut/kit-deps/prefix
 cmake -S native/browser -B .suitecut/kit-engine-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPROJECT_ARCH=arm64 \
   -DCEF_ROOT=$PWD/.suitecut/cef-codecs-sdk -DLIBYUV_ROOT=$PWD/.suitecut/libyuv \
   -DCMAKE_PREFIX_PATH=$P "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local" \
-  -DOPENSSL_ROOT_DIR=$P -DOPENSSL_USE_STATIC_LIBS=ON \
-  -DSUITECUT_PSL_INCLUDE_DIR=$P/include -DSUITECUT_PSL=$P/lib/libpsl.a \
-  -DSUITECUT_BROTLI_INCLUDE_DIR=$P/include -DSUITECUT_BROTLI_DECODER=$P/lib/libsuitecut-brotlidec.a \
-  -DSUITECUT_BROTLI_ENCODER=$P/lib/libsuitecut-brotlienc.a
+  -DOPENSSL_ROOT_DIR=$P -DOPENSSL_USE_STATIC_LIBS=ON
 cmake --build .suitecut/kit-engine-build --target suitecut-browser --parallel 2
 # The session, the real-engine tests and the sample
 cmake -S native/client -B .suitecut/kit-client-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -216,5 +205,3 @@ load-error change touched were run: `session_protocol_test`,
   on 2026-11-19 (`native/browser/CODECS.md`), not again through the kit.
 - Notarization, Gatekeeper and quarantine.
 - Linux, after the client changes. They are Apple-only (`#if __APPLE__`).
-- HTTPS through the static curl. The checks serve pages over HTTP on
-  127.0.0.1.

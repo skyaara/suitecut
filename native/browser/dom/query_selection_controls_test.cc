@@ -53,10 +53,6 @@ struct Harness {
   bool QueryHasSnapshotReferences(Dict message) {
     return message->GetBool("controlledSnapshotReference");
   }
-  bool QueryNeedsMainWorld(Dict message) { return message->GetBool("controlledMainFactory"); }
-  bool QueryNeedsIsolatedWorld(Dict message) {
-    return message->GetBool("controlledUtilityFactory");
-  }
   std::string FrameId(Dict) { return "frame"; }
   std::string QueryExpression(Dict) { return "actual-authored-helper-expression"; }
   void Admit() {
@@ -184,8 +180,7 @@ int main() {
     assert(!h.controls.Size());
   }
   for (const std::string key :
-       {"controlledSnapshotReference", "controlledMainFactory", "controlledUtilityFactory",
-        "nativeRootHandle", "nativeSelectorWaitState"}) {
+       {"controlledSnapshotReference", "nativeRootHandle", "nativeSelectorWaitState"}) {
     Harness h;
     h.Admit();
     auto message = h.Message();

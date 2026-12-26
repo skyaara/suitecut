@@ -31,7 +31,6 @@ void ArtifactEnsureController() {
     artifacts_ = std::make_unique<SuiteCutArtifactController>(
         [this](int owner, const std::string& method, Dict params,
                SuiteCutArtifactController::Callback callback) {
-          if (!ScreenshotAssertionOwns(owner)) writer_.PublicationAudit().ScreenshotAdmitted();
           if (method == "Emulation.setEmulatedMedia")
             NativeMediaApply(owner, params, std::move(callback));
           else
@@ -82,9 +81,6 @@ void ArtifactStart(int id) {
           ArtifactAcquireView(owner, width, height, std::move(done));
         },
         [this](int owner) { ArtifactReleaseView(owner); });
-    artifacts_->SetBeforeScreenshot([this](int owner, Dict config, auto done) {
-      ArtifactBeforeScreenshot(owner, config, std::move(done));
-    });
     artifacts_->SetGeometry([this](int owner, Dict config, auto done) {
       ArtifactGeometry(owner, config, std::move(done));
     });

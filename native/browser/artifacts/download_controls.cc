@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #include "artifacts/download_controls.h"
-#include "work/accepted_task_work.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -19,13 +18,9 @@ namespace {
 class DownloadTask : public CefTask {
  public:
   explicit DownloadTask(std::function<void()> fn) : fn_(std::move(fn)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    fn_();
-  }
+  void Execute() override { fn_(); }
 
  private:
-  suitecut::AcceptedTaskReceipt native_work_;
   std::function<void()> fn_;
   IMPLEMENT_REFCOUNTING(DownloadTask);
 };
@@ -405,7 +400,6 @@ void DownloadControls::Finish(std::shared_ptr<Record> record) {
   record->physical_settled = true;
   active_.erase(record->id);
   record->callback = nullptr;
-  record->handler_cancellations.clear();
   if (record->emitted) hooks_.event(record->event_page, Info(*record));
   if (!record->failure.empty() || record->context_closed) Cleanup(record);
   std::vector<int> owners;
@@ -417,7 +411,6 @@ void DownloadControls::Finish(std::shared_ptr<Record> record) {
     hooks_.close_provisional_page(record->page);
 }
 void DownloadControls::Handle(int owner, Dict params, double deadline, Reply reply) {
-  reply = BindNativeLocatorHandlerAsync(std::move(reply));
   const auto id = params->GetString("downloadId").ToString();
   const auto action = params->GetString("action").ToString();
   const auto found = records_.find(id);
@@ -462,10 +455,6 @@ void DownloadControls::Handle(int owner, Dict params, double deadline, Reply rep
   }
   waits_.emplace(owner, std::move(wait));
   if (action == "cancel") {
-    const auto invocation = CurrentNativeWorkOrigin().locator_handler_invocation;
-    if (invocation && !record->physical_settled &&
-        !record->handler_cancellations.contains(invocation))
-      record->handler_cancellations.emplace(invocation, RetainNativeLocatorHandlerAsync());
     RequestCancel(*record, "canceled");
   }
   if (record->physical_settled) CompleteWait(owner);
@@ -522,7 +511,6 @@ void DownloadControls::CompleteWait(int owner) {
   StartCopy(std::move(wait), current);
 }
 void DownloadControls::StartCopy(Wait wait, std::shared_ptr<Record> record) {
-  const NativeWorkOriginFrame handler_origin(wait.origin.Origin());
   auto lease = std::make_shared<DownloadQuotaLease>(quota_);
   if (!lease->Add(static_cast<std::uint64_t>(record->received))) {
     wait.reply(false, nullptr, "Native download saveAs byte accounting overflowed");

@@ -2,7 +2,6 @@
 #include "page/source.h"
 namespace suitecut::browser {
 #include "controllers/artifacts/screenshot_input_engine.inc"
-#include "controllers/dom/locator_handler_engine.inc"
 void Engine::Route(const std::string& line) {
   auto parsed = CefParseJSON(line, JSON_PARSER_RFC);
   auto message = parsed ? parsed->GetDictionary() : nullptr;
@@ -13,47 +12,11 @@ void Engine::Route(const std::string& line) {
   }
   const int id = message->GetInt("id");
   const auto command = message->GetString("command").ToString();
-  if (LocatorHandlerControl(id, command, message)) return;
-  double locator_handler_deadline = 0;
-  if (message->HasKey("locatorHandlerOrigin") &&
-      !LocatorHandlerAdmission(message, locator_handler_deadline)) {
-    writer_.Reply(id, false, "Native locator handler child admission is stale or expired");
-    return;
-  }
-  if (message->HasKey("locatorHandlerOrigin") &&
-      !suitecut::NativeLocatorHandlerCallbackCommandAllowed(
-          command, message->GetString("action").ToString())) {
-    writer_.Reply(id, false,
-                  "This native browser command is not supported inside a locator handler callback");
-    return;
-  }
-  if (message->HasKey("locatorHandlerOrigin") && command == "input" &&
-      message->GetString("backend") == "cef") {
-    writer_.Reply(id, false, "Direct CEF input is not supported inside a locator handler callback");
-    return;
-  }
-  auto handler_native_origin = suitecut::CurrentNativeWorkOrigin();
-  if (message->HasKey("locatorHandlerOrigin")) {
-    uint64_t token = 0;
-    Source::ActionHookInteger(message->GetDictionary("locatorHandlerOrigin"), "token", token);
-    handler_native_origin.locator_handler_invocation = token;
-  }
-  if (handler_native_origin.locator_handler_invocation &&
-      !suitecut::BindCurrentNativeLocatorHandlerTask(
-          handler_native_origin.locator_handler_invocation)) {
-    writer_.Reply(id, false, "Native locator handler task ownership is unavailable");
-    return;
-  }
-  const suitecut::NativeWorkOriginFrame handler_origin(handler_native_origin);
   if (closing_) {
     writer_.Reply(id, false, "Native browser is closing");
     return;
   }
   bool duplicate = operations_.Contains(id);
-#if defined(__linux__)
-  duplicate = duplicate || (native_work_ && native_work_->command == id && !native_work_->granted &&
-                            !native_work_->refused);
-#endif
   for (const auto& [page, source] : sources_)
     duplicate = duplicate || source->operations_.Contains(id);
   if (duplicate) {
@@ -61,60 +24,12 @@ void Engine::Route(const std::string& line) {
     writer_.Error("Duplicate active native command ID");
     return;
   }
-  if (command == "viewerIdle") {
-    // A viewer handover observes the existing physical-work predicate without
-    // adding an operation owner of its own. The original reader Work task must
-    // return before this coordinator can truthfully inspect task retirement.
-    if (!CefPostTask(TID_UI, new Task(
-                                 [this, alive = alive_, id] {
-                                   if (!*alive) return;
-                                   auto result = CefDictionaryValue::Create();
-                                   result->SetInt("viewerIdleVersion", 1);
-                                   const auto busy = AcceptedWorkBlocker(true);
-                                   result->SetBool("idle", busy.empty());
-                                   if (!busy.empty()) result->SetString("busy", busy);
-                                   const auto json = Json(result);
-                                   writer_.Reply(id, true, "",
-                                                 std::vector<uint8_t>(json.begin(), json.end()));
-                                 },
-                                 suitecut::AcceptedTaskWork::Kind::BarrierCoordinator)))
-      writer_.Reply(id, false, "Could not schedule native viewer idle probe");
-    return;
-  }
-#if defined(__linux__)
-  if (command == "nativeWorkBarrier") {
-    OriginalAcceptedWorkBarrier(id, message);
-    return;
-  }
-#endif
   if (command == "cancel" && operations_.Contains(message->GetInt("target"))) {
     CompleteContext(message->GetInt("target"), false, nullptr, "Native context operation canceled");
     writer_.Reply(id, true);
     return;
   }
-  if (command == "selectors") {
-    const auto action = message->GetString("action").ToString();
-    if (action == "diagnostics") {
-      auto result = CefDictionaryValue::Create();
-      result->SetInt("engines", static_cast<int>(selectors_.entries().size()));
-      result->SetInt("sourceBytes", static_cast<int>(selectors_.bytes()));
-      const auto json = Json(result);
-      writer_.Reply(id, true, "", std::vector<uint8_t>(json.begin(), json.end()));
-      return;
-    }
-    if (action != "register" || message->GetType("name") != VTYPE_STRING ||
-        message->GetType("source") != VTYPE_STRING ||
-        (message->HasKey("contentScript") && message->GetType("contentScript") != VTYPE_BOOL)) {
-      writer_.Reply(id, false, "Invalid native selector registration");
-      return;
-    }
-    std::string error;
-    const bool ok = selectors_.Register(message->GetString("name"), message->GetString("source"),
-                                        message->GetBool("contentScript"), error);
-    writer_.Reply(id, ok, error);
-    return;
-  }
-  if (command == "context" || command == "http") {
+  if (command == "context") {
     double timeout = 30000;
     if (message->HasKey("timeoutMs")) {
       if (message->GetType("timeoutMs") != VTYPE_INT || message->GetInt("timeoutMs") < 0 ||
@@ -125,49 +40,22 @@ void Engine::Route(const std::string& line) {
       timeout = message->GetInt("timeoutMs");
     }
     const auto context_action = message->GetString("action").ToString();
-    const bool cleanup =
-        (command == "http" && (context_action == "dispose" || context_action == "resolveLookup")) ||
-        (command == "context" &&
-         (context_action == "close" || context_action == "closePage" ||
-          context_action == "workerNetworkBody" || context_action == "screenshotInput"));
+    const bool cleanup = context_action == "close" || context_action == "closePage" ||
+                         context_action == "workerNetworkBody" ||
+                         context_action == "screenshotInput";
     auto operation = cleanup ? operations_.BeginControl(id, Now(), timeout)
                              : operations_.Begin(id, Now(), timeout);
     if (!operation) {
       writer_.Reply(id, false, "Invalid or duplicate native context operation ID");
       return;
     }
-    if (locator_handler_deadline &&
-        (!operation->deadline_ms || operation->deadline_ms > locator_handler_deadline) &&
-        !operations_.BindOriginalDeadline(id, operation->generation, locator_handler_deadline)) {
-      CompleteContext(id, false, nullptr,
-                      "Native locator handler child original deadline is invalid");
-      return;
-    }
-    if (!TrackLocatorHandlerCommand(id, 0, operation->generation)) {
-      CompleteContext(id, false, nullptr, "Duplicate native locator handler command ID");
-      return;
-    }
     operation = operations_.Get(id);
     if (!deadline_timer_active_) {
       deadline_timer_active_ = true;
-      CefPostDelayedTask(TID_UI,
-                         new Task(
-                             [this, alive = alive_] {
-                               if (*alive) Deadlines();
-                             },
-                             suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
+      CefPostDelayedTask(TID_UI, new Task([this, alive = alive_] {
+                           if (*alive) Deadlines();
+                         }),
                          10);
-    }
-    if (command == "http") {
-      http_->Handle(
-          id, message,
-          [this, alive = alive_, id, generation = operation->generation](bool ok, Dict result,
-                                                                         const std::string& error) {
-            if (*alive && operations_.IsCurrent(id, generation))
-              CompleteContext(id, ok, result, error);
-          },
-          operations_.Get(id)->deadline_ms);
-      return;
     }
     const auto action = message->GetString("action").ToString();
     auto params = message->GetDictionary("params");
@@ -176,13 +64,13 @@ void Engine::Route(const std::string& line) {
     // A storage snapshot asked of a page (Page::storage_state, the agent's state and storage
     // tools) names the page, as it does on the Chromium and Firefox backends: it means that
     // page's context.
-    if ((action == "storageState" || action == "setStorageState") &&
-        !params->HasKey("contextId") && params->GetType("pageId") == VTYPE_INT)
+    if ((action == "storageState" || action == "setStorageState") && !params->HasKey("contextId") &&
+        params->GetType("pageId") == VTYPE_INT)
       if (const int context = contexts_->ContextId(params->GetInt("pageId")))
         params->SetInt("contextId", context);
     // Without request events a context has no worker broker until something needs it
     // (runtime/lifecycle.cc). A context-wide setting (routes, headers, credentials, offline,
-    // traces, HAR) must reach service and shared workers from their start, so any context
+    // HAR) must reach service and shared workers from their start, so any context
     // command but page lifetime, the list of pages, downloads and video brings the broker up
     // before it applies. A cookie or storage-state read is not exempt: the broker is the
     // context's cookie channel, so that read starts it anyway.
@@ -191,35 +79,6 @@ void Engine::Route(const std::string& line) {
         action != "screenshotInput" && action != "workerNetworkBody" && action != "video" &&
         action != "download" && contexts_->RequestContextForContext(params->GetInt("contextId")))
       workers_->Ensure(params->GetInt("contextId"));
-    if (action == "websocket") {
-      const int context = params->GetInt("contextId");
-      if (!contexts_->RequestContextForContext(context)) {
-        CompleteContext(id, false, nullptr, "Actual native WebSocket context is closed");
-        return;
-      }
-      const auto original_deadline = operation->deadline_ms;
-      auto handle = [this, alive = alive_, id, generation = operation->generation, context, params,
-                     original_deadline](bool ok, const std::string& error) {
-        if (!*alive || !operations_.IsCurrent(id, generation)) return;
-        if (!ok) {
-          CompleteContext(id, false, nullptr, error);
-          return;
-        }
-        websocket_routes_->Command(
-            id, context, 0, params, original_deadline,
-            [this, alive, id, generation](bool accepted, Dict result, const std::string& reason) {
-              if (*alive && operations_.IsCurrent(id, generation)) {
-                if (accepted && operations_.IsExpired(id, generation, Now()))
-                  CompleteContext(id, false, nullptr,
-                                  "Native WebSocket policy original command deadline exceeded");
-                else
-                  CompleteContext(id, accepted, result, reason);
-              }
-            });
-      };
-      workers_->WebSocketPolicyReady(context, std::move(handle));
-      return;
-    }
     if (action == "video") {
       context_video_->Handle(id, operation->generation, params->GetInt("contextId"), params,
                              operation->deadline_ms,
@@ -471,21 +330,10 @@ void Engine::Route(const std::string& line) {
         CompleteContext(id, false, nullptr, "Invalid or duplicate native context network wait");
       return;
     }
-    if (action == "trace") {
-      traces_->Handle(id, params->GetInt("contextId"), params, operation->deadline_ms,
-                      [this, alive = alive_, id, generation = operation->generation](
-                          bool ok, Dict result, const std::string& error) {
-                        if (*alive && operations_.IsCurrent(id, generation))
-                          CompleteContext(id, ok, result, error);
-                      });
-      return;
-    }
     if (action == "worker") {
       workers_->Handle(id, params->GetInt("contextId"), params, operation->deadline_ms,
                        [this, alive = alive_, id, generation = operation->generation,
-                        console = params->GetString("action") == "console" ||
-                                  params->GetString("action") == "waitEventPredicate" ||
-                                  params->GetString("action") == "continueEventPredicate"](
+                        console = params->GetString("action") == "console"](
                            bool ok, Dict result, const std::string& error) {
                          if (*alive && operations_.IsCurrent(id, generation))
                            CompleteContext(id, ok, result, error, console);
@@ -506,38 +354,6 @@ void Engine::Route(const std::string& line) {
                                   }))
         CompleteContext(id, false, nullptr, "Invalid or duplicate native context console wait");
       return;
-    }
-    if (action == "close" && handler_native_origin.locator_handler_invocation &&
-        params->GetType("contextId") == VTYPE_INT) {
-      for (const auto& [owner, source] : locator_handler_leases_) {
-        (void)owner;
-        const auto work = source->locator_handler_active_;
-        if (work && work->token == handler_native_origin.locator_handler_invocation)
-          work->close_contexts.insert(params->GetInt("contextId"));
-      }
-    }
-    if (action == "closePage" && handler_native_origin.locator_handler_invocation &&
-        params->GetType("pageId") == VTYPE_INT) {
-      for (const auto& [owner, source] : locator_handler_leases_) {
-        (void)owner;
-        const auto work = source->locator_handler_active_;
-        if (work && work->token == handler_native_origin.locator_handler_invocation)
-          work->close_pages.insert(params->GetInt("pageId"));
-      }
-    }
-    if (action == "closePage" && params->GetType("pageId") == VTYPE_INT) {
-      const int page = params->GetInt("pageId"), context = contexts_->ContextId(page);
-      const auto lease = traces_->CaptureLease(context);
-      if (lease.context) {
-        const auto call = traces_->NextCall();
-        if (call) {
-          auto event = suitecut::TracePageCloseMetadata(params, page, Now());
-          event->SetString("callId", "call@" + std::to_string(call));
-          traces_->Before(context, call, event);
-          trace_context_api_.emplace(id, std::make_pair(lease, call));
-        } else
-          traces_->CaptureError(lease, "Native trace context action identity exhausted");
-      }
     }
     if ((action == "create" || action == "newOwnedPage") && params->HasKey("recordVideo")) {
       const auto generation = operation->generation;
@@ -565,7 +381,6 @@ void Engine::Route(const std::string& line) {
       ContextCommand(id, operation->generation, action, params);
     return;
   }
-#include "controllers/network/route_callback_engine.inc"
   int page = 1;
   if (message->HasKey("pageId")) {
     if (message->GetType("pageId") != VTYPE_INT || message->GetInt("pageId") < 1) {

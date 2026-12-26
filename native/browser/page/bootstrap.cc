@@ -57,7 +57,7 @@ auto Source::DeferChildBootstrap(const std::string& session, const std::string& 
     -> void {
   if (closing_page_ || child_bootstrap_failed_ || !browser_) return;
   pending_child_bootstraps_.try_emplace(
-      session, ChildBootstrap{frame, ignored, ignored ? 2 : 0, 8, Now() + 30000});
+      session, ChildBootstrap{frame, ignored, ignored ? 2 : 0, 0, Now() + 30000});
   WakeChildBootstraps();
   WakeChildBootstrapDeadlines();
 }
@@ -75,7 +75,7 @@ auto Source::WakeChildBootstraps() -> void {
       TID_UI, new Task([self = CefRefPtr<Source>(this), runnable = std::move(runnable)] {
         // Fetch.enable changes Chromium's observer lists. Bootstrap after the
         // Target.attachedToTarget notification returns, then wait for real native
-        // route/binding acknowledgments before resuming child author execution.
+        // route acknowledgments before resuming child author execution.
         for (const auto& session : runnable) {
           if (self->closing_page_ || !self->browser_ || self->child_bootstrap_failed_) break;
           const auto found = self->pending_child_bootstraps_.find(session);
@@ -103,7 +103,6 @@ auto Source::WakeChildBootstraps() -> void {
                 "Native child frame bootstrap DevTools command id unavailable");
             break;
           }
-          if (!found->second.ignored && !self->NativeFrameDebuggerTreePrepare(tree, session)) break;
           self->EnableSession(session);
           if (self->file_chooser_subscribed_) {
             auto params = CefDictionaryValue::Create();
@@ -117,31 +116,27 @@ auto Source::WakeChildBootstraps() -> void {
             break;
           }
           self->AutoAttach(session);
-          const auto coverage_deadline = found->second.deadline;
-          auto ready = [self, session, frame](bool ok, const std::string& error) {
-            self->ChildBootstrapFinished(session, frame, ok, error);
-          };
-          if (self->network_)
-            self->network_->SessionAttached(session, ready);
-          else
-            ready(true, "");
-          if (self->bindings_)
-            self->bindings_->SessionAttached(session, ready);
-          else
-            ready(true, "");
-          self->NativeMediaChild(session, ready);
-          if (self->native_idle_)
-            self->NativeIdleChild(session, coverage_deadline, ready);
-          else
-            ready(true, "");
-          self->SettingsChild(session, ready);
-          self->NativeCoverageChild(session, frame, coverage_deadline, ready);
-          self->NativeWebSocketPolicyAttach(session, ready);
+          const auto deadline = found->second.deadline;
           const auto waiting = self->native_pristine_child_waiting_.find(session);
-          self->NativePristineChildStart(
-              session, frame,
-              waiting != self->native_pristine_child_waiting_.end() && waiting->second,
-              coverage_deadline, ready);
+          const bool paused =
+              waiting != self->native_pristine_child_waiting_.end() && waiting->second;
+          using Ready = std::function<void(bool, const std::string&)>;
+          std::vector<std::function<void(Ready)>> setups;
+          if (self->network_)
+            setups.push_back([&](Ready ready) { self->network_->SessionAttached(session, ready); });
+          setups.push_back([&](Ready ready) { self->NativeMediaChild(session, ready); });
+          if (self->native_idle_)
+            setups.push_back([&](Ready ready) { self->NativeIdleChild(session, deadline, ready); });
+          setups.push_back([&](Ready ready) { self->SettingsChild(session, ready); });
+          setups.push_back([&](Ready ready) {
+            self->NativePristineChildStart(session, frame, paused, deadline, ready);
+          });
+          // The frame resumes once every one of these has answered.
+          found->second.remaining = static_cast<int>(setups.size());
+          for (const auto& setup : setups)
+            setup([self, session, frame](bool ok, const std::string& error) {
+              self->ChildBootstrapFinished(session, frame, ok, error);
+            });
         }
         self->child_bootstrap_task_ = false;
         self->WakeChildBootstraps();

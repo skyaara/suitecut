@@ -215,9 +215,8 @@ Static media artifacts are required and decoded; absent recordings are failures.
 This is finite regression coverage. It cannot prove all websites, all race
 interleavings, every device or the absence of all leaks. It is not the entire
 Web Platform Tests conformance suite. The catalogue does not treat unsupported
-native capabilities as passing implementations: directory upload, full clock
-control, WebSocket routing, some cross-navigation coverage and offscreen OOPIF
-capture are still separate capability limits.
+native capabilities as passing implementations: directory upload and offscreen
+OOPIF capture are still separate capability limits.
 
 The media workflow decodes short recordings and compares counts and audio. It
 does **not** replace the sustained 1080p120 unique-frame/A-V continuity

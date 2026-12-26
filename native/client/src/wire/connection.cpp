@@ -25,7 +25,6 @@
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 
-#ifndef _WIN32
 #include <dirent.h>
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -39,7 +38,6 @@
 #include <sys/socket.h>
 #include <unistd.h>
 extern char** environ;
-#endif
 
 namespace suitecut::detail {
 namespace {
@@ -102,7 +100,6 @@ void validate(const LaunchOptions& o) {
       throw failure("Chrome arguments cannot override managed debug, profile or viewport switches");
   }
 }
-#ifndef _WIN32
 void close_fd(int& fd) noexcept {
   if (fd >= 0) {
     ::close(fd);
@@ -819,7 +816,6 @@ Endpoint discover(Endpoint target, const LaunchOptions& options, Deadline deadli
     throw failure("Chrome discovery changed endpoint origin or TLS protection");
   return found;
 }
-#endif
 }  // namespace
 
 struct CdpConnection::Impl {
@@ -855,7 +851,6 @@ struct CdpConnection::Impl {
   bool owned_profile = false;
   Deadline close_started{};
   std::thread io;
-#ifndef _WIN32
   pid_t pid = -1;
   std::optional<Identity> original;
   int input = -1, output = -1, error_output = -1, wake_read = -1, wake_write = -1;
@@ -864,13 +859,10 @@ struct CdpConnection::Impl {
   std::string ws_buffer, ws_message;
   std::unique_ptr<SocketStream> network;
   bool ws_fragment = false, ws_peer_closed = false;
-#endif
   explicit Impl(LaunchOptions o) : options(std::move(o)), attached(!options.cdp_endpoint.empty()) {}
   ~Impl() {
-#ifndef _WIN32
     close_output();
     for (int* fd : {&input, &error_output, &wake_read, &wake_write}) close_fd(*fd);
-#endif
     if (owned_profile) {
       std::error_code ignored;
       std::filesystem::remove_all(profile, ignored);
@@ -881,12 +873,10 @@ struct CdpConnection::Impl {
     return ++next_id;
   }
   void wake() noexcept {
-#ifndef _WIN32
     const char byte = 1;
     if (wake_write >= 0)
       while (::write(wake_write, &byte, 1) < 0 && errno == EINTR) {
       }
-#endif
   }
   void reject_locked(std::exception_ptr reason) {
     for (auto& [id, p] : pending) {
@@ -909,9 +899,7 @@ struct CdpConnection::Impl {
     // is ignored; IDs are never reused and remote side effects cannot cancel.
   }
   std::string encode(std::string text) const {
-#ifndef _WIN32
     if (attached) return websocket_frame(text);
-#endif
     text.push_back('\0');
     return text;
   }
@@ -928,10 +916,8 @@ struct CdpConnection::Impl {
     } else
       outgoing.clear();
     if (graceful && attached) {
-#ifndef _WIN32
       auto bytes = websocket_frame({}, 8);
       outgoing.push_back({0, std::move(bytes), 0});
-#endif
     } else if (graceful && next_id < INT_MAX) {
       const int id = allocate();
       auto bytes =
@@ -1039,7 +1025,6 @@ struct CdpConnection::Impl {
       changed.notify_all();
     }
   }
-#ifndef _WIN32
   void close_output() noexcept {
     if (network) {
       network->close();
@@ -1530,7 +1515,6 @@ struct CdpConnection::Impl {
       changed.notify_all();
     }
   }
-#endif
 };
 
 CdpConnection::CdpConnection(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -1542,9 +1526,6 @@ CdpConnection::~CdpConnection() {
 }
 std::unique_ptr<CdpConnection> CdpConnection::launch(const LaunchOptions& options) {
   validate(options);
-#ifdef _WIN32
-  throw failure("Native Chrome pipe transport currently requires POSIX");
-#else
   auto connection =
       std::unique_ptr<CdpConnection>(new CdpConnection(std::make_unique<Impl>(options)));
   auto& state = *connection->impl_;
@@ -1576,14 +1557,10 @@ std::unique_ptr<CdpConnection> CdpConnection::launch(const LaunchOptions& option
     }
   }
   return connection;
-#endif
 }
 std::unique_ptr<CdpConnection> CdpConnection::connect_websocket(const LaunchOptions& options) {
   if (options.cdp_endpoint.empty()) throw failure("A WebSocket endpoint is required");
   validate(options);
-#ifdef _WIN32
-  throw failure("Native browser WebSocket transport currently requires POSIX");
-#else
   auto connection =
       std::unique_ptr<CdpConnection>(new CdpConnection(std::make_unique<Impl>(options)));
   auto& state = *connection->impl_;
@@ -1595,7 +1572,6 @@ std::unique_ptr<CdpConnection> CdpConnection::connect_websocket(const LaunchOpti
     throw;
   }
   return connection;
-#endif
 }
 Json CdpConnection::call(const std::string& method, Json params, const std::string& session,
                          Deadline deadline) {
@@ -1697,7 +1673,6 @@ void CdpConnection::close() {
       state.wake();
     }
   }
-#ifndef _WIN32
   if (state.io.joinable())
     state.io.join();
   else if (state.pid > 0 && !state.child_exited) {
@@ -1724,7 +1699,6 @@ void CdpConnection::close() {
     state.outgoing.clear();
     state.event_handler = {};
   }
-#endif
   if (state.owned_profile) {
     std::error_code error;
     std::filesystem::remove_all(state.profile, error);

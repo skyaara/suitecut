@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "app/utility_browser.h"
 #include "app/context_menus.h"
-#include "locators/locator_handler_async_work.h"
-#include "work/accepted_task_work.h"
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -19,13 +17,9 @@ namespace {
 class UtilityTask : public CefTask {
  public:
   explicit UtilityTask(std::function<void()> fn) : fn_(std::move(fn)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    fn_();
-  }
+  void Execute() override { fn_(); }
 
  private:
-  suitecut::AcceptedTaskReceipt native_work_;  // Captures below destroy first.
   std::function<void()> fn_;
   IMPLEMENT_REFCOUNTING(UtilityTask);
 };
@@ -75,14 +69,8 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
                                         public CefDevToolsMessageObserver {
  public:
   Client(std::weak_ptr<SuiteCutUtilityBrowsers> owner, int id, CefRefPtr<CefRequestContext> context,
-         std::string origin, HTTPObserver observer)
-      : owner_(std::move(owner)),
-        id_(id),
-        context_(context),
-        origin_(std::move(origin)),
-        observer_(std::move(observer)) {
-    if (auto owner = owner_.lock()) inspector_work_ = owner->inspector_work_;
-  }
+         std::string origin)
+      : owner_(std::move(owner)), id_(id), context_(context), origin_(std::move(origin)) {}
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefRenderHandler> GetRenderHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
@@ -92,9 +80,6 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
                int) override {}
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {
     browser_ = browser;
-    NativeInspectorOpened(inspector_work_, browser->GetIdentifier(),
-                          suitecut::AcceptedInspectorWork::Kind::Utility);
-    const auto native_inspector_callback = NativeInspectorCallback();
     registration_ = browser->GetHost()->AddDevToolsMessageObserver(this);
     if (closing_) {
       Close();
@@ -158,7 +143,6 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
     return true;
   }
   void OnBeforeClose(CefRefPtr<CefBrowser> actual_browser) override {
-    const auto native_inspector_callback = NativeInspectorCallback();
     closing_ = true;
     std::vector<Result> results;
     for (auto& [id, call] : calls_) results.push_back(std::move(call.result));
@@ -169,7 +153,6 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
     if (const auto owner = owner_.lock()) owner->BrowserClosed(this);
     for (auto& result : results)
       result(false, nullptr, "Native utility browser closed during evaluation");
-    NativeInspectorClosed(actual_browser->GetIdentifier());
   }
   void OnLoadEnd(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, int) override {
     if (closing_ || !frame->IsMain()) return;
@@ -199,13 +182,10 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
   }
   CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(CefRefPtr<CefBrowser>,
                                                                  CefRefPtr<CefFrame>,
-                                                                 CefRefPtr<CefRequest> request,
-                                                                 bool, bool, const CefString&,
+                                                                 CefRefPtr<CefRequest>, bool, bool,
+                                                                 const CefString&,
                                                                  bool& disable_default) override {
-    // Correlated API requests use CEF transport and its raw header
-    // observer. Utility document requests are always intercepted locally.
-    if (observer_)
-      if (auto observer = observer_(request)) return observer;
+    // Utility document requests are always answered locally.
     disable_default = true;
     return this;
   }
@@ -274,9 +254,6 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
   }
   void OnDevToolsMethodResult(CefRefPtr<CefBrowser>, int id, bool success, const void* result,
                               size_t size) override {
-    const auto native_inspector_callback = NativeInspectorCallback();
-    const suitecut::NativeWorkOriginFrame native_origin(NativeInspectorReplyOrigin(id, ""));
-    NativeInspectorReply(id, "");
     if (closing_ || !calls_.contains(id) || completed_.contains(id)) return;
     const auto owner = owner_.lock();
     if (!owner) return;
@@ -286,14 +263,10 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
     completed_.emplace(id, std::move(output));
     WakeCompletions();
   }
-#include "controllers/work/accepted_inspector_owner.inc"
   bool NativeUtilityExecute(int id, const char* method, Dict params) {
     const auto actual_browser = browser_;
-    if (!actual_browser) return false;
-    NativeInspectorReserve(id, "", method);
-    return NativeInspectorCall(id, "", [actual_browser, id, method, params] {
-      return actual_browser->GetHost()->ExecuteDevToolsMethod(id, method, params) > 0;
-    });
+    return actual_browser &&
+           actual_browser->GetHost()->ExecuteDevToolsMethod(id, method, params) > 0;
   }
   void Close() {
     closing_ = true;
@@ -318,7 +291,6 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
   int id_;
   CefRefPtr<CefRequestContext> context_;
   std::string origin_;
-  HTTPObserver observer_;
   CefRefPtr<CefBrowser> browser_;
   CefRefPtr<CefRegistration> registration_;
   bool ready_ = false, closing_ = false, bypass_ready_ = false, document_loaded_ = false;
@@ -327,12 +299,7 @@ class SuiteCutUtilityBrowsers::Client : public CefClient,
   std::vector<Closed> closed_;
   IMPLEMENT_REFCOUNTING(Client);
 };
-SuiteCutUtilityBrowsers::SuiteCutUtilityBrowsers(
-    HTTPObserver observer, Closed idle,
-    std::shared_ptr<suitecut::AcceptedInspectorWork> inspector_work)
-    : observer_(std::move(observer)),
-      idle_(std::move(idle)),
-      inspector_work_(std::move(inspector_work)) {}
+SuiteCutUtilityBrowsers::SuiteCutUtilityBrowsers(Closed idle) : idle_(std::move(idle)) {}
 SuiteCutUtilityBrowsers::~SuiteCutUtilityBrowsers() = default;
 double SuiteCutUtilityBrowsers::Now() {
   return std::chrono::duration<double, std::milli>(
@@ -349,7 +316,6 @@ bool SuiteCutUtilityBrowsers::OriginURL(const std::string& origin) {
 }
 int SuiteCutUtilityBrowsers::Acquire(CefRefPtr<CefRequestContext> context,
                                      const std::string& origin, Ready ready, int timeout_ms) {
-  ready = suitecut::BindNativeLocatorHandlerAsync(std::move(ready));
   if (stopping_ || !context || next_lease_ == std::numeric_limits<int>::max() ||
       !OriginURL(origin) || timeout_ms < 1 || timeout_ms > 120000) {
     ready(nullptr, "Invalid native utility browser acquisition");
@@ -369,7 +335,7 @@ int SuiteCutUtilityBrowsers::Acquire(CefRefPtr<CefRequestContext> context,
       ready(nullptr, "Native utility browser identities exhausted");
       return 0;
     }
-    client = new Client(weak_from_this(), ++next_client_, context, origin, observer_);
+    client = new Client(weak_from_this(), ++next_client_, context, origin);
     clients_[client->id_] = client;
   }
   const int id = ++next_lease_;
@@ -405,7 +371,6 @@ void SuiteCutUtilityBrowsers::Loaded(Client* client) {
 }
 void SuiteCutUtilityBrowsers::Navigate(int id, const std::string& origin, Ready ready,
                                        int timeout_ms) {
-  ready = suitecut::BindNativeLocatorHandlerAsync(std::move(ready));
   const auto found = leases_.find(id);
   if (found == leases_.end() || found->second->ready || !OriginURL(origin) || timeout_ms < 1 ||
       timeout_ms > 120000) {
@@ -432,7 +397,6 @@ void SuiteCutUtilityBrowsers::Navigate(int id, const std::string& origin, Ready 
 }
 void SuiteCutUtilityBrowsers::Evaluate(int lease_id, const std::string& expression, Result result,
                                        int timeout_ms) {
-  result = suitecut::BindNativeLocatorHandlerAsync(std::move(result));
   const auto found = leases_.find(lease_id);
   if (found == leases_.end() || timeout_ms < 1 || timeout_ms > 120000) {
     result(false, nullptr, "Invalid native utility evaluation");
@@ -459,7 +423,6 @@ void SuiteCutUtilityBrowsers::Evaluate(int lease_id, const std::string& expressi
   Wake();
 }
 void SuiteCutUtilityBrowsers::Release(int id, Closed closed) {
-  closed = suitecut::BindNativeLocatorHandlerAsync(std::move(closed));
   const auto found = leases_.find(id);
   if (found == leases_.end()) {
     if (closed) closed();
@@ -552,19 +515,4 @@ void SuiteCutUtilityBrowsers::Diagnostics(Dict output) const {
   output->SetDouble("utilityDeferredResultBytes", static_cast<double>(deferred_result_bytes_));
   output->SetInt("utilityEvaluations", static_cast<int>(calls));
   output->SetInt("utilityAcquisitions", static_cast<int>(acquisitions));
-}
-
-bool SuiteCutUtilityBrowsers::AcceptedWorkReady() const {
-  if (stopping_ || deferred_result_bytes_) return false;
-  for (const auto& [id, lease] : leases_) {
-    (void)id;
-    if (lease->ready) return false;
-  }
-  for (const auto& [id, client] : clients_) {
-    (void)id;
-    if (!client->browser_ || !client->ready_ || client->closing_ || !client->calls_.empty() ||
-        !client->completed_.empty() || client->completion_task_ || !client->closed_.empty())
-      return false;
-  }
-  return true;
 }

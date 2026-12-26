@@ -7,7 +7,6 @@
 #include "include/cef_api_hash.h"
 #include "include/base/cef_ref_counted.h"
 #include "work/inbound_string.h"
-#include "work/accepted_work_origin.h"
 #include "work/operation_registry.h"
 #include "input/send_keys_sequence.h"
 #include <algorithm>
@@ -88,12 +87,6 @@ class Source : public CefBaseRefCounted {
   double now = 0;
   double Now() const { return now; }
   bool NativeDropBusy() const { return false; }
-  // Stock CEF has no original-widget mouse to own the pointer.
-  struct WidgetMouse {
-    bool held() const { return false; }
-    bool available() const { return false; }
-  };
-  std::shared_ptr<WidgetMouse> native_widget_mouse_;
   int mouse_buttons_ = 0;
   bool NativeDropOwns(int) const { return false; }
   double Number(Dict data, const char* key) {

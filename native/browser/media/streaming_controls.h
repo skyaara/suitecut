@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "locators/locator_handler_async_work.h"
 #include "media/stream_pipeline.h"
 #include <functional>
 #include <map>
@@ -74,7 +73,6 @@ class StreamingControls : public std::enable_shared_from_this<StreamingControls>
     std::shared_ptr<StreamPipeline> pipeline;
     StreamPipelineResult result;
     std::shared_ptr<Startup> startup;
-    std::map<int, std::shared_ptr<NativeLocatorHandlerAsyncWork>> handler_ready, handler_stopped;
     std::map<int, Reply> ready, stopped;
   };
   mutable std::mutex mutex_;

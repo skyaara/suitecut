@@ -2,22 +2,17 @@
 // Included inside Source. Only pending automation/backend ownership is
 // joined. Frame state, handles, timers, listeners, routes, uploaded File backing
 // and paused virtual-time policy remain resident under the worker fixture.
-bool InspectorChannelCrashed(const suitecut::AcceptedInspectorWork::Channel& channel) const {
-  return renderer_failed_ && inspector_channel_ && *inspector_channel_ == channel;
-}
 bool AcceptedWorkReady(bool viewer = false) const { return !AcceptedWorkBlocker(viewer); }
 // The first condition keeping native work from being ready, for diagnostics.
 const char* AcceptedWorkBlocker(bool viewer = false) const {
   // A crashed page runs no work until recovery, so a viewer can still hand
   // over control of it; recovery itself is joined below.
-  if (locator_handler_active_) return "locator_handler_active_";
   if (!browser_) return "!browser_";
   if (!ready_) return "!ready_";
   if (closing_page_) return "closing_page_";
   if ((renderer_failed_ && !viewer)) return "(renderer_failed_&&!viewer)";
   if (child_bootstrap_failed_) return "child_bootstrap_failed_";
   if (operations_.Size()) return "operations_.Size()";
-  if (RendererRecoveryHandlerPending()) return "RendererRecoveryHandlerPending()";
   if (native_debugger_closing_requested_) return "native_debugger_closing_requested_";
   if (NativePristineNeedsTick()) return "NativePristineNeedsTick()";
   if (!devtools_.empty()) return "!devtools_.empty()";
@@ -42,14 +37,7 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if (!pending_handle_groups_.empty()) return "!pending_handle_groups_.empty()";
   if (!network_calls_.empty()) return "!network_calls_.empty()";
   if (!har_pending_.empty()) return "!har_pending_.empty()";
-  if (!binding_calls_.empty()) return "!binding_calls_.empty()";
   if (!event_waiters_.empty()) return "!event_waiters_.empty()";
-  if (!body_waiters_.empty()) return "!body_waiters_.empty()";
-  if (!navigation_waiters_.empty()) return "!navigation_waiters_.empty()";
-  if (native_websocket_explicit_payloads_.Pending())
-    return "native_websocket_explicit_payloads_.Pending()";
-  if (event_predicates_.Size()) return "event_predicates_.Size()";
-  if (!websocket_predicates_.empty()) return "!websocket_predicates_.empty()";
   if (!pending_child_bootstraps_.empty()) return "!pending_child_bootstraps_.empty()";
   if (!init_snapshot_requests_.empty()) return "!init_snapshot_requests_.empty()";
   if (!init_snapshot_continuations_.empty()) return "!init_snapshot_continuations_.empty()";
@@ -73,11 +61,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
   if (screenshot_assertion_retirement_.Size()) return "screenshot_assertion_retirement_.Size()";
   if (screenshot_assertion_retirement_.Physical())
     return "screenshot_assertion_retirement_.Physical()";
-  if (!native_trace_protocol_.empty()) return "!native_trace_protocol_.empty()";
-  if (native_trace_png_readbacks_) return "native_trace_png_readbacks_";
-  if (native_trace_aria_readbacks_) return "native_trace_aria_readbacks_";
-  if (!native_highlight_calls_.empty()) return "!native_highlight_calls_.empty()";
-  if (NativeHighlightProcessPhysical()) return "NativeHighlightProcessPhysical()";
   if (reference_dispatch_.Pending()) return "reference_dispatch_.Pending()";
   if (suitecut::SnapshotReferenceDispatch::ProcessPending())
     return "suitecut::SnapshotReferenceDispatch::ProcessPending()";
@@ -88,12 +71,9 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
     return "(network_fatal_&&(network_fatal_->pending()||network_fatal_->requested()))";
   if ((artifacts_ && (artifacts_->Size() || artifacts_->PhysicalCount())))
     return "(artifacts_&&(artifacts_->Size()||artifacts_->PhysicalCount()))";
-  if ((bindings_ && !bindings_->AcceptedWorkReady()))
-    return "(bindings_&&!bindings_->AcceptedWorkReady())";
   if ((credentials_ && credentials_->Busy())) return "(credentials_&&credentials_->Busy())";
   if ((dialogs_ && !dialogs_->AcceptedWorkReady()))
     return "(dialogs_&&!dialogs_->AcceptedWorkReady())";
-  if ((sockets_ && sockets_->pending())) return "(sockets_&&sockets_->pending())";
   if ((network_ && !network_->AcceptedWorkReady(viewer)))
     return "(network_&&!network_->AcceptedWorkReady(viewer))";
   if ((request_reads_ && request_reads_->physical()))
@@ -116,10 +96,6 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
     return "(selector_waits_&&(selector_waits_->Size()||selector_waits_->PhysicalSize()))";
   if ((owner_frame_controls_ && owner_frame_controls_->PhysicalSize()))
     return "(owner_frame_controls_&&owner_frame_controls_->PhysicalSize())";
-  if ((native_dom_domains_ &&
-       (native_dom_domains_->Physical() || native_dom_domains_->PendingReleases())))
-    return "(native_dom_domains_&&(native_dom_domains_->Physical()||native_dom_domains_->"
-           "PendingReleases()))";
   // Published AI references are resident state during a viewer handover;
   // their installs, releases and borrows must still retire first.
   if ((snapshot_references_ &&
@@ -130,34 +106,11 @@ const char* AcceptedWorkBlocker(bool viewer = false) const {
            ")";
   if ((native_pristine_factories_ && native_pristine_factories_->PhysicalCount()))
     return "(native_pristine_factories_&&native_pristine_factories_->PhysicalCount())";
-  if ((native_coverage_ && (native_coverage_->PhysicalCount() || native_coverage_->NeedsTick())))
-    return "(native_coverage_&&(native_coverage_->PhysicalCount()||native_coverage_->NeedsTick()))";
   if ((native_debugger_domains_ && native_debugger_domains_->PhysicalCount()))
     return "(native_debugger_domains_&&native_debugger_domains_->PhysicalCount())";
-  if ((native_developer_debugger_ && native_developer_debugger_->PhysicalCount()))
-    return "(native_developer_debugger_&&native_developer_debugger_->PhysicalCount())";
-  if ((native_frame_debugger_scopes_ && !native_frame_debugger_scopes_->AcceptedWorkReady()))
-    return "(native_frame_debugger_scopes_&&!native_frame_debugger_scopes_->AcceptedWorkReady())";
-  if ((native_frame_developer_debuggers_ &&
-       !native_frame_developer_debuggers_->AcceptedWorkReady()))
-    return "(native_frame_developer_debuggers_&&!native_frame_developer_debuggers_->"
-           "AcceptedWorkReady())";
-  if ((native_worker_developer_debuggers_ &&
-       !native_worker_developer_debuggers_->AcceptedWorkReady()))
-    return "(native_worker_developer_debuggers_&&!native_worker_developer_debuggers_->"
-           "AcceptedWorkReady())";
-  if ((native_trace_phases_ && native_trace_phases_->Size()))
-    return "(native_trace_phases_&&native_trace_phases_->Size())";
   if ((native_touch_ && (native_touch_->physical() || native_touch_->queued())))
     return "(native_touch_&&(native_touch_->physical()||native_touch_->queued()))";
   if ((settings_page_ && (settings_page_->physical() || settings_page_->pending())))
     return "(settings_page_&&(settings_page_->physical()||settings_page_->pending()))";
-  if (native_virtual_time_) {
-    const auto state = native_virtual_time_->State();
-    if (state.physical || state.active || state.queued || state.closing)
-      return "native_virtual_time_";
-  }
-  if (native_virtual_time_close_fence_.NeedsTick())
-    return "native_virtual_time_close_fence_.NeedsTick()";
   return nullptr;
 }

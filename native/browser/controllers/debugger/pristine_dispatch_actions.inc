@@ -11,7 +11,6 @@ struct NativeMainDispatchWork {
   std::vector<std::string> arguments;
   uint32_t wrapped = 0;
   size_t index = 0;
-  bool pure_main = false;
 };
 bool NativeMainDispatchCurrent(const std::shared_ptr<NativeMainDispatchWork>& w) {
   if (!DispatchEventCurrent(w->id, w->generation)) return false;
@@ -122,14 +121,6 @@ void NativeMainDispatchResult(const std::shared_ptr<NativeMainDispatchWork>& w, 
           Complete(w->id, true);
           return;
         }
-        if (!ready && w->pure_main) {
-          context_retries_[w->id] = [this, w] {
-            DispatchEventAction(w->id, w->generation, w->config);
-          };
-          locator_waits_[w->id] = "element to be attached before main dispatchEvent";
-          RetryContext(w->id);
-          return;
-        }
         if (!ready && detached) {
           Complete(w->id, false, "dispatchEvent: Element is not attached to the DOM");
           return;
@@ -141,25 +132,17 @@ void NativeMainDispatchResult(const std::shared_ptr<NativeMainDispatchWork>& w, 
 void NativeMainDispatchSend(const std::shared_ptr<NativeMainDispatchWork>& w) {
   if (!NativeMainDispatchCurrent(w)) return;
   const auto mask = std::to_string(w->wrapped);
-  const auto strict = w->config->GetType("strict") == VTYPE_BOOL && !w->config->GetBool("strict")
-                          ? "false"
-                          : "true";
-  const auto declaration = w->pure_main
-                               ? "function(packet,target,...handles){return "
-                                 "this('select',null,packet,handles,function(nativeQueryIntrinsics)"
-                                 "{'use strict';return " +
-                                     QueryExpression(w->config, "nativeQueryIntrinsics") + ";}," +
-                                     strict + "," + mask + ");}"
-                               : "function(packet,target,...handles){return "
-                                 "this('dispatch',target,packet,handles,undefined,undefined," +
-                                     mask + ");}";
+  const auto declaration =
+      "function(packet,target,...handles){return "
+      "this('dispatch',target,packet,handles,undefined,undefined," +
+      mask + ");}";
   // Retain only validated JSON and object-ID strings across callbacks.
   // Parse the complete final graph once: no retained CefList/CefValue packet
   // or child wrapper is reparented into a different CEF value controller.
   std::string json = "{\"objectId\":" + Literal(w->factory) +
                      ",\"functionDeclaration\":" + Literal(declaration) +
                      ",\"arguments\":[{\"value\":" + w->packet_json + "},";
-  json += w->pure_main ? "{\"value\":null}" : "{\"objectId\":" + Literal(w->target) + "}";
+  json += "{\"objectId\":" + Literal(w->target) + "}";
   for (const auto& object : w->arguments) json += ",{\"objectId\":" + Literal(object) + "}";
   json += "],\"returnByValue\":false,\"objectGroup\":" +
           Literal("suitecut-automation-" + std::to_string(w->id)) + "}";
@@ -257,7 +240,7 @@ void NativeMainDispatchTarget(const std::shared_ptr<NativeMainDispatchWork>& w,
 }
 bool NativeMainDispatchAction(int id, uint64_t generation, Dict config) {
   bool opaque = false;
-  bool required = QueryNeedsMainWorld(config);
+  bool required = false;
   auto ids = config->GetList("handles");
   if (!ids) return false;
   for (size_t i = 0; i < ids->GetSize(); ++i) {
@@ -273,7 +256,7 @@ bool NativeMainDispatchAction(int id, uint64_t generation, Dict config) {
         DispatchEventAction(id, generation, config);
       }))
     return true;
-  if (QueryUsesMultipleWorlds(config)) {
+  if (QueryHasSnapshotReferences(config)) {
     if (!opaque) return false;
     Complete(id, false,
              "dispatchEvent: Opaque main dispatch for mixed selector realms is unsupported");
@@ -318,7 +301,6 @@ bool NativeMainDispatchAction(int id, uint64_t generation, Dict config) {
   w->factory = factory->object;
   w->packet_json = packet_json;
   w->config = config;
-  w->pure_main = QueryNeedsMainWorld(config) && !config->HasKey("nativeHandle");
   for (size_t i = 0; i < ids->GetSize(); ++i) {
     const auto found =
         ids->GetType(i) == VTYPE_INT ? handles_.find(ids->GetInt(i)) : handles_.end();
@@ -329,10 +311,6 @@ bool NativeMainDispatchAction(int id, uint64_t generation, Dict config) {
     w->handles.push_back(found->second);
   }
   evaluation_groups_[id].insert(w->owner.session);
-  if (w->pure_main) {
-    NativeMainDispatchArguments(w);
-    return true;
-  }
   if (config->HasKey("nativeHandle")) {
     const auto handle = handles_.find(config->GetInt("nativeHandle"));
     if (handle == handles_.end() || handle->second.node_id.empty() ||

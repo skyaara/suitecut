@@ -247,12 +247,6 @@ void FormAction(int id, uint64_t generation, Dict config, bool verify = false) {
                      });
     return;
   }
-  if (!locator_handlers_.empty() && !verify && !config->HasKey("formNode") &&
-      (config->GetString("action") == "setChecked" ||
-       config->GetString("action") == "selectOption") &&
-      LocatorHandlerBefore(id, generation, config,
-                           [this, id, generation, config] { FormAction(id, generation, config); }))
-    return;
   const auto action = config->GetString("action").ToString();
   if (!config->HasKey("formNode")) {
     FormResolveNode(id, generation, config, [this, id, generation, verify](Dict pinned) {
@@ -493,10 +487,7 @@ void FormResolveNode(int id, uint64_t generation, Dict config, std::function<voi
             Complete(id, false, "Native form frame detached");
             return;
           }
-          const bool main = QueryNeedsMainWorld(config) && !QueryUsesMultipleWorlds(config);
-          const int selected = main ? frame->second.context : context;
-          const auto loader = frame->second.loader, session = frame->second.session;
-          params->SetInt("contextId", selected);
+          params->SetInt("contextId", context);
           params->SetString(
               "expression",
               "(()=>{const nodes=" + QueryExpression(config) + ";if(nodes.length>1&&" +
@@ -509,7 +500,7 @@ void FormResolveNode(int id, uint64_t generation, Dict config, std::function<voi
                                   ? "e"
                                   : "e instanceof HTMLLabelElement&&e.control?e.control:e") +
                   ";})()");
-          if (QueryUsesMultipleWorlds(config)) {
+          if (QueryHasSnapshotReferences(config)) {
             QueryInspect(
                 id, config,
                 "if(nodes.length>1&&" +
@@ -526,46 +517,7 @@ void FormResolveNode(int id, uint64_t generation, Dict config, std::function<voi
                 true, false, std::move(finish));
             return;
           }
-          if (!main) {
-            DevTools(id, "Runtime.evaluate", params, std::move(finish), std::nullopt, false, true);
-            return;
-          }
-          DevTools(
-              id, "Runtime.evaluate", params,
-              [this, id, generation, config, context, selected, loader, session,
-               finish = std::move(finish)](bool ok, const std::string& json) mutable {
-                auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
-                auto result = parsed ? parsed->GetDictionary() : nullptr;
-                auto remote = result ? result->GetDictionary("result") : nullptr;
-                if (!ok || !result || result->HasKey("exceptionDetails") || !remote ||
-                    remote->GetType("objectId") != VTYPE_STRING) {
-                  finish(ok, json);
-                  return;
-                }
-                SuiteCutQueryNodeTransfer::AdoptNode(
-                    [this, id](const std::string& method, Dict params,
-                               SuiteCutQueryNodeTransfer::Result result) {
-                      DevTools(id, method, params, std::move(result));
-                    },
-                    [this, id, generation, config, context, selected, loader, session] {
-                      const auto frame = frame_states_.find(FrameId(config));
-                      return operations_.IsCurrent(id, generation) &&
-                             frame != frame_states_.end() && frame->second.context == selected &&
-                             frame->second.utility_context == context &&
-                             frame->second.loader == loader && frame->second.session == session;
-                    },
-                    [this, id, generation](const std::string& error) {
-                      if (operations_.IsCurrent(id, generation)) Complete(id, false, error);
-                    },
-                    remote->GetString("objectId").ToString(), context,
-                    "suitecut-automation-" + std::to_string(id),
-                    [finish = std::move(finish)](Dict node) mutable {
-                      auto result = CefDictionaryValue::Create();
-                      result->SetDictionary("result", node);
-                      finish(true, Json(result));
-                    });
-              },
-              std::nullopt, false, true);
+          DevTools(id, "Runtime.evaluate", params, std::move(finish), std::nullopt, false, true);
         }
       },
       true);
@@ -1015,9 +967,8 @@ void FormNativeControl(std::shared_ptr<FormNativeSelectionWork> work, const std:
     callback(false, "Native file-selection control id exhausted");
     return;
   }
-  devtools_.emplace(
-      wire, DevToolsCall{work->owner, suitecut::BindNativeLocatorHandlerAsync(std::move(callback)),
-                         work->session, true, true});
+  devtools_.emplace(wire,
+                    DevToolsCall{work->owner, std::move(callback), work->session, true, true});
   if (!SubmitDevTools(wire, method, params, work->session)) {
     const auto found = devtools_.find(wire);
     if (found != devtools_.end()) {
@@ -1064,6 +1015,5 @@ void FormUploadFolder(int id, uint64_t generation, Dict config) {
     return;
   }
   Complete(id, false,
-           "Pinned stock CEF Alloy does not implement native directory enumeration; the isolated "
-           "directory adapter requires a verified custom CEF build");
+           "Uploading a directory is not supported: the browser engine cannot list its files");
 }

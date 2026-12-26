@@ -88,13 +88,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   }
   // A child iframe failing mid-snapshot leaves that iframe empty.
   if (!ok && ReferenceFramesChildFailed(id)) return;
-  // Every page and context shares the routes, keyed by command id. A cancel
-  // that names another page's command must not end that page's registration.
-  if (operations_.Contains(id)) engine_.websocket_routes().Cancel(id);
-  const auto handler_owner = operations_.Get(id);
-  const suitecut::NativeWorkOriginFrame handler_origin(engine_.LocatorHandlerCommandOrigin(
-      id, page_id_, handler_owner ? handler_owner->generation : 0));
-  if (NativeWidgetMouseComplete(id, ok, error, json)) return;
   if (ScreenshotAssertionCompleteRequested(id, ok, error, json)) return;
   if (ok && !AssertionDeadlinePublicationCurrent(id)) return;
   if (ok && !ReferenceFrameOperationCurrent(id)) return;
@@ -109,10 +102,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
       const auto work = predicate->second;
       if (!LocatorPredicateCurrent(work)) return;
     }
-  if (ok)
-    if (const auto suggestion = locator_suggestion_work_.find(id);
-        suggestion != locator_suggestion_work_.end())
-      if (!LocatorSuggestionCurrent(suggestion->second)) return;
   if (ok)
     if (const auto snapshot = aria_json_work_.find(id); snapshot != aria_json_work_.end())
       if (!AriaJSONCurrent(snapshot->second)) return;
@@ -180,23 +169,13 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   // receipt or a diagnostics read starts no grace: a site's beacons or a
   // polling host would otherwise keep a shown page from ever hiding.
   if (!bookkeeping && !page_hidden_) KeepLive();
-  engine_.ForgetLocatorHandlerCommand(id);
-  LocatorHandlerCancelRemoval(id);
   ScreenshotAssertionFinished(id);
-  locator_suggestion_work_.erase(id);
-  if (!ok && native_highlights_) native_highlights_->Cancel(id, reference_generation);
   if (snapshot_references_) snapshot_references_->Cancel(id, reference_generation, Now());
   reference_frame_batches_.erase(id);
-  if (native_virtual_time_) native_virtual_time_->Cancel(id, Now());
-  native_virtual_time_close_fence_.Finished(id, reference_generation);
-  NativeVirtualTimePumpClose();
-  NativeTraceEnd(id, ok, error, json);
   engine_.recordings()->CancelCommand(id);
 #if defined(OS_LINUX) || defined(__APPLE__)
   engine_.streaming()->CancelCommand(id);
 #endif
-  if (native_coverage_) native_coverage_->Cancel(id);
-  NativeDeveloperCancel(id);
   if (native_touch_) native_touch_->Cancel(id);
   WorkerCancel(id);
   ax_captures_.erase(id);
@@ -207,12 +186,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   if (element_states_) element_states_->Cancel(id);
   if (selector_waits_) selector_waits_->Cancel(id);
   CancelConsoleMaterialization(id);
-  action_pauses_.Cancel(id);
-  LocatorHandlerCancel(id);
-  url_predicates_.Cancel(id);
-  url_waits_.erase(id);
-  event_predicates_.Cancel(id);
-  websocket_predicates_.erase(id);
   crash_wait_owners_.erase(id);
   action_navigations_.erase(id);
   NativeDropCancel(id);
@@ -223,7 +196,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
   if (native_idle_) native_idle_->Cancel(id, reference_generation);
   engine_.downloads()->Cancel(id);
   if (artifacts_) artifacts_->Cancel(id);
-  if (sockets_) sockets_->Cancel(id);
   if (network_) network_->Cancel(id);
   engine_.har_files().Cancel(id);
   if (const auto pending = har_pending_.find(id); pending != har_pending_.end()) {
@@ -233,10 +205,6 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
       network_->UnbindReplay(route, [this](bool success, const std::string& reason) {
         if (!success && !closing_page_) NetworkFatal(reason);
       });
-  }
-  if (bindings_) {
-    bindings_->ArgumentFinished(id, ok);
-    bindings_->Cancel(id);
   }
   CleanupInput(id);
   RestoreLocatorModifiers(id);
@@ -262,9 +230,7 @@ auto Source::Complete(int id, bool ok, const std::string& error, const std::stri
     else
       ++it;
   }
-  navigation_waiters_.erase(id);
   navigations_.erase(id);
-  body_waiters_.erase(id);
   native_dom_getters_.erase(id);
   element_bounds_operations_.erase(id);
   element_bounds_work_.erase(id);
@@ -319,22 +285,11 @@ auto Source::ScheduleDeadlines(bool passive) -> void {
   deadline_timer_active_ = true;
   deadline_timer_passive_ = passive;
   const auto generation = ++deadline_timer_generation_;
-  CefPostDelayedTask(TID_UI,
-                     new Task(
-                         [self = CefRefPtr<Source>(this), generation] {
-                           // A timer that WakeDeadlines replaced retires without ticking.
-                           if (generation == self->deadline_timer_generation_) self->Deadlines();
-                         },
-                         passive ? suitecut::AcceptedTaskWork::Kind::PassiveNetworkMonitor
-                                 : suitecut::AcceptedTaskWork::Kind::Work,
-                         LocatorHandlerMonitorOrigin()),
+  CefPostDelayedTask(TID_UI, new Task([self = CefRefPtr<Source>(this), generation] {
+                       // A timer that WakeDeadlines replaced retires without ticking.
+                       if (generation == self->deadline_timer_generation_) self->Deadlines();
+                     }),
                      passive ? kPassiveDeadlineIntervalMs : kDeadlineIntervalMs);
-}
-
-auto Source::BindingCommandsNeedTick() const -> bool {
-  for (const auto& [id, call] : binding_calls_)
-    if (!call.expired) return true;
-  return false;
 }
 
 auto Source::Deadlines() -> void {
@@ -346,8 +301,6 @@ auto Source::Deadlines() -> void {
   if (handle_disposals_) handle_disposals_->Tick(Now());
   if (snapshot_references_) snapshot_references_->Tick(Now());
   ScreenshotAssertionTick();
-  NativeHighlightTick();
-  NativeTraceTick();
   NativePristineTick();
   NativeDebuggerTick();
   NativeDropTick();
@@ -355,8 +308,6 @@ auto Source::Deadlines() -> void {
     StartInput("mouse");
     StartInput("keyboard");
   }
-  NativeDeveloperTick();
-  if (native_coverage_) native_coverage_->Tick(Now());
   if (page_errors_) page_errors_->Tick();
   if (element_states_) element_states_->Tick();
   if (selector_waits_) selector_waits_->Tick();
@@ -367,11 +318,6 @@ auto Source::Deadlines() -> void {
   CheckActionRequests();
   PumpInput();
   PumpFormUploads();
-  LocatorHandlerTick();
-  if (sockets_) sockets_->Tick(Now());
-  native_websocket_explicit_payloads_.Tick();
-  NativeWebSocketRoutePump();
-  PumpWebSocketPredicates();
   if (request_reads_) request_reads_->Tick(Now());
   if (private_response_) private_response_->Tick(Now());
   if (image_streams_) image_streams_->Tick(Now());
@@ -397,13 +343,6 @@ auto Source::Deadlines() -> void {
       Degraded("Native network command answered after its deadline");
     }
   WorkerTick();
-  if (native_virtual_time_) native_virtual_time_->Tick(Now());
-  if (bindings_) bindings_->Tick(Now());
-  // Native command deadlines cancel logical registration ownership. Keep
-  // physical installation callbacks until Chromium acknowledges them so a
-  // late document script identifier can still be removed after cancellation.
-  for (auto& [id, call] : binding_calls_)
-    if (Now() >= call.deadline) call.expired = true;
   if (dialogs_) dialogs_->Tick(Now());
   for (const int id : operations_.Expired(Now())) {
     if (screenshot_assertion_retirement_.Contains(id) || assertion_deadlines_.Contains(id))
@@ -427,11 +366,6 @@ auto Source::Deadlines() -> void {
       Complete(id, true, "", snapshot);
       continue;
     }
-    const auto url_wait = url_waits_.find(id);
-    if (url_wait != url_waits_.end()) {
-      Complete(id, false, url_wait->second.api + ": Timeout exceeded while waiting for URL");
-      continue;
-    }
     const auto nav = navigations_.find(id);
     if (nav != navigations_.end()) {
       const auto frame = frame_states_.find(nav->second.frame);
@@ -452,28 +386,18 @@ auto Source::Deadlines() -> void {
     } else
       Complete(id, false, "Native operation timed out");
   }
-  NativeVirtualTimePumpClose();
-  RendererRecoveryHandlerTick();
   deadlines_ticking_ = false;
   const bool non_network_deadlines_ready =
-      (operations_.Size() == 0 || LocatorHandlerLogicalReady()) &&
-      !LocatorHandlerNeedsSourceTick() && !RendererRecoveryHandlerPending() &&
-      (!handle_disposals_ || !handle_disposals_->Size()) &&
-      (!snapshot_references_ || !snapshot_references_->NeedsTick()) &&
-      !NativeHighlightNeedsTick() && !NativeVirtualTimeNeedsTick() && !NativeTraceNeedsTick() &&
-      !NativePristineNeedsTick() && !NativeDebuggerNeedsTick() && !NativeDropNeedsTick() &&
-      !NativeDeveloperNeedsTick() && (!native_coverage_ || !native_coverage_->NeedsTick()) &&
-      !WorkerNeedsTick() && pending_uploads_.empty() && network_calls_.empty() &&
-      (!dialogs_ || !dialogs_->Size()) && (!sockets_ || !sockets_->pending()) &&
-      native_routed_events_.empty() && !native_routed_waiter_ &&
-      !native_websocket_explicit_payloads_.Pending() &&
+      operations_.Size() == 0 && (!handle_disposals_ || !handle_disposals_->Size()) &&
+      (!snapshot_references_ || !snapshot_references_->NeedsTick()) && !NativePristineNeedsTick() &&
+      !NativeDebuggerNeedsTick() && !NativeDropNeedsTick() && !WorkerNeedsTick() &&
+      pending_uploads_.empty() && network_calls_.empty() && (!dialogs_ || !dialogs_->Size()) &&
       (!private_response_ || !private_response_->NeedsTick()) &&
-      (!image_streams_ || !image_streams_->NeedsTick()) && !BindingCommandsNeedTick() &&
+      (!image_streams_ || !image_streams_->NeedsTick()) &&
       (!page_errors_ || !page_errors_->NeedsTick()) &&
       (!element_states_ || !element_states_->NeedsTick()) &&
       (!selector_waits_ || !selector_waits_->NeedsTick()) &&
-      !screenshot_assertion_retirement_.Size() && !OwnerFrameDocumentsNeedTick() &&
-      (!bindings_ || !bindings_->NeedsTick());
+      !screenshot_assertion_retirement_.Size() && !OwnerFrameDocumentsNeedTick();
   if (!browser_ || (non_network_deadlines_ready && (!network_ || !network_->NeedsTick()))) {
     deadline_timer_active_ = false;
     deadline_timer_passive_ = false;

@@ -14,6 +14,7 @@ import console from 'node:console'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, resolve } from 'node:path'
+import { performance } from 'node:perf_hooks'
 import process from 'node:process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -21,7 +22,38 @@ import { parseArgs } from 'node:util'
 
 import * as z from 'zod'
 
-import { median, now, refs } from './adapters/common.mjs'
+const now = () => performance.now()
+
+/**
+ * The middle value, as each measurement is summarized.
+ * @param {number[]} values Samples.
+ * @returns {number} Their median.
+ */
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.floor(sorted.length / 2)] ?? Number.NaN
+}
+
+/**
+ * Lines of the form `- role "name" ... Ref=X`, as suitecut prints them.
+ * @param {string} snapshot The snapshot text.
+ * @returns {{ role: string, name: string, ref: string }[]} Every element with a ref.
+ */
+function refs(snapshot) {
+  const found = []
+  for (const match of snapshot.matchAll(
+    /^\s*- ([\w-]+)(?: "((?:[^"\\]|\\.)*)")?[^\n]*?\bref=([A-Za-z0-9]+)/gmu,
+  )) {
+    let name = match[2] ?? ''
+    try {
+      name = String(JSON.parse(`"${name}"`))
+    } catch {
+      // Keep the raw text when the name is not a JSON string.
+    }
+    found.push({ role: match[1] ?? '', name, ref: match[3] ?? '' })
+  }
+  return found
+}
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const { values } = parseArgs({

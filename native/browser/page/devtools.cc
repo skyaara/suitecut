@@ -97,7 +97,6 @@ auto ScanReply(std::string_view text, int& id, std::string& session, std::string
 auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* message, size_t size)
     -> bool {
   if (auto tab = AdoptedTab(browser)) return tab->OnDevToolsMessage(browser, message, size);
-  const auto native_inspector_callback = NativeInspectorCallback();
   DevToolsObserverScope observer(devtools_observer_depth_);
   if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS") && diagnostic_messages_++ < 2000)
     std::fprintf(stderr, "native received: %.*s\n", static_cast<int>(std::min(size, size_t(2048))),
@@ -134,14 +133,11 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
         const auto native_session = envelope->GetString("sessionId").ToString();
         raw_replies_.erase(native_id);
         const auto pending = devtools_.find(native_id);
-        const auto trace = native_trace_protocol_.find(native_id);
-        const bool trace_scalars =
-            trace != native_trace_protocol_.end() && trace->second.session == native_session;
         const auto tree = session_trees_.find(native_id);
         const bool frame_scalars =
             (bootstrap_tree_ && native_id == bootstrap_tree_ && native_session.empty()) ||
             (tree != session_trees_.end() && tree->second == native_session);
-        if ((frame_scalars || trace_scalars ||
+        if ((frame_scalars ||
              (pending != devtools_.end() && pending->second.session == native_session &&
               pending->second.lossless_scalars) ||
              (page_errors_ && page_errors_->Accepts(native_id, native_session))) &&
@@ -171,11 +167,6 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
           (envelope->GetString("method") == "Page.frameNavigated" ||
            envelope->GetString("method") == "Runtime.consoleAPICalled" ||
            envelope->GetString("method") == "Runtime.exceptionThrown" ||
-           (native_coverage_ &&
-            (envelope->GetString("method") == "Debugger.scriptParsed" ||
-             envelope->GetString("method") == "CSS.styleSheetAdded" ||
-             envelope->GetString("method") == "Profiler.navigationCoverageFinalized" ||
-             envelope->GetString("method") == "CSS.navigationCoverageFinalized")) ||
            (native_debugger_domains_ && (envelope->GetString("method") == "Debugger.scriptParsed" ||
                                          envelope->GetString("method") == "Debugger.paused")))) {
         std::string lossless, cause;
@@ -195,12 +186,7 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
           Error("Invalid native lossless event identity");
           return true;
         }
-        NativeDeveloperEvent(event->GetString("method").ToString(), params,
-                             event->GetString("sessionId").ToString());
         if (NativeDebuggerEvent(event->GetString("method").ToString(), params,
-                                event->GetString("sessionId").ToString()))
-          return true;
-        if (NativeCoverageEvent(event->GetString("method").ToString(), params,
                                 event->GetString("sessionId").ToString()))
           return true;
         const auto method = event->GetString("method").ToString();
@@ -227,12 +213,7 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
         expected = call->second.session;
       else if (const auto call = network_calls_.find(id); call != network_calls_.end())
         expected = call->second.session;
-      else if (const auto call = binding_calls_.find(id); call != binding_calls_.end())
-        expected = call->second.session;
       else if (const auto call = worker_calls_.find(id); call != worker_calls_.end())
-        expected = call->second.session;
-      else if (const auto call = native_trace_protocol_.find(id);
-               call != native_trace_protocol_.end())
         expected = call->second.session;
       if (!expected.empty() &&
           !SelectorWaitRejectedSession(id, success, json.data(), json.size(), session)) {
@@ -300,17 +281,7 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
       if (network_) network_->Event("Fetch.authRequired", params, session);
       return true;
     }
-    if (data->GetString("method") == "Network.suiteCutWebSocketRoutedV1") {
-      if (!NativeWebSocketPolicyEvent(params, session)) NativeWebSocketRouteEvent(params, session);
-      return true;
-    }
-    if (data->GetString("method").ToString().starts_with("Network.webSocket")) {
-      if (sockets_) sockets_->Event(data->GetString("method"), params, session, Now());
-      return true;
-    }
-    NativeDeveloperEvent(data->GetString("method").ToString(), params, session);
     if (NativeDebuggerEvent(data->GetString("method").ToString(), params, session)) return true;
-    if (NativeCoverageEvent(data->GetString("method").ToString(), params, session)) return true;
     // params belongs to this message; ToolEvent's handlers may keep what they
     // are given, so they get their own copy, made only for events they handle.
     const auto method = data->GetString("method").ToString();
@@ -322,8 +293,6 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
 
 auto Source::ToolResult(int id, bool success, const void* result, size_t size,
                         const std::string& session) -> void {
-  const suitecut::NativeWorkOriginFrame native_origin(NativeInspectorReplyOrigin(id, session));
-  NativeInspectorReply(id, session);
   NativeHARPrimaryReceipt(id, success, session);
   // This is the real native reply on the exact root Source channel, not a
   // guessed match to an interleaved process-wide diagnostic reply line.
@@ -342,19 +311,7 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
       page_errors_->Complete(
           id, success, size ? std::string(static_cast<const char*>(result), size) : "{}", session))
     return;
-  if (NativeTraceProtocolResult(id, success, result, size, session)) return;
   if (WorkerToolResult(id, success, result, size, session)) return;
-  const auto binding_call = binding_calls_.find(id);
-  if (binding_call != binding_calls_.end()) {
-    if (binding_call->second.session != session) {
-      Degraded("Native binding protocol session mismatch");
-      return;
-    }
-    auto callback = std::exchange(binding_call->second.callback, nullptr);
-    binding_calls_.erase(binding_call);
-    callback(success, size ? std::string(static_cast<const char*>(result), size) : "{}");
-    return;
-  }
   const auto network_call = network_calls_.find(id);
   if (network_call != network_calls_.end()) {
     if (network_call->second.session != session) {
@@ -389,8 +346,6 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
   const auto boot = session_trees_.find(id);
   if (boot != session_trees_.end()) {
     const auto expected = boot->second;
-    NativeFrameDebuggerTreeReceipt frame_tree_receipt{this, id, session,
-                                                      NativeFrameDebuggerAttachment(session)};
     session_trees_.erase(boot);
     if (expected != session || (!session.empty() && !sessions_.contains(session))) return;
     // A child target that goes away before answering costs only its frames.
@@ -403,14 +358,12 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
       if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS"))
         std::fprintf(stderr, "native event Page.frameTree session=%s: %s\n", session.c_str(),
                      Json(tree).c_str());
-      ImportFrameTree(tree, session, id);
+      ImportFrameTree(tree, session);
       LogFrameOwners();
     }
     return;
   }
   if (id == bootstrap_tree_) {
-    NativeFrameDebuggerTreeReceipt frame_tree_receipt{this, id, session,
-                                                      NativeFrameDebuggerAttachment(session)};
     bootstrap_tree_ = 0;
     if (!success) {
       Error("Native frame bootstrap failed");
@@ -426,7 +379,7 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
     }
     if (std::getenv("SUITECUT_NATIVE_PROTOCOL_DIAGNOSTICS"))
       std::fprintf(stderr, "native event Page.frameTree session=: %s\n", Json(tree).c_str());
-    ImportFrameTree(tree, "", id);
+    ImportFrameTree(tree, "");
     LogFrameOwners();
     SettingsCommit();
     MaybeReady();
@@ -495,51 +448,6 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
   if (!operations_.Contains(owner)) return;
   const auto bytes = static_cast<const uint8_t*>(result);
   const auto json = size ? std::string(reinterpret_cast<const char*>(bytes), size) : "{}";
-  if (image_streams_)
-    if (const auto body = body_waiters_.find(owner);
-        body != body_waiters_.end() && body->second.dispatched) {
-      const auto document = documents_.find(body->second.key);
-      if (document != documents_.end()) {
-        const auto recovered = image_streams_->Resolve(document->second.session,
-                                                       document->second.request, success, json);
-        if (recovered.first && (!success || recovered.second != json)) {
-          callback(true, recovered.second);
-          return;
-        }
-      }
-    }
-  if (private_response_ && NativePrivateBodyFallback(success, json))
-    if (const auto body = body_waiters_.find(owner);
-        body != body_waiters_.end() && body->second.dispatched) {
-      const auto document = documents_.find(body->second.key);
-      const auto operation = operations_.Get(owner);
-      if (operation && document != documents_.end() && document->second.session.empty()) {
-        const auto generation = operation->generation;
-        const auto deadline = operation->deadline_ms ? operation->deadline_ms : Now() + 30000;
-        if (private_response_->Read(
-                document->second.request, deadline,
-                [this, owner, generation, callback, success, json](bool ok,
-                                                                   const std::string& actual) {
-                  if (!operations_.IsCurrent(owner, generation)) return;
-                  if (closing_page_ || !browser_) {
-                    Complete(owner, false,
-                             closed_reason_.empty() ? "Native page is closed" : closed_reason_);
-                    return;
-                  }
-                  if (operations_.IsExpired(owner, generation, Now())) {
-                    Complete(owner, false, "Native response body original deadline exceeded");
-                    return;
-                  }
-                  if (ok)
-                    callback(true, actual);
-                  else if (success)
-                    callback(true, json);
-                  else
-                    Complete(owner, false, NativePrimaryBodyError(owner, json));
-                }))
-          return;
-      }
-    }
   if (!success) {
     auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
     auto response = parsed ? parsed->GetDictionary() : nullptr;
@@ -551,17 +459,6 @@ auto Source::ToolResult(int id, bool success, const void* result, size_t size,
          (message.find("destroyed") != std::string::npos ||
           message.find("find") != std::string::npos)))
       message += " (execution context unavailable after navigation or closure)";
-    // A failed body lookup can outlive its document resource. Use
-    // the original request's loader, rather than the current URL, to explain
-    // the failure while preserving Chromium's original error text.
-    const auto body_read = body_waiters_.find(owner);
-    if (body_read != body_waiters_.end() && body_read->second.dispatched &&
-        !body_read->second.loader.empty()) {
-      const auto frame = frame_states_.find(body_read->second.frame);
-      if (frame != frame_states_.end() && !frame->second.loader.empty() &&
-          frame->second.loader != body_read->second.loader)
-        message += " (response frame has navigated away)";
-    }
     if (count_queries_.contains(owner) &&
         (message.find("Cannot find context") != std::string::npos ||
          message.find("Execution context was destroyed") != std::string::npos ||
@@ -681,8 +578,6 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
       method.starts_with("Accessibility.") || method == "Page.captureScreenshot") {
     raw_replies_[id] = session;
   }
-  const bool initial_tree = native_frame_debugger_trees_.Contains(id);
-  const auto tree_attachment = native_frame_debugger_trees_.ExpectedAttachment(id, session);
   auto message = CefDictionaryValue::Create();
   message->SetInt("id", id);
   message->SetString("method", method);
@@ -691,12 +586,9 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
   const auto json = Json(message);
   const bool final_release = method == "Input.dispatchMouseEvent" && params &&
                              params->GetString("type") == "mouseReleased";
-  NativeInspectorReserve(id, session, method);
   if (devtools_observer_depth_) {
-    const bool queued =
-        QueueDeferredDevTools(id, json, final_release, session, initial_tree, tree_attachment);
+    const bool queued = QueueDeferredDevTools(id, json, final_release, session);
     if (!queued) {
-      NativeInspectorNeverDispatched(id);
       raw_replies_.erase(id);
     }
     return queued;
@@ -720,20 +612,12 @@ auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
                  page_id_, browser_->GetIdentifier(), id);
   }
   if (final_release) MarkFinalReleaseSubmitted(id);
-  if (!NativeFrameDebuggerBeforeSend(id, session, initial_tree, tree_attachment)) {
-    NativeInspectorNeverDispatched(id);
-    raw_replies_.erase(id);
-    return false;
-  }
   const auto actual_browser = browser_;
   if (!actual_browser) {
-    NativeInspectorNeverDispatched(id);
     raw_replies_.erase(id);
     return false;
   }
-  const bool sent = NativeInspectorCall(id, session, [actual_browser, &json] {
-    return actual_browser->GetHost()->SendDevToolsMessage(json.data(), json.size());
-  });
+  const bool sent = actual_browser->GetHost()->SendDevToolsMessage(json.data(), json.size());
   // A command that was never sent gets no reply to retire its entry.
   if (!sent) raw_replies_.erase(id);
   return sent;
@@ -772,7 +656,6 @@ auto Source::EnableSession(const std::string& session) -> void {
   else
     SendDevTools("Network.enable", network, session);
   if (network_ && session.empty()) network_->SessionAttached(session);
-  if (bindings_ && session.empty()) bindings_->SessionAttached(session);
   SendDevTools("Runtime.enable", nullptr, session);
   SendDevTools("Log.enable", nullptr, session);
   if (session.empty() && !page_hidden_) SetFocusEmulation(true);
@@ -795,12 +678,6 @@ auto Source::AutoAttach(const std::string& session) -> void {
 auto Source::DevTools(int owner, const std::string& method, Dict params, DevToolsCallback callback,
                       std::optional<std::string> target_session, bool retained_control,
                       bool lossless_scalars) -> void {
-  const auto handler_owner = operations_.Get(owner);
-  auto handler_native_origin = engine_.LocatorHandlerCommandOrigin(
-      owner, page_id_, handler_owner ? handler_owner->generation : 0);
-  if (const auto input = input_work_.find(owner); input != input_work_.end())
-    handler_native_origin = input->second->native_origin;
-  const suitecut::NativeWorkOriginFrame handler_origin(handler_native_origin);
   if (!browser_ || !operations_.Contains(owner)) return;
   if (ScreenshotAssertionRoute(owner, method, params,
                                SuiteCutArtifactController::ResponseStage::Unknown, callback,
@@ -856,7 +733,7 @@ auto Source::DevTools(int owner, const std::string& method, Dict params, DevTool
     // This family transfers the duplicate generic eval tracker before the
     // call is submitted, so cancellation cannot bypass the held
     // selector lease with a fire-and-forget release of the same group.
-    if ((locator_suggestion_work_.contains(owner) || element_bounds_operations_.contains(owner) ||
+    if ((element_bounds_operations_.contains(owner) ||
          locator_predicate_operations_.contains(owner) || aria_json_operations_.contains(owner) ||
          assertion_deadlines_.Contains(owner)) &&
         !ReferenceTemporaryGroups(owner)) {

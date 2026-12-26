@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "protocol/values.h"
-#include "work/accepted_packet_receipt.h"
-#include "work/accepted_publication_audit.h"
 #include "work/command_credits.h"
 #include <atomic>
 #include <condition_variable>
@@ -19,8 +17,6 @@ struct Packet {
   std::vector<uint8_t> data;
   bool reply_credit = false;
   bool event = false;
-  suitecut::AcceptedPacketReceipt native_work;
-  uint64_t native_watermark = 0;
 };
 
 // Never block a CEF callback on the client or an encoder. Pending frames are replaced
@@ -31,20 +27,6 @@ class Writer {
   explicit Writer(int output);
   ~Writer();
   void Stop();
-  void WorkChanged() noexcept;
-  suitecut::AcceptedPublicationAudit& PublicationAudit() noexcept;
-  // Source must authenticate one Engine barrier before invoking this.
-  // This only queues a cutoff packet on original stdout; it grants no idle.
-  bool QueueWorkWatermark(std::shared_ptr<suitecut::AcceptedReaderWork> reader,
-                          suitecut::NativeStreamCut reader_cut, uint64_t barrier);
-  std::optional<std::pair<suitecut::NativeStreamCut, suitecut::NativeStreamCut>>
-  WorkWatermarkIdentity(uint64_t barrier);
-  bool WorkWatermarkWritten(uint64_t barrier, suitecut::NativeStreamCut reader,
-                            suitecut::NativeStreamCut writer);
-  // Call only after the Engine receives the matching authenticated SDK receipt
-  // for this original stdout packet; this is not a generic close/idle ACK.
-  bool RetireWorkWatermark(uint64_t barrier, suitecut::NativeStreamCut reader,
-                           suitecut::NativeStreamCut writer);
   bool ReserveReply(const std::atomic<bool>& canceled);
   void ReleaseReply();
   void WakeReaders();
@@ -57,24 +39,8 @@ class Writer {
   void Error(const char* message);
 
  private:
-  struct WorkWatermark {
-    uint64_t barrier;
-    std::shared_ptr<suitecut::AcceptedReaderWork> reader;
-    suitecut::NativeStreamCut reader_cut, writer_cut;
-    std::string header;
-    bool queued, written;
-  };
-  Packet TrackedPacket(std::string header, std::vector<uint8_t> data, bool reply_credit, bool event,
-                       suitecut::AcceptedWriterWork::Kind kind);
-  bool WorkWatermarkReady() const;
-  void EnqueueReadyWorkWatermarks();
   void Run();
   std::mutex mutex_;
-  suitecut::AcceptedPublicationAudit publication_audit_;
-  std::shared_ptr<suitecut::AcceptedWriterWork> publication_ =
-      std::make_shared<suitecut::AcceptedWriterWork>();
-  std::vector<std::optional<WorkWatermark>> watermarks_;
-  std::exception_ptr watermark_failure_;
   int output_;
   std::condition_variable cv_;
   std::deque<Packet> control_, audio_;

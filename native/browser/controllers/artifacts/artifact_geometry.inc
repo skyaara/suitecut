@@ -67,7 +67,6 @@ void ArtifactResolveElement(std::shared_ptr<ArtifactGeometryWork> work) {
   ResolveFramePath(id, work->generation, target, 0, FrameId(target), [this, work](Dict resolved) {
     if (!operations_.IsCurrent(work->owner, work->generation)) return;
     work->frame = FrameId(resolved);
-    const bool utility = !QueryNeedsMainWorld(resolved);
     WithFrame(
         work->owner, work->frame,
         [this, work, resolved](int context) {
@@ -101,7 +100,7 @@ void ArtifactResolveElement(std::shared_ptr<ArtifactGeometryWork> work) {
             work->node = node->GetString("objectId");
             ArtifactUtilityNode(work);
           };
-          if (QueryUsesMultipleWorlds(resolved))
+          if (QueryHasSnapshotReferences(resolved))
             QueryInspect(id, resolved,
                          "if(!nodes.length)return null;if(nodes.length>1)throw new Error('Strict "
                          "screenshot locator matched multiple elements');return nodes[0];",
@@ -110,7 +109,7 @@ void ArtifactResolveElement(std::shared_ptr<ArtifactGeometryWork> work) {
             DevTools(id, "Runtime.evaluate", params, std::move(callback), std::nullopt, false,
                      true);
         },
-        utility);
+        true);
   });
 }
 void ArtifactRetryElement(std::shared_ptr<ArtifactGeometryWork> work) {

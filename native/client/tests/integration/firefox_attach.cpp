@@ -12,7 +12,6 @@
 #include <set>
 #include <stdexcept>
 #include <thread>
-#ifndef _WIN32
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
@@ -22,7 +21,6 @@
 #endif
 #include <unistd.h>
 extern char** environ;
-#endif
 namespace {
 using suitecut::Json;
 using namespace std::chrono_literals;
@@ -66,7 +64,6 @@ std::set<std::string> context_ids(suitecut::detail::CdpConnection& wire) {
     ids.insert(item.at("userContext").as_string());
   return ids;
 }
-#ifndef _WIN32
 struct CallerFirefox {
   pid_t pid = -1, group = -1;
   std::filesystem::path profile, log;
@@ -199,7 +196,6 @@ struct CallerFirefox {
   }
   ~CallerFirefox() { retire(); }
 };
-#endif
 }  // namespace
 int main(int argc, char** argv) {
   if (argc != 3) {
@@ -214,9 +210,6 @@ int main(int argc, char** argv) {
               {"passed", false},
               {"checks", Json::array{}}};
   try {
-#ifdef _WIN32
-    throw std::runtime_error("Firefox ownership fixture currently requires POSIX");
-#else
 #ifdef __linux__
     if (prctl(PR_SET_CHILD_SUBREAPER, 1) < 0)
       throw std::runtime_error("Cannot enable proof-local subreaper");
@@ -385,7 +378,6 @@ int main(int argc, char** argv) {
     check(sc_client_close(client, &error) == SC_OK,
           "C ABI owned Firefox closes and retires its process/profile", report);
     owned_client.reset();
-#endif
     report["passed"] = true;
   } catch (const std::exception& error) {
     report["error"] = error.what();

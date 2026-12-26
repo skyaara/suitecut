@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #include "credentials/credential_controls.h"
-#include "locators/locator_handler_async_work.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -10,7 +9,6 @@
 #include "include/cef_parser.h"
 namespace suitecut {
 struct CredentialControls::Work {
-  NativeLocatorHandlerAsyncWork handler_receipt;
   int owner = 0, context = 0, observed_page = 0;
   std::string action, error;
   Dict params, result;
@@ -197,7 +195,6 @@ void CredentialControls::Pump(int context) {
   Start(found->second.queue.front());
 }
 void CredentialControls::Start(std::shared_ptr<Work> item) {
-  const NativeWorkOriginFrame handler_origin(item->handler_receipt.Origin());
   const auto found = profiles_.find(item->context);
   if (found == profiles_.end()) return;
   auto& profile = found->second;
@@ -310,7 +307,6 @@ void CredentialControls::Start(std::shared_ptr<Work> item) {
   Dispatch(item, false);
 }
 void CredentialControls::Dispatch(std::shared_ptr<Work> item, bool rollback) {
-  const NativeWorkOriginFrame handler_origin(item->handler_receipt.Origin());
   const auto found = profiles_.find(item->context);
   if (found == profiles_.end() || !work_.contains(item->owner)) return;
   auto& profile = found->second;
@@ -366,7 +362,6 @@ void CredentialControls::Dispatch(std::shared_ptr<Work> item, bool rollback) {
 }
 void CredentialControls::Settled(std::shared_ptr<Work> item, int page, bool ok,
                                  const std::string& error) {
-  const NativeWorkOriginFrame handler_origin(item->handler_receipt.Origin());
   if (!work_.contains(item->owner) || !item->pending.erase(page)) return;
   const auto current_pages = hooks_.pages(item->context);
   if (!ok && std::find(current_pages.begin(), current_pages.end(), page) != current_pages.end()) {
@@ -392,7 +387,6 @@ void CredentialControls::Settled(std::shared_ptr<Work> item, int page, bool ok,
 }
 void CredentialControls::Finish(std::shared_ptr<Work> item, bool ok, Dict result,
                                 const std::string& error) {
-  const NativeWorkOriginFrame handler_origin(item->handler_receipt.Origin());
   const auto active = work_.find(item->owner);
   if (active == work_.end()) return;
   retained_bytes_ -= item->bytes;

@@ -10,22 +10,18 @@ namespace suitecut {
 namespace {
 constexpr std::string_view kTypes[] = {"ready",          "response",
                                        "error",          "frame",
-                                       "audio",          "actionstage",
-                                       "binding",        "console",
+                                       "audio",          "console",
                                        "context",        "contextconsole",
                                        "contextnetwork", "contextnetworkbody",
                                        "contextroute",   "contextroutemutation",
-                                       "contextworker",  "contextworkerpredicate",
-                                       "dialog",         "download",
-                                       "event",          "eventpredicate",
+                                       "contextworker",  "dialog",
+                                       "download",       "event",
                                        "filechooser",    "host",
-                                       "httplookup",     "navigation",
-                                       "network",        "networkbody",
-                                       "pagecrash",      "pageerror",
-                                       "pagerecovered",  "recording",
-                                       "streaming",      "urlpredicate",
-                                       "websocket",      "websocketroute",
-                                       "worker",         "workwatermark"};
+                                       "navigation",     "network",
+                                       "networkbody",    "pagecrash",
+                                       "pageerror",      "pagerecovered",
+                                       "recording",      "streaming",
+                                       "worker"};
 }  // namespace
 PacketDecoder::PacketDecoder(std::size_t max_header_bytes, std::size_t max_payload_bytes)
     : max_header_(max_header_bytes), max_payload_(max_payload_bytes) {
@@ -52,8 +48,7 @@ void PacketDecoder::read_header() {
        value.at("id").as_int() > std::numeric_limits<int>::max() || !value.at("ok").is_bool()))
     throw std::runtime_error("Invalid native response identity");
   if ((type == "ready" || type == "error" || type == "pagecrash" || type == "pagerecovered" ||
-       type == "navigation" || type == "event" || type == "actionstage" || type == "urlpredicate" ||
-       type == "workwatermark") &&
+       type == "navigation" || type == "event") &&
       length != 0)
     throw std::runtime_error("Unexpected native control payload");
   if (type == "frame") {

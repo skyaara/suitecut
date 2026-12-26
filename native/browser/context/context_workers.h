@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "context/context_har_routes.h"
-#include "work/accepted_inspector_work.h"
 #include "context/context_routes.h"
-#include "network/websocket_routes.h"
 #include "context/context_worker_cursor.h"
 #include "context/context_worker_close_waits.h"
 #include <functional>
@@ -38,13 +36,6 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
     std::function<void()> receipt;
   };
   struct Hooks {
-    std::function<bool(int)> websocket_required;
-    std::function<void(int, const std::string&)> websocket_failure;
-    std::function<bool(int, const std::string&, suitecut::NativeWebSocketRoutes::Send,
-                       suitecut::NativeWebSocketRoutes::Fatal, NetworkResult)>
-        attach_websocket;
-    std::function<void(const std::string&)> detach_websocket;
-    std::function<bool(const std::string&, Dict)> websocket_event;
     std::function<bool(int, const std::string&, suitecut::NativeContextRoutes::Apply,
                        NetworkResult)>
         attach_routes;
@@ -78,21 +69,13 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
     std::function<CefRefPtr<CefRequestContext>(int)> context;
     std::function<void(int, Dict)> event;
     std::function<void(int, Dict)> console;
-    std::function<void(int, Dict)> predicate;
     std::function<void(int, const std::string&)> error;
     std::function<void(int)> idle;
     std::function<double()> now;
-    std::shared_ptr<suitecut::AcceptedInspectorWork> inspector_work;
-    // Native broker ownership, never a page or an SDK-provided context.
-    std::function<void(int, int, CefRefPtr<CefRequestContext>, Dict, Dict, double,
-                       std::shared_ptr<void>, std::function<bool(bool, Dict, const std::string&)>)>
-        route_fetch;
-    std::function<void(int)> cancel_route_fetch;
   };
   explicit SuiteCutContextWorkers(Hooks hooks);
   ~SuiteCutContextWorkers();
   void Ensure(int context);
-  void WebSocketPolicyReady(int context, NetworkResult ready);
   void Handle(int owner, int context, Dict params, double deadline, Reply reply);
   void CookieControl(int owner, int context, suitecut::CookieMethod method, Dict params,
                      double deadline, Reply reply);
@@ -106,7 +89,6 @@ class SuiteCutContextWorkers : public std::enable_shared_from_this<SuiteCutConte
   void ContextGone(int context);
   void Clear();
   bool ContextClosed(int context) const;
-  bool AcceptedWorkReady() const;
   size_t BrowserCount() const;
   void Diagnostics(Dict output) const;
 

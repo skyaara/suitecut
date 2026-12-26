@@ -23,7 +23,6 @@
 #include <stdexcept>
 #include <thread>
 
-#ifndef _WIN32
 #include <dirent.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -34,7 +33,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 extern char** environ;
-#endif
 
 namespace suitecut {
 namespace {
@@ -70,7 +68,6 @@ void validate(const LaunchOptions& options) {
       throw failure("Engine arguments cannot override managed SuiteCut switches");
 }
 
-#ifndef _WIN32
 void close_fd(int& fd) noexcept {
   if (fd >= 0) {
     ::close(fd);
@@ -137,7 +134,6 @@ std::optional<ProcessIdentity> process_identity(pid_t pid) {
   return std::nullopt;
 #endif
 }
-#endif
 }  // namespace
 
 struct Transport::Impl {
@@ -191,19 +187,15 @@ struct Transport::Impl {
   bool owned_profile = false;
   Clock::time_point close_started{};
   std::thread io;
-#ifndef _WIN32
   pid_t pid = -1;
   std::optional<ProcessIdentity> identity;
   int input = -1, output = -1, error_output = -1, wake_read = -1, wake_write = -1;
   bool child_exited = false, sent_term = false, sent_kill = false;
   Clock::time_point exited_at{};
-#endif
 
   explicit Impl(LaunchOptions value) : options(std::move(value)) {}
   ~Impl() {
-#ifndef _WIN32
     for (int* fd : {&input, &output, &error_output, &wake_read, &wake_write}) close_fd(*fd);
-#endif
     if (owned_profile) {
       std::error_code ignored;
       std::filesystem::remove_all(profile, ignored);
@@ -216,12 +208,10 @@ struct Transport::Impl {
     return ++next_id;
   }
   void wake() noexcept {
-#ifndef _WIN32
     const char value = 1;
     if (wake_write >= 0)
       while (::write(wake_write, &value, 1) < 0 && errno == EINTR) {
       }
-#endif
   }
   void begin_close_locked() {
     if (closing) return;
@@ -534,7 +524,6 @@ struct Transport::Impl {
     }
   }
 
-#ifndef _WIN32
   void spawn_child() {
     if (access(options.executable.c_str(), X_OK) != 0)
       throw failure("Engine executable is not executable: " + options.executable);
@@ -883,7 +872,6 @@ struct Transport::Impl {
       changed.notify_all();
     }
   }
-#endif
 };
 
 Transport::Transport(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -900,9 +888,6 @@ std::shared_ptr<Transport> Transport::launch(const LaunchOptions& options) {
     return std::shared_ptr<Transport>(new Transport(std::move(impl)));
   }
   if (options.backend != BrowserBackend::cef) throw failure("Unknown native browser backend");
-#ifdef _WIN32
-  throw failure("Native process transport currently requires POSIX");
-#else
   auto transport = std::shared_ptr<Transport>(new Transport(std::make_unique<Impl>(options)));
   transport->impl_->spawn_child();
   try {
@@ -933,7 +918,6 @@ std::shared_ptr<Transport> Transport::launch(const LaunchOptions& options) {
     throw;
   }
   return transport;
-#endif
 }
 Transport::~Transport() {
   try {
@@ -1090,8 +1074,8 @@ void Transport::close() {
   }
   // No user callbacks run on io; no application-owned action can invoke close
   // on that thread. Physical process retirement precedes profile removal.
-  if (state.io.joinable()) state.io.join();
-#ifndef _WIN32
+  if (state.io.joinable())
+    state.io.join();
   else if (state.pid > 0 && !state.child_exited) {
     // Thread creation can fail after a successful posix_spawn. This launch
     // failure path still owns and reaps the child before removing data.
@@ -1100,14 +1084,11 @@ void Transport::close() {
     }
     state.child_exited = true;
   }
-#endif
   {
     std::lock_guard lock(state.mutex);
-#ifndef _WIN32
     for (int* fd :
          {&state.input, &state.output, &state.error_output, &state.wake_read, &state.wake_write})
       close_fd(*fd);
-#endif
     state.page_ready.clear();
   }
   if (state.owned_profile) {

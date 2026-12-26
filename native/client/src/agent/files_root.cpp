@@ -5,11 +5,9 @@
 #include <cerrno>
 #include <cstring>
 #include <filesystem>
-#ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#endif
 
 namespace suitecut {
 namespace {
@@ -25,10 +23,6 @@ bool under(const fs::path& path, const fs::path& root) {
 }  // namespace
 
 FilesRoot::FilesRoot(const std::string& directory) {
-#ifdef _WIN32
-  (void)directory;
-  throw std::runtime_error("An agent files root currently requires POSIX");
-#else
   if (directory.empty() || directory.find('\0') != std::string::npos ||
       !fs::path(directory).is_absolute())
     throw std::invalid_argument("The files root is an absolute directory");
@@ -41,15 +35,9 @@ FilesRoot::FilesRoot(const std::string& directory) {
   root_ = fs::canonical(directory).string();
   if (root_ == "/")
     throw std::invalid_argument("The files root cannot be / : it would hold nothing");
-#endif
 }
 
 std::string FilesRoot::check(const std::string& supplied, FileUse use) const {
-#ifdef _WIN32
-  (void)supplied;
-  (void)use;
-  refuse("An agent files root currently requires POSIX");
-#else
   if (supplied.empty() || supplied.find('\0') != std::string::npos)
     refuse("A file path is a nonempty string without NUL");
   const fs::path given(supplied), root(root_);
@@ -94,7 +82,6 @@ std::string FilesRoot::check(const std::string& supplied, FileUse use) const {
   if (use == FileUse::directory && ::mkdir(target.c_str(), 0700) != 0 && errno != EEXIST)
     refuse("Cannot make the directory " + supplied + ": " + std::strerror(errno));
   return target;
-#endif
 }
 
 Json FilesRoot::check_command(const std::string& family, const Json& fields) const {

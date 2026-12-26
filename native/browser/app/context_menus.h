@@ -6,7 +6,6 @@
 #include <utility>
 #include <vector>
 
-#include "work/accepted_task_work.h"
 #include "include/cef_browser.h"
 #include "include/cef_task.h"
 
@@ -15,13 +14,9 @@ namespace suitecut::browser {
 class ContextMenuTask : public CefTask {
  public:
   explicit ContextMenuTask(std::function<void()> fn) : fn_(std::move(fn)) {}
-  void Execute() override {
-    const suitecut::AcceptedTaskFrame native_frame(native_work_);
-    fn_();
-  }
+  void Execute() override { fn_(); }
 
  private:
-  suitecut::AcceptedTaskReceipt native_work_;  // Captures below destroy first.
   std::function<void()> fn_;
   IMPLEMENT_REFCOUNTING(ContextMenuTask);
 };

@@ -11,8 +11,7 @@ function(suitecut_browser_module name)
   target_include_directories(suitecut-browser-${name} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}" "${CEF_ROOT}" "${LIBYUV_ROOT}/include")
   target_link_libraries(suitecut-browser-${name} PRIVATE
-    suitecut-api-cookie-policy suitecut-http-content-codec Threads::Threads
-    OpenSSL::SSL OpenSSL::Crypto yuv)
+    Threads::Threads OpenSSL::Crypto yuv)
   foreach(source IN LISTS ARGN)
     set_property(GLOBAL APPEND PROPERTY suitecut_browser_module_sources "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
   endforeach()
@@ -26,15 +25,14 @@ function(suitecut_browser_module name)
 endfunction()
 
 suitecut_browser_module(protocol protocol/values.cc protocol/writer.cc)
-suitecut_browser_module(runtime runtime/tasks.cc runtime/accessors.cc runtime/engine.cc
-  runtime/lifecycle.cc runtime/commands.cc runtime/accepted_work.cc)
+suitecut_browser_module(runtime runtime/accessors.cc runtime/engine.cc
+  runtime/lifecycle.cc runtime/commands.cc)
 suitecut_browser_module(page page/lifecycle.cc page/bootstrap.cc page/capture.cc
   page/navigation.cc page/devtools.cc page/events.cc page/frames.cc page/handles.cc
   page/input.cc page/operations.cc page/dom.cc page/network.cc page/commands.cc
   page/host_events.cc page/host_menus.cc page/person_prompts.cc page/visibility.cc
   page/layer_view.cc)
-suitecut_browser_module(process process/app.cc process/main.cc process/standalone.cc
-  process/prototype_tabs.cc)
+suitecut_browser_module(process process/app.cc process/main.cc process/standalone.cc)
 
 # Keep expensive private header parsing bounded without making correctness
 # depend on a PCH. Protocol builds independently with its own direct includes.

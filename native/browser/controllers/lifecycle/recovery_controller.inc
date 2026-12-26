@@ -3,54 +3,6 @@
 uint64_t renderer_views_ = 0, failed_renderer_views_ = 0, recovery_after_renderer_ = 0,
          recovery_after_navigation_ = 0;
 bool recovery_requested_ = false;
-// Reload has no direct CEF acknowledgment. Each joining handler retains an
-// receipt until the new renderer/document/Runtime barrier below, or
-// page destruction. Logical navigation cancellation cannot retire it.
-std::map<uint64_t, std::shared_ptr<suitecut::NativeLocatorHandlerAsyncWork>>
-    recovery_handler_receipts_;
-double recovery_handler_cleanup_deadline_ = 0;
-bool recovery_handler_retiring_ = false;
-bool RendererRecoveryHandlerPending() const { return !recovery_handler_receipts_.empty(); }
-void RendererRecoveryHandlerClosed() {
-  const bool pending = RendererRecoveryHandlerPending();
-  recovery_handler_receipts_.clear();
-  recovery_handler_cleanup_deadline_ = 0;
-  recovery_handler_retiring_ = false;
-  if (pending) engine_.WakeLocatorHandlers();
-}
-void RendererRecoveryHandlerFailed(const std::string& error) {
-  if (!RendererRecoveryHandlerPending() || recovery_handler_retiring_) return;
-  recovery_handler_retiring_ = true;
-  if (closed_reason_.empty()) closed_reason_ = error;
-  if (browser_) suitecut::browser::CloseBrowser(browser_, true);
-}
-void RendererRecoveryHandlerTick() {
-  if (!RendererRecoveryHandlerPending() || recovery_handler_retiring_) return;
-  std::vector<uint64_t> observing;
-  for (const auto& [id, nav] : navigations_)
-    if (nav.recovery)
-      if (const auto operation = operations_.Get(id)) {
-        const auto invocation =
-            engine_.LocatorHandlerCommandOrigin(id, page_id_, operation->generation)
-                .locator_handler_invocation;
-        if (invocation) observing.push_back(invocation);
-      }
-  bool abandoned = false;
-  for (const auto& [invocation, receipt] : recovery_handler_receipts_) {
-    (void)receipt;
-    if (std::find(observing.begin(), observing.end(), invocation) == observing.end()) {
-      abandoned = true;
-      break;
-    }
-  }
-  if (abandoned && !recovery_handler_cleanup_deadline_)
-    recovery_handler_cleanup_deadline_ = Now() + 30000;
-  // New observers cannot renew the physical cleanup bound of an abandoned
-  // native reload. Only the observed recovery barrier or OnBeforeClose ends it.
-  if (recovery_handler_cleanup_deadline_ && Now() >= recovery_handler_cleanup_deadline_)
-    RendererRecoveryHandlerFailed(
-        "Native handler renderer recovery exceeded physical retirement grace");
-}
 std::set<int> failed_epoch_handles_, failed_epoch_pending_handles_, failed_epoch_evaluation_groups_;
 void RememberFailedEpoch() {
   failed_epoch_handles_.clear();
@@ -86,7 +38,7 @@ void RendererRecoveryDiagnostics(Dict response) {
 }
 void CheckRendererRecovery() {
   if (!recovery_requested_ || !renderer_failed_ || !browser_ || closing_page_ ||
-      recovery_handler_retiring_ || renderer_views_ <= recovery_after_renderer_)
+      renderer_views_ <= recovery_after_renderer_)
     return;
   const auto frame = frame_states_.find(main_frame_id_);
   if (frame == frame_states_.end() || frame->second.navigation <= recovery_after_navigation_ ||
@@ -103,17 +55,12 @@ void CheckRendererRecovery() {
   header->SetDouble("rendererGeneration", static_cast<double>(renderer_views_));
   header->SetDictionary("mainFrame", FrameJson(frame->second));
   SendPacket(header);
-  RendererRecoveryHandlerClosed();
 }
 void BeginRendererRecovery(int id, Dict message, int timeout) {
   const auto operation = operations_.Get(id);
   if (!operation) return;
   if (operations_.IsExpired(id, operation->generation, Now())) {
     Complete(id, false, "Native renderer recovery original action deadline exceeded");
-    return;
-  }
-  if (recovery_handler_retiring_) {
-    Complete(id, false, "Native renderer recovery is awaiting actual page closure");
     return;
   }
   // The default page recovers like any other: its crash no longer ends the browser.
@@ -174,10 +121,6 @@ void BeginRendererRecovery(int id, Dict message, int timeout) {
   // with nowhere to go leaves a live page where it is.
   const bool back = history == "back" && browser_->CanGoBack();
   const bool forward = history == "forward" && browser_->CanGoForward();
-  const auto invocation = suitecut::CurrentNativeWorkOrigin().locator_handler_invocation;
-  if (invocation && !recovery_handler_receipts_.contains(invocation)) {
-    recovery_handler_receipts_.emplace(invocation, suitecut::RetainNativeLocatorHandlerAsync());
-  }
   const bool dispatch = !recovery_requested_;
   if (dispatch) {
     recovery_after_renderer_ = failed_renderer_views_;

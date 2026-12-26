@@ -5,8 +5,8 @@ bool sdk_har_owned_ = false, sdk_har_sealed_ = false;
 std::string sdk_har_content_ = "embed";
 
 bool SDKBrowserFields(int id, Dict message, std::set<std::string> allowed) {
-  allowed.insert({"version", "id", "command", "pageId", "timeoutMs", "action", "api", "frame",
-                  "framePath", "locatorHandlerOrigin"});
+  allowed.insert(
+      {"version", "id", "command", "pageId", "timeoutMs", "action", "api", "frame", "framePath"});
   CefDictionaryValue::KeyList names;
   message->GetKeys(names);
   for (const auto& name : names)
@@ -57,12 +57,10 @@ void SDKBrowserHARWait(int id, uint64_t generation) {
   }
   const int context = engine_.contexts()->ContextId(page_id_);
   if (!engine_.network_archive().Ready(context)) {
-    CefPostDelayedTask(
-        TID_UI,
-        new Task([self = CefRefPtr<Source>(this), id,
-                  generation] { self->SDKBrowserHARWait(id, generation); },
-                 suitecut::AcceptedTaskWork::Kind::Work, LocatorHandlerMonitorOrigin()),
-        10);
+    CefPostDelayedTask(TID_UI, new Task([self = CefRefPtr<Source>(this), id, generation] {
+                         self->SDKBrowserHARWait(id, generation);
+                       }),
+                       10);
     return;
   }
   auto result = engine_.network_archive().Export(context);
@@ -284,9 +282,9 @@ bool SDKBrowserControl(int id, uint64_t generation, Dict message, const std::str
   const bool geolocation = action == "geolocation" || action == "clearGeolocation";
   std::optional<suitecut::NativeGeolocationFallbackCoordinates> coordinates;
   if (action == "geolocation")
-    coordinates = suitecut::NativeGeolocationFallbackCoordinates{
-        params->GetDouble("latitude"), params->GetDouble("longitude"),
-        params->GetDouble("accuracy")};
+    coordinates = suitecut::NativeGeolocationFallbackCoordinates{params->GetDouble("latitude"),
+                                                                 params->GetDouble("longitude"),
+                                                                 params->GetDouble("accuracy")};
   DevTools(id, method, params,
            [self = CefRefPtr<Source>(this), id, generation, geolocation, coordinates](
                bool ok, const std::string&) {

@@ -14,13 +14,8 @@
 #include <string_view>
 #include <thread>
 #include <vector>
-#if defined(_WIN32)
-#include "app/worker_windows_resources.h"
-#endif
-#if !defined(_WIN32)
 #include <pthread.h>
 #include <unistd.h>
-#endif
 #if defined(__APPLE__)
 #include <sys/sysctl.h>
 #include <sys/types.h>
@@ -237,10 +232,8 @@ inline std::optional<uint64_t> PhysicalMemoryBytes() {
   uint64_t bytes = 0;
   size_t size = sizeof(bytes);
   if (sysctlbyname("hw.memsize", &bytes, &size, nullptr, 0) == 0 && bytes) return bytes;
-#elif defined(_WIN32)
-  return WindowsMemoryBytes();
 #endif
-#if !defined(_WIN32) && defined(_SC_PHYS_PAGES) && defined(_SC_PAGESIZE)
+#if defined(_SC_PHYS_PAGES) && defined(_SC_PAGESIZE)
   const long pages = sysconf(_SC_PHYS_PAGES), page_bytes = sysconf(_SC_PAGESIZE);
   if (pages > 0 && page_bytes > 0 &&
       static_cast<uint64_t>(pages) <=
@@ -251,9 +244,6 @@ inline std::optional<uint64_t> PhysicalMemoryBytes() {
 }
 
 inline size_t DefaultThreadStackBytes() {
-#if defined(_WIN32)
-  if (const size_t bytes = WindowsThreadStackBytes()) return bytes;
-#else
   pthread_attr_t attributes;
   if (pthread_attr_init(&attributes) == 0) {
     size_t bytes = 0;
@@ -261,9 +251,7 @@ inline size_t DefaultThreadStackBytes() {
     pthread_attr_destroy(&attributes);
     if (result == 0 && bytes) return bytes;
   }
-#endif
   // Conservative reservation estimate when the platform cannot report defaults.
-  // The Windows value is only a policy fallback; it adds no execution backend.
   return 8 * 1024 * 1024;
 }
 
@@ -294,8 +282,6 @@ inline std::optional<double> AffinityCpuCount() {
   size_t size = sizeof(cpus);
   if (sysctlbyname("hw.activecpu", &cpus, &size, nullptr, 0) == 0 && cpus)
     return static_cast<double>(cpus);
-#elif defined(_WIN32)
-  return WindowsCpuCapacity();
 #endif
   return std::nullopt;
 }

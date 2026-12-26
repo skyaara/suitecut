@@ -22,7 +22,6 @@
 #include <stdexcept>
 #include <thread>
 #include <vector>
-#ifndef _WIN32
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -30,7 +29,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 extern char** environ;
-#endif
 
 namespace suitecut::detail {
 namespace {
@@ -494,11 +492,9 @@ struct BidiBackend::Impl {
   std::string version, session_id, profile, logs;
   bool owned_profile = false;
   std::thread worker, continuation, timer;
-#ifndef _WIN32
   pid_t pid = -1;
   int log_fd = -1;
   bool reaped = false;
-#endif
   explicit Impl(const LaunchOptions& options)
       : features(std::make_unique<BidiFeatures>()), har(std::make_unique<BidiHar>()) {
     runtime.options = options;
@@ -1298,7 +1294,6 @@ struct BidiBackend::Impl {
       }
     }
   }
-#ifndef _WIN32
   void drain_logs() {
     if (log_fd < 0) return;
     char buffer[4096];
@@ -1473,7 +1468,6 @@ struct BidiBackend::Impl {
     }
     if (!retirement_failure.empty()) throw std::runtime_error(retirement_failure);
   }
-#endif
   void expire() {
     std::unique_lock lock(mutex);
     while (!closing) {
@@ -1487,9 +1481,7 @@ struct BidiBackend::Impl {
       }
       for (int id : expired) cancel_locked(id, "BiDi request timed out", true);
       lock.unlock();
-#ifndef _WIN32
       drain_logs();
-#endif
       lock.lock();
       changed.wait_until(lock, next);
     }
@@ -1510,11 +1502,7 @@ std::unique_ptr<BidiBackend> BidiBackend::launch(const LaunchOptions& options) {
   const auto deadline = Clock::now() + options.startup_timeout;
   auto connection = options;
   if (!state.attached) {
-#ifdef _WIN32
-    throw std::runtime_error("Native Firefox process launch currently requires POSIX");
-#else
     connection.cdp_endpoint = state.spawn(deadline);
-#endif
   }
   connection.profile.clear();
   connection.arguments.clear();
@@ -1763,13 +1751,11 @@ void BidiBackend::close() {
     } catch (...) {
       if (!failure) failure = std::current_exception();
     }
-#ifndef _WIN32
   if (!state.attached) try {
       state.retire();
     } catch (...) {
       if (!failure) failure = std::current_exception();
     }
-#endif
   state.runtime.pages.clear();
   state.runtime.contexts.clear();
   {

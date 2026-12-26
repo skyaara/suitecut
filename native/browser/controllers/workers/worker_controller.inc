@@ -7,8 +7,6 @@ struct WorkerTarget {
   uint64_t generation = 0;
   bool runtime_ready = false, network_ready = false, inspector_ready = true, resumed = false,
        resume_ready = false, script_ready = false, published = false, context_destroyed = false;
-  bool coverage_ready = true, coverage_bootstrap_pending = false;
-  bool websocket_ready = true, websocket_bootstrap_pending = false, websocket_required = false;
   bool observed = false, bootstrap_failed = false;
   double deadline = 0;
 };
@@ -53,23 +51,7 @@ bool worker_service_fetch_ = false;
 std::function<bool(const WorkerTarget&)> worker_channel_detached_;
 std::function<bool(bool)> worker_event_available_;
 std::function<void()> worker_event_failure_;
-// Optional document-owned JS coverage joins the real dedicated-worker startup
-// barrier. The context broker leaves these hooks empty; no page scope is lent.
-using WorkerCoverageReady = std::function<void(bool, const std::string&)>;
-std::function<void(const std::string&, const std::string&, const std::string&, double,
-                   WorkerCoverageReady)>
-    worker_coverage_attach_;
-std::function<void(const std::string&, const std::string&)> worker_coverage_lost_;
-std::function<bool(int)> worker_coverage_retains_;
-// Source debugger calls retain their own real Inspector ACK/channel lease.
-// The context broker leaves this empty and keeps its existing ordinary drain.
-std::function<bool(int)> worker_debugger_retains_;
-std::function<void(const std::string&, const std::string&, const std::string&, double,
-                   WorkerCoverageReady)>
-    worker_websocket_attach_;
-std::function<void(const std::string&)> worker_websocket_detach_;
-std::function<void(const std::string&)> worker_websocket_failure_;
-std::function<bool()> worker_websocket_required_;
+using WorkerReady = std::function<void(bool, const std::string&)>;
 
 Dict WorkerControlInfo(const WorkerTarget& target) {
   auto result = CefDictionaryValue::Create();
@@ -139,7 +121,6 @@ bool WorkerBootstrapSend(const std::string& session, const std::string& method, 
     worker_calls_.erase(id);
     return false;
   }
-  NativeInspectorResident(id);
   WakeDeadlines();
   return true;
 }
@@ -169,9 +150,6 @@ static bool WorkerTargetGone(const std::string& error) {
     if (error.find(gone) != std::string::npos) return true;
   return false;
 }
-bool WorkerWebSocketRequired(const WorkerTarget& target) const {
-  return target.websocket_required || (worker_websocket_required_ && worker_websocket_required_());
-}
 void WorkerBootstrapFailed(const std::string& id, uint64_t generation, const std::string& error) {
   const auto found = worker_targets_.find(id);
   if (found == worker_targets_.end() || found->second.generation != generation ||
@@ -181,19 +159,9 @@ void WorkerBootstrapFailed(const std::string& id, uint64_t generation, const std
   // bounded identity until a detach or browser-close receipt.
   found->second.bootstrap_failed = true;
   if (WorkerTargetGone(error)) return;  // No author execution remains to resume or protect.
-  if (WorkerWebSocketRequired(found->second)) {
-    if (worker_websocket_failure_)
-      worker_websocket_failure_(error);
-    else
-      Error(("Protected native WebSocket worker bootstrap failed: " + error).c_str());
-    return;  // Never resume author execution after any protected setup failure.
-  }
   const auto session = found->second.session;
   // A failing bootstrap must release a paused author target. Report
   // the failure rather than leave a worker silently suspended forever.
-  if (worker_coverage_lost_)
-    worker_coverage_lost_(
-        session, "Actual native worker bootstrap failed before coverage collection: " + error);
   SendDevTools("Runtime.runIfWaitingForDebugger", nullptr, session);
   Error(("Native worker bootstrap failed: " + error).c_str());
 }
@@ -202,7 +170,7 @@ void WorkerMaybePublish(const std::string& id, uint64_t generation) {
   if (found == worker_targets_.end() || found->second.generation != generation) return;
   auto& target = found->second;
   if (target.bootstrap_failed || target.published || !target.runtime_ready ||
-      !target.network_ready || !target.websocket_ready || !target.resume_ready || !target.context ||
+      !target.network_ready || !target.resume_ready || !target.context ||
       !target.script_ready)
     return;
   const auto sequence = WorkerEventSequence();
@@ -215,8 +183,7 @@ void WorkerMaybeResume(const std::string& id, uint64_t generation) {
   if (found == worker_targets_.end() || found->second.generation != generation) return;
   auto& target = found->second;
   if (target.bootstrap_failed || !target.runtime_ready || !target.network_ready ||
-      !target.inspector_ready || !target.coverage_ready || !target.websocket_ready ||
-      target.resumed)
+      !target.inspector_ready || target.resumed)
     return;
   target.resumed = true;
   const auto session = target.session;
@@ -236,71 +203,6 @@ void WorkerMaybeResume(const std::string& id, uint64_t generation) {
                            }))
     WorkerBootstrapFailed(id, generation, "CEF rejected worker resume");
 }
-void WorkerCoverageBootstrap(const std::string& id, uint64_t generation) {
-  const auto found = worker_targets_.find(id);
-  if (found == worker_targets_.end() || found->second.generation != generation ||
-      found->second.coverage_bootstrap_pending)
-    return;
-  if (!worker_coverage_attach_) {
-    found->second.coverage_ready = true;
-    WorkerMaybeResume(id, generation);
-    return;
-  }
-  found->second.coverage_ready = false;
-  found->second.coverage_bootstrap_pending = true;
-  const auto session = found->second.session, kind = found->second.kind;
-  const auto deadline = found->second.deadline;
-  worker_coverage_attach_(session, id, kind, deadline,
-                          [this, id, generation](bool ok, const std::string& error) {
-                            const auto actual = worker_targets_.find(id);
-                            if (actual == worker_targets_.end() ||
-                                actual->second.generation != generation || closing_page_)
-                              return;
-                            actual->second.coverage_bootstrap_pending = false;
-                            if (!ok) {
-                              WorkerBootstrapFailed(id, generation, error);
-                              return;
-                            }
-                            actual->second.coverage_ready = true;
-                            WorkerMaybeResume(id, generation);
-                            WorkerMaybePublish(id, generation);
-                          });
-}
-void WorkerWebSocketBootstrap(const std::string& id, uint64_t generation) {
-  const auto found = worker_targets_.find(id);
-  if (found == worker_targets_.end() || found->second.generation != generation ||
-      found->second.websocket_bootstrap_pending)
-    return;
-  if (!worker_websocket_attach_) {
-    found->second.websocket_ready = true;
-    WorkerMaybeResume(id, generation);
-    return;
-  }
-  found->second.websocket_bootstrap_pending = true;
-  worker_websocket_attach_(found->second.session, id, found->second.kind, found->second.deadline,
-                           [this, id, generation](bool ok, const std::string& error) {
-                             const auto actual = worker_targets_.find(id);
-                             if (actual == worker_targets_.end() ||
-                                 actual->second.generation != generation || closing_page_)
-                               return;
-                             actual->second.websocket_bootstrap_pending = false;
-                             if (!ok) {
-                               // Generic bootstrap failure resumes the author target. A failed
-                               // inherited interception policy must instead keep it paused until
-                               // owning page/profile teardown; its Inspector receipts remain
-                               // owned normally.
-                               actual->second.bootstrap_failed = true;
-                               if (worker_websocket_failure_)
-                                 worker_websocket_failure_(error);
-                               else
-                                 Error(("Native WebSocket worker policy failed: " + error).c_str());
-                               return;
-                             }
-                             actual->second.websocket_ready = true;
-                             WorkerMaybeResume(id, generation);
-                             WorkerMaybePublish(id, generation);
-                           });
-}
 bool WorkerAttached(Dict data, const std::string& parent_session) {
   auto info = data->GetDictionary("targetInfo");
   if (!info) return false;
@@ -312,21 +214,14 @@ bool WorkerAttached(Dict data, const std::string& parent_session) {
   if (session.empty() || id.empty() || worker_targets_.contains(id) ||
       worker_sessions_.contains(session) ||
       worker_generation_ == std::numeric_limits<uint64_t>::max()) {
-    if (worker_websocket_required_ && worker_websocket_required_()) {
-      if (worker_websocket_failure_)
-        worker_websocket_failure_("Native worker target identity invalid under WebSocket policy");
-    } else if (!session.empty())
+    if (!session.empty())
       SendDevTools("Runtime.runIfWaitingForDebugger", nullptr, session);
     // The worker runs untracked; it was already resumed above.
     Degraded("Native worker target identity invalid");
     return true;
   }
   if (!WorkerEventAvailable()) {
-    if (worker_websocket_required_ && worker_websocket_required_()) {
-      if (worker_websocket_failure_)
-        worker_websocket_failure_("Native worker event sequence exhausted under WebSocket policy");
-    } else
-      SendDevTools("Runtime.runIfWaitingForDebugger", nullptr, session);
+    SendDevTools("Runtime.runIfWaitingForDebugger", nullptr, session);
     return true;
   }
   const auto generation = ++worker_generation_;
@@ -338,13 +233,10 @@ bool WorkerAttached(Dict data, const std::string& parent_session) {
   target.kind = kind;
   target.generation = generation;
   target.deadline = Now() + 30000;
-  target.coverage_ready = !worker_coverage_attach_;
   if (info->GetType("parentFrameId") == VTYPE_STRING)
     target.parent_frame = info->GetString("parentFrameId");
   if (target.parent_frame.empty() && worker_sessions_.contains(parent_session))
     target.parent_frame = worker_targets_.at(worker_sessions_.at(parent_session)).parent_frame;
-  target.websocket_ready = !worker_websocket_attach_;
-  target.websocket_required = worker_websocket_required_ && worker_websocket_required_();
   worker_targets_.emplace(id, std::move(target));
   worker_sessions_[session] = id;
   NativeWorkerInitialRequestSession(id, parent_session, session, url);
@@ -414,22 +306,12 @@ bool WorkerAttached(Dict data, const std::string& parent_session) {
                     ready(true, "");
                 }))
           self->WorkerBootstrapFailed(id, generation, "CEF rejected worker Network enable");
-        self->WorkerWebSocketBootstrap(id, generation);
-        self->WorkerCoverageBootstrap(id, generation);
         // Service worker startup pauses script download before its Runtime and
         // Network agents can acknowledge setup. Submitting those observers first
         // then releasing this initial phase makes their ACKs possible.
         const auto service = self->worker_targets_.find(id);
         if (service != self->worker_targets_.end() && service->second.generation == generation &&
             service->second.kind == "service_worker" && !service->second.resumed) {
-          if (self->WorkerWebSocketRequired(service->second) &&
-              (!service->second.websocket_ready || !service->second.network_ready ||
-               !service->second.runtime_ready)) {
-            self->WorkerBootstrapFailed(id, generation,
-                                        "Backend cannot acknowledge native WebSocket policy before "
-                                        "the initial service-worker resume");
-            return;
-          }
           service->second.resumed = true;
           if (!self->WorkerBootstrapSend(session, "Runtime.runIfWaitingForDebugger", nullptr,
                                          [self, id, generation](bool ok, const std::string& json) {
@@ -512,7 +394,6 @@ bool WorkerDetached(std::string session) {
   if (mapped == worker_sessions_.end()) return false;
   const auto id = mapped->second;
   const auto target = worker_targets_.at(id);
-  if (worker_websocket_detach_) worker_websocket_detach_(session);
   if (network_) network_->SessionDetached(session);
   worker_sessions_.erase(mapped);
   worker_targets_.erase(id);
@@ -555,14 +436,8 @@ bool WorkerDetached(std::string session) {
     else
       ++it;
   }
-  // Ordinary worker operations retire with their owner. Coverage domain
-  // commands and shared Debugger calls also survive logical bootstrap failure:
-  // Source settles them only
-  // on their own real ACK or the separately observed target-close boundary.
   for (auto it = devtools_.begin(); it != devtools_.end();) {
-    if (it->second.session == session &&
-        (!worker_coverage_retains_ || !worker_coverage_retains_(it->first)) &&
-        (!worker_debugger_retains_ || !worker_debugger_retains_(it->first)))
+    if (it->second.session == session)
       it = devtools_.erase(it);
     else
       ++it;
@@ -668,9 +543,6 @@ bool WorkerRuntimeEvent(const std::string& method, Dict data, const std::string&
   if (method == "Runtime.executionContextDestroyed" &&
       data->GetInt("executionContextId") != target.context)
     return true;
-  if (worker_coverage_lost_)
-    worker_coverage_lost_(
-        session, "Actual native worker execution context was destroyed before coverage collection");
   target.context = 0;
   target.context_destroyed = true;
   WorkerInvalidateHandles(target.id);

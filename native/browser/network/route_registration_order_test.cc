@@ -33,9 +33,9 @@ int main() {
     const auto har_new = Reserve();
     Registry current, future;
     assert(current.RegisterContext(older));
-    assert(current.Register("har-new", "**/*", 0, true, false, har_new));
+    assert(current.Register("har-new", "**/*", 0, true, har_new));
     // Future-target bootstrap binds all HAR before ordinary policy.
-    assert(future.Register("har-new", "**/*", 0, true, false, har_new));
+    assert(future.Register("har-new", "**/*", 0, true, har_new));
     assert(future.RegisterContext(older));
     Expect(current, {"har-new", "normal-old"});
     Expect(future, {"har-new", "normal-old"});
@@ -45,10 +45,10 @@ int main() {
     auto newer = ContextPolicy::Create("normal-new", "**/*", 0);
     assert(newer);
     Registry current, reverse_install;
-    assert(current.Register("har-old", "**/*", 0, true, false, har_old));
+    assert(current.Register("har-old", "**/*", 0, true, har_old));
     assert(current.RegisterContext(newer));
     assert(reverse_install.RegisterContext(newer));
-    assert(reverse_install.Register("har-old", "**/*", 0, true, false, har_old));
+    assert(reverse_install.Register("har-old", "**/*", 0, true, har_old));
     Expect(current, {"normal-new", "har-old"});
     Expect(reverse_install, {"normal-new", "har-old"});
   }
@@ -58,7 +58,7 @@ int main() {
     auto context_new = ContextPolicy::Create("context-new", "**/*", 0);
     assert(context_new);
     assert(registry.RegisterContext(context_new));
-    assert(registry.Register("page-old", "**/*", 0, false, false, page_old));
+    assert(registry.Register("page-old", "**/*", 0, false, page_old));
     Expect(registry, {"page-old", "context-new"});
   }
   {
@@ -68,7 +68,7 @@ int main() {
     auto already_admitted = registry.Match("https://native.test/original");
     // Real file completion may bind later; it cannot replace policy age or
     // enter a snapshot admitted while that archive was not yet available.
-    assert(registry.Register("earlier-archive", "**/*", 0, false, false, before_file_read));
+    assert(registry.Register("earlier-archive", "**/*", 0, false, before_file_read));
     Expect(registry, {"later-callback", "earlier-archive"});
     assert(registry.Next(already_admitted)->registration == "later-callback" &&
            !registry.Next(already_admitted));
@@ -76,33 +76,29 @@ int main() {
   {
     Registry registry;
     const auto age = Reserve();
-    assert(registry.Register("reused", "**/*", 0, false, false, age));
+    assert(registry.Register("reused", "**/*", 0, false, age));
     auto old = registry.Match("https://native.test/original");
     registry.Remove("reused");
-    assert(registry.Register("reused", "**/*", 0, false, false, age));
+    assert(registry.Register("reused", "**/*", 0, false, age));
     assert(!registry.Next(old));
-    assert(!registry.Register("different-id-same-age", "**/*", 0, false, false, age));
+    assert(!registry.Register("different-id-same-age", "**/*", 0, false, age));
     Expect(registry, {"reused"});
   }
   {
     const auto archive_age = Reserve();
-    auto host = ContextPolicy::Create("new-host", "**/*", 1, true);
-    assert(host);
+    auto policy = ContextPolicy::Create("new-policy", "**/*", 1);
+    assert(policy);
     Registry one, two;
-    assert(one.RegisterContext(host));
-    assert(one.Register("old-har", "**/*", 0, true, false, archive_age));
-    assert(two.Register("old-har", "**/*", 0, true, false, archive_age));
-    assert(two.RegisterContext(host));
+    assert(one.RegisterContext(policy));
+    assert(one.Register("old-har", "**/*", 0, true, archive_age));
+    assert(two.Register("old-har", "**/*", 0, true, archive_age));
+    assert(two.RegisterContext(policy));
     auto plan = one.Match("https://native.test/original");
-    const auto candidate = one.Peek(plan);
-    assert(candidate && candidate->host_matcher && !one.Next(plan));
-    assert(!one.Decide(plan, *candidate, false));
-    assert(host->available());
-    assert(one.Next(plan)->registration == "old-har");
     auto parallel = two.Match("https://native.test/original");
-    const auto matched = two.Peek(parallel);
-    assert(matched && two.Decide(parallel, *matched, true)->exhausted);
-    assert(!host->available() && two.Next(parallel)->registration == "old-har");
+    assert(two.Next(parallel)->exhausted && !policy->available());
+    // The other registry's snapshot skips the use that is gone.
+    assert(one.Next(plan)->registration == "old-har");
+    assert(two.Next(parallel)->registration == "old-har");
   }
   assert(ContextPolicy::retained_count() == 0);
   std::cout << "Native route registration chronology: 7 policy/snapshot/ownership groups passed\n";

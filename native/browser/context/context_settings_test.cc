@@ -144,12 +144,8 @@ int main() {
   assert(authentication.SelectHTTPCredential("http://example.test/actual")->username == "specific");
   assert(authentication.SelectHTTPCredential("https://example.test/actual")->username ==
          "fallback");
-  const auto policy = CefDictionaryValue::Create();
-  authentication.WriteHTTPCredentials(policy);
-  const auto rows = policy->GetList("credentials");
-  assert(rows->GetSize() == 2 &&
-         rows->GetDictionary(1)->GetString("origin") == "http://example.test" &&
-         rows->GetDictionary(1)->GetString("send") == "always");
+  assert(authentication.http_credentials_all[1].origin == "http://example.test" &&
+         authentication.http_credentials_all[1].always);
   const auto provider =
       suitecut::NativeContextAuthentication(std::make_shared<const Settings>(authentication));
   const auto challenge = Parse(

@@ -15,10 +15,6 @@ namespace suitecut {
 // scheme consumes it on IO. Neither URL nor renderer-supplied IDs select state.
 class CredentialReadiness : public std::enable_shared_from_this<CredentialReadiness> {
  public:
-  bool AcceptedWorkReady() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return pending_.empty() && !callback_stacks_->load();
-  }
   struct Lease {
     std::atomic<int> status{0};
     uint64_t token = 0;

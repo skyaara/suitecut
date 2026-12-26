@@ -32,22 +32,13 @@ class NativeHARCapture {
   using BodyFetch = std::function<void(const std::string&, const std::string&, double, BodyReply)>;
   using Snapshot = std::function<void(int, Dict)>;
   using Resource = std::function<void(int, const std::string&, const Bytes&)>;
-  // Reservation occurs when the native request is observed. Trace adapters
-  // capture an immutable SessionLease here; delayed bodies never retarget it.
-  struct Publication {
-    std::function<void(Dict)> snapshot;
-    std::function<void(const std::string&, const Bytes&)> resource;
-    std::function<bool(Dict, Dict)> capture_body = {};
-  };
   // Bound to the record admitted by the real first request observation. These
-  // callbacks never resolve a replacement trace session or context later.
+  // callbacks never resolve a replacement recording or context later.
   struct PostPublication {
     std::function<void(bool, const Bytes&, bool)> data;
     std::function<void()> receipt;
   };
   enum class OwnerKind { Page, WorkerBroker, APIRequestContext };
-  using Reserve = std::function<Publication(int)>;
-  void SetReservation(Reserve reserve) { reserve_ = std::move(reserve); }
   NativeHARCapture(Snapshot snapshot, Resource resource, std::function<double()> now,
                    std::function<void(const std::string&)> failure,
                    std::function<double()> wall_now = {})
@@ -233,7 +224,6 @@ class NativeHARCapture {
       record->request = request->Copy(false);
       record->wall_ms = wall_ms;
       record->generation = ++serial_;
-      if (reserve_) record->publication = reserve_(context);
       auto original = originals_.find(owner + "\n" + request->GetString("session").ToString() +
                                       "\n" + request->GetString("requestId").ToString());
       if (original != originals_.end()) {
@@ -311,13 +301,6 @@ class NativeHARCapture {
     record->completed_ms = now_();
     if (!record->response) {
       record->error = "Actual native request completed without response metadata";
-      Publish(record);
-      return true;
-    }
-    if (record->publication.capture_body &&
-        !record->publication.capture_body(record->request->Copy(false),
-                                          record->response->Copy(false))) {
-      record->body_skipped = true;
       Publish(record);
       return true;
     }
@@ -592,7 +575,6 @@ class NativeHARCapture {
     int context = 0;
     std::string owner, pageref, error, body_error, header_error;
     Dict request, response;
-    Publication publication;
     Bytes body, post;
     bool post_pending = false, post_available = false, post_unavailable = false, post_text = false,
          post_published = false, post_absent = false;
@@ -600,8 +582,8 @@ class NativeHARCapture {
     uint64_t generation = 0;
     size_t cost = 0;
     bool terminal = false, fetching = false, awaiting_headers = false, published = false,
-         body_available = false, body_skipped = false, frame_allowed = false,
-         header_receipt_taken = false, wire_coding_conflict = false;
+         body_available = false, frame_allowed = false, header_receipt_taken = false,
+         wire_coding_conflict = false;
     std::optional<double> header_wall_ms;
     NativeHARResponseBytes wire;
     std::string wire_id, wire_frame, wire_loader;
@@ -624,11 +606,7 @@ class NativeHARCapture {
   static std::string Date(double ms) {
     const auto whole = static_cast<time_t>(ms / 1000);
     std::tm utc{};
-#ifdef _WIN32
-    gmtime_s(&utc, &whole);
-#else
     gmtime_r(&whole, &utc);
-#endif
     std::ostringstream output;
     output << std::put_time(&utc, "%Y-%m-%dT%H:%M:%S") << '.' << std::setw(3) << std::setfill('0')
            << static_cast<unsigned>(std::fmod(ms, 1000)) << 'Z';
@@ -1065,8 +1043,6 @@ class NativeHARCapture {
       content->SetString("_sha1", ResourceName(record));
     } else if (!record.body_error.empty())
       content->SetString("_error", record.body_error);
-    else if (record.body_skipped)
-      content->SetBool("_bodySkipped", true);
     if (!record.error.empty()) {
       response->SetString("_failureText", record.error);
     }
@@ -1115,10 +1091,7 @@ class NativeHARCapture {
         Fail("Native HAR request digest failed");
         return;
       }
-      if (record.publication.resource) {
-        record.publication.resource("resources/" + hash + ".dat", record.post);
-        record.post_published = true;
-      } else if (!reserve_ && resource_) {
+      if (resource_) {
         resource_(record.context, "resources/" + hash + ".dat", record.post);
         record.post_published = true;
       }
@@ -1129,18 +1102,12 @@ class NativeHARCapture {
         Fail("Native HAR digest failed");
         return;
       }
-      if (record.publication.resource)
-        record.publication.resource("resources/" + ResourceName(record), record.body);
-      else if (!reserve_)
-        resource_(record.context, "resources/" + ResourceName(record), record.body);
+      resource_(record.context, "resources/" + ResourceName(record), record.body);
     }
     auto snapshot = CefDictionaryValue::Create();
     snapshot->SetString("type", "resource-snapshot");
     snapshot->SetDictionary("snapshot", Entry(record, true));
-    if (record.publication.snapshot)
-      record.publication.snapshot(snapshot);
-    else if (!reserve_)
-      snapshot_(record.context, snapshot);
+    snapshot_(record.context, snapshot);
   }
   void Fail(const std::string& error) {
     Clear();
@@ -1149,7 +1116,6 @@ class NativeHARCapture {
   NativeHARPages pages_;
   Snapshot snapshot_;
   Resource resource_;
-  Reserve reserve_;
   std::function<double()> now_, wall_now_;
   std::function<void(const std::string&)> failure_;
   bool disposed_ = false;

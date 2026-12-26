@@ -13,11 +13,6 @@ void SelectTextAction(int id, uint64_t generation, Dict config) {
         [this, id, generation](Dict resolved) { SelectTextAction(id, generation, resolved); });
     return;
   }
-  if (!locator_handlers_.empty() &&
-      LocatorHandlerBefore(id, generation, config, [this, id, generation, config] {
-        SelectTextAction(id, generation, config);
-      }))
-    return;
   browser_->GetHost()->SetFocus(true);
   const auto select = "(" + std::string(kSuiteCutSelectText) + ")(element,e=>(" +
                       std::string(kSuiteCutDomQuery) + ")([],e,{visibilityOnly:true}).visible," +

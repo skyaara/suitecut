@@ -17,11 +17,7 @@
 #include "context/context_request_policy.h"
 #include "context/context_permissions.h"
 #include "context/context_permission_scopes.h"
-#include "context/context_bindings.h"
 #include "init/init_snapshot_scheme.h"
-#include "init/init_snapshot_publication.h"
-#include "init/init_snapshot_message.h"
-#include "init/init_snapshot_control.h"
 #include "storage/storage_controls.h"
 #include "http/cookie_controls.h"
 #include "lifecycle/page_before_unload.h"
@@ -39,10 +35,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     suitecut::CookieChannel cookie_channel;
     std::function<double(int)> cookie_deadline;
     std::function<void(int)> cancel_cookie;
-    std::function<bool(int, int, const std::string&, Dict, double, Reply)> internal_cookies;
-    std::function<bool(int, int, CefRefPtr<CefListValue>, double, std::string&)>
-        validate_internal_cookies;
-    std::function<bool(int, int, Dict, double, std::string&)> validate_internal_storage;
     // The page, its context and CEF context, and whether the page is a
     // windowed one shown through a remote layer (macOS).
     std::function<bool(int, int, CefRefPtr<CefRequestContext>, bool)> create_page;
@@ -59,15 +51,9 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     std::function<void(int, double)> context_closing;
     std::function<double(int)> operation_deadline;
     std::function<double()> operation_now;
-    std::function<uint64_t(int)> operation_generation;
-    std::function<bool(int, uint64_t)> operation_current;
     std::function<std::string(int)> context_cleanup_error;
     std::function<bool(int)> context_cleanup_ready;
     std::function<void(int, const std::string&)> page_closing;
-    std::function<bool(int, Dict, std::string&)> seed_binding;
-    std::function<void(int, int, Dict, std::function<void(bool, const std::string&)>)>
-        register_binding;
-    std::function<void(int, int, const std::string&, const std::string&)> remove_binding;
     std::function<void(int, int, std::shared_ptr<const suitecut::CredentialPage::Config>,
                        suitecut::CredentialPage::Result)>
         apply_credentials;
@@ -89,17 +75,9 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
   void SetUtilities(std::shared_ptr<SuiteCutUtilityBrowsers> utilities);
   bool InitializeDefault(CefRefPtr<CefRequestContext> context);
   bool Handle(const std::string& action, Dict params, Reply reply);
-  void CreateInternal(Reply reply);
-  void HTTPCommitCookies(int owner, int context, Dict params, Reply reply);
-  void MatchHTTPCookies(int owner, int context, Dict filter, CefRefPtr<CefListValue> cookies,
-                        double deadline, Reply reply);
   bool ContextClosePending(int context) const {
     const auto found = contexts_.find(context);
     return found != contexts_.end() && found->second.closing;
-  }
-  bool PhysicalOwner(int owner) const {
-    return (cookies_ && cookies_->PhysicalOwner(owner)) ||
-           (storage_ && storage_->PhysicalOwner(owner));
   }
   // `popup` goes with the page's page-created event.
   int ReservePopup(int opener_page, int popup_id, const std::string& initial_url, Dict popup);
@@ -130,10 +108,8 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
   bool IsPopup(int page) const;
   void CancelWait(int owner);
   Dict BrowserExtraInfo(int page_id) const;
-  bool SeedPageBindings(int page, std::string& error);
   bool InitScriptFrameCreated(int page_id, CefRefPtr<CefFrame> frame);
   void InitScriptFrameDestroyed(int page_id, const std::string& frame_id);
-  void SnapshotRendererTerminated(int page);
   bool InitScriptMessage(int page_id, CefRefPtr<CefFrame> frame, CefProcessId sender,
                          CefRefPtr<CefProcessMessage> message);
   bool PageOriginObserved(int page, const std::string& url);
@@ -148,10 +124,6 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
   uint32_t AllowedMediaPermissions(int page_id, const std::string& origin) const;
   // Origins (or "*") whose grant names this permission in the page's context.
   std::vector<std::string> PermissionOrigins(int page_id, const std::string& name) const;
-  bool AcceptedWorkReady() const { return !AcceptedWorkBlocker(); }
-  // The first condition keeping context work from being ready, for diagnostics.
-  // A viewer handover also passes snapshots that earlier documents still hold.
-  const char* AcceptedWorkBlocker(bool viewer = false) const;
   size_t ContextCount() const { return contexts_.size(); }
   size_t PageCount() const { return pages_.size(); }
 
@@ -160,12 +132,10 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     CefRefPtr<CefRequestContext> cef;
     CefRefPtr<SuiteCutContextRequestPolicy> request_policy;
     bool closing = false;
-    bool internal = false;
     bool accept_downloads = true;
     std::string close_reason;
     double close_deadline = 0;
     SuiteCutInitScripts init_scripts;
-    SuiteCutContextBindings bindings;
     bool init_scheme_registered = false;
     // A saved profile's folder, empty for any other context.
     std::string saved_profile;
@@ -189,69 +159,8 @@ class SuiteCutContextControls : public std::enable_shared_from_this<SuiteCutCont
     return false;
   }
   Dict InitScriptSnapshot(int context_id) const;
-  Dict BindingConfig(const SuiteCutContextBindings::Entry& entry) const;
-  bool RefreshInitSnapshot(int context, int owner = 0);
-  bool CommitInitSnapshot(int context, std::string text, int owner = 0);
-  double SnapshotNow() const;
-  double SnapshotDeadline(int owner) const;
-  bool SnapshotMessage(int page, CefRefPtr<CefFrame> frame, CefProcessId sender,
-                       CefRefPtr<CefProcessMessage> message);
-  bool SnapshotSend(int page, int owner = 0);
-  void SnapshotBroadcast(int context, int owner);
-  void SnapshotAwait(int owner, int context, uint64_t generation, double deadline, Dict result,
-                     Reply reply);
-  Reply SnapshotReply(int owner, int context, Reply reply);
-  void SnapshotCheckWaiters();
-  void SnapshotWake();
-  void SnapshotTick();
-  void SnapshotFatal(int page, const std::string& reason);
-  void SnapshotPageClosed(int page);
-  void SnapshotDiagnostics(Dict result) const;
-  struct SnapshotPeer {
-    suitecut::InitSnapshotOwner pin;
-    uint64_t request = 0, installed = 0, sent = 0;
-    std::string route;
-    bool ready = false;
-  };
-  struct SnapshotFlight {
-    suitecut::InitSnapshotPin pin;
-    int page = 0, owner = 0;
-    uint64_t request = 0;
-    bool acknowledged = false, installed = false, released = false;
-  };
-  struct SnapshotWait {
-    int context = 0;
-    uint64_t version = 0, generation = 0;
-    double deadline = 0;
-    Dict result;
-    Reply reply;
-    std::map<int, uint64_t> epochs;
-  };
-  suitecut::InitSnapshotPublications snapshot_publications_;
-  suitecut::InitSnapshotReceipts snapshot_receipts_;
-  std::map<int, SnapshotPeer> snapshot_peers_;
-  std::set<int> snapshot_closing_;
-  std::map<uint64_t, SnapshotFlight> snapshot_flights_;
-  std::map<int, SnapshotWait> snapshot_waits_;
-  struct SnapshotTarget {
-    int context = 0;
-    uint64_t version = 0;
-    std::map<int, uint64_t> epochs;
-  };
-  std::map<int, std::shared_ptr<SnapshotTarget>> snapshot_targets_;
-  uint64_t snapshot_next_epoch_ = 0, snapshot_install_acks_ = 0, snapshot_release_acks_ = 0;
-  bool snapshot_timer_ = false;
-  void RegisterContextBinding(int context, int owner, Dict params, Reply reply);
-  void CancelContextBinding(int owner, const std::string& error = "", bool respond = false);
-  void ContextBindingPageClosed(int page);
-  struct BindingBatch {
-    int context = 0, entry = 0;
-    std::string name, bridge;
-    std::set<int> pages;
-    Reply reply;
-  };
-  std::map<int, BindingBatch> binding_batches_;
-  std::string binding_namespace_;
+  bool RefreshInitSnapshot(int context);
+  bool CommitInitSnapshot(int context, std::string text);
   bool RegisterInitContext(int context_id);
   std::shared_ptr<SuiteCutInitSnapshotStore> init_snapshot_store_ =
       std::make_shared<SuiteCutInitSnapshotStore>();

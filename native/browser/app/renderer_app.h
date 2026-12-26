@@ -10,11 +10,8 @@
 #include "include/cef_render_process_handler.h"
 #include "include/cef_v8.h"
 #include "init/init_scripts.h"
-#include "context/context_bindings.h"
 #include "init/init_snapshot_scheme.h"
 #include "app/renderer_script_sources.h"
-#include "init/init_snapshot_message.h"
-#include "init/init_snapshot_control.h"
 
 // Runs authored context init scripts at CEF's document-context creation.
 // This renderer counterpart retains at most one initial empty main realm
@@ -44,19 +41,6 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     if (found == browsers_.end()) return;
     const int context = found->second.context;
     if (--found->second.references > 0) return;
-    if (found->second.snapshot_epoch) {
-      snapshot_receiver_.Retire({static_cast<uint64_t>(context),
-                                 static_cast<uint64_t>(browser->GetIdentifier()),
-                                 found->second.snapshot_epoch, found->second.snapshot_frame_id});
-      SnapshotFlush(found->second.snapshot_route);
-      if (found->second.snapshot_route && found->second.snapshot_route->IsValid())
-        found->second.snapshot_route->SendProcessMessage(
-            PID_BROWSER,
-            suitecut::InitSnapshotControl::Admission(
-                suitecut::InitSnapshotControl::kClosed, context, found->second.snapshot_epoch,
-                found->second.snapshot_request, found->second.snapshot_frame_id));
-    }
-    found->second.snapshot_context = nullptr;
     browsers_.erase(found);
     for (const auto& [id, entry] : browsers_)
       if (entry.context == context) return;
@@ -73,7 +57,6 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     // URL is empty. The later real document has its own OnContextCreated callback
     // and still bootstraps synchronously before any authored script executes.
     if (frame->IsMain() && frame->GetURL().empty() && !owner->second.popup) return;
-    SnapshotContextCreated(browser, frame, context);
     // CEF can create a new renderer with the browser's original extra_info
     // after the initial document has gone. A committed ordinary URL cannot be
     // our private empty startup document. Do not query its identity with XHR:
@@ -120,7 +103,6 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
   }
   void OnContextReleased(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
                          CefRefPtr<CefV8Context> context) override {
-    SnapshotContextReleased(browser, frame, context);
     const auto found = browsers_.find(browser->GetIdentifier());
     if (found != browsers_.end() && found->second.initial_context &&
         found->second.initial_context->IsSame(context)) {
@@ -217,21 +199,6 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
         return false;
       }
     }
-    // Queued inherited bindings exist before context init scripts or author code.
-    for (const auto& binding : snapshot->bindings) {
-      CefRefPtr<CefV8Value> value;
-      CefRefPtr<CefV8Exception> error;
-      if (!context->Eval(binding.source, "suitecut:context-binding:" + std::to_string(binding.id),
-                         1, value, error)) {
-        auto message = CefProcessMessage::Create(initial ? "suitecutInitialEmptyFailure"
-                                                         : "suitecutInitScriptBootstrapError");
-        message->GetArgumentList()->SetString(
-            0, "binding: " + (error ? error->GetMessage().ToString()
-                                    : std::string("Native context binding bootstrap failed")));
-        frame->SendProcessMessage(PID_BROWSER, message);
-        return false;
-      }
-    }
     for (const auto& script : snapshot->entries) {
       CefRefPtr<CefV8Value> value;
       CefRefPtr<CefV8Exception> error;
@@ -249,7 +216,6 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
   bool OnProcessMessageReceived(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
                                 CefProcessId sender,
                                 CefRefPtr<CefProcessMessage> message) override {
-    if (SnapshotMessage(browser, frame, sender, message)) return true;
     if (sender == PID_BROWSER && message->GetName() == "suitecutApplyInitialSettings") {
       const auto owner = browsers_.find(browser->GetIdentifier());
       if (owner == browsers_.end() || !frame->IsMain() || !owner->second.initial_empty ||
@@ -314,9 +280,9 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     return result != nullptr;
   }
   struct Snapshot {
-    int version = 0, binding_version = 0, credential_version = 0;
+    int version = 0, credential_version = 0;
     bool credentials_installed = false;
-    std::vector<SuiteCutInitScripts::Entry> entries, bindings;
+    std::vector<SuiteCutInitScripts::Entry> entries;
   };
   struct Browser {
     int context = 0, references = 0;
@@ -324,10 +290,6 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     bool popup = false, settings_bootstrap = false, initial_empty = false;
     CefRefPtr<CefV8Context> initial_context;
     CefRefPtr<CefFrame> initial_frame;
-    uint64_t snapshot_request = 0, snapshot_epoch = 0;
-    std::string snapshot_frame_id;
-    CefRefPtr<CefV8Context> snapshot_context;
-    CefRefPtr<CefFrame> snapshot_route;
   };
   bool Apply(CefRefPtr<CefDictionaryValue> value) {
     if (!value || value->GetType("contextId") != VTYPE_INT ||
@@ -335,11 +297,6 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
       return false;
     const int id = value->GetInt("contextId"), version = value->GetInt("version");
     const auto input = value->GetList("scripts");
-    if (value->GetType("bindingVersion") != VTYPE_INT || value->GetType("bindings") != VTYPE_LIST)
-      return false;
-    const int binding_version = value->GetInt("bindingVersion");
-    const auto bindings = value->GetList("bindings");
-    if (binding_version < 0 || !bindings) return false;
     if (id <= 0 || version < 0 || !input) return false;
     if (value->GetType("credentialVersion") != VTYPE_INT ||
         value->GetInt("credentialVersion") < 0 ||
@@ -349,11 +306,9 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     const auto previous = contexts_.find(id);
     if (previous != contexts_.end()) {
       if (previous->second->version > version ||
-          previous->second->binding_version > binding_version ||
           previous->second->credential_version > credential_version)
         return true;
       if (previous->second->version == version &&
-          previous->second->binding_version == binding_version &&
           previous->second->credential_version == credential_version)
         return true;
     }
@@ -372,25 +327,10 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
       snapshot->entries.push_back({item->GetInt("id"), source});
     }
     if (static_cast<int>(snapshot->entries.size()) != version) return false;
-    snapshot->binding_version = binding_version;
-    std::set<int> binding_ids;
-    for (size_t index = 0; index < bindings->GetSize(); ++index) {
-      const auto entry = bindings->GetDictionary(index);
-      if (!entry || entry->GetType("id") != VTYPE_INT || entry->GetInt("id") <= 0 ||
-          !binding_ids.insert(entry->GetInt("id")).second ||
-          entry->GetType("source") != VTYPE_STRING)
-        return false;
-      const auto source = entry->GetString("source").ToString();
-      if (source.empty() || source.find('\0') != std::string::npos) return false;
-      snapshot->bindings.push_back({entry->GetInt("id"), source});
-    }
     contexts_[id] = std::move(snapshot);
     return true;
   }
   std::map<int, Browser> browsers_;
   std::map<int, std::shared_ptr<Snapshot>> contexts_;
-  suitecut::InitSnapshotReceiver snapshot_receiver_;
-  uint64_t snapshot_next_request_ = 0;
-#include "controllers/renderer/renderer_snapshot_receiver.inc"
   IMPLEMENT_REFCOUNTING(SuiteCutRendererApp);
 };

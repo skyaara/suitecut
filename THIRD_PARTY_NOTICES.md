@@ -49,17 +49,8 @@ archive SHA-256 are pinned in native/browser/libyuv-build.json. The native build
 copies its LICENSE into the bundle as libyuv-LICENSE.txt; retain it in releases.
 Upstream: https://chromium.googlesource.com/libyuv/libyuv/
 
-Native HTTP links libcurl, under the curl license. On Linux it uses the platform TLS,
-compression and networking dependencies supplied by the host's libcurl build. The macOS
-releases link curl, OpenSSL (Apache-2.0), libpsl (MIT) and Brotli (MIT) statically, built
-from the sources pinned in `native/browser/macos-kit-deps.json`. The engine and the
-client also link OpenSSL and libpsl directly. Retain the license and notices for libcurl
-and any dependencies when distributing those libraries with a native binary.
-Upstream: https://curl.se/docs/copyright.html, https://www.openssl.org/source/license.html
-and https://github.com/rockdaboot/libpsl
-
-Native HTTP content validation directly links zlib (zlib license) and the Brotli
-decoder (MIT). Native component tests additionally link Brotli's encoder; it is
-not used by the browser. Preserve their upstream notices when distributing those
-libraries with native artifacts.
-Upstream: https://zlib.net/zlib_license.html and https://github.com/google/brotli
+The engine and the client link OpenSSL (Apache-2.0). On Linux it is the host's; the
+macOS releases link it statically, built from the source pinned in
+`native/browser/macos-kit-deps.json`. The client also links zlib (zlib license).
+Retain their license and notices when distributing them with a native binary.
+Upstream: https://www.openssl.org/source/license.html and https://zlib.net/zlib_license.html

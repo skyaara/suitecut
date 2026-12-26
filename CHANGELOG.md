@@ -334,19 +334,11 @@ A review of the whole code:
   sizes too large to try in every order
   ([model checking](model-checking/README.md)); the request checker's walks
   choose the same way now.
-- API requests (`fetch` on a page or context, and `route.fetch`) are sent to the
-  URL as Chromium reads it. curl read some URLs differently, so a URL such as
-  `https://a.test\@b.test/` took the cookies and credentials of one host to the
-  other. A proxy's answer to `CONNECT` can no longer set cookies. A response
-  that did not arrive over https or from this machine leaves `Secure` cookies
-  alone: it sets none, replaces none and deletes none. A cookie Chromium
-  refuses is dropped and the response still arrives. A header field whose name
-  begins with `HTTP/` no longer hides the headers before it.
 - A HAR's cookie `expires` was a date in 1970 for every `Expires=` on macOS.
-- `addInitScript`, a context's `route`, `unroute`, `routeFromHAR` and
-  `exposeBinding` succeed when a frame or page of the context goes away while
-  they are being registered. They reported a failure, and the init script
-  stayed registered all the same.
+- `addInitScript`, a context's `route`, `unroute` and `routeFromHAR` succeed
+  when a frame or page of the context goes away while they are being
+  registered. They reported a failure, and the init script stayed registered
+  all the same.
 - A command stream that ends badly, and an audio capture that fails, are
   reported from the browser's main thread. They were handled on the thread
   that noticed, which read and closed the page from there.
@@ -355,12 +347,8 @@ A review of the whole code:
 - A snapshot of a page with iframes fails the command, not the engine, when the
   parent's references are retired while a child frame is read. A `dialog`
   command to a page that was refused at creation fails too.
-- A cancel that names another page's command no longer ends that page's
-  WebSocket route. A shared or service worker's body past 2 GiB reports its
-  offset and size whole.
-- A failed lease of the debugger for coverage fails the coverage command and
-  no longer closes the page. Coverage forgets a source it could not read when
-  the page navigates, and reports the first failure instead of "not enabled".
+- A shared or service worker's body past 2 GiB reports its offset and size
+  whole.
 - Recording: a finished recording on macOS is copied to its place without
   holding the lock that every paint takes, so other pages no longer stall for
   the length of the copy, and a cancel or the stop deadline ends it. A
@@ -369,8 +357,6 @@ A review of the whole code:
   as the files root already says, instead of replacing the file.
 - Streaming: a stop at a low frame rate with sound ends at once instead of at
   the stop deadline.
-- Tracing: a `stop` with a path that cannot be written fails while the trace
-  is still there to stop again.
 - In a shared session, a `tabs` step inside `act` lists the owner's tabs and
   switches among them, and no more. It reached the `pages` tool the session
   keeps from agents, so one step could adopt and close another owner's tab or
@@ -394,6 +380,26 @@ A review of the whole code:
   (`init_startup_*`), the cookie visitor path the API client could not reach,
   `native/resource-policy`, which built three of the engine's checks a second
   time, and benchmark results from the Node package.
+
+Unused code removed. The engine still answered commands that no client sends,
+left from the removed Node SDK. None of it was reachable through the C++ or C
+API, the agent tools or the command line:
+
+- Tracing, JavaScript and CSS coverage, the developer debugger, exposed
+  bindings, the virtual clock, WebSocket routing, locator handlers, the
+  highlight, pick, suggest and normalize commands, custom selector engines,
+  action pauses, predicate waits, and route handlers that match an address
+  with a function.
+- The engine's own HTTP client, which only API requests and `route.fetch` used.
+  The engine no longer links curl, libpsl, Brotli or zlib, and the macOS embed
+  kit builds OpenSSL alone.
+- The work endpoint for the Node runner, the mouse backend that needs a CEF
+  patch, the patch files for CEF 156.0.7, the tab-strip prototype, the shared
+  memory transport for init scripts, and the Windows branches.
+- The older competitor harness, benchmark results no script on `main` can make,
+  and a packaging script for one outside app.
+- The `ready` packet no longer lists capabilities that were always false, and
+  the client no longer accepts packet types for the parts above.
 
 ## 0.1.2 alpha (native) — 2026-12-12
 

@@ -6,11 +6,9 @@
 #include "page_rows.hpp"
 #include <filesystem>
 #include <fstream>
-#ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#endif
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -46,7 +44,6 @@ std::string base64(const std::vector<std::uint8_t>& bytes) {
 std::vector<std::uint8_t> image_file(const std::string& path, bool confined) {
   if (path.empty() || path.find('\0') != std::string::npos)
     throw std::invalid_argument("Invalid PNG input path");
-#ifndef _WIN32
   if (confined) {
     // An agent's file: never through a symbolic link, and only a regular file.
     const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
@@ -71,9 +68,6 @@ std::vector<std::uint8_t> image_file(const std::string& path, bool confined) {
     close(fd);
     return bytes;
   }
-#else
-  (void)confined;
-#endif
   std::ifstream input(path, std::ios::binary | std::ios::ate);
   if (!input) throw std::runtime_error("Cannot open PNG input");
   const auto size = input.tellg();
@@ -88,7 +82,6 @@ void write_diff(const std::string& path, const std::vector<std::uint8_t>& bytes)
   if (path.empty() || path.find('\0') != std::string::npos ||
       !std::filesystem::path(path).is_absolute())
     throw std::invalid_argument("Diff output requires an absolute path");
-#ifndef _WIN32
   const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
   if (fd < 0) throw std::runtime_error("Cannot exclusively create diff output");
   std::size_t offset = 0;
@@ -106,9 +99,6 @@ void write_diff(const std::string& path, const std::vector<std::uint8_t>& bytes)
     unlink(path.c_str());
     throw std::runtime_error("Cannot close diff output");
   }
-#else
-  throw std::runtime_error("Exclusive diff output currently requires POSIX");
-#endif
 }
 Locator target(const Page& page, const Json& a) {
   if (a.contains("target")) {

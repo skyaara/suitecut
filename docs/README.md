@@ -16,7 +16,6 @@ for apps. Component READMEs live next to their code:
 | [Native full runtime](native-full-runtime.md)              | The locally built Linux x64 archive (none is published): SDK, CLI, engine, CEF, FFmpeg |
 | [Native macOS ARM64 runtime](native-full-runtime-macos.md) | Building, signing and qualifying the macOS runtime                                |
 | [Native continuous publishing](native-publishing.md)       | The engine's `streaming` command: RTMP, RTMPS and TCP publishing, reconnecting    |
-| [Shared-browser prototype](shared-browser.md)              | The engine's own-tab-strip window mode and its stdin/stdout control protocol      |
 | [CEF real-browser regression suite](cef-regressions.md)    | The local suite that runs the C++ workflows against the real CEF executable       |
 | [Model checking](../model-checking/README.md)              | The checkers that try every order of Chromium's reports, and the specs they write |
 | [Benchmarks](benchmarks.md)                                | Capture measurements from October 2026, on the earlier CEF pin                    |
@@ -29,8 +28,7 @@ EBA, the benchmark for browsers an agent controls, is specified in
 [`benchmarks/eba/README.md`](../benchmarks/eba/README.md), with the results of
 its published run beside it.
 
-The older benchmark, which compares suitecut with other tools on public pages,
-has its own [README](../benchmarks/README.md).
+The leak soak is described in [`benchmarks/README.md`](../benchmarks/README.md).
 
 ## Embedding
 
@@ -51,10 +49,6 @@ Behavior of individual engine features.
 | [Native context permissions](features/native-context-permissions.md)               | `Context::grant_permissions`, `clear_permissions` and the CEF permission table |
 | [Native debugger collected-script cache](features/native-debugger-script-cache.md) | The collected-script source cache, now left to V8's own policy                 |
 | [Native HAR metadata](features/native-har-metadata.md)                             | HAR `postData` params, compression, cookies and other recorded metadata        |
-
-Notes on the engine's patches to CEF and Chromium (WebSocket routing,
-original-widget input receipts and others) are in
-[`native/browser/cef-patches`](../native/browser/cef-patches/README.md).
 
 ## Internals
 

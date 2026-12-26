@@ -120,33 +120,5 @@ int main() {
   assert(capture.Observe(1, "page:actual", Event("request", "known"), 1000));
   assert(!capture.ReservePost(1, "page:actual", "known").receipt);
   capture.Stop(1);
-  // Archive sealing freezes only new admission, while a real old terminal event
-  // still settles its original trace reservation. Endless unreserved requests
-  // never become an implicit body-read wait.
-  int publications = 0;
-  std::vector<HAR::BodyReply> trace_bodies;
-  suitecut::NativeNetworkArchives archives([&] { return now; },
-                                           [](const std::string&) { assert(false); });
-  archives.SetReservation([&](int) {
-    HAR::Publication publication;
-    publication.snapshot = [&](Dict) { ++publications; };
-    return publication;
-  });
-  assert(archives.Attach(1, "page:trace",
-                         [&](const std::string&, const std::string&, double, HAR::BodyReply reply) {
-                           trace_bodies.push_back(std::move(reply));
-                         }));
-  assert(archives.BeginTrace(1, 7));
-  assert(archives.Observe(1, "page:trace", Event("request", "old"), 1000));
-  archives.SealTrace(1, 7);
-  assert(archives.Active(1));
-  assert(archives.Observe(1, "page:trace", Event("request", "new-unadmitted"), 1000));
-  assert(archives.pending(1, 7) == 0);
-  assert(archives.Observe(1, "page:trace", Event("requestfinished", "old"), 1000));
-  assert(trace_bodies.size() == 1 && archives.pending(1, 7) == 1);
-  trace_bodies[0](true, {'r'}, "");
-  assert(publications == 1 && archives.pending(1, 7) == 0);
-  archives.EndTrace(1, 7);
-  archives.Clear();
   capture.Clear();
 }

@@ -4,7 +4,6 @@
 #endif
 #include "work/command_framer.h"
 #include "work/operation_registry.h"
-#include "input/action_pauses.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -145,80 +144,6 @@ int main(int argc, char** argv) {
   }
   assert(
       !operations.Begin(1, std::numeric_limits<double>::max(), std::numeric_limits<double>::max()));
-  // Pauses of many owners interleave; a model says which are held.
-  SuiteCutActionPauseRegistry pauses;
-  struct Held {
-    uint64_t generation, token;
-  };
-  std::map<int, Held> held;
-  unsigned resumed = 0, taken = 0;
-  uint64_t last_token = 0;
-  for (unsigned iteration = 0; iteration < count; ++iteration) {
-    const int id = 1 + random() % 64;
-    const uint64_t generation = 1 + iteration;
-    const auto found = held.find(id);
-    switch (random() % 6) {
-      case 0:
-      case 1: {
-        // An owner holds one pause; a second is refused and leaves the first.
-        const auto token = pauses.Pause(id, generation, "actual-token", [&] { ++resumed; });
-        assert(bool(token) == (found == held.end()));
-        if (token) {
-          assert(*token > last_token);
-          last_token = *token;
-          held[id] = {generation, *token};
-        }
-        break;
-      }
-      case 2:
-        // Any identity but the exact one takes nothing and resumes nothing.
-        if (found == held.end()) {
-          assert(!pauses.Take(id, generation, last_token, "actual-token"));
-        } else {
-          const auto [paused, token] = found->second;
-          assert(!pauses.Take(id, paused + 1, token, "actual-token"));
-          assert(!pauses.Take(id, paused, token + 1, "actual-token"));
-          assert(!pauses.Take(id, paused, token, "wrong-token"));
-          assert(!pauses.Take(id + 64, paused, token, "actual-token"));
-        }
-        break;
-      case 3:
-        if (found != held.end()) {
-          const auto [paused, token] = found->second;
-          auto resume = pauses.Take(id, paused, token, "actual-token");
-          assert(resume);
-          (*resume)();
-          ++taken;
-          held.erase(found);
-          assert(!pauses.Take(id, paused, token, "actual-token"));
-        }
-        break;
-      case 4:
-        pauses.Cancel(id);
-        held.erase(id);
-        break;
-      case 5:
-        if (iteration % 97 == 0) {
-          pauses.Clear();
-          held.clear();
-        }
-        break;
-    }
-    assert(pauses.Contains(id) == held.contains(id) && pauses.Size() == held.size());
-    // Only an exact take runs a continuation; cancel and clear drop it unrun.
-    assert(resumed == taken);
-  }
-  pauses.Clear();
-  assert(pauses.Size() == 0 && resumed == taken);
-  // Admission refuses identities that cannot cross the wire or resume anything.
-  assert(!pauses.Pause(0, 1, "actual-token", [] {}));
-  assert(!pauses.Pause(1, 0, "actual-token", [] {}));
-  assert(!pauses.Pause(1, SuiteCutActionPauseRegistry::kMaxWireInteger + 1, "actual-token", [] {}));
-  assert(!pauses.Pause(1, 1, "", [] {}));
-  assert(!pauses.Pause(1, 1, "actual-token", nullptr));
-  assert(pauses.Size() == 0);
-  std::printf(
-      "%u differential framing, %u operation schedules and %u pause schedules passed (seed "
-      "0x41c0ffee, %u resumes)\n",
-      count, count, count, resumed);
+  std::printf("%u differential framing and %u operation schedules passed (seed 0x41c0ffee)\n",
+              count, count);
 }

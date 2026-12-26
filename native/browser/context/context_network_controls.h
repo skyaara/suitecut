@@ -44,7 +44,7 @@ class NativeContextNetworkControls {
     const bool body_update =
         event == "requestupdated" && request && request->GetType("postDataBodyId") == VTYPE_STRING;
     // Private receipt metadata shares the ordered journal cursor but never
-    // becomes a public lifecycle event or an admissible wait predicate.
+    // becomes a public lifecycle event.
     if (!Allowed(event) && !body_update) return false;
     const auto kind = worker->GetString("type").ToString();
     if (worker->GetType("id") != VTYPE_STRING || worker->GetString("id").empty() ||

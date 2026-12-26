@@ -9,30 +9,8 @@ void BeginInput(int id, uint64_t generation, Dict message, Dict keyboard_target 
   }
   if (message->HasKey("backend") &&
       (message->GetType("backend") != VTYPE_STRING ||
-       (message->GetString("backend") != "cef" && message->GetString("backend") != "devtools" &&
-        message->GetString("backend") != "widget"))) {
+       (message->GetString("backend") != "cef" && message->GetString("backend") != "devtools"))) {
     Complete(id, false, "Invalid native pointer backend");
-    return;
-  }
-  const bool widget_backend = message->GetString("backend") == "widget";
-  if (widget_backend &&
-      (message->GetString("kind") != "mouse" || message->GetString("action") == "wheel" ||
-       message->GetString("action") == "tap")) {
-    Complete(id, false, "Original-widget backend supports raw mouse move, press and release only");
-    return;
-  }
-  if (widget_backend && (!native_widget_mouse_ || !native_widget_mouse_->available())) {
-    Complete(id, false, "Original-widget receipts require the custom CEF backend");
-    return;
-  }
-  if (message->GetString("kind") == "mouse" && native_widget_mouse_ &&
-      native_widget_mouse_->held() && !widget_backend) {
-    Complete(id, false, "Native mouse buttons are owned by the original-widget backend");
-    return;
-  }
-  if (widget_backend && mouse_buttons_ &&
-      (!native_widget_mouse_ || !native_widget_mouse_->held())) {
-    Complete(id, false, "Native mouse buttons are owned by the legacy input backend");
     return;
   }
   auto work = std::make_shared<InputWork>();

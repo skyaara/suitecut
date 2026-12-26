@@ -3,78 +3,8 @@
 namespace suitecut::browser {
 auto Source::QueryOptions(bool metadata) -> Dict {
   auto options = CefDictionaryValue::Create();
-  auto engines = CefDictionaryValue::Create();
-  for (const auto& [name, entry] : engine_.selectors().entries()) {
-    auto engine = CefDictionaryValue::Create();
-    engine->SetString("source", entry.source);
-    engine->SetBool("contentScript", entry.content_script);
-    engines->SetDictionary(name, engine);
-  }
-  options->SetDictionary("engines", engines);
-  options->SetString("registryKey", "__suitecut_selectors_" + handle_namespace_);
   if (metadata) options->SetBool("metadata", true);
   return options;
-}
-
-auto Source::QueryNeedsSelectorWorld(Dict message, bool isolated) -> bool {
-  if (engine_.selectors().entries().empty()) return false;
-  std::vector<CefRefPtr<CefValue>> pending;
-  if (const auto query = message->GetValue("query")) pending.push_back(query);
-  if ((message->HasKey("selector") || message->HasKey("selectorJSON"))) {
-    const auto selector = suitecut::InboundString(message, "selector");
-    const auto names = SuiteCutQueryRealms::Engines(selector);
-    for (const auto& [name, entry] : engine_.selectors().entries())
-      if (entry.content_script == isolated &&
-          std::find(names.begin(), names.end(), name) != names.end())
-        return true;
-  }
-  while (!pending.empty()) {
-    const auto value = pending.back();
-    pending.pop_back();
-    if (value->GetType() == VTYPE_LIST) {
-      const auto list = value->GetList();
-      for (size_t index = 0; index < list->GetSize(); ++index)
-        pending.push_back(list->GetValue(index));
-    } else if (value->GetType() == VTYPE_DICTIONARY) {
-      const auto node = value->GetDictionary();
-      if (node->GetString("engine") == "custom" && node->GetType("name") == VTYPE_STRING) {
-        const auto entry = engine_.selectors().entries().find(node->GetString("name").ToString());
-        if (entry != engine_.selectors().entries().end() &&
-            entry->second.content_script == isolated)
-          return true;
-      }
-      if ((node->HasKey("selector") || node->HasKey("selectorJSON"))) {
-        const auto selector = suitecut::InboundString(node, "selector");
-        const auto names = SuiteCutQueryRealms::Engines(selector);
-        for (const auto& [name, entry] : engine_.selectors().entries())
-          if (entry.content_script == isolated &&
-              std::find(names.begin(), names.end(), name) != names.end())
-            return true;
-      }
-      CefDictionaryValue::KeyList keys;
-      node->GetKeys(keys);
-      for (const auto& key : keys) pending.push_back(node->GetValue(key));
-    }
-  }
-  return false;
-}
-
-auto Source::QueryNeedsMainWorld(Dict message) -> bool {
-  return QueryNeedsSelectorWorld(message, false);
-}
-
-auto Source::QueryNeedsIsolatedWorld(Dict message) -> bool {
-  return QueryNeedsSelectorWorld(message, true);
-}
-
-auto Source::QueryUsesMultipleWorlds(Dict message) -> bool {
-  return QueryHasSnapshotReferences(message) ||
-         (QueryNeedsMainWorld(message) && QueryNeedsIsolatedWorld(message));
-}
-
-auto Source::QueryNodesInMainWorld(int id, Dict message,
-                                   std::function<void(const std::string&)> done) -> void {
-  QueryNodesInWorld(id, message, false, std::move(done));
 }
 
 auto Source::QueryNodesInWorld(int id, Dict message, bool to_utility,
@@ -117,9 +47,8 @@ auto Source::QueryNodesInWorld(int id, Dict message, bool to_utility,
                  frame->second.context == main && frame->second.utility_context == utility &&
                  frame->second.loader == loader && frame->second.session == session;
         };
-        auto normalize = [this, id, generation, frame_id, message, current, main, utility,
-                          destination, group, session,
-                          done = std::move(done)](const std::string& root) mutable {
+        auto normalize = [this, id, generation, frame_id, message, current, utility, destination,
+                          group, session, done = std::move(done)](const std::string& root) mutable {
           auto query = message->GetValue("query");
           if (!query || query->GetType() != VTYPE_LIST) {
             auto steps = CefListValue::Create();
@@ -152,17 +81,16 @@ auto Source::QueryNodesInWorld(int id, Dict message, bool to_utility,
                     ",strict:" + std::string(message->GetBool("strict") ? "true" : "false") +
                     "});return plan;})()");
           }
-          // A plan depends only on the query and the registered selector
-          // engines, so a repeated locator (every snapshot and actionability
-          // retry) reuses it instead of compiling the 60 KB engine again.
+          // A plan depends only on the query, so a repeated locator (every snapshot and
+          // actionability retry) reuses it instead of compiling the 60 KB engine again.
           auto plan_key = CefWriteJSON(query, JSON_WRITER_DEFAULT).ToString() + '\x1f' +
                           Json(options) + '\x1f' +
                           (message->HasKey("nativeSelectorWaitState")
                                ? message->GetString("nativeSelectorWaitState").ToString() +
                                      (message->GetBool("strict") ? "1" : "0")
                                : std::string());
-          auto planned = [this, id, generation, current, main, utility, destination, group, session,
-                          root, grouped = message->HasKey("nativeSelectorWaitState"),
+          auto planned = [this, id, generation, current, utility, destination, group, session, root,
+                          grouped = message->HasKey("nativeSelectorWaitState"),
                           done = std::move(done)](bool ok, const std::string& json) mutable {
             if (!current()) {
               if (operations_.IsCurrent(id, generation)) {
@@ -201,15 +129,10 @@ auto Source::QueryNodesInWorld(int id, Dict message, bool to_utility,
                       Complete(id, false, error);
                   }
                 },
-                main, utility, group, kSuiteCutDomQuery,
+                utility, group, kSuiteCutDomQuery,
                 // The query's fourth argument is for main-world dispatch only.
                 QueryOptionsExpression() + ",undefined," + suitecut::ClosedShadowRootsExpression(),
                 remote->GetList("value"),
-                [this](const std::string& name) {
-                  const auto found = engine_.selectors().entries().find(name);
-                  return found != engine_.selectors().entries().end() &&
-                         found->second.content_script;
-                },
                 [this, id, generation, current, grouped, destination, group, session,
                  done = std::move(done)](SuiteCutQueryWorldPlan::Nodes nodes) mutable {
                   if (!current()) {
@@ -334,11 +257,7 @@ auto Source::QueryDiagnosticExpression(Dict message, const std::string& nodes) -
          "),query:steps=>query(steps,document),role:tools.role,name:tools.name});})()";
 }
 
-auto Source::QueryExpression(Dict message, const std::string& native_query_intrinsics)
-    -> std::string {
-  if (QueryNeedsMainWorld(message) && QueryNeedsIsolatedWorld(message))
-    return "(()=>{throw new Error('Mixed main and isolated native custom selector worlds require "
-           "native step execution');})()";
+auto Source::QueryExpression(Dict message) -> std::string {
   auto query = message->GetValue("query");
   if (!query || query->GetType() != VTYPE_LIST) {
     auto list = CefListValue::Create();
@@ -349,16 +268,12 @@ auto Source::QueryExpression(Dict message, const std::string& native_query_intri
     query = CefValue::Create();
     query->SetList(list);
   }
-  // The optional fourth argument is Source-authored, never an IPC/options
-  // property that author code can inherit or provide.
   return "(" + std::string(kSuiteCutDomQuery) + ")(" +
          CefWriteJSON(query, JSON_WRITER_DEFAULT).ToString() + ",document," +
          QueryOptionsExpression() +
          // The closed roots the engine holds in the world this runs in; the page's own world
          // has none under that name (see dom/closed_shadow_roots.h).
-         (native_query_intrinsics.empty() ? ",undefined," + suitecut::ClosedShadowRootsExpression()
-                                          : "," + native_query_intrinsics) +
-         ")";
+         ",undefined," + suitecut::ClosedShadowRootsExpression() + ")";
 }
 
 auto Source::EvaluateFixedNode(int id, Dict config, const std::string& expression,
@@ -528,7 +443,6 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       return;
     }
   }
-  if (action_pauses_.Contains(id)) return;
   if (action == "sendKeys") {
     if (!input_work_.contains(id)) {
       BeginSendKeys(id, generation, config);
@@ -550,19 +464,7 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
                      });
     return;
   }
-  if (!pointer_work && !locator_handlers_.empty() &&
-      (action == "click" || action == "tap" || action == "hover" || action == "fill" ||
-       action == "clear") &&
-      !drag_work_.contains(id) && !config->HasKey("formNode") &&
-      LocatorHandlerBefore(id, generation, config,
-                           [this, id, generation, selector, action, text, config] {
-                             LocatorAction(id, generation, selector, action, text, config);
-                           }))
-    return;
   browser_->GetHost()->SetFocus(true);
-  const bool pause_before_stable = !pointer_work && config->GetBool("pauseBeforeStable") &&
-                                   !config->GetBool("resumeBeforeStable");
-  config->Remove("resumeBeforeStable");
   const char* alignments[] = {"'center'", "'end'", "'start'", "'nearest'"};
   static_assert(kNearestAlignment == 3);
   const auto alignment = pointer_work ? "'nearest'" : alignments[locator_attempts_[id]++ % 4];
@@ -575,9 +477,8 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
   const auto expression =
       std::string("(async()=>{const list=") +
       (config->HasKey("nativeHandle") || config->HasKey("formNode") ? "[this]"
-       : (QueryNeedsMainWorld(config) || QueryHasSnapshotReferences(config))
-           ? "this"
-           : QueryExpression(config)) +
+       : QueryHasSnapshotReferences(config)                         ? "this"
+                                                                    : QueryExpression(config)) +
       ";"
       "if(list.length>1&&" +
       std::string(config->GetType("strict") == VTYPE_BOOL && !config->GetBool("strict") ? "false"
@@ -665,9 +566,6 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
       "q=point(),width=document.documentElement.clientWidth,height=document.documentElement."
       "clientHeight;window.scrollBy({left:q.x<0||q.x>=width?q.x-width/"
       "2:0,top:q.y<0||q.y>=height?q.y-height/2:0,behavior:'instant'});}"
-      "if(" +
-      std::string(pause_before_stable ? "true" : "false") +
-      ")return {ready:false,beforeStable:true};"
       // Click stability belongs after focus/hover, on the node we will
       // press. Trial clicks still prove stability without admitting real input.
       "const a=bounds();if(" +
@@ -827,10 +725,6 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
                                           pointer_work);
                           });
                });
-      return;
-    }
-    if (state->GetBool("beforeStable")) {
-      PauseActionBeforeStable(id, generation, selector, action, text, config);
       return;
     }
     if (state->GetBool("done")) {
@@ -1010,12 +904,11 @@ auto Source::LocatorAction(int id, std::uint64_t generation, const std::string& 
   } else if (config->HasKey("nativeHandle")) {
     sending();
     EvaluateFixedNode(id, config, expression, std::move(callback));
-  } else if (QueryNeedsMainWorld(config) || QueryHasSnapshotReferences(config)) {
+  } else if (QueryHasSnapshotReferences(config)) {
     QueryInspect(id, config, "return await(" + expression + ");", true, true, std::move(callback),
                  sending);
   } else {
-    Evaluate(id, expression, std::move(callback), FrameId(config), !QueryNeedsMainWorld(config), "",
-             sending);
+    Evaluate(id, expression, std::move(callback), FrameId(config), true, "", sending);
   }
 }
 
@@ -1160,16 +1053,8 @@ auto Source::QueryEvaluate(int id, uint64_t generation, Dict message) -> void {
         });
     return;
   }
-  // Custom engines retain their declared author realm for selection. Native
-  // DOM metadata observes those backend nodes in the isolated realm,
-  // so page replacements of browser intrinsics cannot forge native states.
-  const bool native_metadata = message->GetBool("visibility") || message->GetBool("elementState") ||
-                               message->GetBool("accessibility");
   if (((!message->GetBool("dom") && !message->HasKey("nativeHandle")) ||
-       QueryUsesMultipleWorlds(message) ||
-       ((native_metadata || message->GetBool("domGetter")) && message->GetBool("dom") &&
-        QueryNeedsMainWorld(message)) ||
-       message->HasKey("nativeRootHandle")) &&
+       QueryHasSnapshotReferences(message) || message->HasKey("nativeRootHandle")) &&
       !message->HasKey("nativeQueryNodes")) {
     if (!lazy_queries_.contains(id)) lazy_queries_[id] = message;
     QueryNodesInWorld(id, message, message->GetBool("dom"),
@@ -1379,13 +1264,11 @@ auto Source::QueryEvaluate(int id, uint64_t generation, Dict message) -> void {
         });
   } else
     Evaluate(id, "(async()=>{const handles=[];" + body + "})()", std::move(callback),
-             FrameId(message), message->GetBool("dom") && !QueryNeedsMainWorld(message),
+             FrameId(message), message->GetBool("dom"),
              message->GetString("nativeAssertionKind").ToString());
 }
 
 auto Source::RetryContext(int id) -> void {
-  if (const auto owner = operations_.Get(id); owner && LocatorHandlerPaused(id, owner->generation))
-    return;
   if (const auto screenshot = screenshot_assertion_work_.find(id);
       screenshot != screenshot_assertion_work_.end()) {
     ScreenshotAssertionFreeze(screenshot->second->identity, false, nullptr,
@@ -1414,9 +1297,6 @@ auto Source::RetryContext(int id) -> void {
   }
   const auto entry = operations_.Get(id);
   const auto retry = context_retries_.find(id);
-  // The SDK owns the callback until it resumes. Its native reacquisition uses
-  // the current main frame and must not emit a second pause after navigation.
-  if (artifacts_ && artifacts_->HookPending(id)) return;
   if (!entry || retry == context_retries_.end()) return;
   if (selector_waits_ && selector_waits_->Contains(id)) {
     // No attempt can reenter while its old document still has physical

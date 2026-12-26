@@ -15,12 +15,10 @@
 #include <stdexcept>
 #include <thread>
 #include <utility>
-#if !defined(_WIN32)
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#endif
 
 namespace suitecut {
 namespace {
@@ -191,7 +189,6 @@ Json decrypt(const SecureBytes& password, const std::vector<unsigned char>& inpu
   }
   return result;
 }
-#if !defined(_WIN32)
 struct Fd {
   int value = -1;
   Fd() = default;
@@ -304,12 +301,10 @@ void sync_file(int fd) {
   while (::fsync(fd) != 0)
     if (errno != EINTR) fail("Credential vault synchronization failed");
 }
-#endif
 }  // namespace
 
 struct CredentialVault::Impl {
   SecureBytes password;
-#if !defined(_WIN32)
   Fd directory;
   std::string name, lock_name;
   std::shared_ptr<std::timed_mutex> mutex;
@@ -419,11 +414,6 @@ struct CredentialVault::Impl {
       throw;
     }
   }
-#else
-  Impl(const std::string&, const std::string&) {
-    fail("Credential vault currently requires POSIX file locking");
-  }
-#endif
 };
 
 CredentialVault::CredentialVault(const std::string& path, const std::string& password)
@@ -436,32 +426,25 @@ void CredentialVault::put(const std::string& name, Json credential) {
   if (!impl_) fail("Credential vault is moved or closed");
   valid_name(name);
   valid_credential(credential);
-#if !defined(_WIN32)
   FileLock held(*impl_->mutex, impl_->directory.value, impl_->lock_name);
   Json entries = impl_->read();
   JsonGuard guard{entries};
   if (entries.contains(name)) cleanse_json(entries.at(name));
   entries[name] = std::move(credential);
   impl_->write(entries);
-#endif
 }
 Json CredentialVault::get(const std::string& name) const {
   if (!impl_) fail("Credential vault is moved or closed");
   valid_name(name);
-#if !defined(_WIN32)
   FileLock held(*impl_->mutex, impl_->directory.value, impl_->lock_name);
   Json entries = impl_->read();
   JsonGuard guard{entries};
   if (!entries.contains(name)) fail("Credential vault entry was not found");
   return entries.at(name);
-#else
-  fail("Credential vault currently requires POSIX file locking");
-#endif
 }
 std::vector<std::string> CredentialVault::list() const {
   if (!impl_) fail("Credential vault is moved or closed");
   std::vector<std::string> names;
-#if !defined(_WIN32)
   FileLock held(*impl_->mutex, impl_->directory.value, impl_->lock_name);
   Json entries = impl_->read();
   JsonGuard guard{entries};
@@ -469,13 +452,11 @@ std::vector<std::string> CredentialVault::list() const {
     (void)value;
     names.push_back(name);
   }
-#endif
   return names;
 }
 bool CredentialVault::remove(const std::string& name) {
   if (!impl_) fail("Credential vault is moved or closed");
   valid_name(name);
-#if !defined(_WIN32)
   FileLock held(*impl_->mutex, impl_->directory.value, impl_->lock_name);
   Json entries = impl_->read();
   JsonGuard guard{entries};
@@ -484,8 +465,5 @@ bool CredentialVault::remove(const std::string& name) {
   entries.as_object().erase(name);
   impl_->write(entries);
   return true;
-#else
-  fail("Credential vault currently requires POSIX file locking");
-#endif
 }
 }  // namespace suitecut

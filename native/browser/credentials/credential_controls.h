@@ -37,7 +37,6 @@ class CredentialControls : public std::enable_shared_from_this<CredentialControl
   void Cancel(int owner);
   void Clear();
   void Diagnostics(Dict output) const;
-  bool AcceptedWorkReady() const noexcept { return work_.empty(); }
 
  private:
   struct Work;

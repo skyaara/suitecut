@@ -16,7 +16,6 @@
 #include <stdexcept>
 #include <thread>
 #include <vector>
-#ifndef _WIN32
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
@@ -24,7 +23,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 extern char** environ;
-#endif
 
 namespace suitecut::detail {
 namespace {
@@ -42,11 +40,9 @@ std::string media_executable(const Json& fields, const char* key, const char* fa
   if (value.empty() || value.find('\0') != std::string::npos ||
       !std::filesystem::path(value).is_absolute())
     throw std::invalid_argument(std::string(key) + " must be an absolute executable path");
-#ifndef _WIN32
   std::error_code error;
   if (!std::filesystem::is_regular_file(value, error) || error || ::access(value.c_str(), X_OK))
     throw std::invalid_argument(std::string(key) + " must name an executable file");
-#endif
   return value;
 }
 double seconds(Clock::duration d) { return std::chrono::duration<double>(d).count(); }
@@ -121,7 +117,6 @@ void write_file(const std::filesystem::path& path, const std::string& bytes) {
   if (!f || !f.write(bytes.data(), static_cast<std::streamsize>(bytes.size())) || !f.flush())
     throw std::runtime_error("Cannot write private media artifact");
 }
-#ifndef _WIN32
 struct Destination {
   int directory = -1;
   std::filesystem::path path, spool;
@@ -191,7 +186,6 @@ struct Destination {
       (void)::unlinkat(directory, name.c_str(), 0);
   }
 };
-#endif
 }  // namespace
 
 struct CdpMedia::Impl {
@@ -213,9 +207,7 @@ struct CdpMedia::Impl {
     bool accepting = true, stopping = false, expired = false;
     std::size_t received = 0, dropped = 0, spool_bytes = 0, queued = 0, working = 0;
     std::vector<Source> sources;
-#ifndef _WIN32
     std::unique_ptr<Destination> destination;
-#endif
   };
   struct Frame {
     std::shared_ptr<Recording> recording;
@@ -234,9 +226,7 @@ struct CdpMedia::Impl {
   bool tracing = false, trace_ending = false;
   std::string trace_stream;
   Clock::time_point trace_expires;
-#ifndef _WIN32
   pid_t helper = 0;
-#endif
   explicit Impl(std::function<void(CdpAutomatic)> f) : enqueue(std::move(f)) {}
   ~Impl() { close(); }
   void ensure_worker_locked() {
@@ -248,9 +238,7 @@ struct CdpMedia::Impl {
       std::lock_guard lock(mutex);
       if (closed) return;
       closed = true;
-#ifndef _WIN32
       if (helper > 0) ::kill(-helper, SIGKILL);
-#endif
       for (auto& [session, r] : recordings) {
         (void)session;
         r->accepting = false;
@@ -341,7 +329,6 @@ struct CdpMedia::Impl {
         const auto [width, height] = jpeg_size(bytes);
         if (width < 2 || height < 2)
           throw std::runtime_error("Recording frames must be at least 2 by 2");
-#ifndef _WIN32
         std::size_t index;
         {
           std::lock_guard lock(mutex);
@@ -352,9 +339,6 @@ struct CdpMedia::Impl {
         std::lock_guard lock(mutex);
         r->sources.push_back({frame.received, frame.timestamp, name, bytes.size(), width, height});
         r->spool_bytes += bytes.size();
-#else
-        throw std::runtime_error("Native media recording requires POSIX process support");
-#endif
       } catch (const std::exception& error) {
         std::lock_guard lock(mutex);
         if (r->error.empty()) r->error = error.what();
@@ -373,7 +357,6 @@ struct CdpMedia::Impl {
       }
     }
   }
-#ifndef _WIN32
   void run_tool(std::vector<std::string> arguments, const std::filesystem::path& output,
                 const std::filesystem::path& error, Deadline deadline) {
     cdp_check_active(deadline);
@@ -468,7 +451,6 @@ struct CdpMedia::Impl {
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
       throw std::runtime_error("Media tool failed: " + read_file(error));
   }
-#endif
 };
 
 CdpMedia::CdpMedia(std::function<void(CdpAutomatic)> enqueue)
@@ -564,13 +546,6 @@ bool CdpMedia::observe(const Json& event) {
 }
 
 Json CdpMedia::command(CdpRuntime& runtime, CdpPage& page, const Json& fields, Deadline deadline) {
-#ifdef _WIN32
-  (void)runtime;
-  (void)page;
-  (void)fields;
-  (void)deadline;
-  throw std::runtime_error("Native media helpers require POSIX process support");
-#else
   cdp_check_active(deadline);
   auto& s = *impl_;
   const auto family = fields.at("command").as_string(), action = text(fields, "action", "status");
@@ -1082,6 +1057,5 @@ Json CdpMedia::command(CdpRuntime& runtime, CdpPage& page, const Json& fields, D
     }
   }
   throw std::invalid_argument("Unsupported native media family: " + family);
-#endif
 }
 }  // namespace suitecut::detail

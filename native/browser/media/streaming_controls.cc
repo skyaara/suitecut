@@ -48,9 +48,7 @@ std::string StreamingControls::Start(int owner, int page, int context,
   record.frames_per_second = options.frames_per_second;
   record.destination = options.destination;
   record.client_token = std::move(client_token);
-  record.ready.emplace(owner, BindNativeLocatorHandlerAsync(std::move(ready)));
-  if (auto receipt = RetainNativeLocatorHandlerAsync())
-    record.handler_ready.emplace(owner, std::move(receipt));
+  record.ready.emplace(owner, std::move(ready));
   const auto weak = weak_from_this();
   const auto dispatch = hooks_.dispatch;
   const auto startup = std::make_shared<Startup>();
@@ -113,7 +111,6 @@ void StreamingControls::Started(const std::string& id) {
     phase = record.phase;
     for (const auto& [owner, reply] : record.ready) {
       (void)reply;
-      record.handler_ready.erase(owner);
     }
     replies.swap(record.ready);
   }
@@ -147,8 +144,6 @@ void StreamingControls::Finished(const std::string& id, const StreamPipelineResu
     selected_context = record.selected_context;
     ready.swap(record.ready);
     stopped.swap(record.stopped);
-    record.handler_ready.clear();
-    record.handler_stopped.clear();
     for (auto close = page_closes_.begin(); close != page_closes_.end();) {
       bool pending = false;
       for (const auto& [name, live] : records_)
@@ -185,9 +180,7 @@ void StreamingControls::Stop(int owner, const std::string& id,
     result = found->second.result;
     if (pipeline) {
       found->second.phase = "stopping";
-      found->second.stopped.emplace(owner, BindNativeLocatorHandlerAsync(std::move(reply)));
-      if (auto receipt = RetainNativeLocatorHandlerAsync())
-        found->second.handler_stopped.emplace(owner, std::move(receipt));
+      found->second.stopped.emplace(owner, std::move(reply));
     }
   }
   if (pipeline)

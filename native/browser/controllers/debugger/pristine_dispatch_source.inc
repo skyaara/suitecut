@@ -135,55 +135,7 @@ void NativePristineCapture(uint64_t ticket, const NativePristineKey& key, double
                        : error);
       return;
     }
-    const auto object = captured->object, group = captured->group;
-    auto params = CefDictionaryValue::Create();
-    params->SetString("objectId", object);
-    params->SetBool("ownProperties", true);
-    params->SetBool("generatePreview", false);
-    auto finish = [this, key, deadline, object, group, ready](bool success, Dict result,
-                                                              const std::string& failure) {
-      const auto actual =
-          native_pristine_factories_ ? native_pristine_factories_->Find(key) : std::nullopt;
-      if (!success || !actual || actual->object != object || actual->group != group ||
-          !NativePristineCurrent(key) || (deadline != 0 && Now() >= deadline)) {
-        if (native_pristine_factories_)
-          native_pristine_factories_->Invalidate(
-              key, "Native pristine FunctionLocation original owner unavailable");
-        ready(false, failure.empty()
-                         ? "Native pristine FunctionLocation original owner or deadline unavailable"
-                         : failure);
-        return;
-      }
-      const auto script = suitecut::PristineFunctionScript(result);
-      if (!script) {
-        native_pristine_factories_->Invalidate(
-            key, "Native pristine function has no actual FunctionLocation script receipt");
-        ready(false, "Native pristine function has no actual FunctionLocation script receipt");
-        return;
-      }
-      // Coverage records keep this exact attestation for already-collected as
-      // well as future script data; realm/group lifetime is independent.
-      if (!NativeCoverageMarkNativeScript(key.session, key.context, *script)) {
-        native_pristine_factories_->Invalidate(
-            key, "Native pristine function provenance identity unavailable");
-        ready(false, "Native pristine function provenance identity unavailable");
-        return;
-      }
-      // Registration is an honest native-script attestation even if its
-      // bounded work crosses the caller deadline; capability publication is not.
-      if (!NativePristineCurrent(key) || (deadline != 0 && Now() >= deadline)) {
-        native_pristine_factories_->Invalidate(
-            key,
-            "Native pristine FunctionLocation publication original deadline or owner unavailable");
-        ready(
-            false,
-            "Native pristine FunctionLocation publication original deadline or owner unavailable");
-        return;
-      }
-      ready(true, "");
-    };
-    if (!NativePristineSend(key, "Runtime.getProperties", params, deadline, finish))
-      finish(false, nullptr, "Native pristine FunctionLocation command was not accepted");
+    ready(true, "");
   });
 }
 void NativePristineSessionReady(const std::string& session, uint64_t lease, bool ok,
@@ -426,6 +378,19 @@ std::optional<NativePristineKey> NativePristinePauseOwner(const std::string& ses
   if (!record || !NativePristineCurrent(record->key)) return std::nullopt;
   return record->key;
 }
+// Debugger.scriptParsed names a script's source by its SHA-256 in lowercase hex.
+static std::string NativePristineSourceHash(const std::string& source) {
+  unsigned char digest[EVP_MAX_MD_SIZE];
+  unsigned size = 0;
+  if (!EVP_Digest(source.data(), source.size(), digest, &size, EVP_sha256(), nullptr)) return "";
+  constexpr char hex[] = "0123456789abcdef";
+  std::string hash;
+  for (unsigned n = 0; n < size; ++n) {
+    hash += hex[digest[n] >> 4];
+    hash += hex[digest[n] & 15];
+  }
+  return hash;
+}
 void NativePristineObserveDebugger(const std::string& method, Dict params,
                                    const std::string& session) {
   if (!params || !native_pristine_sessions_.contains(session) || method != "Debugger.scriptParsed")
@@ -438,9 +403,8 @@ void NativePristineObserveDebugger(const std::string& method, Dict params,
                        params->GetString("embedderName") != suitecut::kNativeSnapshotScript.name))
     return;
   if (params->GetString("hash") !=
-      suitecut::CoverageControls::SourceHash(local_child
-                                                 ? suitecut::kNativeLocalChildSnapshotScript.source
-                                                 : suitecut::kNativeSnapshotScript.source))
+      NativePristineSourceHash(local_child ? suitecut::kNativeLocalChildSnapshotScript.source
+                                           : suitecut::kNativeSnapshotScript.source))
     return;
   const auto script = params->GetString("scriptId").ToString();
   if (script.empty()) return;
@@ -540,20 +504,6 @@ void NativePausedSnapshot(const NativePristineKey& key, const std::string& call_
 }
 void NativePristinePaused(const std::string& session, Dict pause, double deadline,
                           suitecut::DebuggerDomains::Resume resume) {
-  auto original_resume = std::move(resume);
-  resume = [self = CefRefPtr<Source>(this), session, original_resume = std::move(original_resume)](
-               suitecut::DebuggerDomains::Ready done) mutable {
-    self->NativeWebSocketPolicyAttach(
-        session, [self, original_resume = std::move(original_resume), done = std::move(done)](
-                     bool ok, const std::string& error) mutable {
-          if (!ok) {
-            self->NetworkFatal(error);
-            done(false, error);
-            return;
-          }
-          original_resume(std::move(done));
-        });
-  };
   const auto selected = NativePristinePauseOwner(session, pause);
   if (!selected) {
     resume([](bool, const std::string&) {});

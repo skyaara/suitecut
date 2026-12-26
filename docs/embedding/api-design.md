@@ -1539,7 +1539,7 @@ suitecut-native-control --mcp --join example --session-dir /abs/run --owner chat
 ### The session service as a product target
 
 - Built: `native/client/session/`, in the client CMake project
-  (`SUITECUT_CLIENT_BUILD_SESSION`, on by default except on Windows). It
+  (`SUITECUT_CLIENT_BUILD_SESSION`, on by default). It
   builds `suitecut-session` against `SuiteCut::Client`.
 - Modules:
   - `control_session.cpp`: socket, startup lock, accept loop, peer checks.

@@ -23,7 +23,7 @@ int main() {
     const auto running = *leases.Issue(source, "running", policy),
                queued = *leases.Issue(broker, "queued", policy),
                unrelated = *leases.Issue(source, "unrelated", other);
-    assert(leases.Start(running, source, "running"));
+    assert(running && unrelated);
     auto snapshot = leases.Capture(selected);
     assert(snapshot.size() == 2);
     int delivered = 0;
@@ -33,22 +33,21 @@ int main() {
     }));
     leases.Close(broker);
     waits.Tick();
-    assert(delivered == 0 && leases.running() == 1 && leases.size() == 2);
-    assert(!leases.Start(queued, broker, "queued"));
-    assert(leases.Finish(running, source, "running"));
+    assert(delivered == 0 && queued && leases.size() == 2);
+    leases.Revoke(source, "running");
     waits.Tick();
     assert(delivered == 1 && waits.pending() == 0 && leases.size() == 1);
-    assert(leases.Finish(unrelated, source, "unrelated"));
+    leases.Revoke(source, "unrelated");
   }
   {
     Leases leases;
     Waits waits([&] { return now; });
     const auto scope = *leases.Scope();
     const auto token = *leases.Issue(scope, "physical", policy);
-    assert(leases.Start(token, scope, "physical"));
+    assert(token);
     assert(waits.Wait(2, 1, leases.Capture(selected), 0, [](bool, const auto&) { assert(false); }));
     waits.Cancel(2);
-    assert(waits.pending() == 0 && leases.running() == 1);
+    assert(waits.pending() == 0 && leases.size() == 1);
     int result = 0;
     assert(waits.Wait(2, 1, leases.Capture(selected), 10, [&](bool ok, const auto& error) {
       assert(!ok && error.find("deadline") != std::string::npos);
@@ -56,8 +55,8 @@ int main() {
     }));
     now = 10;
     waits.Tick();
-    assert(result == 1 && leases.running() == 1);
-    assert(leases.Finish(token, scope, "physical"));
+    assert(result == 1 && leases.size() == 1);
+    leases.Revoke(scope, "physical");
     // A real callback receipt arriving at the original close deadline cannot
     // turn a late logical reply into success just because Tick has not run.
     assert(waits.Wait(3, 1, leases.Capture(selected), 10, [&](bool ok, const auto&) {
@@ -71,30 +70,30 @@ int main() {
     Leases leases;
     Waits waits([&] { return now; });
     const auto scope = *leases.Scope();
-    const auto original = *leases.Issue(scope, "original", policy);
+    assert(leases.Issue(scope, "original", policy));
     auto captured = leases.Capture(selected);
-    const auto future = *leases.Issue(scope, "future", policy);
+    assert(leases.Issue(scope, "future", policy));
     int result = 0;
     assert(waits.Wait(4, 1, std::move(captured), 0, [&](bool ok, const auto&) {
       assert(ok);
       ++result;
     }));
-    assert(leases.Finish(original, scope, "original"));
+    leases.Revoke(scope, "original");
     // Completion proof survives eviction of the book's small idempotence cache.
     for (int i = 0; i < 300; ++i) {
-      const auto token = *leases.Issue(scope, "later", other);
-      assert(leases.Finish(token, scope, "later"));
+      assert(leases.Issue(scope, "later", other));
+      leases.Revoke(scope, "later");
     }
     waits.Tick();
     assert(result == 1 && leases.size() == 1);
-    assert(leases.Finish(future, scope, "future"));
+    leases.Revoke(scope, "future");
   }
   {
     Leases leases;
     Waits waits([&] { return now; });
     const auto scope = *leases.Scope();
     const auto token = *leases.Issue(scope, "not-completed", policy);
-    assert(leases.Start(token, scope, "not-completed"));
+    assert(token);
     int result = 0;
     assert(waits.Wait(5, 1, leases.Capture(selected), 0, [&](bool ok, const auto& error) {
       assert(!ok && error.find("not proven") != std::string::npos);
@@ -108,7 +107,7 @@ int main() {
     Leases leases;
     const auto scope = *leases.Scope();
     const auto token = *leases.Issue(scope, "context-close", policy);
-    assert(leases.Start(token, scope, "context-close"));
+    assert(token);
     int result = 0;
     auto waits = std::make_unique<Waits>([&] { return now; });
     assert(waits->Wait(6, 1, leases.Capture(selected), 0, [&](bool ok, const auto&) {
@@ -116,8 +115,8 @@ int main() {
       ++result;
     }));
     waits->Closed(1);
-    assert(result == 1 && leases.running() == 1);
-    assert(leases.Finish(token, scope, "context-close"));
+    assert(result == 1 && leases.size() == 1);
+    leases.Revoke(scope, "context-close");
     // Reentrant destruction after first delivery does not consume a newly
     // reused operation or strand any already extracted callback delivery.
     const auto one = *leases.Issue(scope, "one", policy), two = *leases.Issue(scope, "two", policy);
@@ -126,14 +125,17 @@ int main() {
       ++result;
       waits.reset();
     }));
-    assert(leases.Finish(one, scope, "one") && leases.Finish(two, scope, "two"));
+    assert(one && two);
+    leases.Revoke(scope, "one");
+    leases.Revoke(scope, "two");
     waits->Tick();
     assert(!waits && result == 2);
   }
   {
     Leases leases;
     Waits waits([&] { return now; });
-    const auto scope = *leases.Scope(), token = *leases.Issue(scope, "apply-barrier", policy);
+    const auto scope = *leases.Scope();
+    assert(leases.Issue(scope, "apply-barrier", policy));
     int delivered = 0;
     assert(waits.Reserve(8, 1, 10, leases.Capture(selected), 0,
                          [](bool, const auto&) { assert(false); }));
@@ -142,7 +144,7 @@ int main() {
       assert(ok);
       ++delivered;
     }));
-    assert(leases.Finish(token, scope, "apply-barrier"));
+    leases.Revoke(scope, "apply-barrier");
     waits.Tick();
     assert(delivered == 0 && waits.pending() == 1);
     assert(!waits.Applied(8, 10));

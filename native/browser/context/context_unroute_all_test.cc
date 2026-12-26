@@ -196,13 +196,13 @@ int main() {
     auto& callbacks = suitecut::GlobalRouteCallbackLeases();
     const auto scope = *callbacks.Scope();
     const auto token = *callbacks.Issue(scope, "running", f.handler);
-    assert(callbacks.Start(token, scope, "running"));
+    assert(token);
     auto& work = suitecut::GlobalHARWorkLeases();
     auto fetch = work.Issue(scope, "", f.policy, suitecut::NativeHARWorkLeases::Kind::ReplayFetch),
          read = work.Issue(scope, "", f.policy, suitecut::NativeHARWorkLeases::Kind::PostRead);
     assert(fetch && read);
     assert(f.Remove(1, 1, true) && !f.reply && f.transaction.pending() == 1);
-    assert(callbacks.Finish(token, scope, "running"));
+    callbacks.Revoke(scope, "running");
     fetch->acknowledge(true, "");
     f.transaction.Tick();
     assert(!f.reply);
@@ -331,7 +331,7 @@ int main() {
     auto& callbacks = suitecut::GlobalRouteCallbackLeases();
     const auto scope = *callbacks.Scope();
     const auto token = *callbacks.Issue(scope, "old-context", f.handler);
-    assert(callbacks.Start(token, scope, "old-context"));
+    assert(token);
     auto work = suitecut::GlobalHARWorkLeases().Issue(
         scope, "", f.policy, suitecut::NativeHARWorkLeases::Kind::PostRead);
     assert(work);
@@ -339,9 +339,8 @@ int main() {
     f.har.Closed(1);
     assert(f.generic.Seed(1) && f.har.Seed(1));
     assert(!f.generic.OwnsPolicy(1, *f.handler) && !f.har.OwnsPolicy(1, f.policy));
-    assert(f.Remove(1, 1, true) && f.success && !work->receipt->settled() &&
-           callbacks.running() == 1);
-    assert(callbacks.Finish(token, scope, "old-context"));
+    assert(f.Remove(1, 1, true) && f.success && !work->receipt->settled() && callbacks.size() == 1);
+    callbacks.Revoke(scope, "old-context");
     work->acknowledge(true, "");
   }
   // Even empty prepared candidates carry their real seed pin. Close+reseed

@@ -70,22 +70,6 @@ struct ContextSettings {
       return &*http_credentials;
     return nullptr;
   }
-  void WriteHTTPCredentials(Dict params) const {
-    auto rows = CefListValue::Create();
-    const auto add = [&](const Auth& auth) {
-      auto row = CefDictionaryValue::Create();
-      row->SetString("username", auth.username);
-      row->SetString("password", auth.password);
-      if (!auth.origin.empty()) row->SetString("origin", auth.origin);
-      row->SetString("send", auth.always ? "always" : "unauthorized");
-      rows->SetDictionary(rows->GetSize(), row);
-    };
-    if (http_credentials_all.empty()) {
-      if (http_credentials) add(*http_credentials);
-    } else
-      for (const auto& auth : http_credentials_all) add(auth);
-    params->SetList("credentials", rows);
-  }
   bool BootstrapRequired() const {
     return RendererOverrides() || http_credentials || (proxy && proxy->authentication);
   }

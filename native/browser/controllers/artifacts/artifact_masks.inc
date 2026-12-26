@@ -105,13 +105,13 @@ void ArtifactMaskTarget(std::shared_ptr<ArtifactMaskWork> work) {
                     },
                     std::nullopt, false, true);
               };
-              if (QueryUsesMultipleWorlds(resolved))
+              if (QueryHasSnapshotReferences(resolved))
                 QueryInspect(work->owner, resolved, "return nodes;", true, false,
                              std::move(callback));
               else
                 DevTools(work->owner, "Runtime.evaluate", params, std::move(callback));
             },
-            !QueryNeedsMainWorld(resolved));
+            true);
       });
 }
 void ArtifactMaskNode(std::shared_ptr<ArtifactMaskWork> work) {

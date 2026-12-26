@@ -5,8 +5,9 @@ Page callbacks have an actual native callback scope and token. The lease book's
 native registration has no shared Context policy. It returns their original
 immutable receipt objects and their actual uint64 tokens. It does not compare
 Source/broker publication sequences or infer identity from a URL, Page ID or
-worker target. Queued revocation and real Finish can settle those receipts;
-closing a running scope cannot. A later invocation never enters the snapshot.
+worker target. A receipt settles when its request is answered (`Revoke`) or its
+scope closes (`Close`); clients send no acknowledgement of their own. A later
+invocation never enters the snapshot.
 
 The selection primitive itself changes no routing behavior. HAR replay
 performs its native work without issuing a language callback lease. Its existing
@@ -43,8 +44,8 @@ The transaction retains at most 64 Apply callbacks per Page and 128 Tasks /
 4 MiB actual retained Task payload globally; callback receipts and native
 per-command physical ownership retain their existing independent budgets.
 
-Required matching live scopes: actual held callback through finish ACK; Page
-wait excludes a simultaneously running Context callback; native control failure
+Required matching live scopes: actual held callback until its request is
+answered; Page wait excludes a simultaneously held Context callback; native control failure
 and original deadline precedence; selected ignoreErrors with genuine request
 abort; actual Page close with a still-live independent observer. Default
 unrouteAll behavior, callback identity and current native HAR cleanup must be

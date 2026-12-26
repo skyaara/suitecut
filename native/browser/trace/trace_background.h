@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "locators/locator_handler_async_work.h"
 #include "work/worker_budget.h"
 #include <algorithm>
 #include <condition_variable>
@@ -32,7 +31,6 @@ class TraceBackground final {
   TraceBackground& operator=(const TraceBackground&) = delete;
   bool Submit(std::function<void()> task) {
     if (!task) return false;
-    task = BindNativeLocatorHandlerAsync(std::move(task));
     {
       std::lock_guard lock(mutex_);
       if (closing_) return false;

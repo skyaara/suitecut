@@ -67,9 +67,7 @@ auto Source::NativeStartContextHAR() -> void {
 }
 
 auto Source::ContextWorkerNetworkEvent(Dict event) -> bool {
-  auto request =
-      event ? (event->GetString("event") == "routematch" ? event : event->GetDictionary("request"))
-            : nullptr;
+  auto request = event ? event->GetDictionary("request") : nullptr;
   if (!request) return false;
   const auto worker = request->GetDictionary("workerInfo");
   if (!worker || !request->GetBool("contextWorker")) return false;
@@ -113,22 +111,6 @@ auto Source::NativePrivateBodyFallback(bool actual_ok, const std::string& actual
   const auto value = parsed ? parsed->GetDictionary() : nullptr;
   return value && value->GetType("body") == VTYPE_STRING &&
          value->GetType("base64Encoded") == VTYPE_BOOL && value->GetString("body").empty();
-}
-
-auto Source::NativePrimaryBodyError(int owner, const std::string& json) -> std::string {
-  const auto parsed = CefParseJSON(json, JSON_PARSER_RFC);
-  const auto response = parsed ? parsed->GetDictionary() : nullptr;
-  std::string error = response && response->GetType("message") == VTYPE_STRING
-                          ? response->GetString("message").ToString()
-                          : "Native DevTools command failed";
-  const auto read = body_waiters_.find(owner);
-  if (read != body_waiters_.end() && !read->second.loader.empty()) {
-    const auto frame = frame_states_.find(read->second.frame);
-    if (frame != frame_states_.end() && !frame->second.loader.empty() &&
-        frame->second.loader != read->second.loader)
-      error += " (response frame has navigated away)";
-  }
-  return error;
 }
 
 auto Source::NativeImageStreamEvent(const std::string& method, Dict actual,
@@ -260,8 +242,7 @@ auto Source::NativeNetworkSend(const std::string& session, const std::string& me
     -> void {
   const int id = AllocateDevToolsId();
   if (!id) {
-    // Only a missing browser or exhausted DevTools id reaches this; the text is
-    // matched by websocket_routes.h and websocket_routing.inc.
+    // Only a missing browser or an exhausted DevTools id reaches this.
     callback(false, "Native network command unavailable (page closed or DevTools id exhausted)");
     return;
   }
@@ -270,8 +251,7 @@ auto Source::NativeNetworkSend(const std::string& session, const std::string& me
     return;
   }
   network_calls_.emplace(
-      id, NetworkCall{session, suitecut::BindNativeLocatorHandlerAsync(std::move(callback)),
-                      deadline ? deadline : Now() + 30000});
+      id, NetworkCall{session, std::move(callback), deadline ? deadline : Now() + 30000});
   WakeDeadlines();
   if (!SubmitDevTools(id, method, params, session)) {
     const auto found = network_calls_.find(id);
@@ -300,8 +280,6 @@ auto Source::NativeFrameRequestSession(const std::string& request, const std::st
     active.key() = new_key;
     active_requests_.insert(std::move(active));
   }
-  for (auto& [owner, wait] : body_waiters_)
-    if (wait.key == old_key) wait.key = new_key;
 }
 
 auto Source::NativeWorkerInitialRequestSession(const std::string& target, const std::string& parent,
@@ -418,7 +396,6 @@ auto Source::NetworkEvent(const std::string& method, Dict data, const std::strin
     }
   }
   CheckNavigations();
-  CheckBodies();
   CheckActionRequests();
 }
 

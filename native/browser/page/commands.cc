@@ -23,10 +23,10 @@ bool ReadsNoDomWorld(const std::string& command) {
 // page an open dialog has stopped does none of that until the dialog is answered.
 bool WaitsForPage(const std::string& command) {
   static const std::set<std::string_view> commands{
-      "evaluate",       "queryEvaluate",      "locator",        "form",
-      "handle",         "snapshotReferences", "waitFor",        "input",
-      "navigate",       "navigateFrame",      "reload",         "historyBack",
-      "historyForward", "waitLoadState",      "waitNavigation", "waitFrameNavigation",
+      "evaluate",       "queryEvaluate",      "locator", "form",
+      "handle",         "snapshotReferences", "waitFor", "input",
+      "navigate",       "navigateFrame",      "reload",  "historyBack",
+      "historyForward", "waitLoadState",
   };
   return commands.contains(command);
 }
@@ -54,69 +54,16 @@ throw new Error('Element is not a checkbox or radio button');})JS";
 // not know is not counted, so a host cannot grow that table with names of its own.
 bool KnownCommand(const std::string& command) {
   static const std::set<std::string_view> commands{
-      "acknowledgeConsole",
-      "artifact",
-      "bindings",
-      "bringToFront",
-      "cancel",
-      "claimConsoleArguments",
-      "clock",
-      "console",
-      "continueAction",
-      "continueEventPredicate",
-      "continueURLPredicate",
-      "coverage",
-      "debugger",
-      "devtools",
-      "diagnostics",
-      "dialog",
-      "download",
-      "emulation",
-      "evaluate",
-      "form",
-      "frameSubscription",
-      "frames",
-      "gc",
-      "handle",
-      "har",
-      "highlight",
-      "historyBack",
-      "historyForward",
-      "host",
-      "input",
-      "layerView",
-      "locator",
-      "locatorHandlerRegister",
-      "locatorHandlerRemove",
-      "navigate",
-      "navigateFrame",
-      "network",
-      "networkBody",
-      "normalizeLocator",
-      "pickLocator",
-      "queryEvaluate",
-      "recording",
-      "recoverPage",
-      "reload",
-      "requests",
-      "responseBody",
-      "screen",
-      "snapshotReferences",
-      "streaming",
-      "suggestLocator",
-      "surfaceOutput",
-      "urlPredicate",
-      "viewport",
-      "waitEvent",
-      "waitEventPredicate",
-      "waitFor",
-      "waitForURL",
-      "waitFrameNavigation",
-      "waitLoadState",
-      "waitNavigation",
-      "waitTimeout",
-      "websocket",
-      "worker",
+      "artifact",       "bringToFront",  "cancel",        "console",
+      "devtools",       "diagnostics",   "dialog",        "download",
+      "emulation",      "evaluate",      "form",          "frameSubscription",
+      "frames",         "handle",        "har",           "historyBack",
+      "historyForward", "host",          "input",         "layerView",
+      "locator",        "navigate",      "navigateFrame", "network",
+      "networkBody",    "queryEvaluate", "recording",     "recoverPage",
+      "reload",         "requests",      "screen",        "snapshotReferences",
+      "streaming",      "surfaceOutput", "viewport",      "waitEvent",
+      "waitFor",        "waitForURL",    "waitLoadState", "worker",
   };
   return commands.contains(command);
 }
@@ -157,21 +104,12 @@ auto Source::Command(const std::string& line) -> void {
   if (KnownCommand(command))
     ++command_counts_[failed_action.empty() ? command : command + "." + failed_action];
   const bool failed_owner_control =
-      (command == "debugger" && failed_action == "close") || command == "diagnostics" ||
-      command == "recoverPage" || command == "frameSubscription" || command == "surfaceOutput" ||
-      command == "layerView" || command == "continueEventPredicate" ||
-      ((command == "waitEventPredicate" || command == "waitEvent") &&
-       message->GetString("event") == "crash") ||
-      command == "cancel" || command == "download" || command == "networkBody" ||
-      command == "routeCallback" ||
+      command == "diagnostics" || command == "recoverPage" || command == "frameSubscription" ||
+      command == "surfaceOutput" || command == "layerView" ||
+      (command == "waitEvent" && message->GetString("event") == "crash") || command == "cancel" ||
+      command == "download" || command == "networkBody" ||
       ((command == "streaming" || command == "recording") &&
        (failed_action == "status" || failed_action == "stop" || failed_action == "cancel"));
-  if (command == "recoverPage" && native_websocket_policy_recovery_blocked_) {
-    writer_.Reply(
-        id, false,
-        "Native WebSocket renderer ownership retired; recreate the page before routing again");
-    return;
-  }
   if (renderer_failed_ && !failed_owner_control) {
     writer_.Reply(id, false, "Browser renderer terminated");
     return;
@@ -182,14 +120,6 @@ auto Source::Command(const std::string& line) -> void {
   if (operations_.Contains(id)) {
     writer_.ReleaseReply();
     Error("Duplicate active native command ID");
-    return;
-  }
-  if (command == "claimConsoleArguments") {
-    ClaimConsoleArguments(id, message);
-    return;
-  }
-  if (command == "acknowledgeConsole") {
-    AcknowledgeConsoleDelivery(id, message);
     return;
   }
   // Raw-frame observation stays outside the operation registry and does
@@ -271,22 +201,6 @@ auto Source::Command(const std::string& line) -> void {
     return;
   }
 #endif
-  if (command == "locatorHandlerRegister") {
-    LocatorHandlerRegister(id, message);
-    return;
-  }
-  if (command == "continueAction") {
-    ContinueAction(id, message);
-    return;
-  }
-  if (command == "continueURLPredicate") {
-    ContinueURLPredicate(id, message);
-    return;
-  }
-  if (command == "continueEventPredicate") {
-    ContinueEventPredicate(id, message);
-    return;
-  }
   // Cancellation is control traffic: it never enters the operation registry.
   if (command == "cancel") {
     if (message->GetType("target") != VTYPE_INT || message->GetInt("target") < 1 ||
@@ -309,25 +223,15 @@ auto Source::Command(const std::string& line) -> void {
     }
     timeout = message->GetInt("timeoutMs");
   }
-  const auto binding_action = message->GetString("action").ToString();
-  const bool binding_control =
-      command == "bindings" &&
-      (binding_action == "resolve" || binding_action == "argument" || binding_action == "stage");
+  const auto action_name = message->GetString("action").ToString();
   const bool recording_control = (command == "recording" || command == "streaming") &&
-                                 (binding_action == "stop" || binding_action == "cancel");
+                                 (action_name == "stop" || action_name == "cancel");
   const bool handle_disposal_control =
-      command == "handle" && (binding_action == "dispose" || binding_action == "disposeMany");
-  const bool highlight_control =
-      command == "highlight" && (binding_action == "hide" || binding_action == "claim");
-  const auto operation =
-      (command == "locatorHandlerRemove" || highlight_control || handle_disposal_control ||
-       binding_control ||
-       (command == "debugger" && (binding_action == "open" || binding_action == "close" ||
-                                  binding_action == "resume" || binding_action == "stepOver" ||
-                                  binding_action == "stepInto" || binding_action == "stepOut")) ||
-       command == "recoverPage" || command == "networkBody" || recording_control)
-          ? operations_.BeginControl(id, Now(), timeout)
-          : operations_.Begin(id, Now(), timeout);
+      command == "handle" && (action_name == "dispose" || action_name == "disposeMany");
+  const auto operation = (handle_disposal_control || command == "recoverPage" ||
+                          command == "networkBody" || recording_control)
+                             ? operations_.BeginControl(id, Now(), timeout)
+                             : operations_.Begin(id, Now(), timeout);
   if (!operation) {
     writer_.Reply(id, false, "Invalid or duplicate native operation");
     return;
@@ -335,10 +239,6 @@ auto Source::Command(const std::string& line) -> void {
   WakeDeadlines();
   // The end of a bookkeeping command starts no grace either (Complete).
   if (bookkeeping) bookkeeping_operations_.insert(id);
-  if (!engine_.TrackLocatorHandlerCommand(id, page_id_, operation->generation)) {
-    Complete(id, false, "Duplicate native locator handler command ID");
-    return;
-  }
   if (command == "evaluate" || command == "queryEvaluate" || command == "locator" ||
       command == "input" || command == "form")
     network_publication_operations_.insert(id);
@@ -354,27 +254,8 @@ auto Source::Command(const std::string& line) -> void {
     return;
   }
   if (!PrepareSnapshotReferenceScope(id, message)) return;
-  if (message->HasKey("locatorHandlerOrigin")) {
-    double cap = 0;
-    if (!engine_.LocatorHandlerAdmission(message, cap) ||
-        (cap && (!operation->deadline_ms || operation->deadline_ms > cap) &&
-         !operations_.BindOriginalDeadline(id, operation->generation, cap))) {
-      Complete(id, false, "Native locator handler child admission is stale or expired");
-      return;
-    }
-  }
   auto run = [this, id, message, command, timeout] {
-    if (NativeTraceBegin(id, message, command, timeout)) return;
     DispatchCommand(id, message, command, timeout);
-    if (suitecut::CurrentNativeWorkOrigin().locator_handler_invocation)
-      if (const auto retry = context_retries_.find(id); retry != context_retries_.end()) {
-        auto callback = retry->second;
-        const auto origin = suitecut::CurrentNativeWorkOrigin();
-        retry->second = [origin, callback = std::move(callback)] {
-          const suitecut::NativeWorkOriginFrame scope(origin);
-          callback();
-        };
-      }
   };
   if (!DeferForDomWorlds(id, run)) run();
 }
@@ -384,28 +265,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
   const auto operation = operations_.Get(id);
   if (!operation || !browser_ || closing_page_) return;
   if (SDKBrowserControl(id, operation->generation, message, command, timeout)) return;
-  if (command == "locatorHandlerRemove") {
-    LocatorHandlerRemove(id, message);
-    return;
-  }
-  if (command == "highlight") {
-    NativeHighlightCommand(id, message);
-    return;
-  }
-  if (command == "pickLocator") {
-    BeginLocatorPick(id, message);
-    return;
-  }
-  if (command == "suggestLocator") {
-    BeginLocatorSuggestion(id, message);
-    return;
-  }
-  if (command == "normalizeLocator") {
-    context_retries_[id] = [this, id, message] { BeginLocatorNormalization(id, message); };
-    lazy_queries_[id] = message;
-    BeginLocatorNormalization(id, message);
-    return;
-  }
   if (command == "snapshotReferences") {
     context_retries_[id] = [this, id, message] { BeginReferenceSnapshot(id, message); };
     lazy_queries_[id] = message;
@@ -413,35 +272,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     return;
   }
   if (command == "recoverPage") {
-    if (NativeVirtualTimeOwned()) {
-      Complete(id, false,
-               "Renderer recovery is unsupported while native current-document virtual time owns "
-               "this target");
-      return;
-    }
     BeginRendererRecovery(id, message, static_cast<int>(timeout));
-    return;
-  }
-  if (command == "waitTimeout") {
-    if ((message->GetType("ms") != VTYPE_INT && message->GetType("ms") != VTYPE_DOUBLE) ||
-        !std::isfinite(Number(message, "ms")) || Number(message, "ms") < 0) {
-      Complete(id, false, "Invalid native wait duration");
-      return;
-    }
-    operation_frames_[id] = FrameId(message);
-    native_wait_until_[id] = Now() + Number(message, "ms");
-    if (Number(message, "ms") == 0) Complete(id, true);
-    return;
-  }
-  if (NativeVirtualTimeOwned() &&
-      (command == "navigate" || command == "navigateFrame" || command == "reload" ||
-       command == "historyBack" || command == "historyForward")) {
-    Complete(id, false,
-             "Navigation is unsupported while native current-document virtual time is installed");
-    return;
-  }
-  if (command == "clock") {
-    NativeVirtualTimeCommand(id, operation->generation, message);
     return;
   }
   if (command == "bringToFront") {
@@ -600,8 +431,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
         ((assertion_path && assertion_path->GetSize()) || FrameId(config) != main_frame_id_ ||
          config->HasKey("nativeHandle") || config->HasKey("nativeRootHandle") ||
          config->HasKey("handles") || config->GetBool("accessibility") ||
-         config->GetBool("accessibilitySnapshot") || QueryNeedsMainWorld(config) ||
-         QueryNeedsIsolatedWorld(config) || QueryUsesMultipleWorlds(config)))
+         config->GetBool("accessibilitySnapshot") || QueryHasSnapshotReferences(config)))
       config->Remove("nativeAssertionKind");
     if (config->GetBool("expectation") && !config->HasKey("nativeAssertionKind"))
       first_observations_[id] = Now() + 1000;
@@ -685,71 +515,10 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     const bool ok = dialogs_->Answer(message->GetString("dialogId"), message->GetBool("accept"),
                                      message->GetString("promptText"), error);
     Complete(id, ok, error);
-  } else if (command == "bindings") {
-    if (!bindings_) {
-      Complete(id, false, "Native binding page unavailable");
-      return;
-    }
-    if (message->GetString("action") == "argument") {
-      Dict config;
-      std::string error;
-      if (!bindings_->PrepareArgument(id, message, config, error)) {
-        Complete(id, false, error);
-        return;
-      }
-      Handle(id, config);
-      return;
-    }
-    bindings_->Command(id, message,
-                       [this, id](bool ok, const std::string& error, const std::string& json) {
-                         Complete(id, ok, error, json);
-                       });
-  } else if (command == "urlPredicate") {
-    StartURLPredicate(id, operation->generation, message);
-  } else if (command == "waitEventPredicate") {
-    StartEventPredicate(id, operation->generation, message);
   } else if (command == "networkBody") {
     const bool accepted = network_ && network_->BodyAcknowledged(message->GetString("bodyId"),
                                                                  message->GetString("stage"));
     Complete(id, accepted, accepted ? "" : "Invalid native network body acknowledgement", "{}");
-  } else if (command == "websocket") {
-    const auto websocket_action = message->GetString("action").ToString();
-    if (websocket_action.starts_with("routePayload") &&
-        message->GetString("payloadScope") == "explicit") {
-      NativeWebSocketExplicitPayloadCommand(id, operation->generation, message);
-      return;
-    }
-    if (websocket_action == "routeRegister" || websocket_action == "routeUnregister" ||
-        websocket_action == "routeUnregisterAll" || websocket_action == "routePolicyCommand" ||
-        websocket_action.starts_with("routePayload")) {
-      NativeWebSocketPolicyCommand(id, operation->generation, message);
-      return;
-    }
-    if (message->GetString("action").ToString().starts_with("route")) {
-      NativeWebSocketRouteCommand(id, operation->generation, message);
-      return;
-    }
-    if (message->GetString("action") == "waitPredicate") {
-      StartWebSocketPredicate(id, operation->generation, message);
-      return;
-    }
-    if (!sockets_ || message->GetString("action") != "waitEvent" ||
-        !sockets_->Wait(
-            id, message->GetString("socketId"), message->GetString("event"),
-            suitecut::DictionaryNumber(message, "afterSequence"), operation->deadline_ms,
-            [this, id, generation = operation->generation](
-                bool ok, Dict info, const std::vector<uint8_t>& bytes, const std::string& error) {
-              if (!operations_.IsCurrent(id, generation)) return;
-              if (!ok) {
-                Complete(id, false, error);
-                return;
-              }
-              auto result = CefDictionaryValue::Create();
-              result->SetDictionary("info", info->Copy(false));
-              result->SetString("payloadBase64", CefBase64Encode(bytes.data(), bytes.size()));
-              Complete(id, true, "", Json(result));
-            }))
-      Complete(id, false, "Invalid or duplicate native WebSocket event wait");
   } else if (command == "har") {
     const auto action = message->GetString("action").ToString();
     if (action == "record") {
@@ -830,10 +599,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       return;
     }
     FormStart(id, operation->generation, message);
-  } else if (command == "debugger") {
-    NativeDeveloperCommand(id, message);
-  } else if (command == "coverage") {
-    NativeCoverageCommand(id, message);
   } else if (command == "artifact") {
     if (FrameId(message) != main_frame_id_) {
       Complete(id, false, "Native page artifacts require the main frame");
@@ -867,12 +632,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     artifact_configs_[id]->SetInt("timeoutMs", static_cast<int>(timeout));
     context_retries_[id] = [this, id] { ArtifactStart(id); };
     ArtifactStart(id);
-  } else if (command == "gc") {
-    WithFrame(id, FrameId(message), [this, id](int) {
-      DevTools(id, "HeapProfiler.collectGarbage", nullptr, [this, id](bool ok, const std::string&) {
-        Complete(id, ok, ok ? "" : "Native garbage collection failed");
-      });
-    });
   } else if (command == "viewport") {
     if (artifacts_ && artifacts_->ViewportLocked()) {
       Complete(id, false, "Native viewport resize unavailable during screenshot rasterization");
@@ -918,25 +677,8 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     }
     BeginInput(id, operation->generation, message);
   } else if (command == "navigateFrame" || command == "reload" || command == "historyBack" ||
-             command == "historyForward" || command == "waitLoadState" || command == "waitForURL" ||
-             command == "waitFrameNavigation") {
+             command == "historyForward" || command == "waitLoadState" || command == "waitForURL") {
     BeginNavigation(id, message, command, static_cast<int>(timeout));
-  } else if (command == "responseBody") {
-    const auto session = message->GetString("session").ToString();
-    const auto request = message->GetString("requestId").ToString();
-    if (request.empty() ||
-        (!session.empty() && !sessions_.contains(session) && !worker_sessions_.contains(session))) {
-      Complete(id, false, "Native response context is unavailable");
-      return;
-    }
-    const auto key = session + "\n" + request;
-    const auto document = documents_.find(key);
-    if (document == documents_.end()) {
-      Complete(id, false, "Native response is no longer retained");
-      return;
-    }
-    body_waiters_[id] = {key};
-    CheckBodies();
   } else if (command == "navigate") {
     const auto url = message->GetString("url").ToString();
     if (!url.starts_with("https://") && !url.starts_with("http://")) {
@@ -963,21 +705,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       Complete(id, false,
                "Page.captureScreenshot fromSurface:false requires a platform window; SuiteCut CEF "
                "offscreen pages support surface capture only");
-      return;
-    }
-    if (method == "Emulation.setVirtualTimePolicy") {
-      if (NativeVirtualTimeOwned()) {
-        Complete(id, false, "Native virtual-time controller owns this target's policy");
-        return;
-      }
-      native_virtual_time_raw_used_ = true;
-    }
-    if (NativeVirtualTimeOwned() &&
-        (method == "Performance.disable" || method == "Page.disable" ||
-         method == "Runtime.disable" || method == "Page.navigate" || method == "Page.reload" ||
-         method == "Page.navigateToHistoryEntry")) {
-      Complete(id, false,
-               "This raw command conflicts with native current-document virtual-time ownership");
       return;
     }
     if (message->HasKey("frame") &&
@@ -1012,20 +739,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
             "Raw Runtime/Page disable conflicts with native pristine document lifecycle ownership");
         return;
       }
-      if ((method == "DOM.enable" || method == "DOM.disable" || method.starts_with("Overlay.")) &&
-          operations_.IsExpired(id, generation, Now())) {
-        Complete(id, false, "Native operation timed out");
-        return;
-      }
-      if (NativeRawOverlayConflict(operation_sessions_[id], method)) {
-        Complete(id, false, "Raw Overlay mutation conflicts with native highlight ownership");
-        return;
-      }
-      if (NativeRawDOM(id, generation, operation_sessions_[id], method,
-                       operations_.Get(id)->deadline_ms))
-        return;
-      if (method.starts_with("Overlay.") && !method.starts_with("Overlay.get"))
-        native_raw_overlay_sessions_.insert(operation_sessions_[id]);
       const auto loader = frame == frame_states_.end() ? std::string{} : frame->second.loader;
       const auto epoch =
           frame == frame_states_.end() ? uint64_t{} : frame->second.context_generation;
@@ -1042,7 +755,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
             NativeDebuggerDomains()->BeginRaw(operation_sessions_[id], method, lease->deadline_ms);
         if (!raw_receipt) {
           Complete(id, false,
-                   "Raw Debugger command conflicts with native factory/coverage ownership, pending "
+                   "Raw Debugger command conflicts with native factory ownership, pending "
                    "physical work or bounded admission");
           return;
         }
@@ -1054,10 +767,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
                                        raw_receipt](bool success, const std::string& json) {
         if (!operations_.IsCurrent(id, generation)) return;
         if (raw_receipt && operations_.IsExpired(id, generation, Now())) {
-          Complete(id, false, "Native operation timed out");
-          return;
-        }
-        if (method.starts_with("Overlay.") && operations_.IsExpired(id, generation, Now())) {
           Complete(id, false, "Native operation timed out");
           return;
         }
@@ -1083,8 +792,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
           Complete(id, true, "", output);
           return;
         }
-        if (success && method == "Overlay.disable")
-          native_raw_overlay_sessions_.erase(operation_sessions_[id]);
         Complete(id, success, success ? "" : "DevTools command failed", json);
       };
       if (raw_debugger) {
@@ -1145,8 +852,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
           },
           FrameId(message));
     }
-  } else if (command == "waitNavigation") {
-    navigation_waiters_.insert(id);
   } else if (command == "waitEvent") {
     const auto event = message->GetString("event").ToString();
     if (event != "frameattached" && event != "framenavigated" && event != "framedetached" &&
@@ -1215,7 +920,7 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     auto response = CefDictionaryValue::Create();
     WorkerDiagnostics(response);
     if (network_) network_->Diagnostics(response);
-    engine_.HTTPDiagnostics(response);
+    engine_.EngineDiagnostics(response);
     response->SetInt("contextAuthenticationUpdates",
                      static_cast<int>(engine_.authentication().pending()));
     response->SetInt("contextAuthenticationPhysicalFences",
@@ -1286,7 +991,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("pendingMediaPhysicalCommands", static_cast<int>(native_media_physical_));
     response->SetInt("queuedMediaCommands", static_cast<int>(native_media_queue_.size()));
     response->SetDouble("pendingAXCaptureBytes", static_cast<double>(ax_capture_bytes_));
-    response->SetInt("pendingBindingCommands", static_cast<int>(binding_calls_.size()));
     response->SetInt("pendingPageErrorCaptures",
                      page_errors_ ? static_cast<int>(page_errors_->Captures()) : 0);
     response->SetInt("pendingPageErrorPhysical",
@@ -1321,7 +1025,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("nativeElementStateReleases",
                      element_states_ ? static_cast<int>(element_states_->Pending()) : 0);
     response->SetInt("bindingControlOperations", static_cast<int>(operations_.Controls()));
-    if (bindings_) bindings_->Diagnostics(response);
     response->SetInt("pendingUploadGroups", static_cast<int>(pending_uploads_.size()));
     response->SetInt("pendingUploadBytes", static_cast<int>(pending_upload_bytes_));
     response->SetInt("activeHandles", static_cast<int>(handles_.size()));
@@ -1332,9 +1035,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("nativeAriaJSON", static_cast<int>(aria_json_operations_.size()));
     response->SetInt("nativeVisibilitySnapshots", static_cast<int>(visibility_snapshots_.Size()));
     RendererRecoveryDiagnostics(response);
-    response->SetInt("pausedActions", static_cast<int>(action_pauses_.Size()));
-    response->SetInt("pendingURLWaits", static_cast<int>(url_waits_.size()));
-    response->SetInt("pendingURLPredicates", static_cast<int>(url_predicates_.Size()));
     response->SetInt("pendingConsoleArguments", static_cast<int>(console_arguments_.size()));
     response->SetInt("consoleArgumentBytes", static_cast<int>(console_argument_bytes_));
     response->SetInt("consoleMessages", static_cast<int>(console_journal_.Size()));
@@ -1343,8 +1043,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("pageErrorJournalBytes", static_cast<int>(page_error_journal_.Bytes()));
     response->SetInt("pendingConsoleMaterializations",
                      static_cast<int>(console_materializations_.size()));
-    response->SetInt("pendingEventPredicates", static_cast<int>(event_predicates_.Size()));
-    response->SetInt("eventPredicateBytes", static_cast<int>(event_predicates_.PendingBytes()));
     response->SetInt("dialogs", dialogs_ ? static_cast<int>(dialogs_->Size()) : 0);
     response->SetInt("pendingFirstObservations", static_cast<int>(first_observations_.size()));
     response->SetInt("lazyQueries", static_cast<int>(lazy_queries_.size()));
@@ -1362,14 +1060,8 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("pristineDispatchKnownContexts", native_pristine_seen_.Count());
     response->SetInt("pristineDispatchSourceSessions", native_pristine_sessions_.size());
     if (native_debugger_domains_) native_debugger_domains_->Diagnostics(response);
-    NativeDeveloperDiagnostics(response);
-    if (native_coverage_) native_coverage_->Diagnostics(response);
     response->SetInt("artifactPhysicalCapture",
                      artifacts_ ? static_cast<int>(artifacts_->PhysicalCount()) : 0);
-    response->SetInt("nativeTracePhaseJobs",
-                     native_trace_phases_ ? int(native_trace_phases_->Size()) : 0);
-    response->SetDouble("nativeTracePNGReadbacks", double(native_trace_png_readbacks_));
-    response->SetDouble("nativeTraceARIAReadbacks", double(native_trace_aria_readbacks_));
     response->SetInt("artifactDocumentJobs", static_cast<int>(artifact_document_work_.size()));
     response->SetInt("artifactDocumentContexts", static_cast<int>(ArtifactDocumentContextCount()));
     response->SetInt("formClicks", static_cast<int>(form_clicks_.size()));
@@ -1377,20 +1069,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     response->SetInt("temporaryUploadInputs", static_cast<int>(upload_store_.Inputs()));
     response->SetInt("pendingHandles", static_cast<int>(pending_handle_groups_.size()));
     response->SetInt("evaluationGroups", static_cast<int>(evaluation_groups_.size()));
-    response->SetInt("nativeHighlights",
-                     native_highlights_ ? static_cast<int>(native_highlights_->Active()) : 0);
-    response->SetInt("nativeHighlightResidents",
-                     native_highlights_ ? static_cast<int>(native_highlights_->Resident()) : 0);
-    response->SetInt("nativeHighlightPhysical", static_cast<int>(native_highlight_calls_.size()));
-    response->SetInt("nativeHighlightProcessPhysical",
-                     static_cast<int>(NativeHighlightProcessPhysical()));
-    response->SetInt("nativeDOMDomainOwners",
-                     native_dom_domains_ ? static_cast<int>(native_dom_domains_->Owners()) : 0);
-    response->SetInt("nativeDOMDomainPhysical",
-                     native_dom_domains_ ? static_cast<int>(native_dom_domains_->Physical()) : 0);
-    response->SetInt(
-        "nativeDOMDomainReleases",
-        native_dom_domains_ ? static_cast<int>(native_dom_domains_->PendingReleases()) : 0);
     response->SetInt("nativeSnapshotReferenceDispatches",
                      static_cast<int>(reference_dispatch_.Pending()));
     response->SetInt("nativeSnapshotReferenceProcessDispatches",
@@ -1418,7 +1096,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
                      static_cast<int>(suitecut::SnapshotReferences::GlobalReleasePhysical()));
     response->SetInt("nativeSnapshotReferenceProcessResidents",
                      static_cast<int>(suitecut::SnapshotReferences::GlobalResident()));
-    response->SetDictionary("nativeVirtualTime", NativeVirtualTimeInfo());
     response->SetInt("pendingDevTools", static_cast<int>(devtools_.size()));
     response->SetInt("queuedDevTools", static_cast<int>(devtools_dispatch_.size()));
     response->SetInt("queuedDevToolsBytes", static_cast<int>(devtools_dispatch_bytes_));
@@ -1432,7 +1109,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
     for (const auto& [owner, wait] : action_navigations_)
       action_navigation_intents += static_cast<int>(wait.intents.size());
     response->SetInt("actionNavigationIntents", action_navigation_intents);
-    response->SetInt("bodyWaits", static_cast<int>(body_waiters_.size()));
     response->SetInt("activeRequests", static_cast<int>(active_requests_.size()));
     response->SetInt("documentResponses", static_cast<int>(documents_.size()));
     response->SetInt(
@@ -1535,14 +1211,6 @@ auto Source::DispatchCommand(int id, Dict message, const std::string& command, d
       Complete(id, false, "Invalid native action diagnostic expression");
       return;
     }
-    if ((config->HasKey("pauseBeforeStable") &&
-         config->GetType("pauseBeforeStable") != VTYPE_BOOL) ||
-        (config->GetBool("pauseBeforeStable") &&
-         (config->GetType("clientToken") != VTYPE_STRING ||
-          config->GetString("clientToken").ToString().empty()))) {
-      Complete(id, false, "Invalid native action hook identity");
-      return;
-    }
     if (action == "click" || action == "tap" || action == "hover" || action == "fill" ||
         action == "clear" || action == "focus" || action == "press" || action == "type" ||
         action == "sendKeys")
@@ -1613,7 +1281,6 @@ auto Source::ReadCommands() -> void {
             if (stopped_) return false;
             ++queued_commands_;
           }
-          suitecut::AcceptedPostReceipt native_post(engine_.AcceptedReader());
           if (!writer_.ReserveReply(stopped_)) {
             {
               std::lock_guard<std::mutex> lock(command_mutex_);
@@ -1622,27 +1289,15 @@ auto Source::ReadCommands() -> void {
             command_capacity_.notify_one();
             return false;
           }
-          const auto native_reader = engine_.AcceptedReader();
-          const auto native_ticket = native_post.Ticket();
-          auto task = new Task([self = CefRefPtr<Source>(this), line = std::move(line),
-                                native_reader, native_ticket] {
+          auto task = new Task([self = CefRefPtr<Source>(this), line = std::move(line)] {
             {
               std::lock_guard<std::mutex> lock(self->command_mutex_);
               --self->queued_commands_;
             }
             self->command_capacity_.notify_one();
-            {
-              const suitecut::AcceptedRouteFrame native_route(native_reader, native_ticket,
-                                                              self->engine_.AcceptedSourceTicket());
-              self->engine_.Route(line);
-            }
-            self->writer_.WorkChanged();
+            self->engine_.Route(line);
           });
-          native_post.AboutToPost();
-          const bool native_posted = CefPostTask(TID_UI, task);
-          native_post.Returned(native_posted);
-          writer_.WorkChanged();
-          if (!native_posted) {
+          if (!CefPostTask(TID_UI, task)) {
             writer_.ReleaseReply();
             {
               std::lock_guard<std::mutex> lock(command_mutex_);
@@ -1660,7 +1315,6 @@ auto Source::ReadCommands() -> void {
   if (!stopped_ && !framer.End()) failure = "Truncated native command stream";
   if (!CefPostTask(TID_UI, new Task([self = CefRefPtr<Source>(this), failure] {
                      if (failure) self->Error(failure);
-                     self->engine_.LocatorHandlerChannelClosed();
                      self->engine_.CloseAll();
                    })) &&
       failure) {

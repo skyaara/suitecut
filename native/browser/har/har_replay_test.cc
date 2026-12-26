@@ -7,7 +7,7 @@
 #include <vector>
 #include "include/cef_api_hash.h"
 #include "har/har_replay.h"
-#include "http/http_multipart.h"
+#include "har/har_multipart_fixture.h"
 using Replay = suitecut::NativeHARReplay;
 using Dict = Replay::Dict;
 CefRefPtr<CefListValue> Headers(const std::vector<std::pair<std::string, std::string>>& input) {
