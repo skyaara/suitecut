@@ -1324,7 +1324,7 @@ A `Tab` then always has four more fields (protocol 0 replies leave them out):
 | Field | True while |
 |---|---|
 | `audible` | a video or audio element in the page plays with sound, or the page speaks; a sound only a script holds (Web Audio, a player outside the page) keeps the tab awake, but is not listed |
-| `capturing` | the page has a camera, a microphone or another live media track, or records |
+| `capturing` | the page has a camera or a microphone; another live media track or a recorder keeps the tab awake, but is not listed |
 | `edited` | something was typed, pasted, cut, deleted, dropped or picked from a menu, or a file chosen, since the document loaded; a form control differs from what the page set in its markup; or the page has a `beforeunload` handler. In any frame |
 | `sleeping` | the tab's renderer was ended by `tabs.sleep` |
 
@@ -1349,8 +1349,8 @@ when:
 
 The engine refuses when:
 
-- `audible`, `capturing` or `edited` is true, a video or sound was paused
-  part way, or a picture-in-picture window is open;
+- `audible`, `capturing` or `edited` is true, a script plays, captures or
+  records what those do not list, a video or sound was paused part way, or a picture-in-picture window is open;
 - a call to another person is open (`RTCPeerConnection`), or a wake lock is
   held;
 - the page is sending something, or waits for the answer to it: a request that
