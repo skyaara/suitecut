@@ -1323,7 +1323,7 @@ A `Tab` then always has four more fields (protocol 0 replies leave them out):
 
 | Field | True while |
 |---|---|
-| `audible` | a video or audio element plays with sound, the page speaks, or a Web Audio context runs |
+| `audible` | a video or audio element in the page plays with sound, or the page speaks; a sound only a script holds (Web Audio, a player outside the page) keeps the tab awake, but is not listed |
 | `capturing` | the page has a camera, a microphone or another live media track, or records |
 | `edited` | something was typed, pasted, cut, deleted, dropped or picked from a menu, or a file chosen, since the document loaded; a form control differs from what the page set in its markup; or the page has a `beforeunload` handler. In any frame |
 | `sleeping` | the tab's renderer was ended by `tabs.sleep` |

@@ -385,8 +385,10 @@ auto Source::LookAtObjects(int id, std::shared_ptr<Look> look, int context,
                   [this, id, look, refuse](bool, const std::string& json) {
                     const auto seen = ValueOf(json);
                     if (!seen) return refuse();
-                    look->state.audible |= seen->GetBool("audible");
-                    look->state.capturing |= seen->GetBool("capturing");
+                    // Not |state|, which a listing's lighter look would then take back.
+                    if (seen->GetBool("audible")) look->busy = "it is playing sound";
+                    if (seen->GetBool("capturing"))
+                      look->busy = "it has a camera, a microphone or a recording";
                     if (seen->GetBool("media")) look->busy = "something in it was paused part way";
                     if (seen->GetBool("call")) look->busy = "a call is open in it";
                     if (seen->GetBool("awake")) look->busy = "it keeps the screen awake";

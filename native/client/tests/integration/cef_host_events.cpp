@@ -1417,12 +1417,16 @@ int host_events_main(int argc, char** argv) {
       }
       throw std::runtime_error("the tab does not finish loading");
     };
+    std::string said;
     const auto stays_awake = [&](int id, const std::string& why) {
       at_rest(id);
       const auto status = sc_tab_sleep(session, id, nullptr, &error);
+      // Listing the tabs clears the error.
+      const auto refused = refusal();
+      said = error.message;
       const auto after = at_rest(id);
-      run.check(status == SC_REFUSED && refusal() == "busy" && after.at("sleeping") == Json(false),
-                why + " stays awake", Json{{"error", error.message}, {"tab", after}});
+      run.check(status == SC_REFUSED && refused == "busy" && after.at("sleeping") == Json(false),
+                why + " stays awake", Json{{"error", said}, {"tab", after}});
       return after;
     };
     // What a person types, through the view.
@@ -1507,8 +1511,8 @@ int host_events_main(int argc, char** argv) {
         "window.sound=new AudioContext();window.tone=sound.createOscillator();"
         "tone.connect(sound.destination);tone.start();1");
     if (quiet_until("sound.state", "running")) {
-      run.check(stays_awake(sleeper, "a tab that plays a sound").at("audible") == Json(true),
-                "a playing sound lists audible:true");
+      stays_awake(sleeper, "a tab whose script plays a sound");
+      run.check(said.find("playing sound") != std::string::npos, "and says it plays: " + said);
       evaluate_quiet("sound.close();1");
     } else {
       run.note("no sound plays here", Json(evaluate_quiet("sound.state")));
@@ -1523,8 +1527,15 @@ int host_events_main(int argc, char** argv) {
         "b.setUint32(28,8000,true);b.setUint16(32,1,true);b.setUint16(34,8,true);"
         "t(36,'data');b.setUint32(40,n,true);for(let i=0;i<n;i++)b.setUint8(44+i,128);"
         "window.player=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));"
-        "player.onloadedmetadata=()=>{player.currentTime=1};player.load()})();1");
-    run.check(quiet_until("player.currentTime", "1"), "a sound stands part way");
+        "player.loop=true;document.body.append(player);player.play().catch(()=>{})})();1");
+    if (quiet_until("player.paused", "false")) {
+      run.check(stays_awake(sleeper, "a tab that plays a sound").at("audible") == Json(true),
+                "a playing sound lists audible:true");
+    } else {
+      run.note("no sound plays here", Json(evaluate_quiet("String(player.error)")));
+    }
+    evaluate_quiet("player.pause();player.remove();player.currentTime=1;1");
+    run.check(quiet_until("player.paused&&player.currentTime", "1"), "a sound stands part way");
     stays_awake(sleeper, "a tab with a sound paused part way");
     // A form's answer: loading it again would send the form again.
     evaluate_quiet(
