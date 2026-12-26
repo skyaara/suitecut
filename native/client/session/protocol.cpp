@@ -535,7 +535,7 @@ void submit(Host& host, Connection& connection, int view, const std::string& op,
 void strip_tab0(Json& tab) {
   if (!tab.is_object()) return;
   for (const auto* key : {"opener", "popup", "loading", "canGoBack", "canGoForward", "profile",
-                          "crashed", "loadError"})
+                          "crashed", "loadError", "audible", "capturing", "edited", "sleeping"})
     tab.as_object().erase(key);
 }
 Json strip0(Json result) {
@@ -854,6 +854,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       if (host_.Certificates())
         for (const auto* name : {"tab.certificate", "certificate.accept"})
           capabilities.push_back(name);
+      // tabs.sleep, and a tab's audible, capturing, edited and sleeping.
+      if (host_.Sleeps()) capabilities.push_back("tabs.sleep");
       // The display a view is on, and a popup's own fields.
       if (host_.Screens())
         for (const auto* name : {"view.screen", "tab.popup"}) capabilities.push_back(name);
@@ -956,7 +958,7 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       if (!storage) throw Refused("invalid_request", "Name the profile to import into");
       result = host_.ImportCookies(*storage, params.at("cookies"));
     } else if (op == "tabs.list") {
-      result = host_.List(owner);
+      result = host_.List(owner, true);
     } else if (op == "tabs.open") {
       auto control = connection.role == Role::host ? Control::unclaimed : Control::agent;
       if (params.contains("by")) {
@@ -994,6 +996,9 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
                         ? Json{{"command", "navigate"}, {"url", host_.CheckedUrl(params.at("url"))}}
                         : history_fields(text_in(params, "history"));
       result = host_.Navigate(owner, page, std::move(fields));
+    } else if (op == "tabs.sleep") {
+      host_only(connection, op);
+      result = host_.Sleep(owner, page_of(params));
     } else if (op == "tabs.take") {
       host_only(connection, op);
       result = host_.Take(owner, page_of(params));

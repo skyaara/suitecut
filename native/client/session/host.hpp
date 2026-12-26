@@ -84,6 +84,15 @@ struct Tab {
   // The certificate of the document the tab shows, {origin, certificate,
   // connection}, as the engine last reported it.
   Json certificate{{"origin", ""}, {"certificate", Json{}}, {"connection", Json{}}};
+  // What a sleep would lose, as the engine last knew it, and whether the
+  // tab's renderer was ended by tabs.sleep.
+  bool audible = false, capturing = false, edited = false, sleeping = false;
+  std::string title;  // the last title read, which a sleeping tab keeps
+  // A tab with |uses| does not go to sleep, one that is |settling| (its sleep
+  // is with the engine) is not used until that ends, and |peeks| at its
+  // title or sound are short enough for a sleep to wait for.
+  int uses = 0, peeks = 0;
+  bool settling = false;
 };
 
 // A question the page asked. JavaScript dialogs ("dialog") go to a prompt
@@ -204,7 +213,8 @@ class Host {
   const Context& SavedContext(const std::string& profile);
 
   // Tabs.
-  Json List(const std::string& owner);
+  // |look|: what plays and what is typed in each tab is asked of it first.
+  Json List(const std::string& owner, bool look = false);
   // |layer|: a windowed page for a remote-layer view (macOS).
   Json Open(const std::string& owner, Control control, const std::optional<std::string>& url,
             bool layer = false);
@@ -220,6 +230,9 @@ class Host {
                          const std::string& sha256);
   // Stops the tab's load; a person's action, so it takes the tab.
   Json Stop(const std::string& owner, int page);
+  // Ends a hidden tab's renderer and keeps the tab; busy while anything in it
+  // would be lost. Whatever needs the page next loads it again.
+  Json Sleep(const std::string& owner, int page);
   Json Take(const std::string& owner, int page);
   // Whether the owner's person and agent drive its tabs together: while
   // they do, the person's input and navigation take no tab. Answers
@@ -300,6 +313,8 @@ class Host {
   bool LoadErrors() const { return load_errors_; }
   // Whether the engine reports pages' certificates and accepts loopback ones.
   bool Certificates() const { return certificates_; }
+  // Whether the engine can put a tab to sleep, and says what plays in it.
+  bool Sleeps() const { return sleeps_; }
   // Whether the engine takes the display a view is on.
   bool Screens() const { return screens_; }
 
@@ -329,11 +344,38 @@ class Host {
   std::optional<Grant> GrantFor(const std::string& token);
 
  private:
+  // Keeps a tab awake while it is held: waits out a sleep under way, and
+  // wakes a tab that sleeps unless |wake| is false (what comes next loads
+  // another page anyway). Made and dropped outside state_.
+  class Use {
+   public:
+    Use(Host& host, int page, bool wake = true);
+    ~Use();
+    Use(const Use&) = delete;
+    Use& operator=(const Use&) = delete;
+
+   private:
+    void Release();
+    Host& host_;
+    const int page_;
+  };
+  // A short look at a tab, which |awake| says it can take; a sleep waits for it.
+  struct Peek {
+    Peek(Host& host, int page);
+    ~Peek();
+    Peek(const Peek&) = delete;
+    Peek& operator=(const Peek&) = delete;
+    Host& host;
+    const int page;
+    bool awake = false;
+  };
   struct OwnerAgent {
     std::mutex mutex;
     std::unique_ptr<AgentDriver> driver;
     std::unique_ptr<SimpleAgent> simple;
     std::unique_ptr<CodeRunner> code;  // its script page opens with the first script
+    // The tabs the running call switched to, awake until it ends.
+    std::vector<std::unique_ptr<Use>> switched;
   };
   struct Events {
     // Cursors start at 1, so a cursor of 0 always means a first read.
@@ -358,7 +400,7 @@ class Host {
                                                             const Json& arguments) const;
   std::string Title(int page);
   void NavigateEngine(int page, Json fields);
-  // Restarts a crashed tab's renderer: |fields| names the recovery's target
+  // Restarts a crashed or sleeping tab's renderer: |fields| names the recovery's target
   // (url, or history back or forward; none reloads the page that crashed),
   // and |wait| its load state. Returns the engine's answer once the tab is
   // live, or none when another navigation had recovered it already (the
@@ -366,6 +408,14 @@ class Host {
   // can't be recovered.
   std::optional<Json> RecoverEngine(int page, Json fields, const std::string& wait);
   bool Crashed(int page) const;
+  // Whether the tab has no renderer: it crashed or sleeps.
+  bool Dead(int page) const;
+  // With state_ held: the tab's renderer was ended by a sleep.
+  void SleptLocked(int page, Tab& tab);
+  // With state_ held: what the engine says plays and is typed in the tab.
+  bool ActivityLocked(Tab& tab, const Json& activity);
+  // Asks the owner's live tabs for it, all at once.
+  void LookAtTabs(const std::vector<int>& pages);
   std::uint64_t CrashesSeen(int page) const;
   // Marks the tab crashed, from the engine's refusal before its packet:
   // only while Pump has read no crash since |seen|.
@@ -454,6 +504,7 @@ class Host {
   bool load_errors_ = false, recover_target_ = false;
   bool screens_ = false;       // the engine's ready says hostScreen
   bool certificates_ = false;  // the engine's ready says certificates
+  bool sleeps_ = false;        // the engine's ready says sleep
   std::map<std::string, Prompt> prompts_;
   std::map<std::string, std::set<std::uint64_t>>
       prompt_hosts_;  // owner -> connections that show prompts

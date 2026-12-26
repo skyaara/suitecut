@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <limits>
 #include <system_error>
+#include <tuple>
 
 namespace suitecut::session {
 namespace {
@@ -121,6 +122,8 @@ Host::Host(HostOptions options)
                    ready.at("capabilities").at("loadErrors") == Json(true);
     certificates_ = host_events_ && ready.at("capabilities").contains("certificates") &&
                     ready.at("capabilities").at("certificates") == Json(true);
+    sleeps_ = host_events_ && ready.at("capabilities").contains("sleep") &&
+              ready.at("capabilities").at("sleep") == Json(true);
     screens_ = host_events_ && ready.at("capabilities").contains("hostScreen") &&
                ready.at("capabilities").at("hostScreen") == Json(true);
     recover_target_ = host_events_ && ready.at("capabilities").contains("recoverTarget") &&
@@ -276,6 +279,13 @@ Host::CallResult Host::Agent(const std::string& owner, int page, const std::stri
     }
     held = tab.generation;
   }
+  // A navigation takes a sleeping tab where it goes; anything else needs the
+  // page that slept.
+  const Use use(*this, page, !AgentRecovery(tool, arguments));
+  struct Switched {
+    OwnerAgent& agent;
+    ~Switched() { agent.switched.clear(); }
+  } switched{agent};
   agent.driver->call("pages", Json{{"action", "switch"}, {"pageId", page}});
   // An owner's host and agents share its driver; this call's role decides
   // its files, under the owner's lock.
@@ -347,9 +357,10 @@ void Host::AgentCall(OwnerAgent& agent, int page, const std::string& tool, const
       return Run(agent, name, input);
     });
   } else if (const auto recovery = AgentRecovery(tool, arguments)) {
-    // A navigation recovers a crashed tab, for an agent as for a person:
-    // the recovery goes where the call goes, and its answer is the call's.
-    bool recover = Crashed(page);
+    // A navigation recovers a crashed tab, and wakes one that sleeps, for an
+    // agent as for a person: the recovery goes where the call goes, and its
+    // answer is the call's.
+    bool recover = Dead(page);
     if (!recover) {
       const auto seen = CrashesSeen(page);
       try {
@@ -472,6 +483,7 @@ Json Host::StepTabs(const std::string& owner, OwnerAgent& agent, const Json& req
       EmitTab(page, tab);
     }
   }
+  agent.switched.push_back(std::make_unique<Use>(*this, page));
   return agent.driver->call("pages", Json{{"action", "switch"}, {"pageId", page}});
 }
 
@@ -730,8 +742,9 @@ Json Host::Stop(const std::string& owner, int page) {
     std::lock_guard lock(state_);
     TakeByPersonLocked(owner, page, Owned(owner, page));
   }
-  // A crashed tab is loading nothing: there is nothing to stop.
-  if (!Crashed(page)) Engine(page, Json{{"command", "host"}, {"action", "stop"}});
+  // A crashed or sleeping tab is loading nothing: there is nothing to stop.
+  const Use use(*this, page, false);
+  if (!Dead(page)) Engine(page, Json{{"command", "host"}, {"action", "stop"}});
   return Describe(page);
 }
 
@@ -797,6 +810,7 @@ AttachedView Host::Attach(const std::string& owner, int page, const std::string&
     if (exclusive && views_.contains(page) && !replace)
       throw Refused("view_busy", "The tab already has a view; pass replace to move it");
   }
+  const Use use(*this, page);
   const auto pid = transport_->process_id();
   if (!pid) throw Refused("unsupported", "This engine can't share frames");
   const int fps = view.fps ? view.fps : options_.view_fps;
@@ -866,6 +880,7 @@ void Host::SetScreen(const std::string& owner, int page, Json fields) {
     if (Owned(owner, page).layer)
       throw Refused("unsupported", "A remote-layer view has the display its screenRect is on");
   }
+  const Use use(*this, page);
   const bool given = fields.contains("screen");
   fields["command"] = "screen";
   Engine(page, std::move(fields));
@@ -900,6 +915,7 @@ LayerView Host::AttachLayer(const std::string& owner, int page, const ScreenRect
     if (views_.contains(page) && !replace)
       throw Refused("view_busy", "The tab already has a view; pass replace to move it");
   }
+  const Use use(*this, page);
   const auto pid = transport_->process_id();
   if (!pid) throw Refused("unsupported", "This engine can't share its layers");
   // A replaced view's id is revoked first: the earlier host shows nothing.
@@ -971,6 +987,7 @@ Json Host::Screenshot(const std::string& owner, int page) {
     std::lock_guard lock(state_);
     Owned(owner, page);
   }
+  const Use use(*this, page);
   // What the person sees, for the app's composer. A viewer's request: it
   // reads the tab without taking it, and works while a person or the agent
   // holds it. It goes to the engine directly: a Page handle from
@@ -997,6 +1014,7 @@ double Host::Resize(const std::string& owner, int page, int width, int height,
     std::lock_guard lock(state_);
     Owned(owner, page);
   }
+  const Use use(*this, page);
   // No suitecut size cap; the engine and CEF enforce theirs.
   Json fields{{"command", "viewport"}, {"width", width}, {"height", height}};
   if (scale) fields["scale"] = *scale;
@@ -1030,6 +1048,8 @@ suitecut::Request Host::SubmitInput(const std::string& owner, int page, Json fie
     auto& tab = Owned(owner, page);
     if (takes) TakeByPersonLocked(owner, page, tab);
   }
+  // Until the engine has it: what it is still doing keeps the tab awake there.
+  const Use use(*this, page);
   fields["pageId"] = page;
   return transport_->submit_json(std::move(fields), std::chrono::milliseconds(30000));
 }
@@ -1055,6 +1075,7 @@ Json Host::ViewCommand(const std::string& owner, int page, Json fields) {
     std::lock_guard lock(state_);
     Owned(owner, page);
   }
+  const Use use(*this, page);
   return Engine(page, std::move(fields));
 }
 
@@ -1545,7 +1566,16 @@ std::optional<Host::Grant> Host::GrantFor(const std::string& token) {
   return found->second;
 }
 
-Json Host::List(const std::string& owner) {
+Json Host::List(const std::string& owner, bool look) {
+  if (look && sleeps_) {
+    std::vector<int> pages;
+    {
+      std::lock_guard lock(state_);
+      for (const auto& [id, tab] : tabs_)
+        if (tab.owner == owner) pages.push_back(id);
+    }
+    LookAtTabs(pages);
+  }
   std::vector<std::pair<int, Tab>> owned;
   {
     std::lock_guard lock(state_);
@@ -1588,6 +1618,12 @@ Json Host::TabJson(int page, const Tab& tab, const std::string& title) const {
     if (tab.crashed) out["crashed"] = true;
     if (tab.load_error) out["loadError"] = *tab.load_error;
   }
+  if (sleeps_) {
+    out["audible"] = tab.audible;
+    out["capturing"] = tab.capturing;
+    out["edited"] = tab.edited;
+    out["sleeping"] = tab.sleeping;
+  }
   return out;
 }
 
@@ -1595,6 +1631,13 @@ Json Host::TabJson(int page, const Tab& tab, const std::string& title) const {
 // that can't answer has none. Host events' tab.title carries the engine's own
 // title instead, which for a page without one may be its URL.
 std::string Host::Title(int page) {
+  // A sleeping tab has the title it went to sleep with.
+  const Peek peek(*this, page);
+  if (!peek.awake) {
+    std::lock_guard lock(state_);
+    const auto found = tabs_.find(page);
+    return found != tabs_.end() ? found->second.title : "";
+  }
   try {
     const auto reply =
         Engine(page,
@@ -1603,8 +1646,12 @@ std::string Host::Title(int page) {
                     {"params", Json{{"expression", "document.title"}, {"returnByValue", true}}}},
                std::chrono::milliseconds(800));
     if (reply.contains("result") && reply.at("result").contains("value") &&
-        reply.at("result").at("value").is_string())
-      return reply.at("result").at("value").as_string();
+        reply.at("result").at("value").is_string()) {
+      const auto title = reply.at("result").at("value").as_string();
+      std::lock_guard lock(state_);
+      if (const auto found = tabs_.find(page); found != tabs_.end()) found->second.title = title;
+      return title;
+    }
   } catch (...) {
   }
   return "";
@@ -1613,6 +1660,8 @@ std::string Host::Title(int page) {
 // Returns once the new document commits: the load's outcome, its title and
 // URL, reach viewers through watch as the engine reports them.
 void Host::NavigateEngine(int page, Json fields) {
+  // A sleeping tab goes straight where it is sent, as a crashed one does.
+  const Use use(*this, page, false);
   // The engine's navigateFrame returns at commit; its older navigate command
   // waited for the load's end whatever it was asked. Without host events the
   // older command stays, so protocol 0 clients see the original timing and history.
@@ -1624,7 +1673,7 @@ void Host::NavigateEngine(int page, Json fields) {
   // A tab whose renderer died refuses every command until it is recovered.
   // The crash packet may not have reached Pump yet: then the engine's
   // refusal says so first.
-  if (!Crashed(page)) {
+  if (!Dead(page)) {
     const auto seen = CrashesSeen(page);
     try {
       Engine(page, fields, std::chrono::milliseconds(30000));
@@ -1669,6 +1718,12 @@ bool Host::Crashed(int page) const {
   return found != tabs_.end() && found->second.crashed;
 }
 
+bool Host::Dead(int page) const {
+  std::lock_guard lock(state_);
+  const auto found = tabs_.find(page);
+  return found != tabs_.end() && (found->second.crashed || found->second.sleeping);
+}
+
 std::uint64_t Host::CrashesSeen(int page) const {
   std::lock_guard lock(state_);
   const auto found = tabs_.find(page);
@@ -1705,6 +1760,7 @@ std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string
   // One recovery per tab at a time: the engine joins a second recoverPage to
   // the first's load, which would drop the second one's target. A call that
   // waited finds the tab live, and its own command runs.
+  bool asleep = false;
   {
     std::unique_lock lock(state_);
     changed_.wait(lock, [&] {
@@ -1712,8 +1768,10 @@ std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string
       return found == tabs_.end() || !found->second.recovering;
     });
     const auto found = tabs_.find(page);
-    if (found == tabs_.end() || !found->second.crashed) return std::nullopt;
+    if (found == tabs_.end() || !(found->second.crashed || found->second.sleeping))
+      return std::nullopt;
     found->second.recovering = true;
+    asleep = found->second.sleeping;
   }
   struct Done {
     Host& host;
@@ -1733,14 +1791,18 @@ std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string
   } catch (const Refused& refused) {
     // The renderer died again while the recovery loaded.
     if (refused.code == "page_crashed")
-      throw Refused("navigation_failed", "The page crashed again while the tab was recovering");
+      throw Refused("navigation_failed",
+                    asleep ? "The page crashed while the tab was waking"
+                           : "The page crashed again while the tab was recovering");
     throw Refused("navigation_failed", refused.what());
   } catch (const std::exception& error) {
     const std::string message = error.what();
     // Another navigation recovered it first: it is live again, and this
     // one's command still has to run.
     if (message.find(kRecoveryNotNeeded) == std::string::npos)
-      throw Refused("navigation_failed", "The crashed page could not be recovered: " + message);
+      throw Refused("navigation_failed", (asleep ? "The sleeping page could not be loaded again: "
+                                                 : "The crashed page could not be recovered: ") +
+                                             message);
   }
   // The engine sends pagerecovered before it answers. Pump marks the tab
   // live when it reads it, after any crash packet still queued before it,
@@ -1748,16 +1810,189 @@ std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string
   std::unique_lock lock(state_);
   const auto live = [&] {
     const auto found = tabs_.find(page);
-    return found == tabs_.end() || !found->second.crashed;
+    return found == tabs_.end() || !(found->second.crashed || found->second.sleeping);
   };
   if (!changed_.wait_for(lock, kRecoveredWait, live)) {
     auto& tab = tabs_.at(page);  // live() is false only while the tab is open
-    tab.crashed = false;
+    tab.crashed = tab.sleeping = false;
     tab.load_error.reset();
     Changed();
     EmitTab(page, tab);
   }
+  // Whether hosts show its prompts may have changed while it slept, when the
+  // engine took no word of it.
+  if (const auto found = tabs_.find(page); asleep && found != tabs_.end()) {
+    const auto& owner = found->second.owner;
+    const auto hosts = prompt_hosts_.find(owner);
+    const bool dialogs = hosts != prompt_hosts_.end() && !hosts->second.empty();
+    const bool person = PersonHost(owner);
+    lock.unlock();
+    Hold({page}, dialogs, person);
+  }
   return reply;
+}
+
+Host::Use::Use(Host& host, int page, bool wake) : host_(host), page_(page) {
+  bool asleep = false;
+  {
+    std::unique_lock lock(host_.state_);
+    host_.changed_.wait(lock, [&] {
+      const auto found = host_.tabs_.find(page_);
+      return found == host_.tabs_.end() || !found->second.settling;
+    });
+    const auto found = host_.tabs_.find(page_);
+    if (found == host_.tabs_.end()) return;
+    ++found->second.uses;
+    asleep = found->second.sleeping;
+  }
+  if (!asleep || !wake) return;
+  try {
+    host_.RecoverEngine(page_, Json::object{}, "commit");
+  } catch (...) {
+    Release();
+    throw;
+  }
+}
+Host::Use::~Use() { Release(); }
+void Host::Use::Release() {
+  std::lock_guard lock(host_.state_);
+  const auto found = host_.tabs_.find(page_);
+  if (found != host_.tabs_.end() && found->second.uses > 0) --found->second.uses;
+}
+
+Host::Peek::Peek(Host& host, int page) : host(host), page(page) {
+  std::lock_guard lock(host.state_);
+  const auto found = host.tabs_.find(page);
+  if (found == host.tabs_.end() || found->second.settling || found->second.sleeping) return;
+  ++found->second.peeks;
+  awake = true;
+}
+Host::Peek::~Peek() {
+  if (!awake) return;
+  std::lock_guard lock(host.state_);
+  if (const auto found = host.tabs_.find(page); found != host.tabs_.end()) --found->second.peeks;
+  host.changed_.notify_all();
+}
+
+void Host::LookAtTabs(const std::vector<int>& pages) {
+  struct Asked {
+    std::unique_ptr<Peek> peek;
+    suitecut::Request request;
+  };
+  std::vector<Asked> asked;
+  const std::chrono::milliseconds wait(800);
+  for (const int page : pages) {
+    auto peek = std::make_unique<Peek>(*this, page);
+    if (!peek->awake || Crashed(page)) continue;
+    try {
+      auto request = transport_->submit_json(
+          Json{{"command", "host"}, {"action", "activity"}, {"pageId", page}}, wait);
+      asked.push_back({std::move(peek), std::move(request)});
+    } catch (const std::exception&) {
+      // Closing, or the engine went: the listing has what was known.
+    }
+  }
+  for (auto& [peek, request] : asked) try {
+      const auto packet = request.result.get();
+      const auto header = Json::parse(packet.header);
+      if (header.at("ok") != Json(true)) continue;
+      const auto activity = Json::parse(std::string(packet.payload.begin(), packet.payload.end()));
+      std::lock_guard lock(state_);
+      const auto found = tabs_.find(peek->page);
+      if (found == tabs_.end() || !ActivityLocked(found->second, activity)) continue;
+      Changed();
+      EmitTab(peek->page, found->second);
+    } catch (const std::exception&) {
+      // A page that does not answer keeps what was known of it.
+    }
+}
+
+bool Host::ActivityLocked(Tab& tab, const Json& activity) {
+  const auto before = std::tuple(tab.audible, tab.capturing, tab.edited);
+  tab.audible = activity.at("audible").as_bool();
+  tab.capturing = activity.at("capturing").as_bool();
+  tab.edited = activity.at("edited").as_bool();
+  return before != std::tuple(tab.audible, tab.capturing, tab.edited);
+}
+
+void Host::SleptLocked(int page, Tab& tab) {
+  if (tab.sleeping) return;
+  tab.sleeping = true;
+  tab.loading = false;
+  tab.audible = tab.capturing = tab.edited = false;
+  Changed();
+  EmitTab(page, tab);
+}
+
+Json Host::Sleep(const std::string& owner, int page) {
+  if (!sleeps_) throw Refused("unsupported", "This engine can't put a tab to sleep");
+  const auto busy = [](const std::string& why) {
+    return Refused("busy", "The tab stays awake: " + why);
+  };
+  bool adopted = true;
+  {
+    std::lock_guard lock(state_);
+    adopted = Owned(owner, page).adopted;
+  }
+  if (!adopted) {
+    // The owner's driver takes a popup's handle while the popup is live.
+    auto& agent = AgentOf(owner);
+    std::unique_lock calls(agent.mutex, std::try_to_lock);
+    if (!calls) throw busy("an agent is at work");
+    if (!agent.driver) throw Refused("engine_exited", "The shared browser is closing");
+    SyncPages(owner, agent);
+  }
+  bool asleep = false;
+  {
+    std::unique_lock lock(state_);
+    const bool quiet = changed_.wait_for(lock, std::chrono::seconds(2), [&] {
+      const auto found = tabs_.find(page);
+      return found == tabs_.end() || (!found->second.peeks && !found->second.settling);
+    });
+    auto& tab = Owned(owner, page);
+    asleep = tab.sleeping;
+    if (!asleep) {
+      if (!quiet || tab.uses) throw busy("something is using it");
+      if (views_.contains(page)) throw busy("a view shows it");
+      if (tab.crashed || tab.recovering) throw busy("its page crashed");
+      if (tab.loading) throw busy("it is loading");
+      if (tab.load_error) throw busy("its last load failed");
+      for (const auto& [id, prompt] : prompts_) {
+        (void)id;
+        if (prompt.page == page) throw busy("a question is open in it");
+      }
+      // From here a use of the tab waits for the answer.
+      tab.settling = true;
+    }
+  }
+  if (asleep) return Describe(page);
+  {
+    struct Settled {
+      Host& host;
+      int page;
+      ~Settled() {
+        std::lock_guard lock(host.state_);
+        if (const auto found = host.tabs_.find(page); found != host.tabs_.end())
+          found->second.settling = false;
+        host.changed_.notify_all();
+      }
+    } settled{*this, page};
+    Json reply;
+    try {
+      reply = Engine(page, Json{{"command", "host"}, {"action", "sleep"}});
+    } catch (const Refused&) {
+      throw;
+    } catch (const std::exception& error) {
+      throw busy(std::string("the engine could not tell what it holds: ") + error.what());
+    }
+    if (reply.at("sleeping") != Json(true)) throw busy(reply.at("reason").as_string());
+    std::lock_guard lock(state_);
+    auto& tab = Owned(owner, page);
+    tab.title = reply.at("title").as_string();
+    // The engine's own word of it, a host event, comes through Pump.
+    SleptLocked(page, tab);
+  }
+  return Describe(page);
 }
 
 Json Host::Engine(int page, Json fields, std::chrono::milliseconds timeout) {
@@ -1899,8 +2134,8 @@ void Host::Pump() {
           if (type == "pagecrash") {
             ++tab.crashes;
             CrashedLocked(page, tab);
-          } else if (tab.crashed || tab.load_error) {
-            tab.crashed = false;
+          } else if (tab.crashed || tab.sleeping || tab.load_error) {
+            tab.crashed = tab.sleeping = false;
             tab.load_error.reset();
             Changed();
             EmitTab(page, tab);
@@ -2068,6 +2303,13 @@ std::optional<std::string> Host::HostPacket(int page, const Json& event) {
     out["type"] = "tab.certificate";
     out["page"] = page;
     Emit(tab.owner, std::move(out));
+  } else if (name == "activity") {
+    if (ActivityLocked(tab, event)) {
+      Changed();
+      EmitTab(page, tab);
+    }
+  } else if (name == "sleeping") {
+    SleptLocked(page, tab);
   } else if (name == "cursor") {
     Json out{{"type", "view.cursor"}, {"view", page}, {"cursor", event.at("cursor")}};
     for (const auto* key : {"hotspotX", "hotspotY", "width", "height"})
