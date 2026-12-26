@@ -90,7 +90,13 @@ class PageServer {
       ::setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
       char request[4096];
       const auto n = ::recv(client, request, sizeof request - 1, 0);
-      const std::string head = n > 0 ? std::string(request, static_cast<std::size_t>(n)) : "";
+      // A connection the browser opened ahead of time and asked nothing on. An answer would
+      // be taken for the next page's.
+      if (n <= 0) {
+        ::close(client);
+        continue;
+      }
+      const std::string head(request, static_cast<std::size_t>(n));
       int grey = 255;
       if (const auto at = head.find("GET /grey/"); at != std::string::npos)
         grey = std::atoi(head.c_str() + at + 10);
