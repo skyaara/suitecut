@@ -41,6 +41,8 @@ class DownloadControls : public std::enable_shared_from_this<DownloadControls> {
   explicit DownloadControls(Hooks hooks);
   ~DownloadControls();
   bool CanDownload(int page) const;
+  // Whether a download the page began, or a copy of one, is still under way.
+  bool Active(int page) const { return !PageSettled(page); }
   bool Before(int page, CefRefPtr<CefDownloadItem> item, const std::string& suggested,
               CefRefPtr<CefBeforeDownloadCallback> callback);
   void Updated(int page, CefRefPtr<CefDownloadItem> item,

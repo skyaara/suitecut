@@ -66,6 +66,7 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
   const bool crashed = reported == "Inspector.targetCrashed";
   if (crashed && !sessions_.contains(session)) return;
   if (crashed && network_) network_->SessionCrashed(session);
+  NoteRequest(reported, data, session);
   const std::string method = crashed ? "Runtime.executionContextsCleared" : reported;
   // Passive diagnostics only: never route chunk observations through request
   // migration, archive publication, native cursors or SDK event consumers.

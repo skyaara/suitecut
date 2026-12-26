@@ -192,6 +192,7 @@ auto Source::LayerCommand(int id, Dict message) -> void {
 auto Source::LayerInput(std::shared_ptr<InputWork> work, const std::string& method, Dict params)
     -> bool {
   if (!layer_ || !params) return false;
+  NoteInput(method, params);
   if (method == "Input.dispatchKeyEvent") {
     suitecut::LayerWindow::Key key;
     key.down = params->GetString("type") != "keyUp";

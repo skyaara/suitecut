@@ -571,6 +571,7 @@ auto Source::ShareScripts(const std::string& method, Dict params, const std::str
 auto Source::SubmitDevTools(int id, const std::string& method, Dict params,
                             const std::string& session) -> bool {
   if (!id || !browser_) return false;
+  NoteInput(method, params);
   if (params && (method == "Runtime.evaluate" || method == "Runtime.callFunctionOn"))
     params = ShareScripts(method, params, session);
   // Their callbacks only parse the result, so it reaches them as sent.

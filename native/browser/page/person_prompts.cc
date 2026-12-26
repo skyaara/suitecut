@@ -149,7 +149,7 @@ auto Source::FilePrompt(cef_file_dialog_mode_t mode, const CefString& title,
   info->SetList("accept", accept);
   SuiteCutPersonPrompts::Hold hold;
   hold.document = true;
-  hold.answer = [callback, mode](Dict answer) -> std::string {
+  hold.answer = [self = CefRefPtr<Source>(this), callback, mode](Dict answer) -> std::string {
     if (Canceled(answer)) {
       callback->Cancel();
       return "";
@@ -166,6 +166,7 @@ auto Source::FilePrompt(cef_file_dialog_mode_t mode, const CefString& title,
     if (paths.empty()) return "Pick at least one path, or cancel";
     if (mode != FILE_DIALOG_OPEN_MULTIPLE && paths.size() > 1)
       return "This file chooser takes one path";
+    self->NoteWritten();
     callback->Continue(paths);
     return "";
   };

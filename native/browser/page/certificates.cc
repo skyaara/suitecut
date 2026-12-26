@@ -88,16 +88,6 @@ Address AddressOf(const CefString& url) {
           CefString(&parts.port).ToString()};
 }
 
-// "" for a page without a network origin (about:blank, data:, file:).
-std::string OriginOf(const CefString& url) {
-  const auto address = AddressOf(url);
-  if (address.scheme == "https")
-    return suitecut::LocalCertificates::Origin(address.host, address.port);
-  if (address.scheme != "http") return "";
-  return "http://" + address.host +
-         (address.port.empty() || address.port == "80" ? "" : ":" + address.port);
-}
-
 class CurrentEntry : public CefNavigationEntryVisitor {
  public:
   explicit CurrentEntry(std::function<void(CefRefPtr<CefNavigationEntry>)> visit)
@@ -113,6 +103,19 @@ class CurrentEntry : public CefNavigationEntryVisitor {
 };
 }  // namespace
 
+std::string OriginOf(const CefString& url) {
+  const auto address = AddressOf(url);
+  if (address.scheme == "https")
+    return suitecut::LocalCertificates::Origin(address.host, address.port);
+  if (address.scheme != "http") return "";
+  return "http://" + address.host +
+         (address.port.empty() || address.port == "80" ? "" : ":" + address.port);
+}
+
+auto Source::VisitCurrentEntry(std::function<void(CefRefPtr<CefNavigationEntry>)> visit) -> void {
+  browser_->GetHost()->GetNavigationEntries(new CurrentEntry(std::move(visit)), true);
+}
+
 // Sends the certificate of the document the main frame shows, when it is not
 // what was sent last. Read once the document has committed: CEF's visible
 // entry can already be the next navigation's, so this reads the committed one
@@ -120,8 +123,8 @@ class CurrentEntry : public CefNavigationEntryVisitor {
 auto Source::ReportCertificate() -> void {
   if (!HostEventsEnabled() || !browser_ || closing_page_) return;
   if (load_failed_) return SendCertificate("", nullptr, nullptr);
-  browser_->GetHost()->GetNavigationEntries(
-      new CurrentEntry([self = CefRefPtr<Source>(this)](CefRefPtr<CefNavigationEntry> entry) {
+  VisitCurrentEntry(
+      [self = CefRefPtr<Source>(this)](CefRefPtr<CefNavigationEntry> entry) {
         if (!self->browser_ || self->closing_page_ || self->load_failed_) return;
         const auto frame = self->browser_->GetMainFrame();
         if (!frame) return;
@@ -138,8 +141,7 @@ auto Source::ReportCertificate() -> void {
           connection->SetString("protocol", Protocol(status->GetSSLVersion()));
         }
         self->SendCertificate(origin, certificate, certificate ? connection : nullptr);
-      }),
-      true);
+      });
 }
 
 auto Source::SendCertificate(const std::string& origin, Dict certificate, Dict connection) -> void {

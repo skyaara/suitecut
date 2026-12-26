@@ -10,12 +10,16 @@
 #endif
 #include "dom/closed_shadow_roots.h"
 #include "input/person_prompts.h"
+#include "page/activity.h"
 #include "page/frame_ownership.h"
 #include "page/window_mode.h"
 #include "runtime/engine.h"
 namespace suitecut::browser {
 // True when the engine was launched with --suitecut-host-events=1 (page/host_events.cc).
 bool HostEventsEnabled();
+// A page's origin, "" for one without a network origin: about:blank, data:, file:
+// (page/certificates.cc).
+std::string OriginOf(const CefString& url);
 
 class Source : public CefClient,
                public CefLifeSpanHandler,
@@ -177,6 +181,37 @@ class Source : public CefClient,
   std::string certificate_sent_;
   // The main frame's last load failed: it shows an error page, not a document.
   bool load_failed_ = false;
+  void VisitCurrentEntry(std::function<void(CefRefPtr<CefNavigationEntry>)> visit);
+  // Whether a hidden page may lose its renderer, and ending it
+  // (page/sleep.cc), host events only.
+  void OnMediaAccessChange(CefRefPtr<CefBrowser>, bool video, bool audio) override;
+  void NoteInput(const std::string& method, const Dict& params);
+  void NoteWritten();
+  void NoteRequest(const std::string& method, const Dict& data, const std::string& session);
+  void TellActivity();
+  struct Look;
+  void ActivityCommand(int id);
+  void SleepCommand(int id);
+  void LookAtFrame(int id, std::shared_ptr<Look> look);
+  void LookForGuards(int id, std::shared_ptr<Look> look, int context, const std::string& session);
+  void LookAtObjects(int id, std::shared_ptr<Look> look, int context, const std::string& session);
+  void LookAtTargets(int id, std::shared_ptr<Look> look);
+  std::string SleepRefusal(int id, const suitecut::PageActivity::State& state) const;
+  void StayAwake(int id, const std::string& reason);
+  void EndRenderer(int id, const std::shared_ptr<Look>& look);
+  // The renderer went: whether because it was asked to.
+  bool EndedForSleep() const;
+  void RendererSlept(const char* reason);
+  bool SleepMessage(CefProcessId sender, const CefRefPtr<CefProcessMessage>& message);
+  void RestoreScroll();
+  suitecut::PageActivity activity_;
+  struct Sleeping {
+    int operation = 0;    // the sleep command waiting for the renderer to go
+    double until = 0;     // the renderer's end before this is a sleep's
+    double x = 0, y = 0;  // where the page was scrolled to
+    std::string title;
+  } sleeping_;
+  std::optional<std::pair<double, double>> restore_scroll_;
   // Find in page and native menus for a window (page/host_menus.cc), host
   // events only.
   CefRefPtr<CefFindHandler> GetFindHandler() override { return this; }

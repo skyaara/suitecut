@@ -114,6 +114,8 @@ auto Source::OnLoadStart(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
     agent_auth_tries_.Reset();
     load_failed_ = false;
     ReportCertificate();
+    activity_.Document();
+    TellActivity();
   }
 }
 
@@ -148,6 +150,8 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
   if (page_id_ == 1 && !ready_) {
     for (const int id : operations_.Ids()) Complete(id, false, reason);
     Error(reason);
+  } else if (EndedForSleep()) {
+    RendererSlept(reason);
   } else {
     ChildRendererCrash(reason);
     if (!ready_ && browser_) {

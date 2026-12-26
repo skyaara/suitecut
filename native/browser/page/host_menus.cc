@@ -396,6 +396,8 @@ auto Source::MenuCommand(int id, Dict message) -> void {
     return;
   }
   const int item = chosen ? message->GetInt("item") : 0;
+  // A context menu's item may paste, cut or correct; a select's is a choice.
+  if (chosen) NoteWritten();
   if (menu_callback_) {
     auto callback = std::exchange(menu_callback_, nullptr);
     open_menu_ = 0;

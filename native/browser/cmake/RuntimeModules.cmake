@@ -31,7 +31,7 @@ suitecut_browser_module(page page/lifecycle.cc page/bootstrap.cc page/capture.cc
   page/navigation.cc page/devtools.cc page/events.cc page/frames.cc page/handles.cc
   page/input.cc page/operations.cc page/dom.cc page/network.cc page/commands.cc
   page/host_events.cc page/host_menus.cc page/person_prompts.cc page/visibility.cc
-  page/layer_view.cc page/certificates.cc)
+  page/layer_view.cc page/certificates.cc page/sleep.cc)
 suitecut_browser_module(process process/app.cc process/main.cc process/standalone.cc)
 
 # Keep expensive private header parsing bounded without making correctness

@@ -55,6 +55,7 @@ void CheckRendererRecovery() {
   header->SetDouble("rendererGeneration", static_cast<double>(renderer_views_));
   header->SetDictionary("mainFrame", FrameJson(frame->second));
   SendPacket(header);
+  RestoreScroll();
 }
 void BeginRendererRecovery(int id, Dict message, int timeout) {
   const auto operation = operations_.Get(id);
@@ -146,6 +147,8 @@ void BeginRendererRecovery(int id, Dict message, int timeout) {
   operation_sessions_[id] = frame->second.session;
   navigations_[id] = std::move(nav);
   if (dispatch) {
+    // The page that slept keeps its scroll position, not one it left for.
+    if (!target_url.empty() || back || forward) restore_scroll_.reset();
     if (!target_url.empty())
       browser_->GetMainFrame()->LoadURL(target_url);
     else if (back)
