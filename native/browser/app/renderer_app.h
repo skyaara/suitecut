@@ -5,6 +5,11 @@
 #include <memory>
 #include <string>
 #include <vector>
+#if defined(_WIN32)
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 #include "include/cef_app.h"
 #include "include/cef_parser.h"
 #include "include/cef_render_process_handler.h"
@@ -12,6 +17,7 @@
 #include "init/init_scripts.h"
 #include "init/init_snapshot_scheme.h"
 #include "app/renderer_script_sources.h"
+#include "app/sleep_message.h"
 
 // Runs authored context init scripts at CEF's document-context creation.
 // This renderer counterpart retains at most one initial empty main realm
@@ -24,6 +30,7 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
   }
   void OnBrowserCreated(CefRefPtr<CefBrowser> browser,
                         CefRefPtr<CefDictionaryValue> info) override {
+    ++hosted_[browser->GetIdentifier()];
     auto snapshot = info ? info->GetDictionary("suitecutInitScripts") : nullptr;
     if (!snapshot) return;
     const int context = snapshot->GetInt("contextId");
@@ -37,6 +44,9 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     ++entry.references;
   }
   void OnBrowserDestroyed(CefRefPtr<CefBrowser> browser) override {
+    if (const auto hosted = hosted_.find(browser->GetIdentifier());
+        hosted != hosted_.end() && --hosted->second <= 0)
+      hosted_.erase(hosted);
     const auto found = browsers_.find(browser->GetIdentifier());
     if (found == browsers_.end()) return;
     const int context = found->second.context;
@@ -242,6 +252,24 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
       context->Exit();
       return true;
     }
+    if (sender == PID_BROWSER && message->GetName() == suitecut::kSleepMessage) {
+      // The page sleeps (page/sleep.cc). This process ends only while the
+      // answer is still waited for, since a busy page reads this late, and
+      // only when it holds no other page: what else is in it nobody asked.
+      const auto asked = message->GetArgumentList();
+      const bool alone = hosted_.size() == 1 && hosted_.contains(browser->GetIdentifier());
+      const bool late = suitecut::SleepClock() >= asked->GetDouble(0);
+      const bool now = asked->GetBool(2);
+      if (now && alone && !late) _exit(suitecut::kSleepExit);
+      auto answer = CefProcessMessage::Create(suitecut::kSleepAnswer);
+      const auto told = answer->GetArgumentList();
+      told->SetInt(0, asked->GetInt(1));
+      told->SetBool(1, now);
+      told->SetBool(2, late);
+      told->SetBool(3, alone);
+      frame->SendProcessMessage(PID_BROWSER, answer);
+      return true;
+    }
     if (sender != PID_BROWSER || message->GetName() != "suitecutInitScripts") return false;
     const auto args = message->GetArgumentList();
     const auto snapshot = args->GetDictionary(1);
@@ -331,6 +359,8 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
     return true;
   }
   std::map<int, Browser> browsers_;
+  // Every browser with a page or frame here, and how often CEF announced it.
+  std::map<int, int> hosted_;
   std::map<int, std::shared_ptr<Snapshot>> contexts_;
   IMPLEMENT_REFCOUNTING(SuiteCutRendererApp);
 };

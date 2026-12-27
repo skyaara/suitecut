@@ -276,6 +276,7 @@ auto Source::NativeFrameRequestSession(const std::string& request, const std::st
     documents_.insert(std::move(document));  // Kept as it is if it moved before.
   }
   action_requests_.Moved(old_key, new_key);
+  activity_.Moved(previous, session, request);
   if (auto active = active_requests_.extract(old_key); !active.empty()) {
     active.key() = new_key;
     active_requests_.insert(std::move(active));

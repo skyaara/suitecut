@@ -88,7 +88,7 @@ bool Engine::CreatePage(int page, int, CefRefPtr<CefRequestContext> context, boo
   CefBrowserSettings settings;
   settings.windowless_frame_rate = fps_;
   // Chrome windows keep Chromium's white default like any other browser.
-  if (!ChromeWindowMode()) settings.background_color = CefColorSetARGB(255, 0, 0, 0);
+  if (!ChromeWindowMode()) settings.background_color = kPageBackground;
   if (CefBrowserHost::CreateBrowser(window, source, "about:blank", settings, BrowserInfo(page),
                                     context))
     return true;

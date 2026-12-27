@@ -52,6 +52,7 @@ class Engine {
   suitecut::NativeContextGeolocation& geolocation();
   suitecut::NativeContextAuthenticationControls& authentication();
   void AuthenticationFatal(int context, const std::string& error);
+  suitecut::LocalCertificates& local_certificates() { return local_certificates_; }
   Dict BrowserInfo(int page) const;
   suitecut::NativeContextNetworkPolicy& network_policy();
   suitecut::NativeNetworkArchives& network_archive();
@@ -66,6 +67,9 @@ class Engine {
   std::shared_ptr<suitecut::ScreenshotInputs> screenshot_inputs() const;
   size_t ArtifactInputReceipts() const;
   std::vector<CefRefPtr<Source>> OwnerFrameSources(int page) const;
+  // Whether another page of |page|'s context that shows something of |origin|
+  // is loading, or has a request under way.
+  bool LoadsFrom(int page, const std::string& origin) const;
   void WakeTrace();
   std::shared_ptr<SuiteCutContextControls> contexts() const;
   std::shared_ptr<suitecut::DownloadControls> downloads() const;
@@ -111,6 +115,7 @@ class Engine {
   std::unique_ptr<suitecut::NativeContextNetworkControls> context_network_;
   std::unique_ptr<suitecut::NativeContextWorkerNetwork> worker_network_;
   suitecut::NativeContextNetworkPolicy network_policy_;
+  suitecut::LocalCertificates local_certificates_;
   std::unique_ptr<suitecut::NativeNetworkArchives> network_archive_;
   std::unique_ptr<suitecut::NativeContextRoutes> context_routes_;
   std::unique_ptr<suitecut::NativeContextHARRoutes> context_har_;

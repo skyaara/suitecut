@@ -112,6 +112,29 @@ std::string text_in(const Json& object, const char* key, const std::string& fall
 }
 
 // A view's scale: device pixels per CSS pixel, its window's backing scale.
+// The rules a tabs.sleep brings (Host::Sleep); one left out is the engine's own.
+Json sleep_rules(const Json& params) {
+  Json rules = Json::object{};
+  for (const auto* key : {"soundMs", "answerMs", "settleMs", "leaveMs", "wakeMs"}) {
+    if (!params.contains(key)) continue;
+    if (!params.at(key).is_integer() || params.at(key).as_int() < 0 ||
+        params.at(key).as_int() > INT_MAX)
+      throw Refused("invalid_request", std::string(key) + " is a number of milliseconds");
+    rules[key] = params.at(key);
+  }
+  if (!params.contains("ignore")) return rules;
+  const auto& ignore = params.at("ignore");
+  bool known = ignore.is_array();
+  if (known)
+    for (const auto& name : ignore.as_array())
+      known = known && (name == Json("changes") || name == Json("notifications") ||
+                        name == Json("pdf") || name == Json("paused"));
+  if (!known)
+    throw Refused("invalid_request", "ignore lists changes, notifications, pdf or paused");
+  rules["ignore"] = ignore;
+  return rules;
+}
+
 std::optional<double> scale_in(const Json& params) {
   if (!params.contains("scale")) return std::nullopt;
   return number_in(params, "scale", 0.25, 8);
@@ -535,7 +558,7 @@ void submit(Host& host, Connection& connection, int view, const std::string& op,
 void strip_tab0(Json& tab) {
   if (!tab.is_object()) return;
   for (const auto* key : {"opener", "popup", "loading", "canGoBack", "canGoForward", "profile",
-                          "crashed", "loadError"})
+                          "crashed", "loadError", "audible", "capturing", "edited", "sleeping"})
     tab.as_object().erase(key);
 }
 Json strip0(Json result) {
@@ -850,6 +873,12 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
           capabilities.push_back(name);
       // A tab's `loadError` field, from an engine that reports failed loads.
       if (host_.LoadErrors()) capabilities.push_back("loadError");
+      // tabs.certificate and tab.certificate, and certificate.accept.
+      if (host_.Certificates())
+        for (const auto* name : {"tab.certificate", "certificate.accept"})
+          capabilities.push_back(name);
+      // tabs.sleep, and a tab's audible, capturing, edited and sleeping.
+      if (host_.Sleeps()) capabilities.push_back("tabs.sleep");
       // The display a view is on, and a popup's own fields.
       if (host_.Screens())
         for (const auto* name : {"view.screen", "tab.popup"}) capabilities.push_back(name);
@@ -952,7 +981,7 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       if (!storage) throw Refused("invalid_request", "Name the profile to import into");
       result = host_.ImportCookies(*storage, params.at("cookies"));
     } else if (op == "tabs.list") {
-      result = host_.List(owner);
+      result = host_.List(owner, true);
     } else if (op == "tabs.open") {
       auto control = connection.role == Role::host ? Control::unclaimed : Control::agent;
       if (params.contains("by")) {
@@ -990,6 +1019,9 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
                         ? Json{{"command", "navigate"}, {"url", host_.CheckedUrl(params.at("url"))}}
                         : history_fields(text_in(params, "history"));
       result = host_.Navigate(owner, page, std::move(fields));
+    } else if (op == "tabs.sleep") {
+      host_only(connection, op);
+      result = host_.Sleep(owner, page_of(params), sleep_rules(params));
     } else if (op == "tabs.take") {
       host_only(connection, op);
       result = host_.Take(owner, page_of(params));
@@ -1241,6 +1273,19 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
         throw Refused("menu_closed", error.what());
       }
       result = Json::object{};
+    } else if (op == "tabs.certificate") {
+      host_only(connection, op);
+      result = host_.Certificate(owner, page_of(params));
+    } else if (op == "certificate.accept") {
+      // The person accepts what loadError showed them: a loopback server's
+      // certificate, for that origin and profile, until the engine ends.
+      host_only(connection, op);
+      const int page = page_of(params);
+      const auto origin = text_in(params, "origin"), sha256 = text_in(params, "sha256");
+      if (origin.empty() || sha256.empty())
+        throw Refused("invalid_request", "Name the origin and the certificate's sha256");
+      host_.AcceptCertificate(owner, page, origin, sha256);
+      result = Json{{"accepted", true}};
     } else if (op == "tabs.stop") {
       host_only(connection, op);
       result = host_.Stop(owner, page_of(params));

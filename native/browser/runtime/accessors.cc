@@ -159,4 +159,24 @@ auto Engine::EngineDiagnostics(Dict output) const -> void {
 #endif
 }
 
+auto Engine::LoadsFrom(int page, const std::string& origin) const -> bool {
+  const auto asking = sources_.find(page);
+  if (asking == sources_.end()) return true;
+  const double while_ms = asking->second->sleep_rules_.answer_ms, now = Now();
+  for (const auto& [id, source] : sources_) {
+    if (id == page || !source || !source->browser_ || source->renderer_failed_ ||
+        contexts_->ContextId(id) != contexts_->ContextId(page))
+      continue;
+    // One that has gone on for longer is a stream, or an answer the page never reads.
+    const bool asks = std::ranges::any_of(source->active_requests_, [&](const auto& request) {
+      return now - request.second.started < while_ms;
+    });
+    if (!asks && !source->browser_->IsLoading() && !source->activity_.Sending(while_ms, now))
+      continue;
+    for (const auto& [frame, state] : source->frame_states_)
+      if (OriginOf(state.url) == origin) return true;
+  }
+  return false;
+}
+
 }  // namespace suitecut::browser

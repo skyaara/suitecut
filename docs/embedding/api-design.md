@@ -144,7 +144,7 @@ There are no modifier fields; modifiers are keys sent down and up in turn.
 | `page_crashed` | the tab's renderer crashed; navigating recovers it (protocol 1) |
 | `engine_exited` | the engine connection died |
 | `failed` | any other exception |
-| `busy` | the connection limit |
+| `busy` | the connection limit; `tabs.sleep`: the tab holds something a sleep would lose, or can't tell (protocol 1) |
 | no code | an exception in the connection loop |
 
 **Control.**
@@ -1184,6 +1184,9 @@ it trusts with them. Page data that looks like a path (an IndexedDB
 | `tabs.open` | any | `url?`, `by?` (host only: `human`\|`agent`), `sink?` (host only: `"remote-layer"`) | `Tab` |
 | `tabs.close` | host; agent on its tabs | `page` | `{closed:true}` |
 | `tabs.navigate` | host | `page`, `url` or `history` | `Tab`; takes the tab |
+| `tabs.certificate` | host | `page` | `{page, origin, certificate, connection}`; the last two null when there is none (capability `tab.certificate`) |
+| `certificate.accept` | host | `page`, `origin`, `sha256` | `{accepted:true}`; a loopback server's refused certificate only (capability `certificate.accept`) |
+| `tabs.sleep` | host | `page`, and its rules: `soundMs`, `answerMs`, `settleMs`, `leaveMs`, `wakeMs`, `ignore` | `Tab`, with `sleeping:true`; `busy` while anything in the tab would be lost (capability `tabs.sleep`) |
 | `tabs.take` | host | `page` | `Tab` |
 | `tabs.share` | host | `share` (bool) | `{share}`; while true, the owner's input and navigation take no tab (capability `tabs.share`) |
 | `tabs.release` | host: `human`→`unclaimed`; agent: `agent`→`unclaimed` | `page` | `Tab` |
@@ -1236,6 +1239,58 @@ may add:
 Both reach a host through `tab.changed` and `tabs.list`; protocol 0 replies
 leave them out. A client that doesn't know them ignores them.
 
+**Certificates** (2026-12-27). With host events, `hello` lists
+`tab.certificate` and `certificate.accept` when the engine has them.
+
+`tabs.certificate` and the `tab.certificate` event say which certificate the
+tab's document was loaded with, from CEF's SSL status of the committed
+navigation, never from a connection of the session's own:
+
+```json
+{"page":4,"origin":"https://example.com",
+ "certificate":{"subject":{"name":"example.com","commonName":"example.com","organization":""},
+  "issuer":{"name":"R11","commonName":"R11","organization":"Let's Encrypt"},
+  "validFrom":1700000000000,"expires":1707776000000,"sha256":"9f86…","trusted":true},
+ "connection":{"protocol":"TLS 1.3"}}
+```
+
+- Dates are milliseconds since 1970, `sha256` is lowercase hex of the
+  certificate as sent (DER), and `trusted` is false when Chromium found
+  anything wrong with it and it was accepted. Names are the certificate's own
+  text: show them as text. A certificate may name nobody in its subject, only
+  its hosts; the page's origin is then what it was checked for.
+- `certificate` and `connection` are null for an http page, `about:`, `data:`
+  and `file:` pages, and a tab whose load failed. `origin` is `""` where there
+  is none.
+- The event comes when any of it changes, and once a document has committed. A
+  crashed tab keeps the last.
+- CEF gives the protocol but not the cipher, so there is none here.
+
+A certificate Chromium refuses is a failed load, as before. Its `loadError`, and
+no other failure's, adds `origin`, `certificate` (as above) and `acceptable`:
+whether a host may accept it, which is only when the origin's host is
+`localhost`, a name under
+`.localhost`, in `127.0.0.0/8` or `::1`. The engine never accepts one itself.
+A host that has asked the person sends `certificate.accept {page, origin,
+sha256}` with what the `loadError` said, then navigates again. An acceptance:
+
+- must name the certificate that this page was last refused for, or it is
+  `not_acceptable`, as it is for any host that is not this machine. No setting
+  changes that.
+- holds for that origin (scheme, host and port), that certificate and that
+  profile (the engine's context), until the profile's context closes or the
+  engine ends. The engine keeps it in memory. A server with a new certificate
+  is asked about again.
+- is for documents a tab loads. CEF refuses a subresource's bad certificate
+  without asking, except that Chromium allows, by itself, a certificate that
+  was accepted for the same host name on another port. The engine makes
+  Chromium forget it before a tab goes to another port of that host, so a page
+  there is asked about on its own. An open page of the accepted origin may
+  then fail new connections until it is loaded again.
+- leaves a mark in a saved profile while the engine runs: Chromium writes what
+  it was told to allow there. The engine has it forgotten when the profile
+  opens, before anything loads, and when it closes, so no later run uses it.
+
 **Recovering a crashed tab.** A host's `tabs.navigate` recovers it:
 
 - The session sends the engine `recoverPage` aimed where the navigation
@@ -1260,6 +1315,131 @@ leave them out. A client that doesn't know them ignores them.
   `crashed` and `loadError`; the next navigation recovers it again.
 - Any other call on a crashed tab, a host's or an agent's, is refused as
   `page_crashed`. `tabs.stop` answers, as there is nothing to stop.
+
+**Sleeping tabs** (2026-12-27). A hidden tab stops drawing but keeps its
+renderer's memory. `tabs.sleep {page}` ends that renderer and keeps the tab:
+its page number, control, generation, URL, title, history, session storage and
+certificate. With host events, `hello` lists `tabs.sleep` when the engine can.
+A `Tab` then always has four more fields (protocol 0 replies leave them out):
+
+| Field | True while |
+|---|---|
+| `audible` | a video or audio element in the page plays with sound, or the page speaks; a sound only a script holds (Web Audio, a player outside the page) keeps the tab awake, but is not listed |
+| `capturing` | the page has a camera or a microphone; another live media track or a recorder keeps the tab awake, but is not listed |
+| `edited` | something was typed, pasted, cut, deleted, dropped or picked from a menu, or a file chosen, since the document loaded; or a form control differs from what the page set in its markup. In any frame |
+| `sleeping` | the tab's renderer was ended by `tabs.sleep` |
+
+`edited` stays true until the main frame has a new document. The engine can't
+tell a message that was sent from one that was not.
+
+*When they are read.* Input, a chosen file and a camera or microphone are
+known at once. Sound and forms are read from the page, by `tabs.list` and
+`tabs.sleep`, so a `tab.changed` for them can come late, and a host must not
+decide from the fields alone: `tabs.sleep` looks at everything again and is
+what decides.
+
+`tabs.sleep` refuses with `busy` (retryable) and says why. First of all it must
+lose nothing a person typed or was doing, so whatever it can't tell is `busy`
+too: a frame that does not answer, a script that fails. The session refuses
+when:
+
+- a view is attached (an input-only view is the client library's own and the
+  session does not know of it: a host does not put a tab it shows to sleep);
+- a call or input is running on the tab, or a prompt is open in it;
+- it is loading, crashed, or its last load failed.
+
+The engine refuses when:
+
+- `audible`, `capturing` or `edited` is true, a script plays, captures or
+  records what those do not list, or a picture-in-picture window is open;
+- it played a sound within `soundMs`, or a video or sound in it was paused part
+  way (`paused`);
+- a call to another person is open (`RTCPeerConnection`), or a wake lock is
+  held;
+- the page, a frame or a worker of it is sending something, or waits for the
+  answer to it: a request that is not `GET`, `HEAD` or `OPTIONS`, nor a beacon,
+  which Chromium sends whether the page is there or not. An answer that
+  began counts until it ends, or until nothing more of it came for `answerMs`;
+- it is connected to a Bluetooth, HID, serial or USB device;
+- it shows a PDF (`pdf`), may show notifications (`notifications`), or changed
+  its title or icon while nobody saw it, `settleMs` or more after it loaded
+  (`changes`): a message may have come. Being shown to a view or an agent ends
+  that last one;
+- a dialog or prompt, another command, a download, a recording, a stream, a
+  frame subscription, a protocol trace or a DevTools window is open;
+- the document came from a form's `POST`, or is not `http`, `https` or `file`:
+  loading it again would send the form again, or give another document;
+- the page and another open one can reach each other (`window.opener`), a shared
+  worker serves its origin, or a service worker does and another tab of that
+  origin is loading or began a request within `answerMs`;
+- the page objects to being left. A `beforeunload` event asks each frame, last
+  of all and only when nothing else keeps the tab awake. A handler that does not
+  object does not count: most pages have one;
+- the renderer also holds another tab. The renderer checks this itself.
+
+*Rules a host may choose*, for each `tabs.sleep`, since apps differ in what a
+hidden tab is for. A rule left out is Chrome's, where Chrome has one. A rule of
+the wrong type, or an unknown name in `ignore`, is `invalid_request`:
+
+| Rule | Default | |
+|---|---|---|
+| `soundMs` | 60000 | how long after a sound the tab stays awake; 0: only while it plays |
+| `answerMs` | 60000 | how long the tab waits for more of an answer that began. A page that ignores the answer is never seen to finish |
+| `settleMs` | 5000 | how long after its load a page may still set its title and icon |
+| `leaveMs` | 1000 | how long the page may take over its `pagehide` handlers, 290 seconds at most; 0 does not run them |
+| `wakeMs` | 15000 | how long an `agent.call` or `view.screenshot` that wakes the tab waits for it to load, 300 seconds at most |
+| `ignore` | `[]` | reasons that do not keep the tab awake: `changes`, `notifications`, `pdf`, `paused` |
+
+The rest is not a choice: what a person typed, sends, plays, or has a camera, a
+call or a device open for. The host decides the rest of what a browser does:
+which tabs it never puts to sleep (one it shows, a pinned one), and how long a
+tab goes unseen first.
+
+*Not seen*, so not refused: work in a dedicated worker, a canvas or script
+state the page has not saved, a web lock, an open `WebSocket`. Chrome's own
+discarding of tabs has the same limits.
+
+*How it ends.* The engine asks the page's renderer whether it may exit, rather
+than killing a process that may hold something else. The page then gets the
+events one that is left gets: `visibilitychange`, unless it was hidden before,
+and `pagehide` with `persisted:false`, in every frame. `sendBeacon`, a
+`keepalive` fetch and `localStorage` work from there. These events are the
+engine's own (`isTrusted` is false) except in a frame of another site, and
+`unload` handlers do not run. Then the renderer exits. If it could not after
+all, since the page was too busy, the page gets `pageshow` with
+`persisted:true`. The engine sends a `sleeping` host event, not `pagecrash`: a
+sleep is not a crash. It does not make a hidden page visible to look at it.
+
+*Waking.* Any operation that needs the page wakes it first: `view.attach`,
+`view.screenshot`, `tabs.navigate`, `agent.call`, and input. `tabs.list`,
+`tabs.take`, `tabs.release`, `tabs.certificate`, `tabs.close`, `tabs.stop` and
+events do not. The session wakes a tab as it recovers a crashed one: a
+navigation goes straight to its target without loading the old page first; for
+anything else the page is loaded again. `tab.changed` then has
+`sleeping:false`. An `agent.call` and `view.screenshot` that woke the tab wait
+up to `wakeMs` for it to load before they read it; a page that never finishes
+is read as it is then.
+
+- `tabs.stop` ends a wake, or the recovery of a crashed tab, as it ends any
+  load: what waited for it is refused as `navigation_failed`, and the tab stays
+  asleep, without a `loadError`, until the next operation.
+- A navigation elsewhere takes the wake's place at once. What waited for the
+  wake gets the tab with the new page.
+- A wake whose load fails refuses the operation as `navigation_failed`. The
+  tab has both `sleeping` and `loadError`; the next operation tries again.
+- Back and forward work, as the history is the browser's, not the renderer's.
+- The page's `history.state` is put back before its scripts run, if it is still
+  the same URL and JSON can carry the state whole, and `document.wasDiscarded`
+  is true for that one document, as in Chrome.
+- The page's own scroll position is put back once it has loaded, if it is still
+  the page that slept (the same URL, not yet left), has grown tall enough within
+  two seconds, nothing else scrolled it, and it does not restore its own
+  (`history.scrollRestoration`). This is an attempt, not a promise.
+  The position of areas that scroll inside the page is not kept, nor is script
+  state, nor the refs an agent had.
+- A page loaded again is what the server sends now, which may differ. Chrome
+  uses what it has cached: without a network its tab comes back, and this one's
+  wake fails. An iframe that had gone elsewhere is back at its first page.
 
 **Profiles** (2026-11-29). Where an owner's tabs keep cookies and site data:
 
@@ -1324,6 +1504,7 @@ been added. Imports run one at a time.
 | `tab.closed` | `page` | no |
 | `tab.loading` | `page`, `loading`, `canGoBack`, `canGoForward` | yes: `OnLoadingStateChange` |
 | `tab.title` | `page`, `title` | yes: `OnTitleChange` |
+| `tab.certificate` | `page`, `origin`, `certificate`, `connection` | yes: `CefSSLStatus` (built) |
 | `tab.favicon` | `page`, `url` | not emitted: the engine has no favicon handler |
 | `view.cursor` | `view`, `cursor` (CSS cursor name or `custom` with a PNG) | yes: `OnCursorChange` |
 | `view.ime` | `view`, `range`, `caretBounds` (to place the candidate window) | yes |
@@ -1389,6 +1570,7 @@ been added. Imports run one at a time.
 | `path_refused` | an agent named a file outside the session's files root, through `..` or a symbolic link, or a new file that already exists |
 | `reply_too_large` | over the client's `maxMessageBytes`; for screenshots use `to:{file}` |
 | `page_crashed` | the tab's renderer crashed; navigating it recovers it |
+| `not_acceptable` | the certificate is not the one the page was refused for, or not a loopback server's |
 | `navigation_failed`, `engine_exited`, `unsupported`, `busy`, `failed` | as protocol 0 |
 
 **Ownership and control rules (normative).**

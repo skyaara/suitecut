@@ -109,6 +109,7 @@ auto Source::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser, CefRefPtr<C
   if (auto tab = AdoptedTab(browser))
     return tab->OnProcessMessageReceived(browser, frame, sender, message);
   if (SettingsMessage(frame, sender, message)) return true;
+  if (SleepMessage(sender, message)) return true;
   if (engine_.contexts()->InitScriptMessage(page_id_, frame, sender, message)) return true;
   if (sender == PID_RENDERER && message->GetName() == "suitecutInitScriptBootstrapError") {
     if (closing_page_ || !browser_) return true;
@@ -215,6 +216,7 @@ auto Source::OnAddressChange(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> 
   auto header = Header("navigation");
   header->SetString("url", url);
   SendPacket(header);
+  ReportCertificate();
 }
 
 auto Source::CanDownload(CefRefPtr<CefBrowser> browser, const CefString& routed_arg1,

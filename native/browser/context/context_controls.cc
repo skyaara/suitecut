@@ -485,8 +485,18 @@ void SuiteCutContextControls::SetUtilities(std::shared_ptr<SuiteCutUtilityBrowse
   };
   storage_ = std::make_shared<SuiteCutStorageControls>(utilities, std::move(hooks));
 }
+namespace {
+// Chromium keeps a certificate it was told to accept in the profile, for a
+// week. An acceptance is for one run of the engine: whatever a saved profile
+// still holds goes when its context opens, before any page of it loads, and
+// again when it closes.
+void ForgetCertificateExceptions(const CefRefPtr<CefRequestContext>& context) {
+  if (context) context->ClearCertificateExceptions(nullptr);
+}
+}  // namespace
 bool SuiteCutContextControls::InitializeDefault(CefRefPtr<CefRequestContext> context) {
   if (!contexts_.empty()) return contexts_.contains(1);
+  ForgetCertificateExceptions(context);
   Context entry;
   entry.cef = context;
   contexts_.emplace(1, std::move(entry));
@@ -651,6 +661,7 @@ void SuiteCutContextControls::FinishContext(int context_id) {
   auto replies = std::move(context->second.close_replies);
   init_snapshot_store_->Drop(context_id);
   if (hooks_.context_removed) hooks_.context_removed(context_id);
+  ForgetCertificateExceptions(context->second.cef);
   contexts_.erase(context);
   if (hooks_.context_gone) hooks_.context_gone(context_id);
   Emit("context-closed", context_id, 0, 0, close_reason);
@@ -942,6 +953,7 @@ bool SuiteCutContextControls::Handle(const std::string& action, Dict params, Rep
       reply(false, nullptr, "CEF request context creation failed");
       return true;
     }
+    ForgetCertificateExceptions(cef);
     const int id = ++next_context_;
     Context context;
     context.cef = cef;

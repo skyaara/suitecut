@@ -140,6 +140,11 @@ auto Source::OnLoadingStateChange(CefRefPtr<CefBrowser> browser, bool loading, b
   fields->SetBool("canGoBack", back);
   fields->SetBool("canGoForward", forward);
   HostEvent("loading", fields);
+  activity_.Loading(loading, Now());
+  if (!loading) {
+    ReportCertificate();
+    RestoreScroll();
+  }
 }
 
 auto Source::OnLoadingProgressChange(CefRefPtr<CefBrowser> browser, double progress) -> void {
@@ -196,11 +201,23 @@ auto Source::HostCommand(int id, Dict message) -> void {
   const auto action = message->GetString("action").ToString();
   auto host = browser_->GetHost();
   if (action == "stop") {
-    browser_->StopLoad();
+    if (renderer_failed_)
+      StopRendererRecovery();
+    else
+      browser_->StopLoad();
     Complete(id, true);
     return;
   }
+  if (action == "activity") {
+    ActivityCommand(id);
+    return;
+  }
+  if (action == "sleep") {
+    SleepCommand(id, message);
+    return;
+  }
   if (action == "ime") {
+    NoteWritten();
     // A layer page's IME goes through its view's NSTextInputClient.
     if (LayerIme(id, message)) return;
     const auto op = message->GetString("op").ToString();
@@ -240,6 +257,7 @@ auto Source::HostCommand(int id, Dict message) -> void {
     auto frame = browser_->GetFocusedFrame();
     if (!frame) frame = browser_->GetMainFrame();
     const auto edit = message->GetString("edit").ToString();
+    if (edit != "copy" && edit != "selectAll") NoteWritten();
     host->SetFocus(true);
     if (edit == "copy")
       frame->Copy();
@@ -300,7 +318,13 @@ auto Source::HostCommand(int id, Dict message) -> void {
     MenuCommand(id, message);
     return;
   }
-  Complete(id, false, "A host command is stop, ime, edit, prompts, answer, zoom, find or menu");
+  if (action == "certificate") {
+    AcceptCertificate(id, message);
+    return;
+  }
+  Complete(id, false,
+           "A host command is stop, ime, edit, prompts, answer, zoom, find, menu, certificate, "
+           "activity or sleep");
 }
 
 }  // namespace suitecut::browser

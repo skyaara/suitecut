@@ -252,7 +252,7 @@ set(SUITECUT_EMBED_RUNTIME "" CACHE PATH "A SuiteCut runtime for the opt-in embe
 # popups): Linux and macOS, headless.
 add_executable(suitecut-native-cef_host_events integration/cef_host_events.cpp)
 target_include_directories(suitecut-native-cef_host_events PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
-target_link_libraries(suitecut-native-cef_host_events PRIVATE SuiteCut::Client)
+target_link_libraries(suitecut-native-cef_host_events PRIVATE SuiteCut::Client OpenSSL::SSL OpenSSL::Crypto)
 add_dependencies(client-cef-binaries suitecut-native-cef_host_events)
 if(SUITECUT_EMBED_RUNTIME)
   add_test(NAME cef_host_events COMMAND suitecut-native-cef_host_events "${SUITECUT_EMBED_RUNTIME}"

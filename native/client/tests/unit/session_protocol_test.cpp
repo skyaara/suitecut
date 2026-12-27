@@ -8,6 +8,7 @@
 // usage: session_protocol_test SERVICE FAKE_ENGINE
 #include <cstdlib>
 #include <fstream>
+#include <future>
 #include <set>
 #include <sstream>
 #include <thread>
@@ -1958,6 +1959,568 @@ void crashes_and_load_errors(Service& service) {
 
 // An engine from before load errors: no loadError in hello, and a crashed
 // tab recovers by a reload before its navigation runs.
+// The certificate a page was loaded with reaches its host as an event and an
+// operation; a refused one comes with the load error, and only a loopback
+// server's can be accepted, by a host, for the origin that showed it.
+void certificates(Service& service) {
+  const std::string owner = "certified";
+  Client host(service, Client::host(owner));
+  std::set<std::string> capabilities;
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    capabilities.insert(name.as_string());
+  check(capabilities.contains("tab.certificate") && capabilities.contains("certificate.accept"),
+        "hello lists tab.certificate and certificate.accept");
+  Reader reader(service, owner);
+  const int page = page_of(host.result("tabs.open"));
+  const auto read = [&] { return host.result("tabs.certificate", Json{{"page", page}}); };
+  const auto navigate = [&](const std::string& url) {
+    return host.call("tabs.navigate", Json{{"page", page}, {"url", url}});
+  };
+  check(read() ==
+            Json{{"page", page}, {"origin", ""}, {"certificate", Json{}}, {"connection", Json{}}},
+        "a new tab has no certificate", read());
+
+  // The certificate the page was loaded with, by event and by operation.
+  navigate("https://fake.test/certified");
+  const auto event = reader.wait_for([&](const Json& event) {
+    return is(event, "tab.certificate") && event.at("page") == Json(page);
+  });
+  check(event.is_object() && event.at("origin") == Json("https://fake.test") &&
+            event.at("certificate").at("sha256") == Json("aa11") &&
+            event.at("certificate").at("trusted") == Json(true) &&
+            event.at("certificate").at("issuer").at("organization") == Json("Fake CA") &&
+            event.at("connection") == Json{{"protocol", "TLS 1.3"}},
+        "tab.certificate carries the page's certificate and connection", event);
+  const auto shown = read();
+  check(event.is_object() && shown.at("origin") == event.at("origin") &&
+            shown.at("certificate") == event.at("certificate") &&
+            shown.at("connection") == event.at("connection"),
+        "tabs.certificate answers what the event said", shown);
+  navigate("http://fake.test/plain");
+  const auto none = reader.wait_for([&](const Json& event) {
+    return is(event, "tab.certificate") && event.at("page") == Json(page) &&
+           event.at("certificate") == Json{};
+  });
+  check(none.is_object() && none.at("origin") == Json("http://fake.test") &&
+            none.at("connection") == Json{} && read().at("certificate") == Json{},
+        "an http page has none, and the event says so", none);
+
+  // A refused certificate comes with the load error, and nothing accepts it.
+  const auto refused = [&](const std::string& url) {
+    navigate(url);
+    require(eventually([&] {
+              const auto tab = tab_of(host, page);
+              return tab.contains("loadError") && tab.at("loadError").at("url") == Json(url);
+            }),
+            "the refused certificate is a load error");
+    return tab_of(host, page).at("loadError");
+  };
+  const auto accept = [&](const std::string& origin, const std::string& sha256) {
+    return host.call("certificate.accept",
+                     Json{{"page", page}, {"origin", origin}, {"sha256", sha256}});
+  };
+  const auto local = refused("https://localhost:3000/selfsigned");
+  check(local.at("name") == Json("ERR_CERT_AUTHORITY_INVALID") &&
+            local.at("origin") == Json("https://localhost:3000") &&
+            local.at("certificate").at("sha256") == Json("bb22") &&
+            local.at("certificate").at("trusted") == Json(false) &&
+            local.at("acceptable") == Json(true),
+        "a loopback refusal names the certificate and can be accepted", local);
+  navigate("https://fake.test/plain");
+  check(eventually([&] { return !tab_of(host, page).contains("loadError"); }) &&
+            refused("https://localhost:3000/selfsigned") == local,
+        "loading it again is refused again");
+  check(code(accept("https://localhost:4000", "bb22")) == "not_acceptable" &&
+            code(accept("https://localhost:3000", "cc33")) == "not_acceptable",
+        "another origin or certificate than the refused one is not_acceptable");
+  check(code(host.call("certificate.accept", Json{{"page", page}})) == "invalid_request",
+        "an acceptance names its origin and certificate");
+  {
+    Client agent(service, Client::agent(owner));
+    check(ok(agent.hello()) &&
+              code(agent.call("certificate.accept", Json{{"page", page},
+                                                         {"origin", "https://localhost:3000"},
+                                                         {"sha256", "bb22"}})) == "forbidden" &&
+              code(agent.call("tabs.certificate", Json{{"page", page}})) == "forbidden",
+          "both are a host's operations, never an agent's");
+  }
+  check(accept("https://localhost:3000", "bb22").at("result") == Json{{"accepted", true}},
+        "the host accepts the certificate it was shown");
+  navigate("https://localhost:3000/selfsigned");
+  check(eventually([&] {
+          return !tab_of(host, page).contains("loadError") && read().at("certificate").is_object();
+        }) &&
+            read().at("certificate").at("trusted") == Json(false),
+        "the page then loads, with a certificate that is still not trusted", read());
+  refused("https://localhost:4000/selfsigned");
+  const auto web = refused("https://web.test/selfsigned");
+  check(web.at("acceptable") == Json(false) &&
+            code(accept("https://web.test", "bb22")) == "not_acceptable",
+        "any other host's certificate cannot be accepted", web);
+  Client stranger(service, Client::host("stranger"));
+  check(code(stranger.call("tabs.certificate", Json{{"page", page}})) == "unknown_page",
+        "another owner's tab is unknown_page");
+  host.call("tabs.close", Json{{"page", page}});
+}
+void sleeping(Service& service) {
+  const std::string owner = "sleeper";
+  Client host(service, Client::host(owner));
+  bool offered = false;
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    offered = offered || name == Json("tabs.sleep");
+  check(offered, "hello lists tabs.sleep");
+  Reader reader(service, owner);
+  const int page = page_of(host.result("tabs.open", Json{{"url", "https://sleep.test/a"}}));
+  const auto evaluate = [&](const std::string& expression) {
+    const auto reply =
+        host.call("agent.call", Json{{"page", page},
+                                     {"tool", "evaluate"},
+                                     {"arguments", Json{{"expression", expression}}}});
+    require(ok(reply), "evaluate " + expression + ": " + reply.dump());
+    host.call("tabs.release", Json{{"page", page}});
+  };
+  const auto sleep = [&] { return host.call("tabs.sleep", Json{{"page", page}}); };
+  const auto asleep = [&] { return tab_of(host, page).at("sleeping") == Json(true); };
+  const auto recoveries = [&] { return page_commands(service, "recoverPage", page); };
+  const auto sleeps = [&] {
+    std::size_t count = 0;
+    for (const auto& command : page_commands(service, "host", page))
+      count += command.at("action") == Json("sleep");
+    return count;
+  };
+  require(eventually([&] { return tab_of(host, page).at("loading") == Json(false); }),
+          "the page has loaded");
+  auto tab = tab_of(host, page);
+  check(tab.at("audible") == Json(false) && tab.at("capturing") == Json(false) &&
+            tab.at("edited") == Json(false) && tab.at("sleeping") == Json(false),
+        "a tab says what a sleep would lose, and that it is awake", tab);
+
+  // 1. What the page says of itself is read by a listing.
+  for (const std::string word : {"audible", "capturing", "edited"}) {
+    evaluate("activity:" + word);
+    tab = tab_of(host, page);
+    check(tab.at(word) == Json(true), "tabs.list reads " + word + " from the page", tab);
+    const auto refused = sleep();
+    check(code(refused) == "busy" && refused.at("error").at("retryable") == Json(true) &&
+              refused.at("error").at("message").as_string().find(word) != std::string::npos &&
+              !asleep(),
+          "a tab that is " + word + " stays awake, and the refusal says why", refused);
+  }
+  evaluate("activity:");
+  tab = tab_of(host, page);
+  check(tab.at("edited") == Json(false), "and is read again once it is over", tab);
+  evaluate("typed");
+  const auto typed = reader.wait_for([&](const Json& event) {
+    return is(event, "tab.changed") && event.at("tab").at("page") == Json(page) &&
+           event.at("tab").at("edited") == Json(true);
+  });
+  check(typed.is_object(), "typing is a tab.changed at once");
+  check(code(sleep()) == "busy", "a tab that was typed in stays awake");
+  evaluate("activity:");
+
+  // 2. What the session knows by itself is not asked of the engine.
+  const auto asked = sleeps();
+  std::thread call([&] {
+    Client agent(service, Client::host(owner));
+    agent.call("agent.call", Json{{"page", page},
+                                  {"tool", "evaluate"},
+                                  {"arguments", Json{{"expression", "slow:700"}}}});
+  });
+  std::this_thread::sleep_for(200ms);
+  check(code(sleep()) == "busy", "a tab an agent's call runs on stays awake");
+  call.join();
+  host.call("tabs.release", Json{{"page", page}});
+  {
+    auto hello = Client::host(owner);
+    hello["capabilities"] = Json::array{Json("prompts")};
+    Client prompting(service, std::move(hello));
+    evaluate("dialog:confirm:Sure?");
+    std::string prompt;
+    const auto opened = reader.wait_for([&](const Json& event) {
+      return is(event, "prompt.opened") && event.at("prompt").at("page") == Json(page);
+    });
+    if (opened.is_object()) prompt = opened.at("prompt").at("id").as_string();
+    check(!prompt.empty() && code(sleep()) == "busy", "a tab with an open question stays awake",
+          opened);
+    prompting.call("prompt.answer", Json{{"prompt", prompt}, {"accept", true}});
+    check(
+        reader.wait_for([&](const Json& event) { return is(event, "prompt.closed"); }).is_object(),
+        "and once it is answered the question is over");
+  }
+  check(sleeps() == asked, "none of these reached the engine");
+  {
+    Client agent(service, Client::agent(owner));
+    check(code(agent.call("tabs.sleep", Json{{"page", page}})) == "forbidden",
+          "putting a tab to sleep is a host's operation");
+  }
+  Client stranger(service, Client::host("sleep-stranger"));
+  check(code(stranger.call("tabs.sleep", Json{{"page", page}})) == "unknown_page",
+        "another owner's tab is unknown_page");
+
+  // 3. A sleep keeps the tab, and what only names the tab does not wake it.
+  const auto before = tab_of(host, page);
+  auto slept = sleep();
+  require(ok(slept), "an idle tab goes to sleep: " + slept.dump());
+  const auto same = [&](const Json& now) {
+    bool equal = now.at("sleeping") == Json(true) && !now.contains("crashed");
+    for (const auto* key : {"page", "url", "title", "control", "generation", "profile"})
+      equal = equal && now.at(key) == before.at(key);
+    return equal;
+  };
+  check(same(slept.at("result")), "it answers with the tab, asleep and otherwise the same", slept);
+  const auto told = reader.wait_for([&](const Json& event) {
+    return is(event, "tab.changed") && event.at("tab").at("page") == Json(page) &&
+           event.at("tab").at("sleeping") == Json(true);
+  });
+  check(told.is_object() && told.at("tab").at("title") == before.at("title"),
+        "tab.changed says it sleeps, with its title", told);
+  const auto loads = [&] { return page_commands(service, "waitLoadState", page).size(); };
+  const auto count = sleeps();
+  check(ok(sleep()) && sleeps() == count, "a sleeping tab put to sleep again just answers");
+  host.result("tabs.certificate", Json{{"page", page}});
+  host.result("tabs.stop", Json{{"page", page}});
+  host.result("tabs.take", Json{{"page", page}});
+  host.result("tabs.release", Json{{"page", page}});
+  check(asleep() && recoveries().empty(),
+        "listing, stopping, taking, releasing and its certificate don't wake it");
+
+  // 4. Whatever needs the page wakes it, by loading the page that slept.
+  host.result("view.screenshot", Json{{"page", page}, {"format", "png"}, {"to", "inline"}});
+  check(!asleep() && recoveries().size() == 1 && !recoveries().back().contains("url") &&
+            tab_of(host, page).at("url") == Json("https://sleep.test/a"),
+        "a screenshot wakes it to its own page", tab_of(host, page));
+  check(loads() == 1, "and waits for it to load");
+  require(ok(sleep()), "asleep again");
+  evaluate("1");
+  check(!asleep() && recoveries().size() == 2 && !recoveries().back().contains("url"),
+        "an agent's call wakes it first");
+  check(loads() == 2, "and waits for it to load too");
+  evaluate("1");
+  check(loads() == 2, "a call on a tab that was awake waits for nothing");
+  require(ok(sleep()), "asleep before a navigation");
+  check(ok(host.call("tabs.navigate", Json{{"page", page}, {"url", "https://sleep.test/b"}})) &&
+            !asleep() && recoveries().size() == 3 &&
+            recoveries().back().at("url") == Json("https://sleep.test/b"),
+        "a navigation takes it straight to its target");
+  host.call("tabs.release", Json{{"page", page}});
+  require(ok(sleep()), "asleep before an agent's navigation");
+  check(ok(host.call("agent.call", Json{{"page", page},
+                                        {"tool", "navigate"},
+                                        {"arguments", Json{{"url", "https://sleep.test/c"}}}})) &&
+            recoveries().size() == 4 &&
+            recoveries().back().at("url") == Json("https://sleep.test/c"),
+        "and so does an agent's");
+  host.call("tabs.release", Json{{"page", page}});
+
+  // 5. A use that comes while the engine decides waits for the answer.
+  evaluate("sleep:slowly");
+  Client other(service, Client::host(owner));
+  bool slowly = false;
+  std::thread sleeping_now([&] { slowly = ok(other.call("tabs.sleep", Json{{"page", page}})); });
+  std::this_thread::sleep_for(150ms);
+  const auto reached = recoveries().size();
+  evaluate("2");
+  sleeping_now.join();
+  check(slowly && recoveries().size() == reached + 1 && !asleep(),
+        "a call made meanwhile waits, then wakes the tab");
+
+  // 6. A wake whose load fails says so and tries again the next time.
+  require(ok(sleep()), "asleep before a failed wake");
+  check(
+      code(host.call("tabs.navigate", Json{{"page", page}, {"url", "https://unresolved.test/"}})) ==
+          "navigation_failed",
+      "waking to a page that can't load is navigation_failed");
+  check(eventually([&] { return tab_of(host, page).contains("loadError"); }) && asleep(),
+        "the tab still sleeps, with a loadError", tab_of(host, page));
+  check(ok(host.call("tabs.navigate", Json{{"page", page}, {"url", "https://sleep.test/d"}})) &&
+            !asleep() && !tab_of(host, page).contains("loadError"),
+        "and the next navigation wakes it");
+  host.call("tabs.release", Json{{"page", page}});
+  // 7. The rules an app chooses go to the engine as they are, but for the session's own.
+  const auto slept_before = sleeps();
+  for (const auto& wrong :
+       {Json{{"soundMs", -1}}, Json{{"leaveMs", "1"}}, Json{{"wakeMs", 0.5}},
+        Json{{"ignore", "pdf"}}, Json{{"ignore", Json::array{Json("typing")}}}}) {
+    auto params = wrong;
+    params["page"] = page;
+    check(code(host.call("tabs.sleep", params)) == "invalid_request",
+          "a sleep takes no such rule: " + wrong.dump());
+  }
+  check(sleeps() == slept_before && !asleep(), "and none of those reached the engine");
+  require(ok(host.call("tabs.sleep", Json{{"page", page},
+                                          {"soundMs", 0},
+                                          {"leaveMs", 250},
+                                          {"wakeMs", 0},
+                                          {"ignore", Json::array{Json("pdf"), Json("paused")}}})),
+          "a sleep by an app's own rules");
+  const auto chosen = page_commands(service, "host", page).back();
+  check(chosen.at("soundMs") == Json(0) && chosen.at("leaveMs") == Json(250) &&
+            chosen.at("ignore") == Json(Json::array{Json("pdf"), Json("paused")}) &&
+            !chosen.contains("wakeMs") && !chosen.contains("answerMs"),
+        "the engine gets them, and nothing the app left out", chosen);
+  const auto waits = page_commands(service, "waitLoadState", page).size();
+  evaluate("1");
+  check(!asleep() && page_commands(service, "waitLoadState", page).size() == waits,
+        "with wakeMs 0 a call that wakes the tab does not wait for its load");
+  // The engine takes no command of more than five minutes.
+  require(
+      ok(host.call("tabs.sleep", Json{{"page", page}, {"leaveMs", INT_MAX}, {"wakeMs", INT_MAX}})),
+      "a sleep by the longest times");
+  const auto longest = page_commands(service, "host", page).back();
+  check(longest.at("leaveMs") == Json(290000) && longest.at("timeoutMs") == Json(300000),
+        "the engine gets the longest it takes", longest);
+  evaluate("1");
+  check(page_commands(service, "waitLoadState", page).back().at("timeoutMs") == Json(300000),
+        "and so does the wait for the load");
+
+  require(ok(sleep()), "asleep before it closes");
+  check(ok(host.call("tabs.close", Json{{"page", page}})), "a sleeping tab closes");
+}
+
+// A call on its own connection, while the test goes on.
+class Later {
+ public:
+  Later(const Service& service, const std::string& owner, const std::string& op, Json params)
+      : reply_(std::async(std::launch::async, [&service, owner, op, params] {
+          try {
+            return Client(service, Client::host(owner)).call(op, params, 40s);
+          } catch (const std::exception&) {
+            return Json{};
+          }
+        })) {}
+  // The reply, once; null when it has not come by |timeout|.
+  Json within(Clock::duration timeout = 5s) {
+    if (!reply_.valid() || reply_.wait_for(timeout) != std::future_status::ready) return Json{};
+    return reply_.get();
+  }
+
+ private:
+  std::future<Json> reply_;
+};
+
+// A tab whose wake or recovery hangs on its server still stops and still
+// navigates at once, as a tab that never slept does.
+void hanging_wakes(Service& service) {
+  const std::string owner = "hanging";
+  Client host(service, Client::host(owner));
+  const auto recoveries = [&](int page) { return page_commands(service, "recoverPage", page); };
+  const auto stops = [&](int page) {
+    std::size_t count = 0;
+    for (const auto& command : page_commands(service, "host", page))
+      count += command.at("action") == Json("stop");
+    return count;
+  };
+  const auto on = [](int page, Json params) {
+    params["page"] = page;
+    return params;
+  };
+  const auto evaluate = [&](int page, const std::string& expression) {
+    host.call("agent.call", Json{{"page", page},
+                                 {"tool", "evaluate"},
+                                 {"arguments", Json{{"expression", expression}}}});
+    host.call("tabs.release", Json{{"page", page}});
+  };
+  const auto sleep = [&](int page) {
+    const auto reply = host.call("tabs.sleep", Json{{"page", page}});
+    require(ok(reply), "the tab goes to sleep: " + reply.dump());
+  };
+  // A tab at |url| that sleeps, and whose next plain wake hangs.
+  const auto sleeper = [&](const std::string& url) {
+    const int page = page_of(host.result("tabs.open", Json{{"url", url}}));
+    evaluate(page, "recovery:hangs");
+    sleep(page);
+    return page;
+  };
+  const auto reached = [&](int page, std::size_t count) {
+    require(eventually([&] { return recoveries(page).size() == count; }),
+            "the engine has recovery " + std::to_string(count));
+  };
+  const auto stop = [&](int page) {
+    const auto asked = Clock::now();
+    const auto reply = host.call("tabs.stop", Json{{"page", page}});
+    host.call("tabs.release", Json{{"page", page}});
+    return ok(reply) && Clock::now() - asked < 2s;
+  };
+  const auto stopped = [](const Json& reply) {
+    return reply.is_object() && code(reply) == "navigation_failed" &&
+           reply.at("error").at("message").as_string().find("stopped") != std::string::npos;
+  };
+  const auto idle = [](const Json& tab) {
+    return tab.at("loading") == Json(false) && !tab.contains("loadError");
+  };
+  const auto asleep = [&](int page) {
+    const auto tab = tab_of(host, page);
+    return tab.at("sleeping") == Json(true) && idle(tab);
+  };
+  const auto awake_at = [&](int page, const std::string& url) {
+    const auto tab = tab_of(host, page);
+    return tab.at("sleeping") == Json(false) && !tab.contains("crashed") &&
+           tab.at("url") == Json(url) && idle(tab);
+  };
+  const Json png{{"format", "png"}, {"to", "inline"}};
+
+  // 1. Stop ends the wake for the call that made it and one that waits for
+  //    it. The tab sleeps on, and the next call wakes it.
+  {
+    const int page = sleeper("https://wake.test/a");
+    Later first(service, owner, "view.screenshot", on(page, png));
+    reached(page, 1);
+    Later second(service, owner, "view.zoom", Json{{"view", page}});
+    std::this_thread::sleep_for(200ms);
+    check(stop(page) && stops(page) == 1, "tabs.stop on a waking tab stops the engine's load");
+    const auto refused = first.within();
+    check(stopped(refused), "the call that woke it is told the load was stopped", refused);
+    const auto waited = second.within();
+    check(stopped(waited) && recoveries(page).size() == 1,
+          "and so is one that waited for it, which starts no wake of its own", waited);
+    check(eventually([&] { return asleep(page); }), "the tab sleeps on, with no loadError",
+          tab_of(host, page));
+    check(stop(page) && stops(page) == 1, "a second stop finds nothing to stop");
+    check(ok(host.call("view.screenshot", on(page, png))) && recoveries(page).size() == 2 &&
+              awake_at(page, "https://wake.test/a"),
+          "the next call wakes it", tab_of(host, page));
+    host.call("tabs.close", Json{{"page", page}});
+  }
+
+  // 2. A navigation takes the wake over: it answers at once, and the call
+  //    that woke the tab goes on with the page it finds.
+  {
+    const int page = sleeper("https://wake.test/b");
+    Later first(service, owner, "view.screenshot", on(page, png));
+    reached(page, 1);
+    Later away(service, owner, "tabs.navigate", on(page, Json{{"url", "https://wake.test/c"}}));
+    const auto went = away.within();
+    check(ok(went) && recoveries(page).size() == 2 &&
+              recoveries(page).back().at("url") == Json("https://wake.test/c"),
+          "a navigation on a waking tab does not wait for the wake", went);
+    const auto shot = first.within();
+    check(ok(shot), "the call whose wake it took over succeeds", shot);
+    check(eventually([&] { return awake_at(page, "https://wake.test/c"); }),
+          "the tab is awake where it was sent", tab_of(host, page));
+
+    // Nothing is counted as waking any more, so it can sleep again. Then two
+    // navigations: the later one wins, and both answer.
+    host.call("tabs.release", Json{{"page", page}});
+    sleep(page);
+    Later hung(service, owner, "tabs.navigate", on(page, Json{{"url", "https://hangs.test/"}}));
+    reached(page, 3);
+    Later last(service, owner, "tabs.navigate", on(page, Json{{"url", "https://wake.test/d"}}));
+    const auto arrived = last.within(), overtaken = hung.within();
+    check(ok(arrived) && ok(overtaken) &&
+              eventually([&] { return awake_at(page, "https://wake.test/d"); }),
+          "a navigation overtakes another one's wake too",
+          Json{{"arrived", arrived}, {"overtaken", overtaken}, {"tab", tab_of(host, page)}});
+    host.call("tabs.close", Json{{"page", page}});
+  }
+
+  // 3. A navigation that wakes the tab stops like any other, and the tab
+  //    stays at the page that slept.
+  {
+    const int page = sleeper("https://wake.test/e");
+    Later hung(service, owner, "tabs.navigate", on(page, Json{{"url", "https://hangs.test/"}}));
+    reached(page, 1);
+    check(stop(page), "stop answers while a navigation wakes the tab");
+    const auto refused = hung.within();
+    check(stopped(refused) && eventually([&] { return asleep(page); }) &&
+              tab_of(host, page).at("url") == Json("https://wake.test/e"),
+          "the navigation is told so, and the tab sleeps on where it was", refused);
+    host.call("tabs.close", Json{{"page", page}});
+  }
+
+  // 4. A crashed tab whose recovery hangs.
+  {
+    const int page = page_of(host.result("tabs.open", Json{{"url", "https://wake.test/f"}}));
+    evaluate(page, "crash");
+    const auto crashed = [&] {
+      const auto tab = tab_of(host, page);
+      return tab.contains("crashed") && idle(tab);
+    };
+    require(eventually(crashed), "the tab crashed");
+    Later hung(service, owner, "tabs.navigate", on(page, Json{{"url", "https://hangs.test/"}}));
+    reached(page, 1);
+    check(stop(page) && stops(page) == 1, "tabs.stop stops a crashed tab's recovery");
+    const auto refused = hung.within();
+    check(stopped(refused) && eventually(crashed),
+          "its navigation is told so, and the tab is still crashed", refused);
+    check(stop(page) && stops(page) == 1, "with no recovery under way, stop sends nothing");
+    check(ok(host.call("tabs.navigate", on(page, Json{{"url", "https://wake.test/g"}}))) &&
+              awake_at(page, "https://wake.test/g"),
+          "the next navigation recovers it", tab_of(host, page));
+    host.call("tabs.close", Json{{"page", page}});
+  }
+
+  // 5. An agent's calls: its navigation is stopped, and its other calls go on
+  //    after a person's navigation.
+  {
+    const int page = sleeper("https://wake.test/h");
+    const auto agent = [&](const std::string& tool, Json arguments) {
+      return Json{{"page", page}, {"tool", tool}, {"arguments", std::move(arguments)}};
+    };
+    Later hung(service, owner, "agent.call",
+               agent("navigate", Json{{"url", "https://hangs.test/"}}));
+    reached(page, 1);
+    check(stop(page), "stop answers while an agent's navigation wakes the tab");
+    const auto refused = hung.within();
+    check(stopped(refused) && eventually([&] { return asleep(page); }),
+          "the agent is told so, and the tab sleeps on", refused);
+    Later reading(service, owner, "agent.call", agent("evaluate", Json{{"expression", "1"}}));
+    reached(page, 2);
+    Later away(service, owner, "tabs.navigate", on(page, Json{{"url", "https://wake.test/i"}}));
+    const auto went = away.within(), read = reading.within();
+    check(ok(went) && ok(read) && awake_at(page, "https://wake.test/i"),
+          "a person's navigation takes over an agent's wake, and both answer",
+          Json{{"went", went}, {"read", read}});
+    host.call("tabs.close", Json{{"page", page}});
+  }
+
+  // 6. A tab closed as it wakes ends the calls that wait for it.
+  {
+    const int page = sleeper("https://wake.test/j");
+    Later first(service, owner, "view.screenshot", on(page, png));
+    reached(page, 1);
+    Later second(service, owner, "view.zoom", Json{{"view", page}});
+    std::this_thread::sleep_for(200ms);
+    check(ok(host.call("tabs.close", Json{{"page", page}})) && !tab_of(host, page).is_object(),
+          "a waking tab closes");
+    const auto refused = first.within(), waited = second.within();
+    check(refused.is_object() && !ok(refused) && waited.is_object() && !ok(waited),
+          "and its calls are refused", Json{{"first", refused}, {"second", waited}});
+  }
+
+  // 7. A stop at any moment of a wake's start. One that reached the engine
+  //    came after the wake it stops, so no call is left waiting; one that
+  //    found nothing under way leaves the wake to the next stop.
+  {
+    const int page = page_of(host.result("tabs.open", Json{{"url", "https://wake.test/k"}}));
+    int left_waiting = 0, still_awake = 0;
+    for (int round = 0; round < 40; ++round) {
+      evaluate(page, "recovery:hangs");
+      sleep(page);
+      const auto asked = recoveries(page).size(), sent = stops(page);
+      Later shot(service, owner, "view.screenshot", on(page, png));
+      std::this_thread::sleep_for(std::chrono::microseconds(25 * round));
+      stop(page);
+      auto reply = Json{};
+      if (stops(page) == sent) {
+        eventually([&] {
+          reply = shot.within(0ms);
+          return reply.is_object() || recoveries(page).size() > asked;
+        });
+        if (!reply.is_object()) stop(page);
+      }
+      if (!reply.is_object()) reply = shot.within();
+      left_waiting += !stopped(reply);
+      still_awake += !eventually([&] { return asleep(page); });
+      host.result("tabs.navigate", on(page, Json{{"url", "https://wake.test/k"}}));
+      host.call("tabs.release", Json{{"page", page}});
+    }
+    check(left_waiting == 0 && still_awake == 0,
+          "a stop that races a wake's start never leaves a call waiting",
+          Json{{"left waiting", left_waiting}, {"still awake", still_awake}});
+    host.call("tabs.close", Json{{"page", page}});
+  }
+}
+
 void crashes_on_older_engine() {
   ::setenv("SUITECUT_FAKE_OLD_ENGINE", "1", 1);
   Service service(binary, engine, "older-engine");
@@ -1970,6 +2533,9 @@ void crashes_on_older_engine() {
     capabilities.insert(name.as_string());
   check(capabilities.contains("crash") && !capabilities.contains("loadError"),
         "an engine that reports no load errors gets no loadError in hello");
+  check(!capabilities.contains("tab.certificate") && !capabilities.contains("certificate.accept"),
+        "nor certificates");
+  check(!capabilities.contains("tabs.sleep"), "nor sleeping tabs");
   const int page = page_of(host.result("tabs.open", Json{{"url", "https://old.test/a"}}));
   const auto crash = [&] {
     host.call("tabs.release", Json{{"page", page}});
@@ -2002,6 +2568,11 @@ void crashes_on_older_engine() {
   const auto failed = host.call("tabs.navigate", Json{{"page", page}, {"url", "https://unresolved.test/"}});
   check(ok(failed) && !tab_of(host, page).contains("loadError"),
         "an older engine reports no loadError");
+  check(code(host.call("tabs.certificate", Json{{"page", page}})) == "unsupported",
+        "tabs.certificate on an older engine is unsupported");
+  check(code(host.call("tabs.sleep", Json{{"page", page}})) == "unsupported" &&
+            !tab_of(host, page).contains("sleeping") && !tab_of(host, page).contains("edited"),
+        "tabs.sleep on an older engine is unsupported, and its tabs say nothing of it");
   host.call("tabs.close", Json{{"page", page}});
 }
 
@@ -2626,6 +3197,12 @@ int main(int argc, char** argv) {
       host_events(service);
       std::cerr << "-- crashes_and_load_errors\n";
       crashes_and_load_errors(service);
+      std::cerr << "-- certificates\n";
+      certificates(service);
+      std::cerr << "-- sleeping\n";
+      sleeping(service);
+      std::cerr << "-- hanging_wakes\n";
+      hanging_wakes(service);
       std::cerr << "-- native_input\n";
       native_input(service);
       std::cerr << "-- person_prompts\n";

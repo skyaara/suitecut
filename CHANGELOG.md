@@ -206,6 +206,33 @@ Embedding (`embed.h`):
   display's, not the view's own size at 0,0 (the capability `view.screen`).
   Chromium gives the page the whole display as `availWidth` and `availHeight`;
   the free part the app names bounds popups.
+- A page that sets no background is drawn on white, as in Chrome, and so are its
+  popups. It was drawn on black. A screenshot with `omitBackground` is still
+  transparent.
+- A host can show the certificate a page was loaded with: `sc_tab_certificate`
+  and `SC_EVENT_TAB_CERTIFICATE` (`tabs.certificate` and `tab.certificate`)
+  give its subject, issuer, dates and SHA-256, and the TLS version, from the
+  connection the page came over. An http or internal page says it has none.
+- A development server's https certificate can be accepted on this machine. A
+  refused certificate comes with the tab's `loadError`, and a host may accept
+  it with `sc_tab_accept_certificate` (`certificate.accept`) when the server is
+  `localhost`, `*.localhost`, `127.0.0.0/8` or `::1`: for that origin,
+  certificate and profile, until the engine ends. The engine accepts none by
+  itself, and any other host's is refused as before.
+- A tab nobody sees can give its memory back. `sc_tab_sleep` (`tabs.sleep`)
+  ends its renderer and keeps the tab, its title and its history; whatever
+  needs the page next loads it again, with its `history.state` and, where the
+  page allows, its scroll position. The page gets its `pagehide` event first, to
+  save by. A tab is refused (`busy`) while a sleep would lose something: text
+  typed or a form changed in it, a page that objects to being left, sound, a
+  camera or a call, a connected device, something being sent or not yet
+  answered, a title that changed while nobody saw it, a view, or anything the
+  engine can't tell. The state inside a page's scripts is not kept. Tabs list
+  `audible`, `capturing`, `edited` and `sleeping`.
+- An app chooses a sleep's times, and which of the softer reasons keep a tab
+  awake, with `sc_sleep_options`. The defaults are Chrome's where it has one.
+- Stop and a new address act at once on a tab that is waking up or recovering
+  from a crash.
 
 Iframes that move between processes:
 

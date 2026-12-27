@@ -342,8 +342,9 @@ bool SettingsMessage(CefRefPtr<CefFrame> frame, CefProcessId sender,
   SettingsCommit();
   return true;
 }
-bool OnBeforeBrowse(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest> request, bool,
-                    bool) override {
+bool OnBeforeBrowse(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, CefRefPtr<CefRequest> request,
+                    bool, bool) override {
+  if (frame && frame->IsMain()) RecheckLocalCertificate(request->GetURL());
   return !engine_.contexts()->PageOriginObserved(page_id_, request->GetURL());
 }
 suitecut::NativeContextAuthenticationControls::Snapshot authentication_snapshot_;
@@ -465,9 +466,5 @@ bool GetAuthCredentials(CefRefPtr<CefBrowser> browser, const CefString& url, boo
               }));
   return true;
 }
-bool OnCertificateError(CefRefPtr<CefBrowser>, cef_errorcode_t, const CefString&,
-                        CefRefPtr<CefSSLInfo>, CefRefPtr<CefCallback> callback) override {
-  if (!context_settings_ || !context_settings_->ignore_https_errors.value_or(false)) return false;
-  callback->Continue();
-  return true;
-}
+bool OnCertificateError(CefRefPtr<CefBrowser> browser, cef_errorcode_t code, const CefString& url,
+                        CefRefPtr<CefSSLInfo> info, CefRefPtr<CefCallback> callback) override;

@@ -52,6 +52,12 @@
 // recovery as the engine does when its load fails (a loaderror, and the page
 // stays crashed); one containing "crash-on-load" crashes it again; one
 // containing "norecover" is refused as a page that must be recreated.
+// A recovery to a URL containing "hangs", or the next plain one after
+// evaluating "recovery:hangs", loads without answering, as from a server that
+// never does, until the host's stop (it fails, and the page stays as it was),
+// a recoverPage with a target (which takes its place, and whose outcome is
+// also its own) or the page's close. A plain recoverPage joins it. With
+// nothing under way, a stop on such a page just succeeds.
 // "loaderror:bare" and "loaderror:empty" send loaderror events with an
 // unnamed code and with no fields; "stray" sends crash, recovery and load
 // error packets for page 9999, which no tab has.
@@ -61,6 +67,20 @@
 // With host events, navigating to a URL containing "unresolved" commits an
 // error page: loading, navigation, a loaderror host event (-105,
 // ERR_NAME_NOT_RESOLVED) and loading again, then an engine error.
+// An https URL whose path starts /certified shows a certificate (a certificate
+// host event), and one whose path starts /selfsigned is refused for one
+// (-202, ERR_CERT_AUTHORITY_INVALID, with its details in the loaderror) until
+// the certificate action accepts it, which only a localhost origin's can be.
+// An engine from before load errors reports no certificates either, and puts
+// no page to sleep; its recoveries don't hang, and a stop on a crashed page is
+// refused.
+// Evaluating "activity:WORDS" (any of audible, capturing, edited) sets what
+// the page says of itself when the activity action asks, and "typed" what the
+// engine reports at once, by an activity event. The sleep action refuses a
+// page with any of them; else the page is one whose renderer died, with a
+// sleeping event and no pagecrash, until recoverPage. "sleep:slowly" makes
+// the next sleep take 400 ms. A listing asks for activity on every tab, so
+// commands.log leaves those out.
 // Navigating to a URL containing "fail" answers with an engine error; one
 // ending in /auth or /auth-agent then asks for a login (as auth, auth:agent),
 // and one ending in /download starts a download (/download-slow one that
@@ -92,6 +112,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "suitecut/json.hpp"
@@ -281,6 +302,8 @@ void ready(int page) {
     if (!old_engine) {
       capabilities["loadErrors"] = true;
       capabilities["recoverTarget"] = true;
+      capabilities["certificates"] = true;
+      capabilities["sleep"] = true;
     }
   }
   packet(Json{{"type", "ready"},
@@ -302,6 +325,20 @@ void dialog_event(int page, const Json& dialog) {
 void download_event(int page, const Json& download) {
   packet(Json{{"type", "download"}, {"pageId", page}}, download.dump());
 }
+Json fake_certificate(bool trusted) {
+  const auto name = [](const char* common, const char* organization) {
+    return Json{{"name", common}, {"commonName", common}, {"organization", organization}};
+  };
+  return Json{{"subject", name("fake.test", "")},    {"issuer", name("Fake Root", "Fake CA")},
+              {"validFrom", 1700000000000.0},        {"expires", 4102444800000.0},
+              {"sha256", trusted ? "aa11" : "bb22"}, {"trusted", trusted}};
+}
+Json activity_of(const std::set<std::string>& words) {
+  Json out = Json::object{};
+  for (const auto* key : {"audible", "capturing", "edited"}) out[key] = words.contains(key);
+  return out;
+}
+std::string origin_of(const std::string& url) { return url.substr(0, url.find('/', 8)); }
 // The engine's rules for a saved profile's name and for one cookie.
 bool saved_name(const std::string& name) {
   if (name.empty() || name.size() > 64) return false;
@@ -390,6 +427,13 @@ int main(int argc, char** argv) {
   std::map<int, std::string> outputs;  // bootstrap name per page with a view
   std::set<int> crashed, crash_late;   // pages whose renderer died; of those, not yet reported
   std::map<int, std::string> urls;     // each page's committed URL
+  std::set<int> certified;             // pages that show a certificate
+  std::map<int, std::string> refused;  // the origin each page's certificate was refused for
+  std::set<std::string> accepted;      // "context origin" the host accepted it for
+  std::map<int, std::set<std::string>> activity;  // what each page says of itself
+  bool sleep_slowly = false;
+  std::set<int> hang_next;                         // pages whose next plain recovery hangs
+  std::map<int, std::vector<std::int64_t>> hangs;  // the unanswered recoverPage ids, per page
   std::ofstream log;
   if (!profile.empty()) log.open(profile + "/commands.log", std::ios::app);
   try {
@@ -431,11 +475,22 @@ int main(int argc, char** argv) {
         it = dialogs.erase(it);
       }
     };
+    // Ends a hanging recovery: every recoverPage that waits for it gets this
+    // answer, and the page loads no more.
+    auto settle_recovery = [&](int on, bool ok, const std::string& error, const Json& result) {
+      const auto waiting = hangs.extract(on);
+      if (waiting.empty()) return;
+      host_event(on, Json{{"event", "loading"},
+                          {"loading", false},
+                          {"canGoBack", true},
+                          {"canGoForward", false}});
+      for (const auto id : waiting.mapped()) respond(id, ok, error, result);
+    };
     std::vector<std::thread> slow;
     std::string line;
     while (std::getline(std::cin, line)) {
       const auto request = Json::parse(line);
-      if (log) {
+      if (log && !(request.contains("action") && request.at("action") == Json("activity"))) {
         if (request.contains("answer") && request.at("answer").is_object() &&
             request.at("answer").contains("password")) {
           auto redacted = request;
@@ -459,7 +514,8 @@ int main(int argc, char** argv) {
       if (command != "context" && !titles.contains(page)) {
         ok = false;
         error = "No page " + std::to_string(page);
-      } else if (command != "context" && command != "recoverPage" && crashed.contains(page)) {
+      } else if (command != "context" && command != "recoverPage" && crashed.contains(page) &&
+                 !(command == "host" && request.at("action") == Json("stop") && !old_engine)) {
         ok = false;
         error = "Browser renderer terminated";
         // Late: only once a navigation is refused, so the session meets the
@@ -475,6 +531,19 @@ int main(int argc, char** argv) {
           const auto target = !old_engine && request.contains("url") ? request.at("url").as_string()
                               : urls.contains(page)                  ? urls[page]
                                                                      : "about:blank";
+          const bool aimed =
+              !old_engine && (request.contains("url") || request.contains("history"));
+          const bool joins = !aimed && hangs.contains(page);
+          if (joins || (!old_engine && (target.find("hangs") != std::string::npos ||
+                                        (!aimed && hang_next.erase(page) > 0)))) {
+            if (host_events && !hangs.contains(page))
+              host_event(page, Json{{"event", "loading"},
+                                    {"loading", true},
+                                    {"canGoBack", true},
+                                    {"canGoForward", false}});
+            hangs[page].push_back(id);
+            continue;
+          }
           if (target.find("norecover") != std::string::npos) {
             ok = false;
             error =
@@ -495,12 +564,14 @@ int main(int argc, char** argv) {
           } else {
             crashed.erase(page);
             crash_late.erase(page);
+            activity.erase(page);
             urls[page] = target;
             titles[page] = "Title of " + target;
             packet(Json{{"type", "navigation"}, {"pageId", page}, {"url", target}});
             packet(Json{{"type", "pagerecovered"}, {"pageId", page}, {"rendererGeneration", 2}});
             result = Json{{"url", target}, {"status", 200}};
           }
+          settle_recovery(page, ok, error, result);
         }
       } else if (command == "context") {
         const auto action = request.at("action").as_string();
@@ -556,8 +627,10 @@ int main(int argc, char** argv) {
                 ++it;
                 continue;
               }
-              if (titles.erase(it->first))
+              if (titles.erase(it->first)) {
+                settle_recovery(it->first, false, "Native page is closed", Json::object{});
                 after.push_back(Json{{"event", "page-closed"}, {"pageId", it->first}});
+              }
               it = page_context.erase(it);
             }
           }
@@ -595,8 +668,10 @@ int main(int argc, char** argv) {
         } else if (action == "closePage") {
           // As the engine does, a closed page is reported as page-closed.
           const int closing = static_cast<int>(params.at("pageId").as_int());
-          if (titles.erase(closing))
+          if (titles.erase(closing)) {
+            settle_recovery(closing, false, "Native page is closed", Json::object{});
             after.push_back(Json{{"event", "page-closed"}, {"pageId", closing}});
+          }
           page_context.erase(closing);
         } else if (action == "pages") {
           Json::array listed;
@@ -625,6 +700,19 @@ int main(int argc, char** argv) {
                                 {"canGoForward", false}});
           ok = false;
           error = "net::ERR_NAME_NOT_RESOLVED";
+        } else if (url.find("/selfsigned") != std::string::npos && host_events && !old_engine &&
+                   !accepted.contains(std::to_string(page_context[page]) + " " + origin_of(url))) {
+          urls[page] = url;
+          refused[page] = origin_of(url);
+          host_event(page, Json{{"event", "loaderror"},
+                                {"code", -202},
+                                {"name", "ERR_CERT_AUTHORITY_INVALID"},
+                                {"url", url},
+                                {"origin", origin_of(url)},
+                                {"certificate", fake_certificate(false)},
+                                {"acceptable", url.starts_with("https://localhost")}});
+          ok = false;
+          error = "net::ERR_CERT_AUTHORITY_INVALID";
         } else if (url.find("fail") != std::string::npos) {
           ok = false;
           error = "net::ERR_NAME_NOT_RESOLVED";
@@ -655,6 +743,15 @@ int main(int argc, char** argv) {
             host_event(page, Json{{"event", "progress"}, {"progress", 0.5}});
           }
           packet(Json{{"type", "navigation"}, {"pageId", page}, {"url", url}});
+          const bool selfsigned = url.find("/selfsigned") != std::string::npos;
+          const bool shows = selfsigned || url.find("/certified") != std::string::npos;
+          if (host_events && !old_engine && (shows || certified.erase(page) > 0)) {
+            if (shows) certified.insert(page);
+            host_event(page, Json{{"event", "certificate"},
+                                  {"origin", origin_of(url)},
+                                  {"certificate", shows ? fake_certificate(!selfsigned) : Json{}},
+                                  {"connection", shows ? Json{{"protocol", "TLS 1.3"}} : Json{}}});
+          }
           if (url.ends_with("/auth") || url.ends_with("/auth-agent")) {
             if (host_events && person[page]) {
               const auto engine_id = std::to_string(++prompt_sequence);
@@ -724,6 +821,19 @@ int main(int argc, char** argv) {
           crashed.insert(page);
           if (expression == "crash:late") crash_late.insert(page);
         }
+        if (expression.starts_with("activity:") || expression == "typed") {
+          activity[page].clear();
+          for (const auto* key : {"audible", "capturing", "edited"})
+            if (expression.find(key) != std::string::npos) activity[page].insert(key);
+          if (expression == "typed") {
+            activity[page].insert("edited");
+            auto event = activity_of(activity[page]);
+            event["event"] = "activity";
+            after_host.emplace_back(page, std::move(event));
+          }
+        }
+        if (expression == "sleep:slowly") sleep_slowly = true;
+        if (expression == "recovery:hangs") hang_next.insert(page);
         if (expression == "loaderror:bare" && host_events) {
           // A loaderror with only an unnamed code, and one with nothing.
           after_host.emplace_back(page, Json{{"event", "loaderror"}, {"code", -999}, {"name", ""}});
@@ -1009,10 +1119,36 @@ int main(int argc, char** argv) {
           } else {
             open_menus[page] = 0;
           }
+        } else if (action == "certificate" && !old_engine) {
+          if (!refused.contains(page) || request.at("origin") != Json(refused[page]) ||
+              request.at("sha256") != Json("bb22")) {
+            ok = false;
+            error = "This page was not refused that certificate for that origin";
+          } else if (!refused[page].starts_with("https://localhost")) {
+            ok = false;
+            error = "Only a loopback server's certificate can be accepted";
+          } else {
+            accepted.insert(std::to_string(page_context[page]) + " " + refused[page]);
+          }
+        } else if (action == "activity" && !old_engine) {
+          result = activity_of(activity[page]);
+        } else if (action == "sleep" && !old_engine) {
+          if (std::exchange(sleep_slowly, false))
+            std::this_thread::sleep_for(std::chrono::milliseconds(400));
+          if (!activity[page].empty()) {
+            result = Json{{"sleeping", false}, {"reason", "it is " + *activity[page].begin()}};
+          } else {
+            crashed.insert(page);
+            host_event(page, Json{{"event", "sleeping"}});
+            result = Json{{"sleeping", true}, {"title", titles[page]}};
+          }
         } else if (action != "stop" && action != "ime" && action != "edit") {
           ok = false;
-          error = "A host command is stop, ime, edit, prompts, answer, zoom, find or menu";
+          error =
+              "A host command is stop, ime, edit, prompts, answer, zoom, find, menu, certificate, "
+              "activity or sleep";
         } else if (action == "stop") {
+          settle_recovery(page, false, "Native renderer recovery was stopped", Json::object{});
           after_host.emplace_back(page, Json{{"event", "loading"},
                                              {"loading", false},
                                              {"canGoBack", true},

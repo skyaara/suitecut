@@ -96,7 +96,12 @@ auto Source::Command(const std::string& line) -> void {
   // ending is a command too, so the grace after it decides whether to hide.
   // A body receipt and a diagnostics read are the host's bookkeeping, not
   // work on the page: a site's beacons would otherwise keep it shown.
-  const bool bookkeeping = command == "networkBody" || command == "diagnostics";
+  // Looking at whether a hidden page may sleep must not show it either, nor
+  // must reading its title for a list of tabs, which says so itself.
+  const bool bookkeeping =
+      command == "networkBody" || command == "diagnostics" ||
+      (command == "devtools" && message->GetBool("bookkeeping")) ||
+      (command == "host" && (failed_action == "activity" || failed_action == "sleep"));
   if (!bookkeeping) KeepLive();
   if (!dom_worlds_ && !ReadsNoDomWorld(command)) WantDomWorlds();
   // Most commands show the page and restart its grace (page/visibility.cc); diagnostics
@@ -108,6 +113,7 @@ auto Source::Command(const std::string& line) -> void {
       command == "surfaceOutput" || command == "layerView" ||
       (command == "waitEvent" && message->GetString("event") == "crash") || command == "cancel" ||
       command == "download" || command == "networkBody" ||
+      (command == "host" && failed_action == "stop") ||
       ((command == "streaming" || command == "recording") &&
        (failed_action == "status" || failed_action == "stop" || failed_action == "cancel"));
   if (renderer_failed_ && !failed_owner_control) {
@@ -237,6 +243,8 @@ auto Source::Command(const std::string& line) -> void {
     return;
   }
   WakeDeadlines();
+  // An agent's choice in a form, which may be one no script can see again (a closed shadow root).
+  if (command == "form") NoteWritten();
   // The end of a bookkeeping command starts no grace either (Complete).
   if (bookkeeping) bookkeeping_operations_.insert(id);
   if (command == "evaluate" || command == "queryEvaluate" || command == "locator" ||

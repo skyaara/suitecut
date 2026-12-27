@@ -150,9 +150,6 @@ auto App::OnContextInitialized() -> void {
   window.shared_texture_enabled =
       CefCommandLine::GetGlobalCommandLine()->GetSwitchValue("suitecut-shared-texture") != "0";
 #endif
-  CefBrowserSettings settings;
-  settings.windowless_frame_rate = fps;
-  settings.background_color = CefColorSetARGB(255, 0, 0, 0);
   engine_ = std::make_unique<Engine>(writer_, width, height, scale, pixel_format == "i420", fps);
   Dict launch_video;
   int startup_timeout_ms = 0;

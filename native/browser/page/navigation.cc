@@ -58,7 +58,7 @@ auto Source::OnLoadError(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
   if (auto tab = AdoptedTab(browser))
     return tab->OnLoadError(browser, frame, code, routed_arg3, routed_arg4);
   if (frame->IsMain() && recovery_requested_ && code != ERR_ABORTED) {
-    recovery_requested_ = false;
+    recovery_requested_ = recovery_stopped_ = false;
     std::vector<int> failed;
     for (const auto& [id, nav] : navigations_)
       if (nav.recovery) failed.push_back(id);
@@ -77,7 +77,10 @@ auto Source::OnLoadError(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
     fields->SetInt("code", static_cast<int>(code));
     fields->SetString("name", NetErrorName(static_cast<int>(code)));
     fields->SetString("url", routed_arg4);
+    DescribeRefusedCertificate(code, routed_arg4.ToString(), fields);
     HostEvent("loaderror", fields);
+    load_failed_ = true;
+    ReportCertificate();
   }
 }
 
@@ -88,10 +91,19 @@ auto Source::OnTitleChange(CefRefPtr<CefBrowser> browser, const CefString& title
     fields->SetString("title", title);
     HostEvent("title", fields);
   }
+  activity_.Shows("title", title.ToString(), page_hidden_, Now());
   if (!closing_page_ && network_ &&
       !engine_.network_archive().PageTitle(network_context_id_, "page:" + std::to_string(page_id_),
                                            title.ToString()))
     Degraded("Native HAR page title was not recorded");
+}
+
+auto Source::OnFaviconURLChange(CefRefPtr<CefBrowser> browser, const std::vector<CefString>& urls)
+    -> void {
+  if (auto tab = AdoptedTab(browser)) return tab->OnFaviconURLChange(browser, urls);
+  std::string icons;
+  for (const auto& url : urls) icons += url.ToString() + "\n";
+  activity_.Shows("icon", icons, page_hidden_, Now());
 }
 
 auto Source::OnLoadStart(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
@@ -109,6 +121,10 @@ auto Source::OnLoadStart(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
     // Chromium resets dialog state only once a page has shown a dialog.
     if (person_prompts_) person_prompts_->Reset();
     agent_auth_tries_.Reset();
+    load_failed_ = false;
+    ReportCertificate();
+    activity_.Document();
+    TellActivity();
   }
 }
 
@@ -126,7 +142,7 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
     return tab->OnRenderProcessTerminated(browser, routed_arg1, routed_arg2, routed_arg3);
   NativeHARPrimaryReset();
   engine_.screenshot_inputs()->PageClosed(page_id_);
-  recovery_requested_ = false;
+  recovery_requested_ = recovery_stopped_ = false;
   failed_renderer_views_ = renderer_views_;
   engine_.recordings()->ClosePage(page_id_);
 #if defined(OS_LINUX) || defined(__APPLE__)
@@ -143,6 +159,8 @@ auto Source::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
   if (page_id_ == 1 && !ready_) {
     for (const int id : operations_.Ids()) Complete(id, false, reason);
     Error(reason);
+  } else if (EndedForSleep()) {
+    RendererSlept(reason);
   } else {
     ChildRendererCrash(reason);
     if (!ready_ && browser_) {
@@ -358,7 +376,8 @@ auto Source::CheckNavigations() -> void {
       continue;
     }
     if (!nav.wait_only && frame->second.loader != nav.loader) {
-      if (!nav.next && frame->second.navigation > nav.after &&
+      // A recovery may be replaced by one that goes elsewhere.
+      if ((!nav.next || nav.recovery) && frame->second.navigation > nav.after &&
           frame->second.milestones.contains("commit"))
         nav.loader = frame->second.loader;
       else

@@ -66,6 +66,7 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
   const bool crashed = reported == "Inspector.targetCrashed";
   if (crashed && !sessions_.contains(session)) return;
   if (crashed && network_) network_->SessionCrashed(session);
+  NoteRequest(reported, data, session);
   const std::string method = crashed ? "Runtime.executionContextsCleared" : reported;
   // Passive diagnostics only: never route chunk observations through request
   // migration, archive publication, native cursors or SDK event consumers.
@@ -130,6 +131,9 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
       if (data->GetString("name") == "init") FrameDocument(frame->second, loader, session);
       if (loader == frame->second.loader)
         frame->second.milestones.insert(data->GetString("name").ToString());
+      if (id == main_frame_id_ && data->GetString("name") == "DOMContentLoaded" &&
+          !renderer_failed_ && !sleeping_.operation)
+        ForgetNote();
       if (ready_ && session.empty() && id == main_frame_id_ && loader == frame->second.loader) {
         const auto timestamp = suitecut::DictionaryNumber(data, "timestamp") * 1000;
         if (!engine_.network_archive().PageLifecycle(
