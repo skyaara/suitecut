@@ -557,8 +557,9 @@ void submit(Host& host, Connection& connection, int view, const std::string& op,
 // Protocol 0 replies keep the tab fields they always had.
 void strip_tab0(Json& tab) {
   if (!tab.is_object()) return;
-  for (const auto* key : {"opener", "popup", "loading", "canGoBack", "canGoForward", "profile",
-                          "crashed", "loadError", "audible", "capturing", "edited", "sleeping"})
+  for (const auto* key :
+       {"opener", "popup", "loading", "canGoBack", "canGoForward", "profile", "crashed",
+        "loadError", "audible", "capturing", "edited", "sleeping", "muted"})
     tab.as_object().erase(key);
 }
 Json strip0(Json result) {
@@ -844,9 +845,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       host_.BindStorage(owner, storage);
       bound.protocol = 1;
       bound.greeted = true;
-      Json::array capabilities{"tabs",       "views",  "input.pointer", "input.key",
-                               "input.text", "events", "agent.call",    "grants",
-                               "tabs.share"};
+      Json::array capabilities{"tabs",   "views",      "input.pointer", "input.key", "input.text",
+                               "events", "agent.call", "grants",        "tabs.share"};
 #ifdef __APPLE__
       capabilities.insert(capabilities.begin() + 2, Json("view.sink.mach-bootstrap"));
       // view.attach's scale, fps and format:"bgra", and view.resize's scale.
@@ -879,6 +879,8 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
           capabilities.push_back(name);
       // tabs.sleep, and a tab's audible, capturing, edited and sleeping.
       if (host_.Sleeps()) capabilities.push_back("tabs.sleep");
+      // tabs.mute, and a tab's muted.
+      if (host_.Mutes()) capabilities.push_back("tabs.mute");
       // The display a view is on, and a popup's own fields.
       if (host_.Screens())
         for (const auto* name : {"view.screen", "tab.popup"}) capabilities.push_back(name);
@@ -1022,6 +1024,11 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
     } else if (op == "tabs.sleep") {
       host_only(connection, op);
       result = host_.Sleep(owner, page_of(params), sleep_rules(params));
+    } else if (op == "tabs.mute") {
+      host_only(connection, op);
+      if (!params.contains("muted") || !params.at("muted").is_bool())
+        throw Refused("invalid_request", "tabs.mute says muted: true or false");
+      result = host_.Mute(owner, page_of(params), params.at("muted").as_bool());
     } else if (op == "tabs.take") {
       host_only(connection, op);
       result = host_.Take(owner, page_of(params));

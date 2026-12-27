@@ -572,6 +572,8 @@ void session_flow() {
       if (tab.at("page") == Json(secured.page)) sleeps = tab.at("sleeping") == Json(true);
     sc_json_destroy(sleepers);
     check(sleeps, "and sc_tab_list says that it sleeps");
+    check(sc_tab_mute(host, secured.page, true, &secured, &error) == SC_OK,
+          std::string("sc_tab_mute mutes a sleeping tab: ") + error.message);
     sc_tab_close(host, secured.page, &error);
     sc_tab_release(host, loaded.page, &loaded, &error);
 

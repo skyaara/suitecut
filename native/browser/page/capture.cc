@@ -206,6 +206,7 @@ auto Source::GetAudioParameters(CefRefPtr<CefBrowser> browser, CefAudioParameter
   if (auto tab = AdoptedTab(browser)) return tab->GetAudioParameters(browser, params);
   // CEF asks whenever the page becomes audible, whatever the answer.
   activity_.Sounded(Now());
+  TellActivity();
   // CEF asks this each time the page starts making sound. Its capture mutes
   // the page and marks it captured, which keeps it drawn (Chromium does not
   // hide a captured tab), so a shared session takes a page's sound only for a

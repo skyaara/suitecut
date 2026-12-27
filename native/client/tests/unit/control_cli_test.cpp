@@ -35,14 +35,20 @@ int main() {
     check(contains(suitecut::agent_tool_catalog("network,state"), "network") &&
               contains(suitecut::agent_tool_catalog("network,state"), "storage"),
           "Combined capability groups lost tools");
+    // Downloads come alone, or with the network group.
+    const auto downloads = suitecut::agent_tool_catalog("downloads");
+    check(contains(downloads, "download") && !contains(downloads, "network") &&
+              !contains(downloads, "webmcp") && !contains(core, "download") &&
+              contains(suitecut::agent_tool_catalog("network"), "download"),
+          "Downloads are not a group of their own within network");
     // Raw protocol access is a group of its own: `devtools`, and `submit`, `result` and `cancel`,
     // which forward any engine command family. No other group carries any of them;
-    // core,debug,media is what a session has unless its host adds groups.
+    // core,debug,media,downloads is what a session has unless its host adds groups.
     const std::vector<std::string> raw{"devtools", "submit", "result", "cancel"};
     check(contains(suitecut::agent_tool_catalog("debug"), "evaluate"),
           "The debug group lost evaluate");
     for (const auto* groups :
-         {"debug", "core,debug", "core,debug,media", "network,state,debug,media"}) {
+         {"debug", "core,debug", "core,debug,media,downloads", "network,state,debug,media"}) {
       const auto without = suitecut::agent_tool_catalog(groups);
       for (const auto& name : raw)
         check(!contains(without, name), "Raw protocol access is reachable without its own group");

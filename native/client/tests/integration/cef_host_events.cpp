@@ -1384,9 +1384,9 @@ int host_events_main(int argc, char** argv) {
     events->mark();
     crash_renderer();
     run.check(changed_tab(is_crashed).is_object(), "a third crash is reported");
-    run.check(sc_tab_navigate(session, other, pages.Url("/files").c_str(), &second, &error) ==
-                  SC_OK,
-              std::string("another tab navigates while one is crashed: ") + error.message);
+    run.check(
+        sc_tab_navigate(session, other, pages.Url("/files").c_str(), &second, &error) == SC_OK,
+        std::string("another tab navigates while one is crashed: ") + error.message);
     {
       sc_json* again = nullptr;
       const bool described = sc_session_describe(session, &again, &error) == SC_OK;
@@ -1396,12 +1396,12 @@ int host_events_main(int argc, char** argv) {
     }
     const auto shot_path = (fs::absolute(argv[2]) / "crashed.png").string();
     const auto shot = sc_tab_screenshot(session, page, shot_path.c_str(), &error);
-    run.check(shot == SC_REFUSED && refusal() == "page_crashed",
-              std::string("a screenshot of a crashed tab is refused as page_crashed: ") +
-                  error.message);
-    run.check(sc_tab_stop(session, page, &tab, &error) == SC_OK && is_crashed(listed_tab()),
-              std::string("stopping a crashed tab answers and leaves it crashed: ") +
-                  error.message);
+    run.check(
+        shot == SC_REFUSED && refusal() == "page_crashed",
+        std::string("a screenshot of a crashed tab is refused as page_crashed: ") + error.message);
+    run.check(
+        sc_tab_stop(session, page, &tab, &error) == SC_OK && is_crashed(listed_tab()),
+        std::string("stopping a crashed tab answers and leaves it crashed: ") + error.message);
     // Back: the recovery goes back, from /files to the page before it.
     events->mark();
     run.check(sc_tab_history(session, page, SC_HISTORY_BACK, &tab, &error) == SC_OK,
@@ -1640,6 +1640,12 @@ int host_events_main(int argc, char** argv) {
                 why + " stays awake", Json{{"error", said}, {"tab", after}});
       return after;
     };
+    run.check(has("tabs.mute"), "hello lists tabs.mute", hello.at("capabilities"));
+    for (const bool muted : {true, false}) {
+      const auto status = sc_tab_mute(session, page, muted, nullptr, &error);
+      run.check(status == SC_OK && at_rest(page).at("muted") == Json(muted),
+                muted ? "a tab is muted" : "and sounds again", Json(std::string(error.message)));
+    }
     const auto stays_awake_as = [&](int id, const std::string& what, const std::string& why) {
       stays_awake(id, what);
       run.check(said.find("The tab stays awake: " + why) != std::string::npos,
@@ -1749,6 +1755,12 @@ int host_events_main(int argc, char** argv) {
     if (played) {
       run.check(stays_awake(sleeper, "a tab that plays a sound").at("audible") == Json(true),
                 "a playing sound lists audible:true");
+      // Taken out of the page it pauses, and a script plays it on.
+      evaluate_quiet(
+          "player.remove();setTimeout(()=>player.play().then(()=>{window.again=1}),200);1");
+      run.check(quiet_until("window.again", "1") && at_rest(sleeper).at("audible") == Json(true) &&
+                    at_rest(sleeper).at("audible") == Json(true),
+                "and so does one that only a script holds");
     } else {
       run.note("no sound plays here", Json(evaluate_quiet("String(player.error)")));
     }

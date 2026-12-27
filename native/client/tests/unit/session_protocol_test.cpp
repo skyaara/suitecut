@@ -182,13 +182,14 @@ void shared_control(Service& service) {
   const std::string owner = "sharing";
   Client host(service, Client::host(owner));
   Client agent(service, Client::agent(owner));
-  check(host.hello().at("result").at("capabilities").as_array().size() > 0 &&
-            [&] {
-              for (const auto& name : host.hello().at("result").at("capabilities").as_array())
-                if (name == Json("tabs.share")) return true;
-              return false;
-            }(),
-        "hello names tabs.share");
+  check(
+      host.hello().at("result").at("capabilities").as_array().size() > 0 &&
+          [&] {
+            for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+              if (name == Json("tabs.share")) return true;
+            return false;
+          }(),
+      "hello names tabs.share");
   check(code(agent.call("tabs.share", Json{{"share", true}})) == "forbidden",
         "an agent may not share");
   check(code(host.call("tabs.share", Json::object{})) == "invalid_request",
@@ -204,8 +205,9 @@ void shared_control(Service& service) {
   }
 
   const int page = page_of(host.result("tabs.open", Json{{"url", "https://sharing.test/"}}));
-  agent.result("agent.call",
-               Json{{"page", page}, {"tool", "evaluate"}, {"arguments", Json{{"expression", "1"}}}});
+  agent.result(
+      "agent.call",
+      Json{{"page", page}, {"tool", "evaluate"}, {"arguments", Json{{"expression", "1"}}}});
   check(control(tab_of(host, page)) == "agent" && generation(tab_of(host, page)) == 2,
         "the agent holds the tab");
 
@@ -250,11 +252,11 @@ void shared_control(Service& service) {
 
   check(host.result("tabs.share", Json{{"share", false}}).at("share") == Json(false),
         "a host stops sharing");
-  agent.result("agent.call",
-               Json{{"page", page}, {"tool", "evaluate"}, {"arguments", Json{{"expression", "1"}}}});
+  agent.result(
+      "agent.call",
+      Json{{"page", page}, {"tool", "evaluate"}, {"arguments", Json{{"expression", "1"}}}});
   host.call("input.key", Json{{"view", page}, {"action", "down"}, {"key", "a"}});
   check(control(tab_of(host, page)) == "human", "not sharing, a key takes the tab again");
-
 }
 
 void control_rules(Service& service) {
@@ -1697,8 +1699,10 @@ void crashes_and_load_errors(Service& service) {
     for (std::size_t i = from; i < reader.seen().size(); ++i) {
       const auto& event = reader.seen()[i];
       if (!is(event, "tab.changed") || event.at("tab").at("page") != Json(page)) continue;
-      if (live(event.at("tab"))) was_live = true;
-      else if (was_live) flickered = true;
+      if (live(event.at("tab")))
+        was_live = true;
+      else if (was_live)
+        flickered = true;
     }
     check(!flickered && live(tab_of(host, page)), name);
   };
@@ -1749,12 +1753,12 @@ void crashes_and_load_errors(Service& service) {
   reader.wait_for([](const Json&) { return false; }, 300ms);  // read what came before
   const auto before_reload = reader.seen().size();
   check(ok(navigate(Json{{"history", "reload"}})), "reloading a crashed tab answers");
-  check(count("recoverPage") == 1 && count("reload") == reloads &&
-            !last_recovery().contains("url") && !last_recovery().contains("history") &&
-            last_recovery().at("waitUntil") == Json("commit"),
-        "reload recovers with a plain recoverPage at commit, and no second reload",
-        last_recovery());
-  no_flicker(before_reload, "the reloaded tab is live, and never crashed again after it showed live");
+  check(
+      count("recoverPage") == 1 && count("reload") == reloads && !last_recovery().contains("url") &&
+          !last_recovery().contains("history") && last_recovery().at("waitUntil") == Json("commit"),
+      "reload recovers with a plain recoverPage at commit, and no second reload", last_recovery());
+  no_flicker(before_reload,
+             "the reloaded tab is live, and never crashed again after it showed live");
 
   // 5. A URL: the recovery goes there, without reloading the crashed page.
   crash("crash");
@@ -1794,7 +1798,8 @@ void crashes_and_load_errors(Service& service) {
   check(count("navigateFrame") == refused_first + 1 &&
             last_recovery().at("url") == Json("https://crash.test/three"),
         "the refused navigation is retried as an aimed recovery");
-  no_flicker(before_late, "the late crash's own packet does not show the recovered tab crashed again");
+  no_flicker(before_late,
+             "the late crash's own packet does not show the recovered tab crashed again");
   check(tab_of(host, page).at("url") == Json("https://crash.test/three"),
         "the late-crash recovery reached the URL");
 
@@ -1805,8 +1810,9 @@ void crashes_and_load_errors(Service& service) {
   Json first, second;
   {
     Client racer(service, Client::host(owner));
-    std::thread other_side(
-        [&] { first = racer.call("tabs.navigate", Json{{"page", page}, {"url", "https://crash.test/r1"}}); });
+    std::thread other_side([&] {
+      first = racer.call("tabs.navigate", Json{{"page", page}, {"url", "https://crash.test/r1"}});
+    });
     second = host.call("tabs.navigate", Json{{"page", page}, {"url", "https://crash.test/r2"}});
     other_side.join();
   }
@@ -1831,8 +1837,8 @@ void crashes_and_load_errors(Service& service) {
                 "The crashed page could not be recovered: "),
         "a recovery the engine refuses is navigation_failed with its reason", blocked);
   const auto unreachable = navigate(Json{{"url", "https://unresolved.test/crashed"}});
-  check(code(unreachable) == "navigation_failed", "a recovery whose load fails is navigation_failed",
-        unreachable);
+  check(code(unreachable) == "navigation_failed",
+        "a recovery whose load fails is navigation_failed", unreachable);
   check(eventually([&] {
           const auto tab = tab_of(host, page);
           return crashed(tab) && tab.contains("loadError") &&
@@ -1847,9 +1853,9 @@ void crashes_and_load_errors(Service& service) {
         "after failed recoveries, the next navigation recovers the tab");
 
   // 10. An agent's navigation recovers the tab too, with its own load state.
-  for (const auto& [tool, arguments, expect] :
-       std::vector<std::tuple<std::string, Json, Json>>{
-           {"navigate", Json{{"url", "https://crash.test/agent"}, {"waitUntil", "domcontentloaded"}},
+  for (const auto& [tool, arguments, expect] : std::vector<std::tuple<std::string, Json, Json>>{
+           {"navigate",
+            Json{{"url", "https://crash.test/agent"}, {"waitUntil", "domcontentloaded"}},
             Json{{"url", "https://crash.test/agent"}, {"waitUntil", "domcontentloaded"}}},
            {"history", Json{{"action", "back"}}, Json{{"history", "back"}, {"waitUntil", "load"}}},
            {"history", Json{{"action", "reload"}}, Json{{"waitUntil", "load"}}}}) {
@@ -1869,9 +1875,10 @@ void crashes_and_load_errors(Service& service) {
     host.call("tabs.release", Json{{"page", page}});
   }
   crash("crash:late");
-  const auto agent_late = host.call(
-      "agent.call",
-      Json{{"page", page}, {"tool", "navigate"}, {"arguments", Json{{"url", "https://crash.test/al"}}}});
+  const auto agent_late =
+      host.call("agent.call", Json{{"page", page},
+                                   {"tool", "navigate"},
+                                   {"arguments", Json{{"url", "https://crash.test/al"}}}});
   check(ok(agent_late) && last_recovery().at("url") == Json("https://crash.test/al") &&
             live(tab_of(host, page)),
         "an agent's navigation refused for a dead renderer recovers the tab", agent_late);
@@ -1915,8 +1922,7 @@ void crashes_and_load_errors(Service& service) {
   host.call("tabs.release", Json{{"page", page}});
   evaluate("stray");
   host.call("tabs.release", Json{{"page", page}});
-  check(ok(host.call("session.status")) && live(tab_of(host, page)) &&
-            live(tab_of(host, other)),
+  check(ok(host.call("session.status")) && live(tab_of(host, page)) && live(tab_of(host, other)),
         "crash, recovery and load-error packets for no tab change nothing");
 
   // 13. A failed load, then a crash and its recovery elsewhere: the recovery
@@ -1951,8 +1957,7 @@ void crashes_and_load_errors(Service& service) {
       plain = plain && !tab.contains("crashed") && !tab.contains("loadError");
     check(plain, "protocol 0 tabs carry neither crashed nor loadError");
   }
-  check(ok(host.call("tabs.close", Json{{"page", page}})) &&
-            !tab_of(host, page).is_object(),
+  check(ok(host.call("tabs.close", Json{{"page", page}})) && !tab_of(host, page).is_object(),
         "a crashed tab closes");
   host.call("tabs.close", Json{{"page", other}});
 }
@@ -2277,6 +2282,46 @@ void sleeping(Service& service) {
   check(ok(host.call("tabs.close", Json{{"page", page}})), "a sleeping tab closes");
 }
 
+void muting(Service& service) {
+  const std::string owner = "muter";
+  Client host(service, Client::host(owner));
+  bool offered = false;
+  for (const auto& name : host.hello().at("result").at("capabilities").as_array())
+    offered = offered || name == Json("tabs.mute");
+  check(offered, "hello lists tabs.mute");
+  Reader reader(service, owner);
+  const int page = page_of(host.result("tabs.open", Json{{"url", "https://mute.test/a"}}));
+  check(tab_of(host, page).at("muted") == Json(false), "a new tab sounds", tab_of(host, page));
+  const auto mute = [&](Client& client, Json muted) {
+    return client.call("tabs.mute", Json{{"page", page}, {"muted", std::move(muted)}});
+  };
+  const auto muted = mute(host, Json(true));
+  check(ok(muted) && muted.at("result").at("muted") == Json(true), "a host mutes a tab", muted);
+  const auto sent = page_commands(service, "host", page).back();
+  check(sent.at("action") == Json("mute") && sent.at("muted") == Json(true), "the engine is told",
+        sent);
+  check(tab_of(host, page).at("muted") == Json(true), "and the tab lists it");
+  require(eventually([&] { return tab_of(host, page).at("loading") == Json(false); }),
+          "the muted page has loaded");
+  const auto generation = tab_of(host, page).at("generation");
+  require(eventually([&] { return ok(host.call("tabs.sleep", Json{{"page", page}})); }),
+          "the muted tab sleeps");
+  check(ok(mute(host, Json(false))) && ok(mute(host, Json(true))) &&
+            tab_of(host, page).at("sleeping") == Json(true) &&
+            tab_of(host, page).at("muted") == Json(true),
+        "a sleeping tab is muted without waking it", tab_of(host, page));
+  check(tab_of(host, page).at("generation") == generation, "muting takes no tab");
+  const auto silenced = [&] { return tab_of(host, page).at("muted") == Json(true); };
+  require(ok(host.call("tabs.navigate", Json{{"page", page}, {"url", "https://mute.test/b"}})),
+          "the muted tab goes on");
+  check(silenced(), "it stays muted on the next page");
+  check(ok(mute(host, Json(false))) && !silenced(), "and sounds again when asked");
+  check(code(mute(host, Json("yes"))) == "invalid_request", "muted is true or false");
+  Client stranger(service, Client::host("mute-stranger"));
+  check(code(mute(stranger, Json(true))) == "unknown_page", "another owner's tab is unknown_page");
+  host.call("tabs.close", Json{{"page", page}});
+}
+
 // A call on its own connection, while the test goes on.
 class Later {
  public:
@@ -2536,12 +2581,13 @@ void crashes_on_older_engine() {
   check(!capabilities.contains("tab.certificate") && !capabilities.contains("certificate.accept"),
         "nor certificates");
   check(!capabilities.contains("tabs.sleep"), "nor sleeping tabs");
+  check(!capabilities.contains("tabs.mute"), "nor muted ones");
   const int page = page_of(host.result("tabs.open", Json{{"url", "https://old.test/a"}}));
   const auto crash = [&] {
     host.call("tabs.release", Json{{"page", page}});
-    host.call("agent.call", Json{{"page", page},
-                                 {"tool", "evaluate"},
-                                 {"arguments", Json{{"expression", "crash"}}}});
+    host.call(
+        "agent.call",
+        Json{{"page", page}, {"tool", "evaluate"}, {"arguments", Json{{"expression", "crash"}}}});
     host.call("tabs.release", Json{{"page", page}});
     return eventually([&] {
       const auto tab = tab_of(host, page);
@@ -2565,7 +2611,8 @@ void crashes_on_older_engine() {
             !page_commands(service, "recoverPage", page).back().contains("history"),
         "an older engine's back recovers by a reload, then goes back");
   host.call("tabs.release", Json{{"page", page}});
-  const auto failed = host.call("tabs.navigate", Json{{"page", page}, {"url", "https://unresolved.test/"}});
+  const auto failed =
+      host.call("tabs.navigate", Json{{"page", page}, {"url", "https://unresolved.test/"}});
   check(ok(failed) && !tab_of(host, page).contains("loadError"),
         "an older engine reports no loadError");
   check(code(host.call("tabs.certificate", Json{{"page", page}})) == "unsupported",
@@ -2931,8 +2978,7 @@ void files_root(Service& shared) {
   require(::mkdtemp(made) != nullptr, "scratch directory");
   const std::string scratch = made, given = scratch + "/agent-files";
   {
-    Service service(binary, engine, "files",
-                    {"--tools", "core,network,media", "--files-root", given});
+    Service service(binary, engine, "files", {"--files-root", given});
     require(ok(service.start()), "start a service with a files root");
     // /tmp is a link on macOS: the root is kept resolved.
     const auto root = std::filesystem::canonical(given).string();
@@ -3201,6 +3247,7 @@ int main(int argc, char** argv) {
       certificates(service);
       std::cerr << "-- sleeping\n";
       sleeping(service);
+      muting(service);
       std::cerr << "-- hanging_wakes\n";
       hanging_wakes(service);
       std::cerr << "-- native_input\n";

@@ -300,8 +300,8 @@ Named sessions and exclusive CLI artifacts currently require POSIX.
 
 Named CLI commands and MCP default to `core`: the three agent tools, `profiles`,
 and eight native navigation/read/tab/frame/viewport/get/upload/history tools.
-`--tools network,state` adds both groups; `debug`, `media` and `devtools` are
-also available. Every group includes core. `--tools all` exposes the complete
+`--tools network,state` adds both groups; `downloads`, `debug`, `media` and
+`devtools` are also available. Every group includes core. `--tools all` exposes the complete
 53-tool native driver plus the three agent tools and profile discovery. Hidden
 tools are rejected.
 
@@ -310,7 +310,8 @@ tools are rejected.
 | `core` | `observe`, `act`, `wait`, `profiles`, `navigate`, `read`, `pages`, `frames`, `viewport`, `get`, `upload`, `history` | yes, without `pages` and `profiles` |
 | `debug` | `evaluate`, `console`, `initScript`, `emulation`, `tracing`, `profiler`, `events` | yes, without `events` |
 | `media` | `recording`, `pdf`, `image_compare` | yes |
-| `network` | `network` (routes, request records, response bodies), `download`, `webmcp` | no |
+| `downloads` | `download` (list, save, cancel) | yes |
+| `network` | `network` (routes, request records, response bodies), `webmcp`, and `downloads` | no |
 | `state` | `state`, `storage`, `credentials` (cookies, origin storage, the credential vault) | no |
 | `devtools` | `devtools` (any DevTools protocol method), `submit`, `result`, `cancel` (an engine command of any family) | no |
 

@@ -229,6 +229,14 @@ Embedding (`embed.h`):
   answered, a title that changed while nobody saw it, a view, or anything the
   engine can't tell. The state inside a page's scripts is not kept. Tabs list
   `audible`, `capturing`, `edited` and `sleeping`.
+- A host can mute a tab, and unmute it: `sc_tab_mute` (`tabs.mute`). It stays
+  muted wherever it goes, asleep or not, and tabs list `muted`. A tab that
+  starts to play says so at once (`tab.changed`, `audible`), where a host had to
+  list its tabs to hear of it. One that plays from a script, with no player in
+  the page, stays listed as `audible` until it ends.
+- An agent of a shared session can list and save what its tab downloads
+  (`download`), inside its files root. The tool has a group of its own,
+  `downloads`, which a session has by default and `network` includes.
 - An app chooses a sleep's times, and which of the softer reasons keep a tab
   awake, with `sc_sleep_options`. The defaults are Chrome's where it has one.
 - Stop and a new address act at once on a tab that is waking up or recovering

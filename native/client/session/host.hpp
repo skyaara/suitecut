@@ -90,7 +90,8 @@ struct Tab {
   // What a sleep would lose, as the engine last knew it, and whether the
   // tab's renderer was ended by tabs.sleep.
   bool audible = false, capturing = false, edited = false, sleeping = false;
-  std::string title;  // the last title read, which a sleeping tab keeps
+  bool muted = false;  // by tabs.mute, until it says otherwise
+  std::string title;   // the last title read, which a sleeping tab keeps
   // A tab with |uses| does not go to sleep, one that is |settling| (its sleep
   // is with the engine) is not used until that ends, and |peeks| at its
   // title or sound are short enough for a sleep to wait for.
@@ -127,8 +128,8 @@ bool safe_token(const std::string& value, std::size_t maximum);
 struct HostOptions {
   LaunchOptions launch;
   // Tool groups agents may use. network, state and devtools are for a host to add (--tools).
-  std::string tools = "core,debug,media";
-  bool code = true;                        // agents may run scripts over their tools
+  std::string tools = "core,debug,media,downloads";
+  bool code = true;  // agents may run scripts over their tools
   // The recording tool's FFmpeg and ffprobe when a call names none; empty
   // keeps the driver's defaults.
   std::string ffmpeg, ffprobe;
@@ -241,6 +242,7 @@ class Host {
   // the engine's sleep rules, and wakeMs: how long a call that reads the tab
   // then waits for it to load.
   Json Sleep(const std::string& owner, int page, Json rules);
+  Json Mute(const std::string& owner, int page, bool muted);
   Json Take(const std::string& owner, int page);
   // Whether the owner's person and agent drive its tabs together: while
   // they do, the person's input and navigation take no tab. Answers
@@ -323,6 +325,7 @@ class Host {
   bool Certificates() const { return certificates_; }
   // Whether the engine can put a tab to sleep, and says what plays in it.
   bool Sleeps() const { return sleeps_; }
+  bool Mutes() const { return mutes_; }
   // Whether the engine takes the display a view is on.
   bool Screens() const { return screens_; }
 
@@ -529,6 +532,7 @@ class Host {
   bool screens_ = false;       // the engine's ready says hostScreen
   bool certificates_ = false;  // the engine's ready says certificates
   bool sleeps_ = false;        // the engine's ready says sleep
+  bool mutes_ = false;         // the engine's ready says mute
   std::map<std::string, Prompt> prompts_;
   std::map<std::string, std::set<std::uint64_t>>
       prompt_hosts_;  // owner -> connections that show prompts

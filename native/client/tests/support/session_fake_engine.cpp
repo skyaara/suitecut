@@ -304,6 +304,7 @@ void ready(int page) {
       capabilities["recoverTarget"] = true;
       capabilities["certificates"] = true;
       capabilities["sleep"] = true;
+      capabilities["mute"] = true;
     }
   }
   packet(Json{{"type", "ready"},
@@ -515,7 +516,9 @@ int main(int argc, char** argv) {
         ok = false;
         error = "No page " + std::to_string(page);
       } else if (command != "context" && command != "recoverPage" && crashed.contains(page) &&
-                 !(command == "host" && request.at("action") == Json("stop") && !old_engine)) {
+                 !(command == "host" &&
+                   (request.at("action") == Json("stop") || request.at("action") == Json("mute")) &&
+                   !old_engine)) {
         ok = false;
         error = "Browser renderer terminated";
         // Late: only once a navigation is refused, so the session meets the
@@ -1142,11 +1145,13 @@ int main(int argc, char** argv) {
             host_event(page, Json{{"event", "sleeping"}});
             result = Json{{"sleeping", true}, {"title", titles[page]}};
           }
+        } else if (action == "mute" && !old_engine) {
+          // The real engine takes it for a page whose renderer is gone too.
         } else if (action != "stop" && action != "ime" && action != "edit") {
           ok = false;
           error =
               "A host command is stop, ime, edit, prompts, answer, zoom, find, menu, certificate, "
-              "activity or sleep";
+              "activity, sleep or mute";
         } else if (action == "stop") {
           settle_recovery(page, false, "Native renderer recovery was stopped", Json::object{});
           after_host.emplace_back(page, Json{{"event", "loading"},

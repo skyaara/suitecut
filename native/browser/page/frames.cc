@@ -191,6 +191,7 @@ auto Source::MaybeReady() -> void {
     capabilities->SetBool("certificates", true);
     // The activity and sleep host commands and events (page/sleep.cc).
     capabilities->SetBool("sleep", true);
+    capabilities->SetBool("mute", true);
 #if defined(__APPLE__)
     // Windowed pages shown through a remote layer (newPage layer, layerView).
     if (!ChromeWindowMode()) capabilities->SetBool("layerViews", true);
