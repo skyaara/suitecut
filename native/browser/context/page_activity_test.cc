@@ -13,39 +13,119 @@ int main() {
   // Typing lasts until a new document, whatever a look at the page says.
   page.Written();
   assert(page.Now().edited && page.Changed() && !page.Changed());
-  page.Looked({false, false, false});
+  page.Looked({false, false, false}, 1);
   assert(page.Now().edited && !page.Changed());
   page.Document();
   assert(!page.Now().edited && page.Changed());
 
   // A look holds until the next one.
-  page.Looked({true, true, true});
+  page.Looked({true, true, true}, 1);
   assert(page.Now() == (PageActivity::State{true, true, true}));
   assert(page.Known() == PageActivity::State{});
-  page.Looked({});
+  page.Looked({}, 1);
   assert(page.Now() == PageActivity::State{});
 
   // CEF says when a capture ends; neither a document nor a look does.
   page.Captures(true);
   page.Document();
-  page.Looked({});
+  page.Looked({}, 1);
   assert(page.Now().capturing);
   page.Captures(false);
   assert(!page.Now().capturing);
 
   // Requests that write, until they end; a redirect may make one a read.
-  page.Began("1", "GET");
-  assert(!page.Sending());
-  page.Began("2", "POST");
-  page.Began("3", "PUT");
-  assert(page.Sending());
-  page.Began("2", "GET");
-  assert(page.Sending());
-  page.Ended("3");
-  assert(!page.Sending());
-  page.Began("4", "DELETE");
+  page.Began("", "1", "GET", "main", "A");
+  assert(!page.Sending(100, 1));
+  page.Began("", "2", "POST", "main", "A");
+  page.Began("", "3", "PUT", "main", "A");
+  assert(page.Sending(100, 1));
+  page.Began("", "2", "GET", "main", "A");
+  assert(page.Sending(100, 1));
+  page.Ended("", "3");
+  assert(!page.Sending(100, 1));
+  // An answer that goes on counts, and one the page ignores does not for long.
+  page.Began("", "3", "POST", "main", "A");
+  page.Answered("", "3", 1000);
+  page.Answered("", "other", 5000);
+  assert(page.Sending(100, 1099) && !page.Sending(100, 1100));
+  page.Answered("", "3", 1100);
+  assert(page.Sending(100, 1199));
+  page.Ended("", "3");
+  assert(!page.Sending(100, 1100));
+  // The same id in another session is another request.
+  page.Began("worker", "4", "DELETE", "", "");
+  page.Ended("", "4");
+  assert(page.Sending(100, 1));
+  page.SessionEnded("worker");
+  assert(!page.Sending(100, 1));
+
+  // What a document left unanswered goes with it, and nothing else does.
+  page.Began("", "5", "POST", "child", "B");
+  page.FrameShows("other", "", false);
+  page.FrameShows("child", "B", false);
+  assert(page.Sending(100, 1));
+  page.FrameShows("child", "C", false);
+  assert(!page.Sending(100, 1));
+  page.Began("", "6", "POST", "child", "C");
+  page.FrameShows("child", "", false);
+  assert(!page.Sending(100, 1));
+  page.Began("", "7", "POST", "child", "C");
+  page.Began("worker", "8", "POST", "", "");
+  page.FrameShows("main", "D", true);
+  assert(!page.Sending(100, 1));
+  // A new document may send before the browser hears that it is there.
+  page.Began("", "9", "POST", "main", "E");
+  page.FrameShows("main", "E", true);
   page.Document();
-  assert(!page.Sending());
+  assert(page.Sending(100, 1));
+  page.RendererGone();
+  assert(!page.Sending(100, 1));
+
+  // A frame's document that another process serves ends in that one's session.
+  page.Began("", "7", "POST", "frame", "seven");
+  page.Moved("", "child", "7");
+  page.Ended("", "7");
+  assert(page.Sending(100, 1));
+  page.Ended("child", "7");
+  assert(!page.Sending(100, 1));
+
+  // A sound counts for a while after it, however it was heard.
+  constexpr double kMinute = 60'000;
+  assert(!page.SoundedWithin(kMinute, 1));
+  page.Sounded(1000);
+  assert(page.SoundedWithin(kMinute, 999 + kMinute) &&
+         !page.SoundedWithin(kMinute, 1000 + kMinute));
+  // Nothing says when it ends, so it lasts to the first look that hears none.
+  page.Looked({}, 240'000);
+  assert(page.SoundedWithin(kMinute, 299'999) && !page.SoundedWithin(kMinute, 300'000));
+  page.Looked({}, 400'000);
+  assert(!page.SoundedWithin(kMinute, 400'001));
+  page.Looked({true, false, false}, 500'000);
+  page.Looked({}, 700'000);
+  assert(page.SoundedWithin(kMinute, 759'999) && !page.SoundedWithin(kMinute, 760'000));
+  page.Sounded(5000);
+  page.Document();
+  assert(!page.SoundedWithin(kMinute, 5001));
+
+  constexpr double kSettle = 5'000;
+  // A title or icon that changes unseen, once the page has settled.
+  page.Loading(true, 1000);
+  page.Shows("title", "Loading", true, 1000);
+  page.Loading(false, 2000);
+  page.Shows("title", "Inbox", true, 2000 + kSettle - 1);
+  assert(!page.ChangedUnseen(kSettle));
+  page.Shows("title", "Inbox", true, 9000);
+  assert(!page.ChangedUnseen(kSettle));
+  page.Shows("title", "Inbox (1)", false, 9000);
+  assert(!page.ChangedUnseen(kSettle));
+  page.Shows("title", "Inbox (2)", true, 9000);
+  assert(page.ChangedUnseen(kSettle));
+  page.Seen();
+  assert(!page.ChangedUnseen(kSettle));
+  page.Shows("icon", "/new.png", true, 9000);
+  assert(page.ChangedUnseen(kSettle));
+  page.Document();
+  assert(!page.ChangedUnseen(kSettle));
 
   // A new document does not end a trace.
   page.Traced("Tracing.start");

@@ -131,6 +131,9 @@ auto Source::ToolEvent(const std::string& reported, Dict data, const std::string
       if (data->GetString("name") == "init") FrameDocument(frame->second, loader, session);
       if (loader == frame->second.loader)
         frame->second.milestones.insert(data->GetString("name").ToString());
+      if (id == main_frame_id_ && data->GetString("name") == "DOMContentLoaded" &&
+          !renderer_failed_ && !sleeping_.operation)
+        ForgetNote();
       if (ready_ && session.empty() && id == main_frame_id_ && loader == frame->second.loader) {
         const auto timestamp = suitecut::DictionaryNumber(data, "timestamp") * 1000;
         if (!engine_.network_archive().PageLifecycle(

@@ -19,9 +19,10 @@ void ChildRendererCrash(const char* reason) {
   for (const int id : operations_.Ids())
     if (!crash_wait_owners_.contains(id)) Complete(id, false, reason);
   ReleaseHeldInput();
-  restore_scroll_.reset();
-  activity_.Document();
-  activity_.Captures(false);
+  left_.reset();
+  sleeping_ = {};
+  told_to_leave_ = false;
+  activity_.RendererGone();
   TellActivity();
   auto header = Header("pagecrash");
   header->SetString("error", reason);

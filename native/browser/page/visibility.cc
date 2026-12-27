@@ -80,6 +80,7 @@ void Source::CheckLiveness() {
 void Source::SetPageHidden(bool hidden) {
   if (!browser_ || page_hidden_ == hidden) return;
   page_hidden_ = hidden;
+  if (!hidden) activity_.Seen();
   // Focus emulation holds a capturer on the page, and Chromium keeps a
   // captured page visible and drawing whatever its host says. A hidden page
   // needs no emulated focus; it gets it back before anything runs on it.

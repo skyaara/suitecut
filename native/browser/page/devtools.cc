@@ -247,6 +247,7 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
     // Already parsed byte entries may accompany a Latin1 rendered POST.
     // Project once into the bounded native publication, avoiding giant copies.
     if (data->GetString("method") == "Network.requestWillBeSent" && params) {
+      NoteRequest("Network.requestWillBeSent", params, session);
       if (InitSnapshotTraffic("Network.requestWillBeSent", params, session)) return true;
       WorkerAttributeNetwork("Network.requestWillBeSent", params, session);
       AttributeInitialPopupRequest(params);
@@ -272,6 +273,7 @@ auto Source::OnDevToolsMessage(CefRefPtr<CefBrowser> browser, const void* messag
       return true;
     }
     if (data->GetString("method") == "Network.dataReceived" && params) {
+      NoteRequest("Network.dataReceived", params, session);
       if (InitSnapshotTraffic("Network.dataReceived", params, session)) return true;
       if (network_) network_->Event("Network.dataReceived", params, session);
       NativeImageStreamEvent("Network.dataReceived", params, session);

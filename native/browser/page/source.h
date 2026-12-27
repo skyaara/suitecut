@@ -156,6 +156,7 @@ class Source : public CefClient,
   void OnLoadError(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, ErrorCode code,
                    const CefString&, const CefString&) override;
   void OnTitleChange(CefRefPtr<CefBrowser>, const CefString& title) override;
+  void OnFaviconURLChange(CefRefPtr<CefBrowser>, const std::vector<CefString>& urls) override;
   // Host events (page/host_events.cc), sent only with --suitecut-host-events=1.
   void OnLoadingStateChange(CefRefPtr<CefBrowser>, bool loading, bool back, bool forward) override;
   void OnLoadingProgressChange(CefRefPtr<CefBrowser>, double progress) override;
@@ -191,27 +192,53 @@ class Source : public CefClient,
   void TellActivity();
   struct Look;
   void ActivityCommand(int id);
-  void SleepCommand(int id);
+  void SleepCommand(int id, const Dict& message);
   void LookAtFrame(int id, std::shared_ptr<Look> look);
-  void LookForGuards(int id, std::shared_ptr<Look> look, int context, const std::string& session);
-  void LookAtObjects(int id, std::shared_ptr<Look> look, int context, const std::string& session);
+  void LookAtObjects(int id, std::shared_ptr<Look> look, int context, const std::string& session,
+                     std::size_t kind = 0);
   void LookAtTargets(int id, std::shared_ptr<Look> look);
   std::string SleepRefusal(int id, const suitecut::PageActivity::State& state) const;
   void StayAwake(int id, const std::string& reason);
-  void EndRenderer(int id, const std::shared_ptr<Look>& look);
+  // The renderer is asked whether it may end, the page told that it goes, and
+  // the renderer then ended; a page that could not go is told that it stays.
+  void AskRenderer(int id, const std::shared_ptr<Look>& look);
+  bool SendSleep(bool now);
+  void CallSleepOff(const std::string& reason);
+  bool InFrames(std::string frame, const std::set<std::string>& outer) const;
+  int TellFrames(const char* script, bool all, std::function<void(Dict)> done);
+  void AskPage();
+  void LeavePage();
+  void LeftPage();
+  void ReturnToPage();
   // The renderer went: whether because it was asked to.
   bool EndedForSleep() const;
   void RendererSlept(const char* reason);
   bool SleepMessage(CefProcessId sender, const CefRefPtr<CefProcessMessage>& message);
-  void RestoreScroll();
   suitecut::PageActivity activity_;
+  suitecut::SleepRules sleep_rules_;  // the last sleep command's
+  bool SleepRulesFrom(const Dict& message);
+  // What the document that wakes a page that slept is given back, if it is
+  // still the same page: |loader|, once it is there.
+  struct Left {
+    double x = 0, y = 0;     // where the page was scrolled to
+    std::string url, state;  // |state| is history.state as JSON, or ""
+    std::string loader;
+  };
   struct Sleeping {
-    int operation = 0;    // the sleep command waiting for the renderer to go
-    double until = 0;     // the renderer's end before this is a sleep's
-    double x = 0, y = 0;  // where the page was scrolled to
+    int operation = 0;  // the sleep command waiting for the renderer to go
+    int leaving = 0;    // frames whose pagehide handlers have not finished
+    double until = 0;   // the renderer's end before this is a sleep's
     std::string title;
+    Left left;
+    std::set<std::string> pdfs;
   } sleeping_;
-  std::optional<std::pair<double, double>> restore_scroll_;
+  bool told_to_leave_ = false;  // its pagehide handlers ran, or may have
+  std::optional<Left> left_;
+  std::string note_;  // Chromium's name for the script that gives it back, or ""
+  void LeaveNote();
+  void ForgetNote();
+  void WokenDocument(const std::string& url, const std::string& loader);
+  void RestoreScroll();
   // Find in page and native menus for a window (page/host_menus.cc), host
   // events only.
   CefRefPtr<CefFindHandler> GetFindHandler() override { return this; }

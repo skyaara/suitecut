@@ -140,6 +140,7 @@ auto Source::OnLoadingStateChange(CefRefPtr<CefBrowser> browser, bool loading, b
   fields->SetBool("canGoBack", back);
   fields->SetBool("canGoForward", forward);
   HostEvent("loading", fields);
+  activity_.Loading(loading, Now());
   if (!loading) {
     ReportCertificate();
     RestoreScroll();
@@ -200,7 +201,10 @@ auto Source::HostCommand(int id, Dict message) -> void {
   const auto action = message->GetString("action").ToString();
   auto host = browser_->GetHost();
   if (action == "stop") {
-    browser_->StopLoad();
+    if (renderer_failed_)
+      StopRendererRecovery();
+    else
+      browser_->StopLoad();
     Complete(id, true);
     return;
   }
@@ -209,7 +213,7 @@ auto Source::HostCommand(int id, Dict message) -> void {
     return;
   }
   if (action == "sleep") {
-    SleepCommand(id);
+    SleepCommand(id, message);
     return;
   }
   if (action == "ime") {

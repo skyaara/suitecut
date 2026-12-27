@@ -256,12 +256,18 @@ class SuiteCutRendererApp : public CefApp, public CefRenderProcessHandler {
       // The page sleeps (page/sleep.cc). This process ends only while the
       // answer is still waited for, since a busy page reads this late, and
       // only when it holds no other page: what else is in it nobody asked.
+      const auto asked = message->GetArgumentList();
       const bool alone = hosted_.size() == 1 && hosted_.contains(browser->GetIdentifier());
-      const bool late = suitecut::SleepClock() >= message->GetArgumentList()->GetDouble(0);
-      if (alone && !late) _exit(suitecut::kSleepExit);
-      auto refusal = CefProcessMessage::Create(suitecut::kSleepRefusedMessage);
-      refusal->GetArgumentList()->SetBool(0, late);
-      frame->SendProcessMessage(PID_BROWSER, refusal);
+      const bool late = suitecut::SleepClock() >= asked->GetDouble(0);
+      const bool now = asked->GetBool(2);
+      if (now && alone && !late) _exit(suitecut::kSleepExit);
+      auto answer = CefProcessMessage::Create(suitecut::kSleepAnswer);
+      const auto told = answer->GetArgumentList();
+      told->SetInt(0, asked->GetInt(1));
+      told->SetBool(1, now);
+      told->SetBool(2, late);
+      told->SetBool(3, alone);
+      frame->SendProcessMessage(PID_BROWSER, answer);
       return true;
     }
     if (sender != PID_BROWSER || message->GetName() != "suitecutInitScripts") return false;

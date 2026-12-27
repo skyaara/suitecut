@@ -2,7 +2,9 @@
 // A new epoch is admitted only by real renderer, document and Runtime facts.
 uint64_t renderer_views_ = 0, failed_renderer_views_ = 0, recovery_after_renderer_ = 0,
          recovery_after_navigation_ = 0;
-bool recovery_requested_ = false;
+// |recovery_stopped_|: the load the recovery waits for was stopped, though its document may have
+// committed just before that.
+bool recovery_requested_ = false, recovery_stopped_ = false;
 std::set<int> failed_epoch_handles_, failed_epoch_pending_handles_, failed_epoch_evaluation_groups_;
 void RememberFailedEpoch() {
   failed_epoch_handles_.clear();
@@ -46,7 +48,7 @@ void CheckRendererRecovery() {
       !frame->second.utility_context)
     return;
   // The native reload remains physically owned even if its observer timed out.
-  recovery_requested_ = false;
+  recovery_requested_ = recovery_stopped_ = false;
   renderer_failed_ = false;
 #if defined(OS_LINUX) || defined(__APPLE__)
   engine_.streaming()->RecoverPage(page_id_);
@@ -55,7 +57,19 @@ void CheckRendererRecovery() {
   header->SetDouble("rendererGeneration", static_cast<double>(renderer_views_));
   header->SetDictionary("mainFrame", FrameJson(frame->second));
   SendPacket(header);
+  WokenDocument(frame->second.url, frame->second.loader);
   RestoreScroll();
+}
+// Ends the load a recovery waits for, and every wait for it. The page stays as its renderer left
+// it, for the next recovery.
+void StopRendererRecovery() {
+  if (!recovery_requested_) return;
+  recovery_stopped_ = true;
+  browser_->StopLoad();
+  std::vector<int> waiting;
+  for (const auto& [id, nav] : navigations_)
+    if (nav.recovery) waiting.push_back(id);
+  for (const int id : waiting) Complete(id, false, "Native renderer recovery was stopped");
 }
 void BeginRendererRecovery(int id, Dict message, int timeout) {
   const auto operation = operations_.Get(id);
@@ -112,18 +126,17 @@ void BeginRendererRecovery(int id, Dict message, int timeout) {
       return;
     }
   }
-  // A recovery already on its way joins this one to its load; one going
-  // somewhere else would be dropped, so it is refused instead.
-  if (recovery_requested_ && (!target_url.empty() || !history.empty())) {
-    Complete(id, false, "Native renderer recovery is already in progress");
-    return;
-  }
   // With no entry that way, the recovery is a reload, as a history command
   // with nowhere to go leaves a live page where it is.
   const bool back = history == "back" && browser_->CanGoBack();
   const bool forward = history == "forward" && browser_->CanGoForward();
-  const bool dispatch = !recovery_requested_;
-  if (dispatch) {
+  const bool elsewhere = !target_url.empty() || back || forward;
+  // One recovery at a time: a reload joins the one on its way. One that goes somewhere else takes
+  // its place, as a navigation does on a live page, and those who wait for the first get the page
+  // the second loads.
+  const bool dispatch = !recovery_requested_ || recovery_stopped_ || elsewhere;
+  recovery_stopped_ = false;
+  if (!recovery_requested_) {
     recovery_after_renderer_ = failed_renderer_views_;
     recovery_after_navigation_ = frame->second.navigation;
     recovery_requested_ = true;
@@ -138,7 +151,8 @@ void BeginRendererRecovery(int id, Dict message, int timeout) {
   nav.timeout = timeout;
   nav.wait = wait;
   nav.next = true;
-  nav.after = recovery_after_navigation_;
+  // The page the first was loading may be there already. It is not this one's.
+  nav.after = elsewhere ? frame->second.navigation : recovery_after_navigation_;
   nav.previous_loader = frame->second.loader;
   nav.dispatched = true;
   nav.recovery = true;
@@ -148,7 +162,10 @@ void BeginRendererRecovery(int id, Dict message, int timeout) {
   navigations_[id] = std::move(nav);
   if (dispatch) {
     // The page that slept keeps its scroll position, not one it left for.
-    if (!target_url.empty() || back || forward) restore_scroll_.reset();
+    if (elsewhere) {
+      left_.reset();
+      ForgetNote();
+    }
     if (!target_url.empty())
       browser_->GetMainFrame()->LoadURL(target_url);
     else if (back)

@@ -211,6 +211,7 @@ auto Source::RequestEndedWithoutEvent(const std::string& request, const std::str
                                       const std::string& reason) -> void {
   const auto key = session + "\n" + request;
   action_requests_.Ended(key, "net::ERR_ABORTED");
+  activity_.Ended(session, request);
   const auto document = documents_.find(key);
   if (document != documents_.end() && !document->second.finished) {
     document->second.finished = true;
@@ -230,6 +231,7 @@ auto Source::FrameDocument(FrameState& frame, const std::string& loader, const s
   if (loader == frame.loader) return;
   frame.loader = loader;
   frame.milestones.clear();
+  activity_.FrameShows(frame.id, loader, frame.id == main_frame_id_);
   // The requests the previous document left unanswered end with it.
   if (network_) network_->FrameDocument(frame.id, loader, session);
 }
@@ -238,6 +240,7 @@ auto Source::DetachFrame(const std::string& root, bool for_good) -> void {
   const auto detached = ownership_.Subtree(root);
   for (const auto& frame : detached) {
     NativePristineFrameDetached(frame);
+    activity_.FrameShows(frame, "", false);
   }
   if (element_states_)
     for (const auto& frame : detached) element_states_->FrameRemoved(frame);

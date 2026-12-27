@@ -67,6 +67,9 @@ class Engine {
   std::shared_ptr<suitecut::ScreenshotInputs> screenshot_inputs() const;
   size_t ArtifactInputReceipts() const;
   std::vector<CefRefPtr<Source>> OwnerFrameSources(int page) const;
+  // Whether another page of |page|'s context that shows something of |origin|
+  // is loading, or has a request under way.
+  bool LoadsFrom(int page, const std::string& origin) const;
   void WakeTrace();
   std::shared_ptr<SuiteCutContextControls> contexts() const;
   std::shared_ptr<suitecut::DownloadControls> downloads() const;

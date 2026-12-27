@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT
-// What the browser process sends a renderer whose page is to sleep
-// (page/sleep.cc): the time after which the renderer must no longer end.
+// What the browser process and the renderer of a page that is to sleep say to
+// each other (page/sleep.cc). The renderer is asked twice: whether it may end,
+// and, once the page has been told that it goes, to end.
 #pragma once
 #include <chrono>
 
 namespace suitecut {
+// (the time after which it is too late, the sleep command, whether to end now)
 inline constexpr char kSleepMessage[] = "suitecutSleep";
-// The renderer goes on; its argument says whether the message came too late.
-inline constexpr char kSleepRefusedMessage[] = "suitecutSleepRefused";
+// (the sleep command, whether it was to end now, whether it was too late, whether the process
+// holds this page alone). A renderer that ends sends none.
+inline constexpr char kSleepAnswer[] = "suitecutSleepAnswer";
 // Not 0: Chromium reports no end of a renderer that exited normally.
 inline constexpr int kSleepExit = 83;
 
