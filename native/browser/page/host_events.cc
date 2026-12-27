@@ -216,6 +216,16 @@ auto Source::HostCommand(int id, Dict message) -> void {
     SleepCommand(id, message);
     return;
   }
+  if (action == "mute") {
+    // The browser keeps this through navigations, a sleep and a crash.
+    if (message->GetType("muted") != VTYPE_BOOL) {
+      Complete(id, false, "A mute says muted: true or false");
+      return;
+    }
+    host->SetAudioMuted(message->GetBool("muted"));
+    Complete(id, true);
+    return;
+  }
   if (action == "ime") {
     NoteWritten();
     // A layer page's IME goes through its view's NSTextInputClient.
@@ -324,7 +334,7 @@ auto Source::HostCommand(int id, Dict message) -> void {
   }
   Complete(id, false,
            "A host command is stop, ime, edit, prompts, answer, zoom, find, menu, certificate, "
-           "activity or sleep");
+           "activity, sleep or mute");
 }
 
 }  // namespace suitecut::browser

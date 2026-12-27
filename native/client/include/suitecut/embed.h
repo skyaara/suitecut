@@ -225,6 +225,12 @@ SC_API void sc_sleep_options_init(sc_sleep_options* options);
  * have "audible", "capturing", "edited" and "sleeping". |options| may be NULL. */
 SC_API sc_status sc_tab_sleep(sc_session* session, int32_t page, const sc_sleep_options* options,
                               sc_tab* out, sc_error* error);
+/* Host role. muted != 0 silences a tab, 0 lets it sound again, wherever it goes
+ * and whether or not it sleeps. It takes no tab and wakes none. With the
+ * capability "tabs.mute", which it needs (SC_UNSUPPORTED without),
+ * sc_tab_list's tabs have "muted". */
+SC_API sc_status sc_tab_mute(sc_session* session, int32_t page, int muted, sc_tab* out,
+                             sc_error* error);
 /* Host role. The certificate the tab's document was loaded with: {"page",
  * "origin","certificate":{"subject":{"name","commonName","organization"},
  * "issuer":{the same},"validFrom","expires" (ms since 1970),"sha256" (hex),

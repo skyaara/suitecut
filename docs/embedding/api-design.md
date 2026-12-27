@@ -1187,6 +1187,7 @@ it trusts with them. Page data that looks like a path (an IndexedDB
 | `tabs.certificate` | host | `page` | `{page, origin, certificate, connection}`; the last two null when there is none (capability `tab.certificate`) |
 | `certificate.accept` | host | `page`, `origin`, `sha256` | `{accepted:true}`; a loopback server's refused certificate only (capability `certificate.accept`) |
 | `tabs.sleep` | host | `page`, and its rules: `soundMs`, `answerMs`, `settleMs`, `leaveMs`, `wakeMs`, `ignore` | `Tab`, with `sleeping:true`; `busy` while anything in the tab would be lost (capability `tabs.sleep`) |
+| `tabs.mute` | host | `page`, `muted` (bool) | `Tab`, with `muted` (capability `tabs.mute`) |
 | `tabs.take` | host | `page` | `Tab` |
 | `tabs.share` | host | `share` (bool) | `{share}`; while true, the owner's input and navigation take no tab (capability `tabs.share`) |
 | `tabs.release` | host: `human`→`unclaimed`; agent: `agent`→`unclaimed` | `page` | `Tab` |
@@ -1332,10 +1333,15 @@ A `Tab` then always has four more fields (protocol 0 replies leave them out):
 `edited` stays true until the main frame has a new document. The engine can't
 tell a message that was sent from one that was not.
 
-*When they are read.* Input, a chosen file and a camera or microphone are
-known at once. Sound and forms are read from the page, by `tabs.list` and
-`tabs.sleep`, so a `tab.changed` for them can come late, and a host must not
-decide from the fields alone: `tabs.sleep` looks at everything again and is
+`tabs.mute {page, muted}` silences a tab, or lets it sound again. It lasts
+through navigations, a sleep and a crash, takes no tab and wakes none. A muted
+tab that plays is still `audible`, so a host can show both. With the capability
+`tabs.mute` a `Tab` always has `muted` (protocol 0 replies leave it out).
+
+*When they are read.* Input, a chosen file, a camera or microphone and the
+start of a sound, whatever makes it, are known at once. A sound's end and forms
+are read from the page, by `tabs.list` and `tabs.sleep`, so a `tab.changed` for
+them can come late, and a host must not decide from the fields alone: `tabs.sleep` looks at everything again and is
 what decides.
 
 `tabs.sleep` refuses with `busy` (retryable) and says why. First of all it must

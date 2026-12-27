@@ -93,6 +93,8 @@ int main() {
   constexpr double kMinute = 60'000;
   assert(!page.SoundedWithin(kMinute, 1));
   page.Sounded(1000);
+  // The app hears of it at once.
+  assert(page.Now().audible && page.Changed());
   assert(page.SoundedWithin(kMinute, 999 + kMinute) &&
          !page.SoundedWithin(kMinute, 1000 + kMinute));
   // Nothing says when it ends, so it lasts to the first look that hears none.

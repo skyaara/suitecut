@@ -129,6 +129,8 @@ Host::Host(HostOptions options)
                     ready.at("capabilities").at("certificates") == Json(true);
     sleeps_ = host_events_ && ready.at("capabilities").contains("sleep") &&
               ready.at("capabilities").at("sleep") == Json(true);
+    mutes_ = host_events_ && ready.at("capabilities").contains("mute") &&
+             ready.at("capabilities").at("mute") == Json(true);
     screens_ = host_events_ && ready.at("capabilities").contains("hostScreen") &&
                ready.at("capabilities").at("hostScreen") == Json(true);
     recover_target_ = host_events_ && ready.at("capabilities").contains("recoverTarget") &&
@@ -1647,6 +1649,7 @@ Json Host::TabJson(int page, const Tab& tab, const std::string& title) const {
     out["edited"] = tab.edited;
     out["sleeping"] = tab.sleeping;
   }
+  if (mutes_) out["muted"] = tab.muted;
   return out;
 }
 
@@ -1988,6 +1991,26 @@ void Host::SleptLocked(int page, Tab& tab) {
   tab.audible = tab.capturing = tab.edited = false;
   Changed();
   EmitTab(page, tab);
+}
+
+Json Host::Mute(const std::string& owner, int page, bool muted) {
+  if (!mutes_) throw Refused("unsupported", "This engine can't mute a tab");
+  {
+    std::lock_guard lock(state_);
+    (void)Owned(owner, page);
+  }
+  // No Use: a tab that sleeps stays asleep, and is as quiet once it wakes.
+  Engine(page, Json{{"command", "host"}, {"action", "mute"}, {"muted", muted}});
+  {
+    std::lock_guard lock(state_);
+    auto& tab = Owned(owner, page);
+    if (tab.muted != muted) {
+      tab.muted = muted;
+      Changed();
+      EmitTab(page, tab);
+    }
+  }
+  return Describe(page);
 }
 
 Json Host::Sleep(const std::string& owner, int page, Json rules) {

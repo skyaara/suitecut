@@ -97,11 +97,13 @@ auto Source::Command(const std::string& line) -> void {
   // A body receipt and a diagnostics read are the host's bookkeeping, not
   // work on the page: a site's beacons would otherwise keep it shown.
   // Looking at whether a hidden page may sleep must not show it either, nor
-  // must reading its title for a list of tabs, which says so itself.
+  // must reading its title for a list of tabs, which says so itself, nor
+  // muting it.
   const bool bookkeeping =
       command == "networkBody" || command == "diagnostics" ||
       (command == "devtools" && message->GetBool("bookkeeping")) ||
-      (command == "host" && (failed_action == "activity" || failed_action == "sleep"));
+      (command == "host" &&
+       (failed_action == "activity" || failed_action == "sleep" || failed_action == "mute"));
   if (!bookkeeping) KeepLive();
   if (!dom_worlds_ && !ReadsNoDomWorld(command)) WantDomWorlds();
   // Most commands show the page and restart its grace (page/visibility.cc); diagnostics
@@ -113,7 +115,7 @@ auto Source::Command(const std::string& line) -> void {
       command == "surfaceOutput" || command == "layerView" ||
       (command == "waitEvent" && message->GetString("event") == "crash") || command == "cancel" ||
       command == "download" || command == "networkBody" ||
-      (command == "host" && failed_action == "stop") ||
+      (command == "host" && (failed_action == "stop" || failed_action == "mute")) ||
       ((command == "streaming" || command == "recording") &&
        (failed_action == "status" || failed_action == "stop" || failed_action == "cancel"));
   if (renderer_failed_ && !failed_owner_control) {

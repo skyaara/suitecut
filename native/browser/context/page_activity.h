@@ -59,8 +59,9 @@ class PageActivity {
     if (state.audible || sounding_) sounded_ = now;
     sounding_ = state.audible;
   }
-  // The page starts to make a sound.
+  // The page starts to make a sound, whatever makes it.
   void Sounded(double now) {
+    looked_.audible = true;
     sounding_ = true;
     sounded_ = now;
   }

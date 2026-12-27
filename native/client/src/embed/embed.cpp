@@ -991,6 +991,15 @@ sc_status sc_tab_sleep(sc_session* session, int32_t page, const sc_sleep_options
   });
 }
 
+sc_status sc_tab_mute(sc_session* session, int32_t page, int muted, sc_tab* out, sc_error* error) {
+  return boundary(error, [&] {
+    if (out) check_struct(out, "tab");
+    auto& core = core_of(session);
+    if (!core.Can("tabs.mute")) throw embed::Unsupported("This session can't mute a tab");
+    fill_tab(core.Request("tabs.mute", Json{{"page", page}, {"muted", muted != 0}}), out);
+  });
+}
+
 sc_status sc_tab_certificate(sc_session* session, int32_t page, sc_json** out, sc_error* error) {
   if (out) *out = nullptr;
   return boundary(error, [&] {
@@ -1257,10 +1266,8 @@ sc_status sc_view_wheel(sc_view* view, const sc_wheel_event* event, sc_error* er
   return boundary(error, [&] {
     check_grown_struct(event, "wheel event", kFirstWheelEvent);
     if (!view || !view->core) throw std::invalid_argument("View is null");
-    Json params{{"x", event->x},
-                {"y", event->y},
-                {"deltaX", event->delta_x},
-                {"deltaY", event->delta_y}};
+    Json params{
+        {"x", event->x}, {"y", event->y}, {"deltaX", event->delta_x}, {"deltaY", event->delta_y}};
     if (SC_HAS(event, modifiers)) put_modifiers(*view->core, event->modifiers, params);
     if (view->core->Can("input.wheel.phase")) {
       static const char* const phases[] = {nullptr,   "mayBegin", "began",
