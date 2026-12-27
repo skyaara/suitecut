@@ -2106,6 +2106,14 @@ int host_events_main(int argc, char** argv) {
       const auto shown = opened_paper == SC_OK ? at_rest(paper.page) : Json{};
       if (shown.is_object() && shown.at("url") == Json(pages.Url("/paper.pdf")) &&
           !shown.contains("loadError")) {
+        // Chromium's viewer starts a load of its own once the page's has ended, and a
+        // tab that is loading is refused for that first.
+        for (int i = 0; i < 100; ++i) {
+          if (sc_tab_sleep(session, paper.page, nullptr, nullptr, &error) == SC_OK ||
+              std::string(error.message).find("it is loading") == std::string::npos)
+            break;
+          std::this_thread::sleep_for(100ms);
+        }
         stays_awake_as(paper.page, "a tab with a PDF", "it shows a PDF");
         sc_sleep_options any;
         sc_sleep_options_init(&any);
