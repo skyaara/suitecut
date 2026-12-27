@@ -1186,7 +1186,7 @@ it trusts with them. Page data that looks like a path (an IndexedDB
 | `tabs.navigate` | host | `page`, `url` or `history` | `Tab`; takes the tab |
 | `tabs.certificate` | host | `page` | `{page, origin, certificate, connection}`; the last two null when there is none (capability `tab.certificate`) |
 | `certificate.accept` | host | `page`, `origin`, `sha256` | `{accepted:true}`; a loopback server's refused certificate only (capability `certificate.accept`) |
-| `tabs.sleep` | host | `page` | `Tab`, with `sleeping:true`; `busy` while anything in the tab would be lost (capability `tabs.sleep`) |
+| `tabs.sleep` | host | `page`, and its rules: `soundMs`, `answerMs`, `settleMs`, `leaveMs`, `wakeMs`, `ignore` | `Tab`, with `sleeping:true`; `busy` while anything in the tab would be lost (capability `tabs.sleep`) |
 | `tabs.take` | host | `page` | `Tab` |
 | `tabs.share` | host | `share` (bool) | `{share}`; while true, the owner's input and navigation take no tab (capability `tabs.share`) |
 | `tabs.release` | host: `human`→`unclaimed`; agent: `agent`→`unclaimed` | `page` | `Tab` |
@@ -1326,7 +1326,7 @@ A `Tab` then always has four more fields (protocol 0 replies leave them out):
 |---|---|
 | `audible` | a video or audio element in the page plays with sound, or the page speaks; a sound only a script holds (Web Audio, a player outside the page) keeps the tab awake, but is not listed |
 | `capturing` | the page has a camera or a microphone; another live media track or a recorder keeps the tab awake, but is not listed |
-| `edited` | something was typed, pasted, cut, deleted, dropped or picked from a menu, or a file chosen, since the document loaded; a form control differs from what the page set in its markup; or the page has a `beforeunload` handler. In any frame |
+| `edited` | something was typed, pasted, cut, deleted, dropped or picked from a menu, or a file chosen, since the document loaded; or a form control differs from what the page set in its markup. In any frame |
 | `sleeping` | the tab's renderer was ended by `tabs.sleep` |
 
 `edited` stays true until the main frame has a new document. The engine can't
@@ -1351,28 +1351,64 @@ when:
 The engine refuses when:
 
 - `audible`, `capturing` or `edited` is true, a script plays, captures or
-  records what those do not list, a video or sound was paused part way, or a picture-in-picture window is open;
+  records what those do not list, or a picture-in-picture window is open;
+- it played a sound within `soundMs`, or a video or sound in it was paused part
+  way (`paused`);
 - a call to another person is open (`RTCPeerConnection`), or a wake lock is
   held;
-- the page is sending something, or waits for the answer to it: a request that
-  is not `GET`, `HEAD` or `OPTIONS`;
+- the page, a frame or a worker of it is sending something, or waits for the
+  answer to it: a request that is not `GET`, `HEAD` or `OPTIONS`, nor a beacon,
+  which Chromium sends whether the page is there or not. An answer that
+  began counts until it ends, or until nothing more of it came for `answerMs`;
+- it is connected to a Bluetooth, HID, serial or USB device;
+- it shows a PDF (`pdf`), may show notifications (`notifications`), or changed
+  its title or icon while nobody saw it, `settleMs` or more after it loaded
+  (`changes`): a message may have come. Being shown to a view or an agent ends
+  that last one;
 - a dialog or prompt, another command, a download, a recording, a stream, a
-  frame subscription or a protocol trace is open;
+  frame subscription, a protocol trace or a DevTools window is open;
 - the document came from a form's `POST`, or is not `http`, `https` or `file`:
   loading it again would send the form again, or give another document;
-- the page and another open one can reach each other (`window.opener`), or a
-  shared worker, or a service worker another tab uses, serves its origin;
+- the page and another open one can reach each other (`window.opener`), a shared
+  worker serves its origin, or a service worker does and another tab of that
+  origin is loading or began a request within `answerMs`;
+- the page objects to being left. A `beforeunload` event asks each frame, last
+  of all and only when nothing else keeps the tab awake. A handler that does not
+  object does not count: most pages have one;
 - the renderer also holds another tab. The renderer checks this itself.
 
-*Not seen*, so not refused: work in a dedicated worker, a canvas or script
-state the page has not saved. Chrome's own discarding of tabs has the same
-limits. A renderer ended this way runs no `pagehide` or `unload` handler, as
-in Chrome; the page has had `visibilitychange` since it was hidden.
+*Rules a host may choose*, for each `tabs.sleep`, since apps differ in what a
+hidden tab is for. A rule left out is Chrome's, where Chrome has one. A rule of
+the wrong type, or an unknown name in `ignore`, is `invalid_request`:
 
-*How it ends.* The engine asks the page's renderer to exit, rather than killing
-a process that may hold something else. It sends a `sleeping` host event, not
-`pagecrash`: a sleep is not a crash. It does not make a hidden page visible
-to look at it.
+| Rule | Default | |
+|---|---|---|
+| `soundMs` | 60000 | how long after a sound the tab stays awake; 0: only while it plays |
+| `answerMs` | 60000 | how long the tab waits for more of an answer that began. A page that ignores the answer is never seen to finish |
+| `settleMs` | 5000 | how long after its load a page may still set its title and icon |
+| `leaveMs` | 1000 | how long the page may take over its `pagehide` handlers, 290 seconds at most; 0 does not run them |
+| `wakeMs` | 15000 | how long an `agent.call` or `view.screenshot` that wakes the tab waits for it to load, 300 seconds at most |
+| `ignore` | `[]` | reasons that do not keep the tab awake: `changes`, `notifications`, `pdf`, `paused` |
+
+The rest is not a choice: what a person typed, sends, plays, or has a camera, a
+call or a device open for. The host decides the rest of what a browser does:
+which tabs it never puts to sleep (one it shows, a pinned one), and how long a
+tab goes unseen first.
+
+*Not seen*, so not refused: work in a dedicated worker, a canvas or script
+state the page has not saved, a web lock, an open `WebSocket`. Chrome's own
+discarding of tabs has the same limits.
+
+*How it ends.* The engine asks the page's renderer whether it may exit, rather
+than killing a process that may hold something else. The page then gets the
+events one that is left gets: `visibilitychange`, unless it was hidden before,
+and `pagehide` with `persisted:false`, in every frame. `sendBeacon`, a
+`keepalive` fetch and `localStorage` work from there. These events are the
+engine's own (`isTrusted` is false) except in a frame of another site, and
+`unload` handlers do not run. Then the renderer exits. If it could not after
+all, since the page was too busy, the page gets `pageshow` with
+`persisted:true`. The engine sends a `sleeping` host event, not `pagecrash`: a
+sleep is not a crash. It does not make a hidden page visible to look at it.
 
 *Waking.* Any operation that needs the page wakes it first: `view.attach`,
 `view.screenshot`, `tabs.navigate`, `agent.call`, and input. `tabs.list`,
@@ -1381,17 +1417,29 @@ events do not. The session wakes a tab as it recovers a crashed one: a
 navigation goes straight to its target without loading the old page first; for
 anything else the page is loaded again. `tab.changed` then has
 `sleeping:false`. An `agent.call` and `view.screenshot` that woke the tab wait
-up to 15 seconds for it to load before they read it; a page that never finishes
+up to `wakeMs` for it to load before they read it; a page that never finishes
 is read as it is then.
 
+- `tabs.stop` ends a wake, or the recovery of a crashed tab, as it ends any
+  load: what waited for it is refused as `navigation_failed`, and the tab stays
+  asleep, without a `loadError`, until the next operation.
+- A navigation elsewhere takes the wake's place at once. What waited for the
+  wake gets the tab with the new page.
 - A wake whose load fails refuses the operation as `navigation_failed`. The
   tab has both `sleeping` and `loadError`; the next operation tries again.
 - Back and forward work, as the history is the browser's, not the renderer's.
-- The page's own scroll position is put back once it has loaded, if the page
-  has grown tall enough within two seconds and nothing else scrolled it. This
-  is an attempt, not a promise. The position of areas that scroll inside the
-  page is not kept, nor is script state, nor the refs an agent had.
-- A page loaded again is what the server sends now, which may differ.
+- The page's `history.state` is put back before its scripts run, if it is still
+  the same URL and JSON can carry the state whole, and `document.wasDiscarded`
+  is true for that one document, as in Chrome.
+- The page's own scroll position is put back once it has loaded, if it is still
+  the page that slept (the same URL, not yet left), has grown tall enough within
+  two seconds, nothing else scrolled it, and it does not restore its own
+  (`history.scrollRestoration`). This is an attempt, not a promise.
+  The position of areas that scroll inside the page is not kept, nor is script
+  state, nor the refs an agent had.
+- A page loaded again is what the server sends now, which may differ. Chrome
+  uses what it has cached: without a network its tab comes back, and this one's
+  wake fails. An iframe that had gone elsewhere is back at its first page.
 
 **Profiles** (2026-11-29). Where an owner's tabs keep cookies and site data:
 

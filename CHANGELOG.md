@@ -221,12 +221,18 @@ Embedding (`embed.h`):
   itself, and any other host's is refused as before.
 - A tab nobody sees can give its memory back. `sc_tab_sleep` (`tabs.sleep`)
   ends its renderer and keeps the tab, its title and its history; whatever
-  needs the page next loads it again, and its scroll position is put back
-  where the page allows. A tab is refused (`busy`) while a sleep would lose
-  something: text typed or a form changed in it, a page that asks before it is
-  left, sound, a camera or a call, something being sent, a view, or anything
-  the engine can't tell. The state inside a page's scripts is not kept. Tabs
-  list `audible`, `capturing`, `edited` and `sleeping`.
+  needs the page next loads it again, with its `history.state` and, where the
+  page allows, its scroll position. The page gets its `pagehide` event first, to
+  save by. A tab is refused (`busy`) while a sleep would lose something: text
+  typed or a form changed in it, a page that objects to being left, sound, a
+  camera or a call, a connected device, something being sent or not yet
+  answered, a title that changed while nobody saw it, a view, or anything the
+  engine can't tell. The state inside a page's scripts is not kept. Tabs list
+  `audible`, `capturing`, `edited` and `sleeping`.
+- An app chooses a sleep's times, and which of the softer reasons keep a tab
+  awake, with `sc_sleep_options`. The defaults are Chrome's where it has one.
+- Stop and a new address act at once on a tab that is waking up or recovering
+  from a crash.
 
 Iframes that move between processes:
 
