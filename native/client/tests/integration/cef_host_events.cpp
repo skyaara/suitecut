@@ -1755,6 +1755,12 @@ int host_events_main(int argc, char** argv) {
     if (played) {
       run.check(stays_awake(sleeper, "a tab that plays a sound").at("audible") == Json(true),
                 "a playing sound lists audible:true");
+      // Taken out of the page it pauses, and a script plays it on.
+      evaluate_quiet(
+          "player.remove();setTimeout(()=>player.play().then(()=>{window.again=1}),200);1");
+      run.check(quiet_until("window.again", "1") && at_rest(sleeper).at("audible") == Json(true) &&
+                    at_rest(sleeper).at("audible") == Json(true),
+                "and so does one that only a script holds");
     } else {
       run.note("no sound plays here", Json(evaluate_quiet("String(player.error)")));
     }

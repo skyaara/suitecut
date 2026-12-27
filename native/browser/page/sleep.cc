@@ -102,13 +102,13 @@ constexpr const char* kKinds[] = {
     "typeof USBDevice==='function'?USBDevice.prototype:undefined",
 };
 constexpr char kObjects[] = R"JS(function(){
-const out={audible:false,capturing:false,media:false,call:false,awake:false,worker:false,
-  device:false};
+const out={audible:false,player:false,capturing:false,media:false,call:false,awake:false,
+  worker:false,device:false};
 const is=(o,name)=>typeof globalThis[name]==='function'&&o instanceof globalThis[name];
 const reads={
   HTMLMediaElement:o=>{
     if(o.ended||o.muted||!(o.volume>0))return;
-    if(!o.paused)out.audible=true;else if(o.currentTime>0)out.media=true;
+    if(!o.paused)out.audible=out.player=true;else if(o.currentTime>0)out.media=true;
   },
   AudioContext:o=>{if(o.state==='running')out.audible=true;},
   MediaStreamTrack:o=>{if(o.readyState==='live')out.capturing=true;},
@@ -165,6 +165,7 @@ double NumberOf(const Dict& dict, const char* key) {
 // refuses what does not answer, where a listing leaves a frame out.
 struct Source::Look {
   bool deep = false;
+  bool players = false;             // a listing's search for a player that only a script holds
   std::vector<std::string> frames;  // one before those in it
   std::size_t next = 0;
   std::set<std::string> pdfs;  // those that show a PDF which keeps nothing awake
@@ -364,6 +365,16 @@ auto Source::LookAtFrame(int id, std::shared_ptr<Look> look) -> void {
     LookAtFrame(id, look);
   };
   if (look->next >= look->frames.size()) {
+    if (!look->deep && !look->players && !look->state.audible && activity_.Sounding()) {
+      if (activity_.SearchDue(Now())) {
+        look->players = true;
+        look->next = 0;
+        activity_.Searched(Now());
+        LookAtFrame(id, look);
+        return;
+      }
+      look->state.audible = true;
+    }
     activity_.Looked(look->state, Now());
     TellActivity();
     const auto now = activity_.Now();
@@ -400,6 +411,7 @@ auto Source::LookAtFrame(int id, std::shared_ptr<Look> look) -> void {
   const bool main = frame->first == main_frame_id_;
   // Complete releases what the look held in the page.
   evaluation_groups_[id].insert(session);
+  if (look->players) return LookAtObjects(id, look, context, session);
   auto params = CefDictionaryValue::Create();
   params->SetString("expression", kLook);
   params->SetInt("contextId", context);
@@ -437,11 +449,15 @@ auto Source::LookAtFrame(int id, std::shared_ptr<Look> look) -> void {
 
 auto Source::LookAtObjects(int id, std::shared_ptr<Look> look, int context,
                            const std::string& session, std::size_t kind) -> void {
-  const auto refuse = [this, id] { StayAwake(id, "a frame in it can't be read"); };
   const auto next = [this, id, look, context, session, kind] {
-    if (kind + 1 < std::size(kKinds)) return LookAtObjects(id, look, context, session, kind + 1);
-    ++look->next;
+    if (look->deep && kind + 1 < std::size(kKinds))
+      return LookAtObjects(id, look, context, session, kind + 1);
+    look->next = look->players && look->state.audible ? look->frames.size() : look->next + 1;
     LookAtFrame(id, look);
+  };
+  const auto refuse = [this, id, look, next] {
+    if (!look->deep) return next();
+    StayAwake(id, "a frame in it can't be read");
   };
   const auto group = "suitecut-automation-" + std::to_string(id);
   auto params = CefDictionaryValue::Create();
@@ -473,6 +489,11 @@ auto Source::LookAtObjects(int id, std::shared_ptr<Look> look, int context,
                   [this, look, refuse, next](bool, const std::string& json) {
                     const auto seen = ValueOf(json);
                     if (!seen) return refuse();
+                    if (look->players) {
+                      // Not a script's own mixer, which many a page leaves running in silence.
+                      look->state.audible |= seen->GetBool("player");
+                      return next();
+                    }
                     // Not |state|, which a listing's lighter look would then take back.
                     if (seen->GetBool("audible")) look->busy = "it is playing sound";
                     if (seen->GetBool("capturing"))

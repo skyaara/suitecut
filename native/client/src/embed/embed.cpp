@@ -774,7 +774,7 @@ sc_status sc_session_open(const sc_session_options* options, sc_session** out, s
         argv.insert(argv.end(), {"--idle-ms", std::to_string(options->idle_ms)});
       // The service's own default groups, plus the one no session has unless asked.
       if (options->flags & SC_SESSION_DEVTOOLS)
-        argv.insert(argv.end(), {"--tools", "core,debug,media,devtools"});
+        argv.insert(argv.end(), {"--tools", "core,debug,media,downloads,devtools"});
       argv.push_back("start");
       const auto started =
           embed::Run(argv, std::max<std::chrono::milliseconds>(core->timeout, 60s));

@@ -43,7 +43,7 @@ class PageActivity {
     written_ = false;
     looked_ = {};
     sounding_ = false;
-    sounded_ = rested_ = changed_ = 0;
+    sounded_ = searched_ = rested_ = changed_ = 0;
   }
   // The page's renderer is gone, and what it was sending with it.
   void RendererGone() {
@@ -64,7 +64,19 @@ class PageActivity {
     looked_.audible = true;
     sounding_ = true;
     sounded_ = now;
+    searched_ = 0;
   }
+  // A listing that sees nothing play in the documents of a page that sounded
+  // has more to look at: a player that only a script holds, as a music site's.
+  // Finding those costs the page a garbage collection, so it is done once for
+  // a sound that starts and then every |kSearchMs|; in between the last search
+  // stands.
+  static constexpr double kSearchMs = 15'000;
+  bool Sounding() const { return sounding_; }
+  bool SearchDue(double now) const {
+    return sounding_ && (!searched_ || now - searched_ >= kSearchMs);
+  }
+  void Searched(double now) { searched_ = now; }
   bool SoundedWithin(double ms, double now) const { return sounded_ && now - sounded_ < ms; }
 
   void Loading(bool loading, double now) { rested_ = loading ? 0 : now; }
@@ -167,8 +179,8 @@ class PageActivity {
     double answered = 0;  // 0: not yet
   };
   bool written_ = false, captures_ = false, sounding_ = false;
-  double sounded_ = 0, rested_ = 0;  // 0: never, or loading
-  double changed_ = 0;               // how long after the load it last changed unseen
+  double sounded_ = 0, searched_ = 0, rested_ = 0;  // 0: never, or loading
+  double changed_ = 0;  // how long after the load it last changed unseen
   State looked_, told_;
   std::map<std::string, std::string> shows_;
   std::map<std::pair<std::string, std::string>, Sender> sending_;

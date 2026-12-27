@@ -115,7 +115,7 @@ There are no modifier fields; modifiers are keys sent down and up in turn.
 
 **Tools.**
 
-- The catalog is `agent_tool_catalog("core,debug,media")` without `pages`,
+- The catalog is `agent_tool_catalog("core,debug,media,downloads")` without `pages`,
   `events` and `profiles`. Because of how
   `core` is narrowed
   ([agent_tools.cpp:54](../../native/client/src/agent/agent_tools.cpp)),
@@ -998,7 +998,7 @@ switch nothing changes.
   `OnShowPermissionPrompt`. The camera found no device. On macOS they all
   reach it (above), so the permission path is checked there.
 - **The agent's credentials** cannot be set through `embed.h`: its sessions
-  give agents the `core`, `debug` and `media` tools, not `network`. The
+  give agents the `core`, `debug`, `media` and `downloads` tools, not `network`. The
   once-per-challenge rule is checked by the engine's unit test and the fake
   engine, not on a real engine.
 - Client certificates were not exercised on a real engine: that needs a TLS
@@ -1341,8 +1341,11 @@ tab that plays is still `audible`, so a host can show both. With the capability
 *When they are read.* Input, a chosen file, a camera or microphone and the
 start of a sound, whatever makes it, are known at once. A sound's end and forms
 are read from the page, by `tabs.list` and `tabs.sleep`, so a `tab.changed` for
-them can come late, and a host must not decide from the fields alone: `tabs.sleep` looks at everything again and is
-what decides.
+them can come late, and a host must not decide from the fields alone:
+`tabs.sleep` looks at everything again and is what decides. Of a page that
+sounded, a listing also looks for a player that only a script holds, at most
+every 15 seconds, so the end of such a sound can come that much later. Sound a
+page mixes itself (Web Audio) is listed until the first listing after it began.
 
 `tabs.sleep` refuses with `busy` (retryable) and says why. First of all it must
 lose nothing a person typed or was doing, so whatever it can't tell is `busy`

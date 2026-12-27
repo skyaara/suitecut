@@ -105,6 +105,18 @@ int main() {
   page.Looked({true, false, false}, 500'000);
   page.Looked({}, 700'000);
   assert(page.SoundedWithin(kMinute, 759'999) && !page.SoundedWithin(kMinute, 760'000));
+  // A search for a player that no document holds: at once for a sound, then now and then.
+  assert(!page.SearchDue(800'000));
+  page.Sounded(800'000);
+  assert(page.Sounding() && page.SearchDue(800'000));
+  page.Searched(800'000);
+  page.Looked({true, false, false}, 800'000);
+  assert(!page.SearchDue(800'000 + PageActivity::kSearchMs - 1));
+  assert(page.SearchDue(800'000 + PageActivity::kSearchMs));
+  page.Sounded(801'000);
+  assert(page.SearchDue(801'000));
+  page.Looked({}, 801'000);
+  assert(!page.Sounding() && !page.SearchDue(900'000));
   page.Sounded(5000);
   page.Document();
   assert(!page.SoundedWithin(kMinute, 5001));

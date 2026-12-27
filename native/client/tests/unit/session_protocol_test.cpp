@@ -2978,8 +2978,7 @@ void files_root(Service& shared) {
   require(::mkdtemp(made) != nullptr, "scratch directory");
   const std::string scratch = made, given = scratch + "/agent-files";
   {
-    Service service(binary, engine, "files",
-                    {"--tools", "core,network,media", "--files-root", given});
+    Service service(binary, engine, "files", {"--files-root", given});
     require(ok(service.start()), "start a service with a files root");
     // /tmp is a link on macOS: the root is kept resolved.
     const auto root = std::filesystem::canonical(given).string();

@@ -128,7 +128,7 @@ bool safe_token(const std::string& value, std::size_t maximum);
 struct HostOptions {
   LaunchOptions launch;
   // Tool groups agents may use. network, state and devtools are for a host to add (--tools).
-  std::string tools = "core,debug,media";
+  std::string tools = "core,debug,media,downloads";
   bool code = true;  // agents may run scripts over their tools
   // The recording tool's FFmpeg and ffprobe when a call names none; empty
   // keeps the driver's defaults.

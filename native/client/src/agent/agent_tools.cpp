@@ -25,7 +25,7 @@ const std::map<std::string, std::string> groups{
     {"batch", "core"},         {"pages", "core"},
     {"diff", "core"},          {"dialog", "core"},
     {"screenshot", "core"},    {"network", "network"},
-    {"download", "network"},   {"webmcp", "network"},
+    {"download", "downloads"}, {"webmcp", "network"},
     {"state", "state"},        {"storage", "state"},
     {"credentials", "state"},  {"evaluate", "debug"},
     {"devtools", "devtools"},  {"console", "debug"},
@@ -42,6 +42,9 @@ Json agent_tool_profiles() {
            {"description", "Compact UI observations, actions, waits, navigation, frames and tabs"}},
       Json{{"name", "network"},
            {"description", "Network routing, downloads and page-published WebMCP tools"}},
+      // Within `network` too. On its own it needs none of what that group has the engine
+      // keep, such as response bodies.
+      Json{{"name", "downloads"}, {"description", "What a tab downloads: list, save, cancel"}},
       Json{{"name", "state"},
            {"description", "Cookies, origin storage, saved state and credential vault"}},
       Json{{"name", "debug"},
@@ -69,14 +72,15 @@ Json agent_tool_catalog(const std::string& profiles) {
   for (std::size_t begin = 0; begin < profiles.size();) {
     const auto end = profiles.find(',', begin);
     const auto name = profiles.substr(begin, end == std::string::npos ? end : end - begin);
-    if (name != "core" && name != "network" && name != "state" && name != "debug" &&
-        name != "devtools" && name != "media" && name != "all")
+    if (name != "core" && name != "network" && name != "downloads" && name != "state" &&
+        name != "debug" && name != "devtools" && name != "media" && name != "all")
       throw std::invalid_argument("Unknown tool profile: " + name);
     selected.insert(name);
     if (end == std::string::npos) break;
     begin = end + 1;
     if (begin == profiles.size()) throw std::invalid_argument("Empty tool profile");
   }
+  if (selected.contains("network")) selected.insert("downloads");
   static const auto simple_tools = SimpleAgent::tools();
   auto result = simple_tools;
   result.as_array().push_back(Json{
