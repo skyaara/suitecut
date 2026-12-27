@@ -195,6 +195,26 @@ SC_API sc_status sc_tab_release(sc_session* session, int32_t page, sc_tab* out, 
  * for the person. SC_UNSUPPORTED unless the session has host events
  * (capability "tabs.stop"). */
 SC_API sc_status sc_tab_stop(sc_session* session, int32_t page, sc_tab* out, sc_error* error);
+/* What an app may choose for one sleep. SC_SLEEP_DEFAULT leaves a time to the
+ * engine, whose own is Chrome's where Chrome has one. What a person typed,
+ * sends or plays, or has a camera, a call or a device open for, always keeps a
+ * tab awake. */
+#define SC_SLEEP_DEFAULT 0xFFFFFFFFu
+#define SC_SLEEP_IGNORE_CHANGES 1u       /* a title or icon that changed while nobody saw it */
+#define SC_SLEEP_IGNORE_NOTIFICATIONS 2u /* that the page may show notifications */
+#define SC_SLEEP_IGNORE_PDF 4u           /* that the tab shows a PDF */
+#define SC_SLEEP_IGNORE_PAUSED 8u        /* a sound or video paused part way */
+typedef struct sc_sleep_options {
+  size_t struct_size;
+  uint32_t abi_version;
+  uint32_t sound_ms;  /* how long after a sound the tab stays awake */
+  uint32_t answer_ms; /* how long it waits for more of an answer that began */
+  uint32_t settle_ms; /* how long after its load a page may still set its title and icon */
+  uint32_t leave_ms;  /* how long its pagehide handlers may take; 0 does not run them */
+  uint32_t wake_ms;   /* how long a call or screenshot that wakes it waits for its load */
+  uint32_t ignore;    /* SC_SLEEP_IGNORE_* bits; 0 */
+} sc_sleep_options;
+SC_API void sc_sleep_options_init(sc_sleep_options* options);
 /* Host role. Ends the renderer of a tab no view shows, to give its memory
  * back, and keeps the tab with its history. What needs the page next (a view,
  * a navigation, an agent's call, a screenshot) loads it again. SC_REFUSED
@@ -202,8 +222,9 @@ SC_API sc_status sc_tab_stop(sc_session* session, int32_t page, sc_tab* out, sc_
  * camera, was typed in, or can't be told. A tab this library shows through an
  * input-only view is the host's to leave alone. With the capability
  * "tabs.sleep", which it needs (SC_UNSUPPORTED without), sc_tab_list's tabs
- * have "audible", "capturing", "edited" and "sleeping". */
-SC_API sc_status sc_tab_sleep(sc_session* session, int32_t page, sc_tab* out, sc_error* error);
+ * have "audible", "capturing", "edited" and "sleeping". |options| may be NULL. */
+SC_API sc_status sc_tab_sleep(sc_session* session, int32_t page, const sc_sleep_options* options,
+                              sc_tab* out, sc_error* error);
 /* Host role. The certificate the tab's document was loaded with: {"page",
  * "origin","certificate":{"subject":{"name","commonName","organization"},
  * "issuer":{the same},"validFrom","expires" (ms since 1970),"sha256" (hex),

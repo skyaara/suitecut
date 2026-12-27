@@ -448,7 +448,7 @@ int frames_main(int argc, char** argv) {
         return near(centre_luma(f.surface), kWhite);
       });
       sc_frame_release(&current.value);
-      run.check(sc_tab_sleep(session, page, nullptr, &error) == SC_REFUSED,
+      run.check(sc_tab_sleep(session, page, nullptr, nullptr, &error) == SC_REFUSED,
                 std::string(name) + " that a view shows stays awake");
       if (click) {
         sc_pointer_event press;
@@ -485,8 +485,8 @@ int frames_main(int argc, char** argv) {
     run.check(popup > 0, "the page's popup is a tab", popup);
     drawn_on_white(popup, "a popup", false);
     // Both are idle now, and no view shows them.
-    run.check(sc_tab_sleep(session, tab.page, nullptr, &error) == SC_REFUSED &&
-                  sc_tab_sleep(session, popup, nullptr, &error) == SC_REFUSED,
+    run.check(sc_tab_sleep(session, tab.page, nullptr, nullptr, &error) == SC_REFUSED &&
+                  sc_tab_sleep(session, popup, nullptr, nullptr, &error) == SC_REFUSED,
               std::string("a page and its popup, which can reach each other, stay awake: ") +
                   error.message);
     run.case_done("background", Json{{"popup", popup}});

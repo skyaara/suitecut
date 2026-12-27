@@ -954,12 +954,40 @@ sc_status sc_tab_stop(sc_session* session, int32_t page, sc_tab* out, sc_error* 
   });
 }
 
-sc_status sc_tab_sleep(sc_session* session, int32_t page, sc_tab* out, sc_error* error) {
+void sc_sleep_options_init(sc_sleep_options* options) {
+  if (!options) return;
+  *options = {};
+  options->struct_size = sizeof *options;
+  options->abi_version = SC_EMBED_ABI_VERSION;
+  options->sound_ms = options->answer_ms = options->settle_ms = options->leave_ms =
+      options->wake_ms = SC_SLEEP_DEFAULT;
+}
+
+sc_status sc_tab_sleep(sc_session* session, int32_t page, const sc_sleep_options* options,
+                       sc_tab* out, sc_error* error) {
   return boundary(error, [&] {
     if (out) check_struct(out, "tab");
+    Json params{{"page", page}};
+    if (options) {
+      check_struct(options, "sleep options");
+      for (const auto& [name, ms] : {std::pair{"soundMs", options->sound_ms},
+                                     {"answerMs", options->answer_ms},
+                                     {"settleMs", options->settle_ms},
+                                     {"leaveMs", options->leave_ms},
+                                     {"wakeMs", options->wake_ms}})
+        if (ms != SC_SLEEP_DEFAULT) params[name] = static_cast<std::int64_t>(ms);
+      if (options->ignore & ~0xFu) throw std::invalid_argument("Unknown reasons to ignore");
+      Json::array ignore;
+      for (const auto& [bit, name] : {std::pair{SC_SLEEP_IGNORE_CHANGES, "changes"},
+                                      {SC_SLEEP_IGNORE_NOTIFICATIONS, "notifications"},
+                                      {SC_SLEEP_IGNORE_PDF, "pdf"},
+                                      {SC_SLEEP_IGNORE_PAUSED, "paused"}})
+        if (options->ignore & bit) ignore.push_back(Json(name));
+      if (!ignore.empty()) params["ignore"] = std::move(ignore);
+    }
     auto& core = core_of(session);
     if (!core.Can("tabs.sleep")) throw embed::Unsupported("This session can't put a tab to sleep");
-    fill_tab(core.Request("tabs.sleep", Json{{"page", page}}), out);
+    fill_tab(core.Request("tabs.sleep", std::move(params)), out);
   });
 }
 

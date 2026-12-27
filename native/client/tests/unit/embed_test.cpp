@@ -547,10 +547,19 @@ void session_flow() {
           std::string("sc_tab_accept_certificate accepts it: ") + error.message);
     sc_tab_navigate(host, secured.page, "https://embed.test/idle", nullptr, &error);
     // Refused while the page is still loading.
-    auto idle = sc_tab_sleep(host, secured.page, &secured, &error);
+    sc_sleep_options rules;
+    sc_sleep_options_init(&rules);
+    check(rules.sound_ms == SC_SLEEP_DEFAULT && rules.wake_ms == SC_SLEEP_DEFAULT && !rules.ignore,
+          "a sleep's rules start as the engine's own");
+    rules.ignore = 16;
+    check(sc_tab_sleep(host, secured.page, &rules, &secured, &error) == SC_INVALID_ARGUMENT,
+          "an unknown reason to ignore is refused");
+    rules.ignore = SC_SLEEP_IGNORE_PDF | SC_SLEEP_IGNORE_CHANGES;
+    rules.leave_ms = 0;
+    auto idle = sc_tab_sleep(host, secured.page, &rules, &secured, &error);
     for (int i = 0; i < 100 && idle == SC_REFUSED; ++i) {
       std::this_thread::sleep_for(std::chrono::milliseconds(50));
-      idle = sc_tab_sleep(host, secured.page, &secured, &error);
+      idle = sc_tab_sleep(host, secured.page, &rules, &secured, &error);
     }
     check(idle == SC_OK, std::string("sc_tab_sleep puts a tab to sleep: ") + error.message);
     sc_json* sleepers = nullptr;
