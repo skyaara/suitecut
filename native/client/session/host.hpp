@@ -77,7 +77,10 @@ struct Tab {
   // recovered (pagerecovered). tabs.navigate recovers it.
   bool crashed = false;
   std::uint64_t crashes = 0;  // pagecrash packets Pump has read for it
-  bool recovering = false;    // a recoverPage for it is with the engine
+  int recovering = 0;         // recoverPage commands for it with the engine
+  // tabs.stop calls on it (an engine with sleep only). A call that began
+  // before one doesn't start a load after it.
+  std::uint64_t stops = 0;
   // The last main-frame load's failure, {code, name, url}, until the next
   // main-frame commit or a recovery (protocol 1's host events only).
   std::optional<Json> load_error;
@@ -93,6 +96,9 @@ struct Tab {
   // title or sound are short enough for a sleep to wait for.
   int uses = 0, peeks = 0;
   bool settling = false;
+  // How long a call that reads the tab waits for it to load once it is awake.
+  // A page that never finishes is read as it is then.
+  std::chrono::milliseconds wake{15000};
 };
 
 // A question the page asked. JavaScript dialogs ("dialog") go to a prompt
@@ -231,8 +237,10 @@ class Host {
   // Stops the tab's load; a person's action, so it takes the tab.
   Json Stop(const std::string& owner, int page);
   // Ends a hidden tab's renderer and keeps the tab; busy while anything in it
-  // would be lost. Whatever needs the page next loads it again.
-  Json Sleep(const std::string& owner, int page);
+  // would be lost. Whatever needs the page next loads it again. |rules| are
+  // the engine's sleep rules, and wakeMs: how long a call that reads the tab
+  // then waits for it to load.
+  Json Sleep(const std::string& owner, int page, Json rules);
   Json Take(const std::string& owner, int page);
   // Whether the owner's person and agent drive its tabs together: while
   // they do, the person's input and navigation take no tab. Answers
@@ -357,11 +365,14 @@ class Host {
     ~Use();
     Use(const Use&) = delete;
     Use& operator=(const Use&) = delete;
+    // The tab's stops as this use began.
+    std::uint64_t stops() const { return stops_; }
 
    private:
     void Release();
     Host& host_;
     const int page_;
+    std::uint64_t stops_ = 0;
   };
   // A short look at a tab, which |awake| says it can take; a sleep waits for it.
   struct Peek {
@@ -396,8 +407,8 @@ class Host {
   Json StepTabs(const std::string& owner, OwnerAgent& agent, const Json& request, bool check_only);
   // Runs one agent call (a tool, or a script of them) on |page|.
   void AgentCall(OwnerAgent& agent, int page, const std::string& tool, const Json& arguments,
-                 Claim claim, std::uint64_t held, const std::set<std::string>* allowed,
-                 CallResult& out);
+                 Claim claim, std::uint64_t held, std::uint64_t stops,
+                 const std::set<std::string>* allowed, CallResult& out);
   // For an agent's navigate or history call that can recover a crashed tab:
   // the recovery's target and load state.
   std::optional<std::pair<Json, std::string>> AgentRecovery(const std::string& tool,
@@ -409,8 +420,12 @@ class Host {
   // and |wait| its load state. Returns the engine's answer once the tab is
   // live, or none when another navigation had recovered it already (the
   // caller's own command still has to run); Refused navigation_failed if it
-  // can't be recovered.
-  std::optional<Json> RecoverEngine(int page, Json fields, const std::string& wait);
+  // can't be recovered, or was stopped since the caller's use, which began at
+  // |stops|.
+  std::optional<Json> RecoverEngine(int page, Json fields, const std::string& wait,
+                                    std::uint64_t stops);
+  // With state_ held: throws if the tab was stopped since |stops|.
+  void RefuseStoppedLocked(int page, std::uint64_t stops) const;
   bool Crashed(int page) const;
   // Whether the tab has no renderer: it crashed or sleeps.
   bool Dead(int page) const;
@@ -437,6 +452,11 @@ class Host {
   double ScaleOf(int page) const;
   Json Engine(int page, Json fields,
               std::chrono::milliseconds timeout = std::chrono::milliseconds(10000));
+  // Its two halves. Submit only queues the command, so state_ may be held;
+  // Answer waits for the engine, so it may not.
+  suitecut::Request Submit(int page, Json fields,
+                           std::chrono::milliseconds timeout = std::chrono::milliseconds(10000));
+  static Json Answer(suitecut::Request& request);
   Tab& Owned(const std::string& owner, int page);
   Json TabJson(int page, const Tab& tab, const std::string& title) const;
   // Outside state_: turns holding on or off for |pages|. -1 leaves it.

@@ -52,6 +52,12 @@
 // recovery as the engine does when its load fails (a loaderror, and the page
 // stays crashed); one containing "crash-on-load" crashes it again; one
 // containing "norecover" is refused as a page that must be recreated.
+// A recovery to a URL containing "hangs", or the next plain one after
+// evaluating "recovery:hangs", loads without answering, as from a server that
+// never does, until the host's stop (it fails, and the page stays as it was),
+// a recoverPage with a target (which takes its place, and whose outcome is
+// also its own) or the page's close. A plain recoverPage joins it. With
+// nothing under way, a stop on such a page just succeeds.
 // "loaderror:bare" and "loaderror:empty" send loaderror events with an
 // unnamed code and with no fields; "stray" sends crash, recovery and load
 // error packets for page 9999, which no tab has.
@@ -66,7 +72,8 @@
 // (-202, ERR_CERT_AUTHORITY_INVALID, with its details in the loaderror) until
 // the certificate action accepts it, which only a localhost origin's can be.
 // An engine from before load errors reports no certificates either, and puts
-// no page to sleep.
+// no page to sleep; its recoveries don't hang, and a stop on a crashed page is
+// refused.
 // Evaluating "activity:WORDS" (any of audible, capturing, edited) sets what
 // the page says of itself when the activity action asks, and "typed" what the
 // engine reports at once, by an activity event. The sleep action refuses a
@@ -425,6 +432,8 @@ int main(int argc, char** argv) {
   std::set<std::string> accepted;      // "context origin" the host accepted it for
   std::map<int, std::set<std::string>> activity;  // what each page says of itself
   bool sleep_slowly = false;
+  std::set<int> hang_next;                         // pages whose next plain recovery hangs
+  std::map<int, std::vector<std::int64_t>> hangs;  // the unanswered recoverPage ids, per page
   std::ofstream log;
   if (!profile.empty()) log.open(profile + "/commands.log", std::ios::app);
   try {
@@ -466,6 +475,17 @@ int main(int argc, char** argv) {
         it = dialogs.erase(it);
       }
     };
+    // Ends a hanging recovery: every recoverPage that waits for it gets this
+    // answer, and the page loads no more.
+    auto settle_recovery = [&](int on, bool ok, const std::string& error, const Json& result) {
+      const auto waiting = hangs.extract(on);
+      if (waiting.empty()) return;
+      host_event(on, Json{{"event", "loading"},
+                          {"loading", false},
+                          {"canGoBack", true},
+                          {"canGoForward", false}});
+      for (const auto id : waiting.mapped()) respond(id, ok, error, result);
+    };
     std::vector<std::thread> slow;
     std::string line;
     while (std::getline(std::cin, line)) {
@@ -494,7 +514,8 @@ int main(int argc, char** argv) {
       if (command != "context" && !titles.contains(page)) {
         ok = false;
         error = "No page " + std::to_string(page);
-      } else if (command != "context" && command != "recoverPage" && crashed.contains(page)) {
+      } else if (command != "context" && command != "recoverPage" && crashed.contains(page) &&
+                 !(command == "host" && request.at("action") == Json("stop") && !old_engine)) {
         ok = false;
         error = "Browser renderer terminated";
         // Late: only once a navigation is refused, so the session meets the
@@ -510,6 +531,19 @@ int main(int argc, char** argv) {
           const auto target = !old_engine && request.contains("url") ? request.at("url").as_string()
                               : urls.contains(page)                  ? urls[page]
                                                                      : "about:blank";
+          const bool aimed =
+              !old_engine && (request.contains("url") || request.contains("history"));
+          const bool joins = !aimed && hangs.contains(page);
+          if (joins || (!old_engine && (target.find("hangs") != std::string::npos ||
+                                        (!aimed && hang_next.erase(page) > 0)))) {
+            if (host_events && !hangs.contains(page))
+              host_event(page, Json{{"event", "loading"},
+                                    {"loading", true},
+                                    {"canGoBack", true},
+                                    {"canGoForward", false}});
+            hangs[page].push_back(id);
+            continue;
+          }
           if (target.find("norecover") != std::string::npos) {
             ok = false;
             error =
@@ -537,6 +571,7 @@ int main(int argc, char** argv) {
             packet(Json{{"type", "pagerecovered"}, {"pageId", page}, {"rendererGeneration", 2}});
             result = Json{{"url", target}, {"status", 200}};
           }
+          settle_recovery(page, ok, error, result);
         }
       } else if (command == "context") {
         const auto action = request.at("action").as_string();
@@ -592,8 +627,10 @@ int main(int argc, char** argv) {
                 ++it;
                 continue;
               }
-              if (titles.erase(it->first))
+              if (titles.erase(it->first)) {
+                settle_recovery(it->first, false, "Native page is closed", Json::object{});
                 after.push_back(Json{{"event", "page-closed"}, {"pageId", it->first}});
+              }
               it = page_context.erase(it);
             }
           }
@@ -631,8 +668,10 @@ int main(int argc, char** argv) {
         } else if (action == "closePage") {
           // As the engine does, a closed page is reported as page-closed.
           const int closing = static_cast<int>(params.at("pageId").as_int());
-          if (titles.erase(closing))
+          if (titles.erase(closing)) {
+            settle_recovery(closing, false, "Native page is closed", Json::object{});
             after.push_back(Json{{"event", "page-closed"}, {"pageId", closing}});
+          }
           page_context.erase(closing);
         } else if (action == "pages") {
           Json::array listed;
@@ -794,6 +833,7 @@ int main(int argc, char** argv) {
           }
         }
         if (expression == "sleep:slowly") sleep_slowly = true;
+        if (expression == "recovery:hangs") hang_next.insert(page);
         if (expression == "loaderror:bare" && host_events) {
           // A loaderror with only an unnamed code, and one with nothing.
           after_host.emplace_back(page, Json{{"event", "loaderror"}, {"code", -999}, {"name", ""}});
@@ -1108,6 +1148,7 @@ int main(int argc, char** argv) {
               "A host command is stop, ime, edit, prompts, answer, zoom, find, menu, certificate, "
               "activity or sleep";
         } else if (action == "stop") {
+          settle_recovery(page, false, "Native renderer recovery was stopped", Json::object{});
           after_host.emplace_back(page, Json{{"event", "loading"},
                                              {"loading", false},
                                              {"canGoBack", true},

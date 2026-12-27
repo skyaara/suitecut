@@ -112,6 +112,29 @@ std::string text_in(const Json& object, const char* key, const std::string& fall
 }
 
 // A view's scale: device pixels per CSS pixel, its window's backing scale.
+// The rules a tabs.sleep brings (Host::Sleep); one left out is the engine's own.
+Json sleep_rules(const Json& params) {
+  Json rules = Json::object{};
+  for (const auto* key : {"soundMs", "answerMs", "settleMs", "leaveMs", "wakeMs"}) {
+    if (!params.contains(key)) continue;
+    if (!params.at(key).is_integer() || params.at(key).as_int() < 0 ||
+        params.at(key).as_int() > INT_MAX)
+      throw Refused("invalid_request", std::string(key) + " is a number of milliseconds");
+    rules[key] = params.at(key);
+  }
+  if (!params.contains("ignore")) return rules;
+  const auto& ignore = params.at("ignore");
+  bool known = ignore.is_array();
+  if (known)
+    for (const auto& name : ignore.as_array())
+      known = known && (name == Json("changes") || name == Json("notifications") ||
+                        name == Json("pdf") || name == Json("paused"));
+  if (!known)
+    throw Refused("invalid_request", "ignore lists changes, notifications, pdf or paused");
+  rules["ignore"] = ignore;
+  return rules;
+}
+
 std::optional<double> scale_in(const Json& params) {
   if (!params.contains("scale")) return std::nullopt;
   return number_in(params, "scale", 0.25, 8);
@@ -998,7 +1021,7 @@ Json Protocols::Protocol1(control::Peer& peer, const Json& message) {
       result = host_.Navigate(owner, page, std::move(fields));
     } else if (op == "tabs.sleep") {
       host_only(connection, op);
-      result = host_.Sleep(owner, page_of(params));
+      result = host_.Sleep(owner, page_of(params), sleep_rules(params));
     } else if (op == "tabs.take") {
       host_only(connection, op);
       result = host_.Take(owner, page_of(params));

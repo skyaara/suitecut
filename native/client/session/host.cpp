@@ -21,18 +21,20 @@ namespace suitecut::session {
 namespace {
 using Clock = std::chrono::steady_clock;
 // The engine's refusal of a command on a page whose renderer died
-// (native/browser/page/commands.cc), and of a recovery on a live page
-// (recovery_controller.inc).
+// (native/browser/page/commands.cc), of a recovery on a live page, and of
+// one whose load was stopped (recovery_controller.inc).
 constexpr const char* kRendererTerminated = "Browser renderer terminated";
 constexpr const char* kRecoveryNotNeeded = "requires a failed, open page";
+constexpr const char* kRecoveryStopped = "Native renderer recovery was stopped";
 // What a host or agent is told for a command on a crashed tab.
 constexpr const char* kPageCrashed = "The page crashed. Navigate or reload the tab to recover it.";
+// What a call is told when tabs.stop ends the load it waits for.
+constexpr const char* kLoadStopped = "The load was stopped before the tab's page could open";
 // How long a recovery waits for the engine's pagerecovered to reach Pump,
 // once the engine has answered; it is sent before the answer.
 constexpr auto kRecoveredWait = std::chrono::seconds(5);
-// How long a call that reads a tab waits for it to load once it is awake. A
-// page that never finishes is read as it is then.
-constexpr auto kWokenLoad = std::chrono::seconds(15);
+// The longest timeout the engine takes on a command (native/browser/page/commands.cc).
+constexpr std::chrono::milliseconds kLongestCommand{300000};
 
 // Why |path| cannot answer a chooser in |mode|, or "". A path to read is
 // absolute, exists and is a readable regular file, or a directory for a
@@ -300,7 +302,7 @@ Host::CallResult Host::Agent(const std::string& owner, int page, const std::stri
   CallResult out;
   const auto seen = CrashesSeen(page);
   try {
-    AgentCall(agent, page, tool, arguments, claim, held, allowed, out);
+    AgentCall(agent, page, tool, arguments, claim, held, use.stops(), allowed, out);
   } catch (const Refused&) {
     throw;
   } catch (const PathRefused& refused) {
@@ -332,8 +334,8 @@ Host::CallResult Host::Agent(const std::string& owner, int page, const std::stri
 }
 
 void Host::AgentCall(OwnerAgent& agent, int page, const std::string& tool, const Json& arguments,
-                     Claim claim, std::uint64_t held, const std::set<std::string>* allowed,
-                     CallResult& out) {
+                     Claim claim, std::uint64_t held, std::uint64_t stops,
+                     const std::set<std::string>* allowed, CallResult& out) {
   if (tool == "code") {
     // One script, many calls, all on this tab and under this owner's lock.
     // Each call asks again whose tab it is: a person who takes it stops the
@@ -377,10 +379,15 @@ void Host::AgentCall(OwnerAgent& agent, int page, const std::string& tool, const
     if (recover) {
       // The recovery opens the URL itself, past the driver that checks an agent's URLs.
       if (recovery->first.contains("url")) (void)CheckedUrl(recovery->first.at("url"));
-      if (auto recovered = RecoverEngine(page, recovery->first, recovery->second))
+      if (auto recovered = RecoverEngine(page, recovery->first, recovery->second, stops)) {
         out.result = std::move(*recovered);
-      else
+      } else {
+        {
+          std::lock_guard lock(state_);
+          RefuseStoppedLocked(page, stops);
+        }
         out.result = Run(agent, tool, arguments);
+      }
     }
   } else {
     out.result = Run(agent, tool, arguments);
@@ -745,9 +752,22 @@ Json Host::Stop(const std::string& owner, int page) {
     std::lock_guard lock(state_);
     TakeByPersonLocked(owner, page, Owned(owner, page));
   }
-  // A crashed or sleeping tab is loading nothing: there is nothing to stop.
   const Use use(*this, page, Wake::none);
-  if (!Dead(page)) Engine(page, Json{{"command", "host"}, {"action", "stop"}});
+  std::optional<suitecut::Request> request;
+  {
+    std::lock_guard lock(state_);
+    auto& tab = Owned(owner, page);
+    // A crashed or sleeping tab loads nothing but its recovery. One whose
+    // callers gave up on it still loads in the engine, which says so.
+    const bool recovering = sleeps_ && (tab.recovering || tab.loading);
+    if (sleeps_) ++tab.stops;
+    // Sent with state_ held, as a recovery is: whichever comes first here
+    // reaches the engine first. A page that came up meanwhile stops loading
+    // by the same command.
+    if (recovering || !(tab.crashed || tab.sleeping))
+      request = Submit(page, Json{{"command", "host"}, {"action", "stop"}});
+  }
+  if (request) Answer(*request);
   return Describe(page);
 }
 
@@ -1645,6 +1665,7 @@ std::string Host::Title(int page) {
     const auto reply =
         Engine(page,
                Json{{"command", "devtools"},
+                    {"bookkeeping", true},  // listing a tab is no use of its page
                     {"method", "Runtime.evaluate"},
                     {"params", Json{{"expression", "document.title"}, {"returnByValue", true}}}},
                std::chrono::milliseconds(800));
@@ -1702,10 +1723,17 @@ void Host::NavigateEngine(int page, Json fields) {
   else if (recover_target_ && command == "historyForward")
     target["history"] = "forward";
   const bool done = command == "reload" || !target.as_object().empty();
-  // A recovery that another navigation made first leaves this one to run.
-  if (RecoverEngine(page, std::move(target), "commit") && done) return;
+  // A recovery that another navigation made first leaves this one to run,
+  // unless the person has stopped the tab since.
+  if (RecoverEngine(page, std::move(target), "commit", use.stops()) && done) return;
   try {
-    Engine(page, std::move(fields), std::chrono::milliseconds(30000));
+    suitecut::Request request;
+    {
+      std::lock_guard lock(state_);
+      RefuseStoppedLocked(page, use.stops());
+      request = Submit(page, std::move(fields), std::chrono::milliseconds(30000));
+    }
+    Answer(request);
   } catch (const Refused& refused) {
     if (refused.code == "page_crashed")
       throw Refused("navigation_failed", "The page crashed again before it could navigate");
@@ -1759,38 +1787,59 @@ void Host::CrashedLocked(int page, Tab& tab) {
   }
 }
 
-std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string& wait) {
-  // One recovery per tab at a time: the engine joins a second recoverPage to
-  // the first's load, which would drop the second one's target. A call that
-  // waited finds the tab live, and its own command runs.
-  bool asleep = false;
-  {
-    std::unique_lock lock(state_);
-    changed_.wait(lock, [&] {
-      const auto found = tabs_.find(page);
-      return found == tabs_.end() || !found->second.recovering;
-    });
-    const auto found = tabs_.find(page);
-    if (found == tabs_.end() || !(found->second.crashed || found->second.sleeping))
-      return std::nullopt;
-    found->second.recovering = true;
-    asleep = found->second.sleeping;
-  }
-  struct Done {
-    Host& host;
-    int page;
-    ~Done() {
-      std::lock_guard lock(host.state_);
-      if (const auto found = host.tabs_.find(page); found != host.tabs_.end())
-        found->second.recovering = false;
-      host.changed_.notify_all();
-    }
-  } done{*this, page};
+void Host::RefuseStoppedLocked(int page, std::uint64_t stops) const {
+  const auto found = tabs_.find(page);
+  if (found != tabs_.end() && found->second.stops != stops)
+    throw Refused("navigation_failed", kLoadStopped);
+}
+
+std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string& wait,
+                                        std::uint64_t stops) {
+  // One that says where to go takes over a recovery under way, whose callers
+  // then get the page it goes to. An engine without sleep would refuse it, so
+  // there it waits, as one without a target always does. A call that waited
+  // finds the tab live, and its own command runs.
+  const bool takes_over = sleeps_ && !fields.as_object().empty();
   fields["command"] = "recoverPage";
   fields["waitUntil"] = wait;
+  struct Counted {
+    Host& host;
+    int page;
+    bool counted = false;
+    ~Counted() {
+      if (!counted) return;
+      std::lock_guard lock(host.state_);
+      if (const auto found = host.tabs_.find(page); found != host.tabs_.end())
+        --found->second.recovering;
+      host.changed_.notify_all();
+    }
+  } counted{*this, page};
+  bool asleep = false;
   std::optional<Json> reply;
   try {
-    reply = Engine(page, std::move(fields), std::chrono::milliseconds(30000));
+    suitecut::Request request;
+    {
+      std::unique_lock lock(state_);
+      if (!takes_over)
+        changed_.wait(lock, [&] {
+          const auto found = tabs_.find(page);
+          if (found == tabs_.end() || !found->second.recovering) return true;
+          // Live already, though a recovery's caller still waits for its load.
+          return sleeps_ && !found->second.crashed && !found->second.sleeping;
+        });
+      const auto found = tabs_.find(page);
+      if (found == tabs_.end() || !(found->second.crashed || found->second.sleeping))
+        return std::nullopt;
+      // A stop ends the calls that had yet to ask the engine, too.
+      RefuseStoppedLocked(page, stops);
+      asleep = found->second.sleeping;
+      ++found->second.recovering;
+      counted.counted = true;
+      // Sent before state_ is let go, so that a stop which sees it counted
+      // reaches the engine after it.
+      request = Submit(page, std::move(fields), std::chrono::milliseconds(30000));
+    }
+    reply = Answer(request);
   } catch (const Refused& refused) {
     // The renderer died again while the recovery loaded.
     if (refused.code == "page_crashed")
@@ -1800,6 +1849,8 @@ std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string
     throw Refused("navigation_failed", refused.what());
   } catch (const std::exception& error) {
     const std::string message = error.what();
+    if (message.find(kRecoveryStopped) != std::string::npos)
+      throw Refused("navigation_failed", kLoadStopped);
     // Another navigation recovered it first: it is live again, and this
     // one's command still has to run.
     if (message.find(kRecoveryNotNeeded) == std::string::npos)
@@ -1837,6 +1888,7 @@ std::optional<Json> Host::RecoverEngine(int page, Json fields, const std::string
 
 Host::Use::Use(Host& host, int page, Wake wake) : host_(host), page_(page) {
   bool asleep = false;
+  std::chrono::milliseconds load{0};
   {
     std::unique_lock lock(host_.state_);
     host_.changed_.wait(lock, [&] {
@@ -1846,21 +1898,23 @@ Host::Use::Use(Host& host, int page, Wake wake) : host_(host), page_(page) {
     const auto found = host_.tabs_.find(page_);
     if (found == host_.tabs_.end()) return;
     ++found->second.uses;
+    stops_ = found->second.stops;
     asleep = found->second.sleeping;
+    load = found->second.wake;
   }
   if (!asleep || wake == Wake::none) return;
   try {
-    host_.RecoverEngine(page_, Json::object{}, "commit");
+    host_.RecoverEngine(page_, Json::object{}, "commit", stops_);
   } catch (...) {
     Release();
     throw;
   }
-  if (wake != Wake::loaded) return;
+  if (wake != Wake::loaded || !load.count()) return;
   try {
     host_.Engine(
         page_,
         Json{{"command", "waitLoadState"}, {"waitUntil", "load"}, {"api", "page.waitForLoadState"}},
-        kWokenLoad);
+        load);
   } catch (const std::exception&) {
     // Still loading, stopped by a dialog, or gone: the call says what it finds.
   }
@@ -1936,7 +1990,7 @@ void Host::SleptLocked(int page, Tab& tab) {
   EmitTab(page, tab);
 }
 
-Json Host::Sleep(const std::string& owner, int page) {
+Json Host::Sleep(const std::string& owner, int page, Json rules) {
   if (!sleeps_) throw Refused("unsupported", "This engine can't put a tab to sleep");
   const auto busy = [](const std::string& why) {
     return Refused("busy", "The tab stays awake: " + why);
@@ -1989,9 +2043,22 @@ Json Host::Sleep(const std::string& owner, int page) {
         host.changed_.notify_all();
       }
     } settled{*this, page};
+    std::chrono::milliseconds wake = Tab{}.wake, limit(10000);
+    if (rules.contains("wakeMs"))
+      wake = std::min(kLongestCommand, std::chrono::milliseconds(rules.at("wakeMs").as_int()));
+    // The page's own time to leave comes on top of what the engine takes.
+    if (rules.contains("leaveMs")) {
+      const auto leave = std::min(kLongestCommand - limit,
+                                  std::chrono::milliseconds(rules.at("leaveMs").as_int()));
+      rules["leaveMs"] = static_cast<std::int64_t>(leave.count());
+      limit += leave;
+    }
+    rules.as_object().erase("wakeMs");
+    rules["command"] = "host";
+    rules["action"] = "sleep";
     Json reply;
     try {
-      reply = Engine(page, Json{{"command", "host"}, {"action", "sleep"}});
+      reply = Engine(page, std::move(rules), limit);
     } catch (const Refused&) {
       throw;
     } catch (const std::exception& error) {
@@ -2001,6 +2068,7 @@ Json Host::Sleep(const std::string& owner, int page) {
     std::lock_guard lock(state_);
     auto& tab = Owned(owner, page);
     tab.title = reply.at("title").as_string();
+    tab.wake = wake;
     // The engine's own word of it, a host event, comes through Pump.
     SleptLocked(page, tab);
   }
@@ -2008,8 +2076,17 @@ Json Host::Sleep(const std::string& owner, int page) {
 }
 
 Json Host::Engine(int page, Json fields, std::chrono::milliseconds timeout) {
+  auto request = Submit(page, std::move(fields), timeout);
+  return Answer(request);
+}
+
+suitecut::Request Host::Submit(int page, Json fields, std::chrono::milliseconds timeout) {
   fields["pageId"] = page;
-  const auto packet = transport_->call_json(std::move(fields), timeout);
+  return transport_->submit_json(std::move(fields), timeout);
+}
+
+Json Host::Answer(suitecut::Request& request) {
+  const auto packet = request.result.get();
   const auto header = Json::parse(packet.header);
   if (header.contains("ok") && header.at("ok").is_bool() && !header.at("ok").as_bool())
     EngineRefused(header);
